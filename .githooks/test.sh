@@ -24,6 +24,10 @@ expect() {
   if [ "$got" = "$1" ]; then echo "ok   $2"; else echo "FAIL $2 (기대 $1, 결과 $got)"; failed=1; fi
 }
 
+# fix 커밋이 통과하려면 원인 커밋을 적은 Fixes 줄이 있어야 한다.
+fixes_line='Fixes: 0123456789ab ("[BE] feat: 원인 기능 추가")'
+fixes=$(printf '\n\n%s' "$fixes_line")
+
 reset; stage docs/a.md
 expect pass "문서만 바꾸고 area 없이 docs" "docs: 문서 정리"
 
@@ -38,14 +42,24 @@ expect block "순서가 틀린 area" "[Infra/BE] fix: 설정 수정"
 
 reset; stage backend/A.java
 expect block "backend 코드에 area 없음" "fix: 오류 수정"
-expect pass "backend 코드에 BE" "[BE] fix: 오류 수정"
+expect pass "backend 코드에 BE" "[BE] fix: 오류 수정$fixes"
 
 reset; stage backend/AGENTS.md
 expect pass "backend 아래 문서만 바꿈" "docs: 지침 정리"
 
+reset; stage backend/A.java
+expect block "fix 커밋에 Fixes 줄 없음" "[BE] fix: 오류 수정"
+expect block "fix(scope) 커밋에 Fixes 줄 없음" "[BE] fix(path): 오류 수정"
+expect block "Fixes 줄에 제목 없음" "[BE] fix: 오류 수정
+
+Fixes: 0123456789ab"
+expect block "주석 줄의 Fixes 줄" "[BE] fix: 오류 수정
+# $fixes_line"
+expect pass "feat 커밋은 Fixes 줄 없이" "[BE] feat: 기능 추가"
+
 reset; stage mock-112/A.java
 expect block "mock-112에 area 없음" "fix: 오류 수정"
-expect pass "mock-112에 BE" "[BE] fix: 오류 수정"
+expect pass "mock-112에 BE" "[BE] fix: 오류 수정$fixes"
 
 reset; stage test-fixtures/a.json
 expect block "test-fixtures에 BE만" "[BE] test: 입력 수정"
@@ -53,10 +67,10 @@ expect pass "test-fixtures에 BE/Android" "[BE/Android] test: 입력 수정"
 
 reset; stage frontend/a.ts android/A.kt infra/a.yml
 expect block "frontend, android, infra에 FE/Android만" "[FE/Android] fix: 오류 수정"
-expect pass "frontend, android, infra에 FE/Android/Infra" "[FE/Android/Infra] fix: 오류 수정"
+expect pass "frontend, android, infra에 FE/Android/Infra" "[FE/Android/Infra] fix: 오류 수정$fixes"
 
 reset; stage backend/Dockerfile
-expect pass "area를 더 붙임" "[BE/Infra] fix(build): Docker 빌드 수정"
+expect pass "area를 더 붙임" "[BE/Infra] fix(build): Docker 빌드 수정$fixes"
 
 reset; stage backend/A.java
 expect pass "Merge 메시지" "Merge branch 'feature' into develop"
@@ -89,7 +103,7 @@ if git -C "$tmp/r" -c user.name=t -c user.email=t@t commit -q -m "fix: 오류 �
 else
   echo "ok   실제 커밋에서 빠진 area"
 fi
-if git -C "$tmp/r" -c user.name=t -c user.email=t@t commit -q -m "[BE] fix: 오류 수정" > /dev/null 2>&1; then
+if git -C "$tmp/r" -c user.name=t -c user.email=t@t commit -q -m "[BE] fix: 오류 수정" -m "$fixes_line" > /dev/null 2>&1; then
   echo "ok   실제 커밋에서 맞는 area"
 else
   echo "FAIL 실제 커밋에서 맞는 area (기대 pass, 결과 block)"; failed=1
