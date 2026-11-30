@@ -7,10 +7,9 @@ export type BoardSlotName =
   | 'overall_search_area'
   | 'area'
   | 'path'
-  | 'police_phone_freshness'
+  | 'connection_status'
   | 'marker'
   | 'marker_notification'
-  | 'package_badge'
   | 'op_toggle'
   | 'op_history'
   | 'handover_memo'
@@ -36,10 +35,9 @@ const boardSlotRegistry: readonly BoardSlotName[] = [
   'overall_search_area',
   'area',
   'path',
-  'police_phone_freshness',
+  'connection_status',
   'marker',
   'marker_notification',
-  'package_badge',
   'op_toggle',
   'op_history',
   'handover_memo',

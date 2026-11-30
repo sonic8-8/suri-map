@@ -11,11 +11,28 @@ usage: close-ticket.py <issue> <comment-file> [--apply]
 """
 import difflib
 import json
+import re
 import subprocess
 import sys
 import tempfile
 
 HEADING = '## Acceptance criteria'
+# 댓글 목록 줄의 머리말. agents/orchestrator.md 흐름 5의 머리말 기준이 이 목록이다.
+PREFIX = re.compile(
+    r'- (커밋|사용자 결정(\(\d{4}-\d{2}-\d{2}\))?|리뷰에서 찾아 고친 것|검수에서 찾아 고친 것'
+    r'|(\S+ )*확인에서 찾은 동작|(\S+ )*확인의 조건|실행하지 않은 검증): ')
+
+
+def comment_problems(text):
+    """첫 줄 다음의 들여 쓰지 않은 줄이 머리말 목록으로 시작하지 않으면 그 줄을 돌려준다.
+
+    목록이 아닌 문단도 거절된다. 들여 쓴 하위 목록은 검사 대상이 아니다.
+    """
+    problems = []
+    for n, line in enumerate(text.split('\n')[1:], 2):
+        if line.strip() and not line.startswith(' ') and not PREFIX.match(line):
+            problems.append(f'{n}: {line[:40]}')
+    return problems
 
 
 def section_bounds(lines):
@@ -49,7 +66,11 @@ def main(issue, comment_file, apply):
         current['body'].splitlines(True), checked.splitlines(True), f'#{issue} before', f'#{issue} after'))
     if comment_file is not None:
         with open(comment_file, encoding='utf-8') as f:
-            print(f'\n--- comment on #{issue}\n{f.read()}\n--- then close #{issue} as completed')
+            comment = f.read()
+        problems = comment_problems(comment.rstrip('\n'))
+        if problems:
+            raise SystemExit('댓글 줄의 머리말이 agents/orchestrator.md 흐름 5의 목록과 다르다:\n' + '\n'.join(problems))
+        print(f'\n--- comment on #{issue}\n{comment}\n--- then close #{issue} as completed')
     if not apply:
         return
     with tempfile.NamedTemporaryFile('w', suffix='.md', encoding='utf-8') as body_file:
@@ -85,7 +106,14 @@ def self_check():
         raise AssertionError('missing heading accepted')
     except SystemExit:
         pass
+    first = '검수를 통과해 닫는다.'
+    good = first + '\n\n- 커밋: abc.\n- 사용자 결정(2026-11-27): a.\n  - 하위 목록\n- 로컬 Keycloak 확인에서 찾은 동작: b.\n- 로컬 확인의 조건: c.\n- 실행하지 않은 검증: d.'
+    assert comment_problems(good) == [], comment_problems(good)
+    assert [p[0] for p in comment_problems(first + '\n- 받아들인 동작: a.\n남은 차이')] == ['2', '3']
+    assert comment_problems(first + '\n- 사용자 결정: 날짜 없음') == []
+    assert comment_problems(first + '\n- 남은 일: a.') != []
     print('PASS only the Acceptance criteria section is checked, and a body without it is refused')
+    print('PASS a comment is refused unless every top-level line after the first starts with a listed prefix')
 
 
 if __name__ == '__main__':

@@ -5,7 +5,6 @@ import com.surimap.app.controller.policephone.response.FcmTokenResponse;
 import com.surimap.common.auth.Channel;
 import com.surimap.common.auth.RequireChannel;
 import com.surimap.common.auth.RequirePolicePhone;
-import com.surimap.common.auth.RequirePolicePhoneRegistered;
 import com.surimap.common.auth.SuriMapAuthentication;
 import com.surimap.common.auth.guard.ChannelNotAllowedException;
 import com.surimap.common.auth.guard.PolicePhoneRequiredException;
@@ -14,6 +13,7 @@ import jakarta.validation.Valid;
 import java.util.UUID;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -31,7 +31,6 @@ public class FcmTokenController {
   @PostMapping("/api/fcm/tokens")
   @RequireChannel(Channel.APP)
   @RequirePolicePhone
-  @RequirePolicePhoneRegistered
   public ResponseEntity<FcmTokenResponse> register(
       @RequestHeader(value = "X-PolicePhone-Id", required = false) String policePhoneIdHeader,
       @Valid @RequestBody FcmTokenRequest request) {
@@ -41,6 +40,18 @@ public class FcmTokenController {
         FcmTokenResponse.from(
             policePhonePersistenceService.registerFcmToken(
                 policePhoneId, auth.getAccountId(), request.getAppInstanceId(), request.getToken())));
+  }
+
+  // 요청한 계정이 이 업무폰에 등록한 토큰만 해제된다. 같은 업무폰에 남은 다른 계정의 토큰은 그대로 남는다.
+  @DeleteMapping("/api/fcm/tokens")
+  @RequireChannel(Channel.APP)
+  @RequirePolicePhone
+  public ResponseEntity<Void> revoke(
+      @RequestHeader(value = "X-PolicePhone-Id", required = false) String policePhoneIdHeader) {
+    SuriMapAuthentication auth = currentAuthentication();
+    UUID policePhoneId = validatePolicePhoneBinding(policePhoneIdHeader, auth);
+    policePhonePersistenceService.revokeActiveTokensForLogout(policePhoneId, auth.getAccountId());
+    return ResponseEntity.noContent().build();
   }
 
   private SuriMapAuthentication currentAuthentication() {

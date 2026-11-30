@@ -34,7 +34,8 @@ data class SuriMapSessionSnapshot(
 
     fun toPolicePhoneContext(
         accessToken: String? = null,
-        accessTokenExpiresAtEpochMs: Long? = null
+        accessTokenExpiresAtEpochMs: Long? = null,
+        idToken: String? = null
     ): PolicePhoneContext? {
         val normalizedPolicePhoneId = policePhoneId?.takeIf(String::isNotBlank) ?: return null
         val normalizedApiBaseUrl = apiBaseUrl?.takeIf(String::isNotBlank) ?: return null
@@ -52,7 +53,8 @@ data class SuriMapSessionSnapshot(
             objectStorageBaseUrl = normalizedObjectStorageBaseUrl,
             accessToken = restoredAccessToken,
             accessTokenExpiresAtEpochMs = accessTokenExpiresAtEpochMs?.takeIf { restoredAccessToken != null },
-            accountId = snapshotAccountId ?: tokenAccountId
+            accountId = snapshotAccountId ?: tokenAccountId,
+            idToken = idToken?.takeIf { restoredAccessToken != null }
         )
     }
 

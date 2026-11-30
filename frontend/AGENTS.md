@@ -14,7 +14,7 @@ Suri-Map Web 상황판 전용 규칙이다. 저장소 공통 규칙은 `../AGENT
 ## 프로젝트 / 플랫폼 개요
 
 - Web은 현장 입력 앱이 아니라 지휘 상황판이다.
-- 전체/팀 수색 구역, PolicePhone 경로, 마커, OP 비교, 인수인계 메모, 수색 이력 요약, 오프라인 패키지 상태를 보여준다.
+- 전체/팀 수색 구역, 계정별 수색 경로, 마커, OP 비교, 인수인계 메모, 수색 이력 요약을 보여준다.
 - Web 전용 command: 사건 import/close, 전체 수색 구역 조정, 구역 분할/할당/완료, OP 생성, 차량/도보 구간 보정, OP 비교 분석 생성.
 - 수색 이력 요약은 읽기 전용으로 표시한다. 생성·재시도는 서버 내부 처리이며, 기존 요구와 남은 연결은 `../docs/features/handover.md`에서 확인한다.
 - 앱 전용 write인 현장 마커 생성, 사진 업로드, GPS batch, SearchPath 시작/종료, package installation status write를 Web에서 구현하지 않는다.
@@ -80,7 +80,7 @@ src/
 - Slot 이름과 데이터 형식은 Backend 응답, 프론트엔드 타입·처리 코드, 관련 테스트를 대조한다. 변경 시 양쪽 소비자 호환성을 검증한다.
 - MapLibre source/layer id는 slot과 entity가 드러나게 정한다.
 - `search_area.area_level = OVERALL`은 초기 viewport와 package 범위 기준이다. 자동 누락 판단 기준으로 쓰지 않는다.
-- PolicePhone freshness는 색, 외곽선, 라벨 같은 시각 인코딩으로만 표현하고 별도 알림으로 만들지 않는다.
+- 통신 상태는 색, 외곽선, 라벨 같은 시각 인코딩으로만 표현한다. 별도 알림으로 만들지 않는다.
 
 ## Realtime
 
@@ -88,6 +88,7 @@ src/
 - 상황판 데이터 갱신을 위한 재조회와 SSE 이벤트를 이용한 알림 표시를 구분한다. 상황판 재조회가 놓친 알림까지 복구한다고 가정하지 않는다.
 - 별도 board read-model DB나 클라이언트 단독 truth를 만들지 않는다.
 - `eventId`로 중복 적용을 막고, replay가 불가능하면 board API를 재조회한다.
+- 통신 상태 이벤트 `ACCOUNT_HEARTBEAT_UPDATED`와 `CONNECTION_STATUS_SNAPSHOT`은 다시 조회하지 않고 `connection_status` 행만 바꾼다(`src/features/board/model/connectionStatusSlot.ts`). 두 이벤트는 `event_dispatch_job`에 저장되지 않는다. 그래서 다시 전송되지 않는다. 재전송 불가 처리의 대상도 아니다. payload에 행 값이 그대로 담기므로, 늦은 값만 남기면 같은 이벤트가 다시 와도 행이 바뀌지 않는다. 그래서 중복 확인 목록에 넣지 않는다. SSE에서는 `id:` 줄 없이 온다. 그래서 마지막 순번은 바뀌지 않는다.
 - WebSocket을 추가하지 않는다.
 
 ## UI / Style

@@ -81,6 +81,23 @@ class SuriMapSessionSnapshotTest {
         assertNull(restoredContext?.accessToken)
     }
 
+    @Test
+    fun `restored context carries the id token of the account that owns the session`() {
+        val snapshot =
+            requireNotNull(
+                SuriMapSessionSnapshot.from(
+                    incidentContext = null,
+                    policePhoneContext = phoneContext(accountId = "account-1")
+                )
+            )
+
+        val sameAccount = snapshot.toPolicePhoneContext(accessToken = accessToken("account-1"), idToken = "id-token-1")
+        val otherAccount = snapshot.toPolicePhoneContext(accessToken = accessToken("account-2"), idToken = "id-token-2")
+
+        assertEquals("id-token-1", sameAccount?.idToken)
+        assertNull(otherAccount?.idToken)
+    }
+
     private fun phoneContext(accountId: String): PolicePhoneContext =
         PolicePhoneContext(
             policePhoneId = "phone-1",

@@ -157,7 +157,9 @@ class AuthFixtureExactnessTest {
       assertThat(attribute(user, "organizationName")).isEqualTo(organizationName(fixture));
       assertThat(attribute(user, "rankCode")).isEqualTo(rankCode(fixture.accountCode()));
       assertThat(attribute(user, "rankName")).isEqualTo(rankName(fixture.accountCode()));
-      assertThat(user.has("realmRoles")).isFalse();
+      // offline token 발급에 필요한 offline_access 외에는 realm 역할을 주지 않는다(ADR-0039).
+      assertThat(iterable(user.path("realmRoles")).stream().map(JsonNode::asText).toList())
+          .containsExactly("offline_access");
       assertThat(user.path("attributes").has("policePhoneId")).isFalse();
       assertThat(user.path("attributes").has("policePhoneCode")).isFalse();
       assertThat(user.path("attributes").has("dutyPositionCode")).isFalse();
@@ -177,8 +179,8 @@ class AuthFixtureExactnessTest {
   }
 
   @Test
-  @DisplayName("production account policePhone seed keeps auth fixture IDs and aliases")
-  void production_account_policePhone_seed_keeps_auth_fixture_ids_and_aliases() throws IOException {
+  @DisplayName("production account seed keeps auth fixture IDs and aliases")
+  void production_account_seed_keeps_auth_fixture_ids_and_aliases() throws IOException {
     String seedSql =
         Files.readString(
                 Path.of(
@@ -203,8 +205,6 @@ class AuthFixtureExactnessTest {
       assertThat(seedSql).contains("'" + fixture.accountCode() + "'");
       assertThat(seedSql).contains("'" + fixture.accountType().name() + "'");
       assertThat(seedSql).contains("'" + fixture.organizationType().name() + "'");
-      assertThat(seedSql).contains("'" + fixture.policePhoneId() + "'");
-      assertThat(seedSql).contains("'" + fixture.policePhoneCode() + "'");
     }
   }
 

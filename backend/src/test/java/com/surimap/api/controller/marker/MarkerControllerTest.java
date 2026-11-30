@@ -32,7 +32,6 @@ import com.surimap.common.auth.Channel;
 import com.surimap.common.auth.Role;
 import com.surimap.common.auth.guard.IncidentAccessDeniedException;
 import com.surimap.common.auth.guard.IncidentAccessPort;
-import com.surimap.common.auth.guard.PolicePhoneValidationPort;
 import com.surimap.config.ClockConfig;
 import com.surimap.config.GuardConfig;
 import com.surimap.domain.marker.MarkerSource;
@@ -104,7 +103,6 @@ class MarkerControllerTest {
   @MockitoBean private MarkerService markerService;
   @MockitoBean private AppMarkerService appMarkerService;
   @MockitoBean private SuriMapAuthenticationResolver authenticationResolver;
-  @MockitoBean private PolicePhoneValidationPort policePhoneValidationPort;
   @MockitoBean private IncidentAccessPort incidentAccessPort;
   @MockitoBean private LocationAccessRecorder locationAccessRecorder;
 
@@ -212,7 +210,6 @@ class MarkerControllerTest {
             .opId(OP_ID)
             .dutyShiftId(null)
             .accountId(READ_ACCOUNT_ID)
-            .policePhoneId(READ_POLICE_PHONE_ID)
             .type(MarkerType.CLUE)
             .supportRequestType(null)
             .source(MarkerSource.APP)
@@ -259,8 +256,7 @@ class MarkerControllerTest {
             .andExpect(jsonPath("$.markers[0].incidentId").value(INCIDENT_ID.toString()))
             .andExpect(jsonPath("$.markers[0].opId").value(OP_ID.toString()))
             .andExpect(jsonPath("$.markers[0].accountId").value(READ_ACCOUNT_ID.toString()))
-            .andExpect(
-                jsonPath("$.markers[0].policePhoneId").value(READ_POLICE_PHONE_ID.toString()))
+            .andExpect(jsonPath("$.markers[0].policePhoneId").doesNotExist())
             .andExpect(jsonPath("$.markers[0].type").value("CLUE"))
             .andExpect(jsonPath("$.markers[0].source").value("APP"))
             .andExpect(jsonPath("$.markers[0].status").value("ACTIVE"))

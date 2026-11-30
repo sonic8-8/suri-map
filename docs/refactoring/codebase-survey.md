@@ -420,7 +420,7 @@ SSE 클래스 이름과 배치는 2026-09에 한 번 정리했다([이름 후보
 
 ### 동작하지 않거나 확인되지 않은 곳
 
-- 지금도 맞는 차이. 재전송은 선행 요청 확인 없이 순번 정렬만 쓴다. 근무 교대 종료만 따로 앞선 기록을 기다린다(`RoomLocalSyncServices.kt:395-413`). `write_conflict`를 최종 실패로 처리한다. 사건 종료 후 마지막 전송을 시도한다(`handleIncidentClosed`, `:576-604`).
+- 지금도 맞는 차이. 재전송은 선행 요청 확인 없이 순번 정렬만 쓴다. 근무 종료만 따로 앞선 기록을 기다린다(`RoomLocalSyncServices.kt:395-413`). `write_conflict`를 최종 실패로 처리한다. 사건 종료 후 마지막 전송을 시도한다(`handleIncidentClosed`, `:576-604`).
 - 응답 복구가 연결되지 않았다. `register` 호출이 운영 코드에 없다. `IdempotentResponseCache.java:56`에서 operationId와 entityId가 null로 넘어가므로, 연결해도 복구에 쓰기 어려울 것으로 본다(추측).
 - 진단 API에서는 고정 사건 ID 목록으로 종료 여부가 정해진다(`OutboxRequeue` 쪽 `:24-25`). 앱은 이 서버 응답을 버리고 로컬 재큐만 한다(`SuriMapApp.kt:1377-1394`의 `runCatching` 결과를 쓰지 않음).
 - 단말 파기의 `cleanupSteps`는 단계 이름만 돌려주고 실제로 지우지 않는다(`RoomLocalSyncServices.kt:676`).
@@ -439,7 +439,7 @@ SSE 클래스 이름과 배치는 2026-09에 한 번 정리했다([이름 후보
 
 ### 정리 규모와 의존
 
-미사용 코드 제거, 조립 코드 모으기, Android 파일 나누기는 작다. 응답 복구 연결은 `IdempotentResponseCache`를 쓰는 서비스 전부(수색 차수, 인수인계 메모, 수색 구역의 세 Service 포함)를 건드리므로 크다. 모든 앱 쓰기 영역(마커, 경로, 근무 교대, 인수인계 메모, 패키지 설치 상태)이 이 영역의 재전송에 기댄다.
+미사용 코드 제거, 조립 코드 모으기, Android 파일 나누기는 작다. 응답 복구 연결은 `IdempotentResponseCache`를 쓰는 서비스 전부(수색 차수, 인수인계 메모, 수색 구역의 세 Service 포함)를 건드리므로 크다. 모든 앱 쓰기 영역(마커, 경로, 근무, 인수인계 메모, 패키지 설치 상태)이 이 영역의 재전송에 기댄다.
 
 ## 오프라인 패키지
 
@@ -549,7 +549,7 @@ SSE 클래스 이름과 배치는 2026-09에 한 번 정리했다([이름 후보
 - **미사용**: Android `A/core/location/LocationRecorder.kt:13`의 `interface LocationRecorder`(start, pause, stop)는 구현도 호출도 없다(직접 확인). deletion test: 지워도 아무것도 바뀌지 않는다. 이 파일에서 실제로 쓰이는 것은 `LocationUpdates` interface와 `AndroidLocationUpdates`다. 파일 이름이 실제 내용과 다른 점은 이름 후보로 등록했다.
 - **locality**: 좌표 묶음 상한 `MAX_BATCH_POINTS=120`이 두 module에 있다(`SearchPathGpsBatchRecorder.kt:159`, `SearchPathLocalRecorder.kt:212`). 상한을 바꾸면 두 곳을 같이 고쳐야 한다.
 - **의존성을 직접 만든다**: `SearchPathLocalRecorder.kt:38`은 `SearchPathRepository`를 생성자 안에서 직접 만든다(직접 확인). `SearchMapStateLoader.kt:49`도 `SearchPathRepository()`를 직접 만든다.
-- **미사용**: `SearchPathRepository.endSearchPath`(`:135`)는 호출이 없다. Frontend `searchPathApi.createManualPath`(`:111`)는 WEB 채널로 앱 전용 시작, 묶음 추가, 상태 변경을 부른다. 유일한 화면 호출처는 개발용 경로 편집기다. 이 편집기는 `ENABLE_LOCAL_ROUTE_EDITOR = false`로 꺼져 있다(직접 확인, `routeEditorLayer.ts:5`, `searchMapCanvasLayers.ts:19`). 이 요청은 서버의 `@RequireChannel(APP)`에서 거절될 것으로 본다. 웹에서 앱 전용 write를 만들지 않는다는 원칙과도 맞지 않는다. 같은 파일의 `list`, `correctSegment` 훅도 화면 호출처가 없다.
+- **미사용**: `SearchPathRepository.endSearchPath`(`:135`)는 호출이 없다. Frontend 개발용 경로 편집기에서 `searchPathApi.createManualPath`를 거쳐 앱 전용 시작, 묶음 추가, 상태 변경 요청이 WEB 채널로 보내졌다. 이 함수의 화면 호출처는 이 편집기 하나였다. 조사 때는 이 편집기가 `ENABLE_LOCAL_ROUTE_EDITOR = false`로 꺼져 있다고 적었다. 실제로는 구역 팝업의 "경로 그리기" 버튼으로 편집기를 열 수 있었다. 이 상수는 편집기를 여는 흐름에서 읽히지 않았다. 편집기의 마커 생성은 APP 채널로 보내졌다. 웹에서 앱 전용 쓰기를 보내지 않는다는 원칙에 어긋나므로, 2026-11-25 #60에서 버튼, 편집기, `createManualPath`, 편집기용 마커 생성 mutation을 지웠다. 같은 파일의 `list`, `correctSegment` 훅은 남겼다. 두 훅은 아직 화면 호출처가 없다.
 - **규칙 위반**: 도메인 전용 발행자 `SearchPathEventPublisher`가 `global/event`에 있다. deletion test로는 제 몫을 하므로 위치만 옮긴다([공통](#공통)).
 - 빠진 후보: 1회차의 "Android가 `LocationRecorder` → `SearchPathLocationRecorder` → `SearchPathGpsBatchRecorder` → `SearchPathLocalRecorder` → `SearchPathRepository` 5단계를 거친다"는 뺐다. 첫 단계 `LocationRecorder`는 쓰이지 않는 interface다(위). 실제 흐름은 `LocationUpdates`부터 Repository까지다. 단계마다 deletion test를 하면 복잡도가 다른 곳으로 옮겨 갈 뿐이다(직접 확인).
   - `LocationUpdates`: 운영 adapter `AndroidLocationUpdates`와 테스트 adapter `FakeLocationUpdates`가 있는 real seam이다.
@@ -583,7 +583,7 @@ SSE 클래스 이름과 배치는 2026-09에 한 번 정리했다([이름 후보
 
 ## 인수인계와 수색 이력
 
-[인수인계와 수색 이력 기능 정의 문서](../features/handover.md)의 영역이다. 수색 차수, 근무 교대, 인수인계 메모, 수색 이력 요약, 차수 비교를 다룬다.
+[인수인계와 수색 이력 기능 정의 문서](../features/handover.md)의 영역이다. 수색 차수, 근무, 인수인계 메모, 수색 이력 요약, 차수 비교를 다룬다.
 
 ### 코드 위치
 
@@ -593,7 +593,7 @@ SSE 클래스 이름과 배치는 2026-09에 한 번 정리했다([이름 후보
 | Backend | `B/api/service`의 `HandoverTimelineApiService`(485줄), `OpComparisonApiService`(398줄), `OperationalPeriodApiService`(264줄), `B/app/service`의 `AppDutyShiftCommandService`(249줄) | - |
 | Backend | 차수 Mapper XML이 `resources/mapper/op/`에 있어 Java 패키지 이름 `operationalperiod`와 다르다. | - |
 | Frontend | `F/features/handover`(약 5,640줄. `OperationalPeriodReviewWorkspace.tsx` 1,973줄), `F/features/operationalPeriod/api`(약 950줄). 둘 다 테스트 포함 수치다. `operationalPeriods`는 빈 폴더다. | 약 6,590줄 |
-| Android | `A/core/operationalperiod`(5파일, 394줄. 근무 교대, 인수인계 메모, 수색 이력 요약 저장소가 섞여 있다), `A/feature/handover`(6파일, 약 2,980줄) | 약 3,370줄 |
+| Android | `A/core/operationalperiod`(5파일, 394줄. 근무, 인수인계 메모, 수색 이력 요약 저장소가 섞여 있다), `A/feature/handover`(6파일, 약 2,980줄) | 약 3,370줄 |
 
 ### 읽기 어려운 곳
 
@@ -611,7 +611,7 @@ SSE 클래스 이름과 배치는 2026-09에 한 번 정리했다([이름 후보
 
 - 지금도 맞는 차이. 인수인계 메모 대상의 존재와 소속을 조회하지 않는다(`HandoverMemoApiService.java:152-160`). 인수인계 메모 최대 길이를 검사하지 않는다(`@NotBlank`만 있음). 채널, 업무폰, `clientTs`를 인수인계 메모 행에 저장하지 않는다. 차수 전환 때 인수인계 메모는 이전 차수에 저장한다. 수색 이력 요약의 준비 상태는 READY로 고정이다. 수색 이력 요약을 만드는 호출자는 근무 종료와 차수 전환뿐이다. 앱은 미전송 기록을 기다린 뒤 근무 종료를 보낸다. 공용 fixture의 수색 이력 요약 생성 POST(`common-fixtures.json:1941`)와 `retryCta`(`:1953`)가 현재 API와 맞지 않는다.
 - 사건당 활성 수색 차수가 2개 이상 생기는 것은 DB 고유 인덱스로 막혀 있다(`V20260428_801__create_operational_period.sql:25-27`). 경합 때 어떤 오류 코드가 나가는지는 확인하지 못했다.
-- Service와 DB를 함께 거치는 테스트가 없다. 차수, 근무 교대, 인수인계 메모 API 테스트는 Mapper를 대역으로 둔 WebMvcTest다(`OperationalPeriodApiContractTest.java:45-61`). `OpTransitionRedTest`에는 테스트 대역만 검증하는 테스트가 있다. Mapper를 실제 DB로 검증하는 테스트는 따로 있다. 그래서 테스트가 모두 통과해도 Service와 DB를 함께 거치는 흐름은 확인된 것이 아니다.
+- Service와 DB를 함께 거치는 테스트가 없다. 차수, 근무, 인수인계 메모 API 테스트는 Mapper를 대역으로 둔 WebMvcTest다(`OperationalPeriodApiContractTest.java:45-61`). `OpTransitionRedTest`에는 테스트 대역만 검증하는 테스트가 있다. Mapper를 실제 DB로 검증하는 테스트는 따로 있다. 그래서 테스트가 모두 통과해도 Service와 DB를 함께 거치는 흐름은 확인된 것이 아니다.
 - 자동 판단 금지 원칙은 지키는 것으로 본다. 차수 비교에서는 지표 차이와 공통 지역, 다른 지역이라는 사실만 만들어진다(`OpComparisonRegionFactType.java:4-5`). 금지 표현 검사가 있다(`OpComparisonNarrativeValidator.java:18`, `ForbiddenSummaryGuard.java:17-18`). 웹과 앱에 수색 이력 요약 재시도 버튼이 없다. 다만 어떤 차이를 보여 줄지 정하는 고정 임계값(300m, 15% 등, `OpComparisonThresholdFilter.java:15-24`)의 근거는 확인해야 한다.
 - 검증: 관련 Backend 테스트, Android 테스트, Frontend 인수인계 화면 테스트가 통과했다.
 

@@ -15,7 +15,7 @@ Spring REST Docs 전환 전까지 요청·응답 설명을 임시 보존한다. 
 | [상황판·이벤트](#45-situation-board--event) | [상황판 조회](../features/situation-board.md), [전달·재전송](../features/event-delivery.md) |
 | [마커·사진](#46-marker--photo) | [복구·삭제](../features/marker-photo.md) |
 | [동기화·오프라인](#47-sync--offline) | [미전송 기록](../features/offline-sync.md), [패키지 준비](../features/offline-package.md) |
-| [차수·근무 교대·인수인계](#48-operational-period--duty-shift--handover) | [요약·원본 기록](../features/handover.md) |
+| [차수, 근무, 인수인계](#48-operational-period--duty-shift--handover) | [수색 이력 요약과 원본 기록](../features/handover.md) |
 | [타일](#49-tiles) | [자체 지도 제공의 선택 이유](../adr/0004-maplibre-and-self-hosted-tiles.md) |
 
 본문에 남은 S1~S8·guard 묶음은 옛 설계의 참조명이며 현재 작업 소유권이나 검증 완료 표시가 아니다. 권한·재시도·요약 생성 등 계획과 실제 구현의 차이는 오른쪽 문서에서 확인한다.
@@ -39,7 +39,7 @@ Spring REST Docs 전환 전까지 요청·응답 설명을 임시 보존한다. 
 - WEB은 Keycloak Authorization Code + PKCE redirect 흐름으로 로그인하고, APP은 MDM/managed config와 내부망 확인 후 Custom Tabs/AppAuth Authorization Code + PKCE 흐름으로 로그인한다.
 - access token에는 개인 계정 식별자인 `accountId`와 권한 projection 보조값인 `accountType`, `organizationType`이 있어야 한다. APP channel의 폴리폰 식별자는 token claim이 아니라 MDM/managed config에서 읽은 `X-PolicePhone-Id` header로 전달한다.
 - 표시용 claim은 `accountCode`, `personName`, `displayName`, `organizationCode`, `organizationName`, `rankCode`, `rankName`을 사용한다. `organizationName`은 `광주경찰청 여성청소년과 실종팀`처럼 시연 계정이 실제로 속한 운용 leaf 조직 경로를 담고, `displayName`은 `소속 + 계급 + 이름` 조합의 UI label이다. `displayName`은 권한 판정에는 쓰지 않는다. 권한 판정은 `accountId`, `accountType`, `organizationType`, `X-PolicePhone-Id`, 사건 배정, backend-derived Suri-Map role 기준으로 수행한다. `accountType`은 개인 계정의 파생 분류일 뿐 팀/순찰차 공유 계정 식별자가 아니다. `MISSING_TEAM_COMMANDER`, `FIELD_COMMANDER`, `MEMBER` 같은 role은 Keycloak/기관 SSO role claim이 아니라 Suri-Map backend가 개인 계정·소속·사건 배정으로 파생하는 API 접근 제어용 authority다.
-- 계급, 직책, 소속의 source of truth는 Keycloak/기관 SSO claim이다. Suri-Map 운영 DB의 `account` 값은 사건 배정 FK와 조회 성능을 위한 local projection이며, 기관 계급/직책/전역 권한을 결정하지 않는다. `police_phone`은 MDM/단말 관리 원천의 로컬 투영이며 인증 서버 계정 claim이 아니다.
+- 계급, 직책, 소속의 source of truth는 Keycloak/기관 SSO claim이다. Suri-Map 운영 DB의 `account` 값은 사건 배정 FK와 조회 성능을 위한 local projection이며, 기관 계급/직책/전역 권한을 결정하지 않는다. 업무폰은 MDM 같은 인프라 계층에서 관리한다. 2026-11-26 #61에서 운영 DB의 `police_phone` 테이블을 지웠으므로, 서버에는 업무폰마다 두는 기록이 없다.
 - APP 전용 write는 `@RequireChannel(APP)`, PolicePhone guard, 사건 배정 guard를 통과해야 한다.
 - WEB 지휘 write는 `@RequireChannel(WEB)`, role guard, 사건 접근 guard를 통과해야 한다.
 - 서버 내부 호출자와 S1-3 purge/audit/query port는 public API가 아니다.
@@ -112,17 +112,29 @@ Field validation 상세 노출 여부는 아직 확정하지 않는다. 아래 �
 - Idempotency-Key: no
 - Request: `appInstanceId`, `token`
 - Response: `200 {id, status, version}`
-- Errors: `police_phone_required`, `channel_not_allowed`, `police_phone_not_registered`
+- Errors: `police_phone_required`, `channel_not_allowed`
 
-#### POST `/api/police-phones/{policePhoneId}/heartbeat`
+#### DELETE `/api/fcm/tokens`
 
 - Consumer: APP
 - Headers: `Authorization`, `X-Client-Channel`, `X-PolicePhone-Id`
 - Guard: `app-police-phone`
 - Idempotency-Key: no
-- Request: `clientTs`, `sequence`, optional `lastSyncAt`, `batteryPercent`
-- Response: `200 {id, status, version, policePhoneId, sequence, lastHeartbeatAt, lastSyncAt}`
-- Errors: `police_phone_required`, `channel_not_allowed`, `police_phone_not_registered`, `team_not_assigned`
+- Request: 본문 없음
+- Response: `204`
+- Errors: `police_phone_required`, `channel_not_allowed`
+- Note: 앱에서는 "다른 계정으로 로그인"을 누를 때와 세션이 만료됐을 때 요청한다. 계정은 access token에서, 업무폰 ID는 `X-PolicePhone-Id`에서 읽는다. 요청한 계정이 그 업무폰에 등록한 ACTIVE 토큰만 `REVOKED`로 바뀐다. 같은 업무폰에 다른 계정이 등록한 토큰은 그대로 남는다. 해제할 토큰이 없어도 응답은 `204`다. 같은 계정이 해제를 다시 보내도 응답은 `204`다. 이때 토큰의 상태와 해제 시각은 바뀌지 않는다. 그래서 등록 API처럼 `Idempotency-Key`는 필요하지 않다. 요청한 계정의 토큰만 해제되는 것, 다른 계정의 토큰이 남는 것, 해제할 토큰이 없거나 다시 보냈을 때의 `204`와 위의 두 오류는 Backend API 테스트로 확인했다(2026-11-26 #59). 앱에서 요청하는 시점은 코드와 빌드로만 확인했다.
+
+#### POST `/api/sync/heartbeat`
+
+- Consumer: APP
+- Headers: `Authorization`, `X-Client-Channel`, `X-PolicePhone-Id`
+- Guard: `@RequireChannel(APP)`, `@RequirePolicePhone`(UUID 형식만 검사한다)
+- Idempotency-Key: no
+- Request: `clientTs`, optional `lastSyncAt`
+- Response: `200 {status, version, accountId, lastHeartbeatAt, lastSyncAt}`
+- Errors: `police_phone_required`, `channel_not_allowed`
+- Note: 계정은 access token에서, 업무폰 ID는 `X-PolicePhone-Id`에서 읽는다. 기록은 계정마다 하나다. `lastHeartbeatAt`은 서버가 받은 시각이다. `lastSyncAt`은 더 늦은 값만 남는다. DB에 없는 업무폰 ID로 보낸 heartbeat와 사건에 배정되지 않은 계정의 heartbeat도 성공한다. heartbeat를 받을 때마다 그 계정이 배정된 진행 중 사건마다 `ACCOUNT_HEARTBEAT_UPDATED`를 하나씩, 지금 그 사건에 연결된 상황판으로 바로 보낸다. 이 이벤트는 `event_dispatch_job`에 저장하지 않는다. SSE에서는 `id:` 줄 없이 보낸다(2026-11-20 #54, Backend API 테스트로 확인). 이 이벤트의 payload에는 `id`(계정 ID), `status`(`ONLINE`), `version`, `accountId`, `lastHeartbeatAt`, `lastSyncAt`이 있다. 옛 경로 `POST /api/police-phones/{policePhoneId}/heartbeat`는 없앴다.
 
 ### 4.2 Incident
 
@@ -187,6 +199,7 @@ Field validation 상세 노출 여부는 아직 확정하지 않는다. 아래 �
 - Response: `200 {incidentId, opId, sources:[{source, revision}]}`
 - `source`: one of `incident_detail`, `overall_search_area`, `op_search_areas`, `search_paths`, `live_markers`, `initial_markers`
 - `revision`: opaque source revision string. APP must compare for equality only; it must not infer risk, completion, or next search recommendations from the value.
+- `initial_markers`의 revision은 요청한 계정에 배정된 구역으로 계산된다. 2026-11-26 #61부터 `policePhoneId`는 받기만 하고 계산에 쓰지 않는다.
 - Note: 이 endpoint는 Android 지도 화면이 변경 여부를 먼저 확인해 동일 revision이면 로컬 Room/offline cache를 재사용하기 위한 경량 read다. 각 source의 상세 payload는 기존 owner API(`GET /api/incidents/{incidentId}`, `GET /api/search-areas`, `GET /api/search-paths`, `GET /api/markers`, `GET /api/incidents/{incidentId}/offline-package/manifest`)를 계속 canonical source로 사용한다.
 - Errors: `channel_not_allowed`, `incident_access_denied`, `team_not_assigned`
 
@@ -269,7 +282,7 @@ Field validation 상세 노출 여부는 아직 확정하지 않는다. 아래 �
 - Idempotency-Key: yes
 - Request: `incidentId`, `opId`, `clientTs`, optional `searchPathId`, `clockOffsetMs`
 - Response: `201 {id, incidentId, opId, accountId, version, status}`
-- Errors: `channel_not_allowed`, `police_phone_required`, `police_phone_not_registered`, `police_phone_not_assigned`, `incident_access_denied`, `team_not_assigned`, `incident_closed`, `idempotency_mismatch`, `write_conflict`, `op_required`, `op_mismatch`
+- Errors: `channel_not_allowed`, `police_phone_required`, `police_phone_not_assigned`, `incident_access_denied`, `team_not_assigned`, `incident_closed`, `idempotency_mismatch`, `write_conflict`, `op_required`, `op_mismatch`
 - Note: 전체 수색구역과 담당 구역은 초동 경로 시작의 선행조건이 아니다. 수색 중 GPS 좌표가 전체 수색구역 또는 담당 TEAM 구역 밖으로 표시되어도 좌표 자체가 유효한 EPSG:4326 Point이면 경로 기록을 막지 않는다. GPS 경로 품질 검증은 좌표 누락, 수집 순서 확인 실패, 정확도 저하, 비정상 속도/점프처럼 샘플 자체의 신뢰도만 다루며, 구역 안팎 여부를 품질 실패로 보지 않는다. 담당 구역 밖 표시는 별도 `search-area-boundary-alerts` 운영 참고 이벤트로 다룬다.
 
 #### PATCH `/api/search-paths/{searchPathId}`
@@ -280,7 +293,7 @@ Field validation 상세 노출 여부는 아직 확정하지 않는다. 아래 �
 - Idempotency-Key: yes
 - Request: `action` (`PAUSE`, `RESUME`, `END`), `clientTs`, optional `clockOffsetMs`
 - Response: `200 {id, version, status}`
-- Errors: `channel_not_allowed`, `police_phone_required`, `police_phone_not_registered`, `police_phone_not_assigned`, `incident_access_denied`, `team_not_assigned`, `incident_closed`, `idempotency_mismatch`, `write_conflict`, `op_required`, `op_mismatch`
+- Errors: `channel_not_allowed`, `police_phone_required`, `police_phone_not_assigned`, `incident_access_denied`, `team_not_assigned`, `incident_closed`, `idempotency_mismatch`, `write_conflict`, `op_required`, `op_mismatch`
 - Note: `PAUSE`는 `RECORDING -> PAUSED`, `RESUME`은 `PAUSED -> RECORDING`, `END`는 `RECORDING|PAUSED -> ENDED` 전이만 허용한다. 모든 전이는 `search_path_lifecycle_event`에 `STARTED`/`PAUSED`/`RESUMED`/`ENDED` 감사 이력으로 남긴다.
 
 #### POST `/api/search-paths/batch`
@@ -295,7 +308,7 @@ Field validation 상세 노출 여부는 아직 확정하지 않는다. 아래 �
 - Response: `200 {id, dutyShiftId, opId, accountId, acceptedPointCount, excludedPointCount, excludedPoints[{pointId, reason, clientTs}], segments, version, status}`
 - Response scope: `excludedPoints`와 `segments`는 이번 요청에서 제외되거나 생성된 항목만 포함한다. 누적된 전체 경로 도형, 구간과 제외 좌표는 `GET /api/search-paths`로 조회한다.
 - `excludedPoints.reason`: `low_accuracy`, `clock_skew`, `invalid_speed`, `distance_jump`, `out_of_order`
-- Errors: `invalid_geometry`, `clock_skew_exceeded`, `channel_not_allowed`, `police_phone_required`, `police_phone_not_registered`, `police_phone_not_assigned`, `incident_access_denied`, `team_not_assigned`, `incident_closed`, `idempotency_mismatch`, `write_conflict`, `op_required`, `op_mismatch`
+- Errors: `invalid_geometry`, `clock_skew_exceeded`, `channel_not_allowed`, `police_phone_required`, `police_phone_not_assigned`, `incident_access_denied`, `team_not_assigned`, `incident_closed`, `idempotency_mismatch`, `write_conflict`, `op_required`, `op_mismatch`
 - Note: S6 Outbox `request_path`와 harness가 이 path를 기준으로 replay한다. 전체 수색구역과 담당 구역은 GPS batch 저장의 선행조건이 아니며, 구역 밖 좌표도 유효한 EPSG:4326 좌표이면 저장한다. `clientTs`는 원본 시각으로 보존하며 이 값이 뒤로 갔다는 이유만으로 batch 전체를 거부하지 않는다. `elapsedRealtimeNanos`가 있으면 이 값으로 수집 순서를 확인하고, 앞선 좌표보다 작거나 같은 좌표만 `out_of_order`로 제외한다. `invalid_geometry`는 좌표 누락/null, lon/lat 범위 오류, precision 초과, point 수나 pointId 중복처럼 좌표·batch 구조 자체가 잘못된 경우에 한정한다. `excludedPoints.reason`은 GPS 샘플의 신뢰도 문제만 표현하며, 구역 밖 좌표라는 이유로 `excludedPoints`에 넣지 않는다.
 
 #### POST `/api/search-area-boundary-alerts`
@@ -306,7 +319,7 @@ Field validation 상세 노출 여부는 아직 확정하지 않는다. 아래 �
 - Idempotency-Key: yes
 - Request: `incidentId`, `opId`, `searchAreaId`, `alertType` (`OUTSIDE_ASSIGNED_AREA`, `REENTERED_ASSIGNED_AREA`), `location {type:"Point", coordinates:[lon,lat]}`, `clientTs`, optional `pathId`, `clockOffsetMs`
 - Response: `201 {id, incidentId, opId, searchAreaId, policePhoneId, alertType, version, status}`
-- Errors: `invalid_geometry`, `channel_not_allowed`, `police_phone_required`, `police_phone_not_registered`, `police_phone_not_assigned`, `incident_access_denied`, `team_not_assigned`, `incident_closed`, `idempotency_mismatch`, `write_conflict`, `op_required`, `op_mismatch`
+- Errors: `invalid_geometry`, `channel_not_allowed`, `police_phone_required`, `police_phone_not_assigned`, `incident_access_denied`, `team_not_assigned`, `incident_closed`, `idempotency_mismatch`, `write_conflict`, `op_required`, `op_mismatch`
 - FCM: successful `OUTSIDE_ASSIGNED_AREA` write emits advisory data payload `type=SEARCH_AREA_BOUNDARY_EXITED`, `incidentId`, `opId`, `searchAreaId`, `policePhoneId`, `status`, `version`, `eventId`. Payload must not include missing-person PII.
 - Note: 이 API는 Android 로컬 경계 확인 안내를 서버 운영 참고/FCM 흐름에 반영하는 경로다. 앱의 즉시 진동/안내는 서버 응답을 기다리지 않는다. 좌표 자체의 유효성 검증과 assigned TEAM search_area 경계 확인 안내는 별도 정책이며, 이를 자동 위반 판단이나 다음 수색 구역 추천으로 사용하지 않는다.
 
@@ -318,7 +331,7 @@ Field validation 상세 노출 여부는 아직 확정하지 않는다. 아래 �
 - Idempotency-Key: no
 - Query: `incidentId`, `opId`, `accountId`, `includeGeometry`, `geometryMode`, `sinceVersion`, `limit`, `sort`, `movementType`
 - Response: `200 {paths[{id, incidentId, opId, dutyShiftId, accountId, status, startedAt, endedAt, version, geometry, segments, excludedPoints}]}`
-- Note: `search_path.accountId`가 경로 기록 주체다. `X-PolicePhone-Id`는 수색 경로와 생명주기 이력에 저장하지 않는다. APP write 요청에서는 등록된 업무폰 설정을 썼는지 Controller에서 확인하는 데 쓰고, 이 조회에서는 위치 조회 기록의 `police_phone_id`로 남긴다. 앱은 같은 사건/OP의 전체 경로를 조회하고 현재 로그인 계정의 active path만 현재 경로로 강조한다.
+- Note: `search_path.accountId`가 경로 기록 주체다. `X-PolicePhone-Id`는 수색 경로와 생명주기 이력에 저장하지 않는다. APP write 요청에서는 헤더가 있고 UUID 형식인지만 확인한다. 이 조회에서는 위치 조회 기록의 `police_phone_id`로 남긴다. 앱은 같은 사건/OP의 전체 경로를 조회하고 현재 로그인 계정의 active path만 현재 경로로 강조한다.
 - Incident access: 토큰의 계정이 요청한 사건에 사건 권한을 가질 때만 수색 경로를 받는다. WEB 채널의 지휘 계정은 같은 조직 유형의 계정이 배정된 사건에, 그 밖의 계정은 자기가 배정된 사건에 사건 권한이 있다. 회수된 배정은 사건 권한에 들어가지 않는다. 사건 권한이 없으면 403 `incident_access_denied`다.
 - Location access record: 조회가 성공할 때마다 `location_data_access_audit`에 `SEARCH_PATH_READ` 목적의 행이 하나 남는다. 기록 저장이 실패하면 수색 경로 응답은 나가지 않는다. APP 요청의 `X-PolicePhone-Id`가 UUID 형식이 아니어도 위치 조회 기록은 `police_phone_id`가 빈 채로 저장된다.
 - Errors: `channel_not_allowed`, `incident_access_denied`, `team_not_assigned`
@@ -361,6 +374,7 @@ Field validation 상세 노출 여부는 아직 확정하지 않는다. 아래 �
 - Response: `200 text/event-stream`
 - Errors: `channel_not_allowed`, `incident_access_denied`, `team_not_assigned`, `gone_refetch_required`
 - 시작 위치: `Last-Event-ID`가 없으면 과거 이벤트는 전송되지 않는다. 연결을 등록하기 전의 마지막 확정 순번이 시작 위치로 정해진다. 그 다음 순번부터 빈틈없이 전송된다. 시작 위치 이하의 순번은 재시도돼도 전송되지 않는다. 시작 위치 다음 이력에 빈틈이 있으면 `409 gone_refetch_required`로 거절된다. 종료된 사건에는 확정된 종료 알림이 전송된다. 파기가 완료된 사건에 연결하면 `409 gone_refetch_required`로 거절된다. `Last-Event-ID`가 있으면 그 순번 다음부터 빈틈없이 전송된다. 그 순번 이하는 재시도돼도 전송되지 않는다. `0`은 "0번까지 반영했다"는 순번이므로 1번부터 전송된다. 이어 받을 이력에 빈틈이 있거나 순번이 잘못됐으면 `409 gone_refetch_required`로 거절된다.
+- 저장하지 않는 이벤트(2026-11-20 #54, Backend 실제 SSE 연결 테스트로 확인): `ACCOUNT_HEARTBEAT_UPDATED`와 `CONNECTION_STATUS_SNAPSHOT`은 `id:` 줄 없이 전송된다. 두 이벤트는 마지막 순번을 바꾸지 않는다. 재연결 때 다시 전송되지도 않는다. 진행 중인 사건에 연결되면 `CONNECTION_STATUS_SNAPSHOT`이 맨 먼저 전송된다. 저장된 이벤트의 재전송은 그 뒤에 시작된다. payload는 `{serverTime, accounts: [{accountId, lastHeartbeatAt, lastSyncAt}]}`이다. 종료되거나 파기된 사건의 연결과 `409` 응답에는 이 이벤트가 없다. 저장된 이벤트를 다시 보내는 중에 생긴 heartbeat 이벤트는 그 연결에 전송되지 않는다.
 - Note: Android product client는 EventSource를 만들지 않고 FCM data message와 REST/Outbox 복구 경로를 사용한다.
 
 #### GET `/api/incidents/events`
@@ -384,7 +398,7 @@ Field validation 상세 노출 여부는 아직 확정하지 않는다. 아래 �
 - Guard: `public-session`, `incident-read`, `@RecordLocationAccess`
 - Idempotency-Key: no
 - Request: query `incidentId`, optional `opId`, `type`, `status`
-- Response: `200 {incidentId, markers:[{id, incidentId, opId, accountId, policePhoneId, type, supportRequestType, source, status, version, location, memo, occurredAt, photoSummary:[{photoId, status, version, contentType, sizeBytes, attachedAt, photoUrl, thumbnailUrl}]}]}`
+- Response: `200 {incidentId, markers:[{id, incidentId, opId, accountId, type, supportRequestType, source, status, version, location, memo, occurredAt, photoSummary:[{photoId, status, version, contentType, sizeBytes, attachedAt, photoUrl, thumbnailUrl}]}]}`
 - Errors: `channel_not_allowed`, `incident_access_denied`, `team_not_assigned`
 - Note: 기본 조회는 `ACTIVE`, `UPDATED` marker만 반환한다. `photoSummary`는 `ATTACHED` 사진만 `attachedAt` 오름차순으로 포함한다. `photoUrl`과 `thumbnailUrl`은 S3/MinIO-compatible object storage 조회용 presigned URL이며 만료될 수 있다.
 
@@ -392,10 +406,10 @@ Field validation 상세 노출 여부는 아직 확정하지 않는다. 아래 �
 
 - Consumer: APP
 - Headers: `Authorization`, `Idempotency-Key`, `X-PolicePhone-Id`
-- Guard: `@RequireChannel(APP)`, registered PolicePhone, incident access by `accountId`, current OP, idempotent write
+- Guard: `@RequireChannel(APP)`, `X-PolicePhone-Id` UUID, incident access by `accountId`, current OP, idempotent write
 - Idempotency-Key: yes
 - Request: optional `id`, `incidentId`, `opId`, `type`, `location`, `clientTs`, optional `supportRequestType`, `memo`, `clockOffsetMs`, `photos:[{photoId, sizeBytes, contentType, optional width, height, checksumSha256}]`
-- Response: `201 {id, incidentId, opId, policePhoneId, status, version, photos:[{photoId, status, version, markerId, markerVersion}]}`
+- Response: `201 {id, incidentId, opId, status, version, photos:[{photoId, status, version, markerId, markerVersion}]}`
 - Errors: `invalid_geometry`, `invalid_photo_content_type`, `channel_not_allowed`, `police_phone_required`, `police_phone_not_registered`, `police_phone_not_assigned`, `incident_access_denied`, `team_not_assigned`, `incident_closed`, `idempotency_mismatch`, `write_conflict`, `op_required`, `op_mismatch`
 - Photo validation: `photos[].contentType`은 `image/jpeg`, `image/png`, `image/webp`만 허용한다. 누락·null·빈 문자열·공백·미지원 형식은 `400 invalid_photo_content_type`으로 거부한다. 허용된 형식이더라도 기존 업로드 정보와 다르면 `409 write_conflict`를 유지한다.
 - Note: `photos`가 있으면 `id`는 클라이언트가 미리 생성한 markerId여야 한다. 앱은 먼저 `POST /api/markers/photos/upload-url`로 object storage 업로드를 끝낸 뒤 같은 markerId와 photoId를 `POST /api/markers`에 포함해 marker create와 photo attach를 한 write로 확정한다. 전체 수색구역과 담당 구역은 현장 마커 생성의 선행조건이 아니며, 구역 밖 좌표도 유효한 EPSG:4326 Point이면 저장한다. `invalid_geometry`는 Point type, 좌표 개수, SRID, NaN, lon/lat 범위 오류처럼 좌표 자체가 잘못된 경우에 한정한다.
@@ -436,7 +450,7 @@ Field validation 상세 노출 여부는 아직 확정하지 않는다. 아래 �
 
 - Consumer: APP
 - Headers: `Authorization`, `Idempotency-Key`, `X-PolicePhone-Id`
-- Guard: `@RequireChannel(APP)`, registered PolicePhone, incident access by `accountId`, current OP, idempotent write
+- Guard: `@RequireChannel(APP)`, `X-PolicePhone-Id` UUID, incident access by `accountId`, current OP, idempotent write
 - Idempotency-Key: yes
 - Request: `markerId`, `incidentId`, `opId`, `contentType`, `sizeBytes`, optional `checksumSha256`
 - Response: `201 {photoId, uploadUrl, expiresAt, maxSizeBytes, version}`
@@ -460,48 +474,48 @@ Field validation 상세 노출 여부는 아직 확정하지 않는다. 아래 �
 
 - Consumer: APP
 - Headers: `Authorization`, `X-PolicePhone-Id`
-- Guard: `@RequireChannel(APP)`, PolicePhone registered
+- Guard: `@RequireChannel(APP)`, `X-PolicePhone-Id` UUID
 - Idempotency-Key: no
 - Request: `incidentId`, `clientTs`
 - Response: `200 {clientTs, serverTs, clockOffsetMs, clockSyncedAt, maxAllowedSkewMs}`
-- Errors: `channel_not_allowed`, `police_phone_required`, `police_phone_not_registered`, `clock_skew_exceeded`
+- Errors: `channel_not_allowed`, `police_phone_required`, `clock_skew_exceeded`
 
 #### POST `/api/sync/outbox/requeue`
 
 - Consumer: APP
 - Headers: `Authorization`, `X-PolicePhone-Id`
-- Guard: `@RequireChannel(APP)`, PolicePhone registered
+- Guard: `@RequireChannel(APP)`, `X-PolicePhone-Id` UUID
 - Idempotency-Key: no. S6 local operation uses `operationId` instead.
 - Request: `operationId`, `incidentId`, `reason`, `clientTs`, `clockOffsetMs`, `clockSyncedAt`, optional `attemptCount`
 - Response: `202 {operationId, accepted, serverTs}`
-- Errors: `channel_not_allowed`, `police_phone_required`, `police_phone_not_registered`, `incident_closed`
+- Errors: `channel_not_allowed`, `police_phone_required`, `incident_closed`
 
 #### GET `/api/incidents/{incidentId}/offline-package/manifest`
 
-- Consumer: APP, WEB, S3-2. WEB은 오프라인 패키지 상태 화면이다. WEB은 `policePhoneId` 없이 요청한다.
+- Consumer: APP, S3-2.
 - Headers: `Authorization`
-- Guard: `public-session`, 요청한 `incidentId`의 사건 권한 확인, `policePhoneId`를 보냈을 때 등록된 활성 업무폰인지 확인
+- Guard: `public-session`, 요청한 `incidentId`의 사건 권한 확인, `policePhoneId`를 보냈을 때 UUID 형식인지 확인
 - Idempotency-Key: no
 - Query: optional `policePhoneId`, `knownManifestRevision`
 - Response: `200 {manifestId, incidentId, manifestVersion, expiresAt, packageHash, incident, missingPerson, operationalPeriods, assignedAreas, initialMarkers, overallSearchArea, tileItems, packageItems}`
 - Incident access: 토큰의 계정이 요청한 사건에 사건 권한을 가질 때만 manifest를 받는다. 사건 권한의 기준은 `GET /api/search-paths`와 같다. 사건 권한이 없거나 `incidentId`가 UUID가 아니면 403 `incident_access_denied`다.
-- PolicePhone: `policePhoneId`를 보내면 그 업무폰이 등록된 활성 업무폰이어야 한다. 다른 APP 쓰기 API의 `@RequirePolicePhoneRegistered`와 같은 확인이다. 업무폰을 여러 계정이 돌려쓰므로 `police_phone.account_id`와 토큰 계정은 비교하지 않는다. 등록되지 않았거나 비활성인 업무폰, 없는 업무폰, UUID가 아닌 값은 403 `police_phone_not_registered`다. `policePhoneId`를 보내지 않으면 지금처럼 고정 업무폰으로 manifest가 조립된다.
-- Check order: 거절 조건은 사건 권한(403 `incident_access_denied`), 업무폰(403 `police_phone_not_registered`), 준비 전(409 `package_manifest_not_ready`), 파기(410 `package_purged`) 순서로 확인된다. 사건 권한이 없으면 패키지가 준비되지 않았거나 파기된 사건도 `incident_access_denied`로 거절된다.
-- Errors: `channel_not_allowed`, `incident_access_denied`, `team_not_assigned`, `police_phone_required`, `police_phone_not_registered`, `police_phone_not_assigned`, `package_manifest_not_ready`, `package_purged`, `overall_search_area_required`, `tile_unavailable`
+- PolicePhone: 업무폰 인증은 MDM 같은 인프라 계층이 맡으므로(ADR-0037) 서버는 업무폰의 등록 여부를 확인하지 않는다. `policePhoneId`를 보내면 UUID 형식인지만 확인한다. UUID가 아닌 값은 400 `police_phone_required`다. 서버에는 업무폰마다 두는 기록이 없다. `assignedAreas`에는 요청한 계정에 배정된 구역만 담긴다. 업무폰 ID를 보냈는지, 그 업무폰을 누가 썼는지와 관계없이 `assignedAreas`는 같다. 2026-11-26 #61에서 응답의 `policePhoneContext`를 없앴다. `policePhoneId`를 보내지 않으면 `packageItems`의 설치 상태는 지금처럼 고정 업무폰 ID로 조회된다.
+- Check order: 거절 조건은 사건 권한(403 `incident_access_denied`), 업무폰 ID 형식(400 `police_phone_required`), 준비 전(409 `package_manifest_not_ready`), 파기(410 `package_purged`) 순서로 확인된다. 사건 권한이 없으면 패키지가 준비되지 않았거나 파기된 사건도 `incident_access_denied`로 거절된다.
+- Errors: `channel_not_allowed`, `incident_access_denied`, `team_not_assigned`, `police_phone_required`, `package_manifest_not_ready`, `package_purged`, `overall_search_area_required`, `tile_unavailable`
 - Note: 오프라인 패키지는 전체 수색구역과 타일 기준 범위가 준비된 뒤 생성된다. 수색구역 미지정 상태의 manifest 요청은 `409 {error: "package_manifest_not_ready"}` 또는 기존 호환 오류 `overall_search_area_required`로 응답할 수 있으며, APP은 이를 사건 진입 실패가 아닌 패키지 대기 상태로 표시한다.
 
 #### POST `/api/incidents/{incidentId}/offline-package/installations`
 
 - Consumer: APP
 - Headers: `Authorization`, `Idempotency-Key`, `X-PolicePhone-Id`
-- Guard: 헤더 확인(`Authorization`, APP 채널, `Idempotency-Key`, 헤더와 본문의 업무폰 일치), 요청한 `incidentId`의 사건 권한 확인, 본문의 `policePhoneId`가 등록된 활성 업무폰인지 확인
+- Guard: 헤더 확인(`Authorization`, APP 채널, `Idempotency-Key`, 헤더와 본문의 업무폰 일치), 요청한 `incidentId`의 사건 권한 확인, 본문의 `policePhoneId`가 UUID 형식인지 확인
 - Idempotency-Key: yes
 - Request: `policePhoneId`, `manifestId`, `manifestVersion`, `status`, `totalItems`, `completedItems`, `failedItems`, `version`, `clientTs`, optional `readyForOfflineUse`, `failedItemKeys`, `lastError`, `sequence`, `clockOffsetMs`
 - Response: `200 {id, status, version, manifestVersion, readyForOfflineUse, serverTs}`
 - Incident access: 토큰의 계정이 요청한 사건에 사건 권한을 가질 때만 설치 상태가 저장된다. 사건 권한의 기준은 `GET /api/search-paths`와 같다. 사건 권한이 없거나 `incidentId`가 UUID가 아니면 403 `incident_access_denied`다.
-- PolicePhone: 본문의 `policePhoneId`는 등록된 활성 업무폰이어야 한다. 확인 기준은 manifest와 같다. 등록되지 않았거나 비활성인 업무폰, 없는 업무폰, UUID가 아닌 값은 403 `police_phone_not_registered`다. 헤더와 본문의 업무폰이 다르면 지금처럼 헤더 확인에서 403 `police_phone_not_assigned`다.
-- Check order: 거절 조건은 헤더 확인, 사건 권한(403 `incident_access_denied`), 업무폰(403 `police_phone_not_registered`), 같은 `Idempotency-Key`의 저장된 응답, manifest 불일치(409 `write_conflict`), 파기(409 `incident_closed`) 순서로 확인된다. 같은 `Idempotency-Key`의 저장된 응답이 있어도 사건 권한과 업무폰을 확인한 뒤에만 저장된 응답이 돌아간다. 거절된 요청에서는 설치 상태 행과 요청 처리 기록이 바뀌지 않는다.
-- Errors: `tile_unavailable`, `channel_not_allowed`, `police_phone_required`, `police_phone_not_registered`, `police_phone_not_assigned`, `incident_access_denied`, `team_not_assigned`, `incident_closed`, `idempotency_mismatch`, `write_conflict`
+- PolicePhone: 본문의 `policePhoneId`는 UUID 형식이어야 한다. 확인 기준은 manifest와 같다. UUID가 아닌 값은 400 `police_phone_required`다. 등록 기록이 없는 업무폰 ID도 그대로 설치 상태에 저장된다. 헤더와 본문의 업무폰이 다르면 지금처럼 헤더 확인에서 403 `police_phone_not_assigned`다.
+- Check order: 거절 조건은 헤더 확인, 사건 권한(403 `incident_access_denied`), 업무폰 ID 형식(400 `police_phone_required`), 같은 `Idempotency-Key`의 저장된 응답, 사건 종료(409 `incident_closed`), manifest 불일치(409 `write_conflict`), 파기(409 `incident_closed`) 순서로 확인된다. 같은 `Idempotency-Key`의 저장된 응답이 있어도 사건 권한과 업무폰 ID 형식을 확인한 뒤에만 저장된 응답이 돌아간다. 종료 전에 저장된 같은 `Idempotency-Key`의 응답은 사건이 종료된 뒤에도 그대로 돌아온다. 종료된 사건의 새 보고는 패키지가 파기되기 전이어도 409 `incident_closed`로 거절된다. 거절된 요청에서는 설치 상태 행과 요청 처리 기록이 바뀌지 않는다.
+- Errors: `tile_unavailable`, `channel_not_allowed`, `police_phone_required`, `police_phone_not_assigned`, `incident_access_denied`, `team_not_assigned`, `incident_closed`, `idempotency_mismatch`, `write_conflict`
 
 ### 4.8 Operational Period / Duty Shift / Handover
 
@@ -549,8 +563,8 @@ Field validation 상세 노출 여부는 아직 확정하지 않는다. 아래 �
 - Headers: `Authorization`, `Idempotency-Key`, `X-PolicePhone-Id`
 - Guard: `app-police-phone`, `incident-read`, `write-common`, current OP
 - Idempotency-Key: yes
-- Request: `incidentId`, `opId`, `policePhoneId`, `clientTs`
-- Response: `201 {id, incidentId, opId, policePhoneId, status, version}`
+- Request: `incidentId`, `opId`, `clientTs`
+- Response: `201 {id, incidentId, opId, accountId, accountDisplayName, status, startedAt, endedAt, version}`
 - Errors: S8/S1-2 write-common errors
 
 #### PATCH `/api/duty-shifts/{dutyShiftId}`
@@ -569,8 +583,9 @@ Field validation 상세 노출 여부는 아직 확정하지 않는다. 아래 �
 - Headers: `Authorization`
 - Guard: `public-session`, `incident-read`
 - Idempotency-Key: no
-- Query: `incidentId`, optional `opId`, `policePhoneId`, `accountId(UUID)`, `status`
-- Response: `200 {items[{id, incidentId, opId, policePhoneId, policePhoneLabel, status, startedAt, endedAt, version}]}`
+- Query: `incidentId`, optional `opId`, `accountId(UUID)`, `status`
+- Response: `200 {items[{id, incidentId, opId, accountId, accountDisplayName, status, startedAt, endedAt, version}]}`
+- `accountDisplayName`은 근무를 시작한 사건 배정 계정의 이름이다. 사건 배정이 해제된 계정의 근무에도 이름이 들어간다.
 - Errors: `channel_not_allowed`, `incident_access_denied`, `team_not_assigned`
 
 #### POST `/api/handover-memos`
@@ -581,7 +596,7 @@ Field validation 상세 노출 여부는 아직 확정하지 않는다. 아래 �
 - Idempotency-Key: yes
 - Request: `incidentId`, `opId`, `memoTargetType`, `content`, `clientTs`, optional `memoTargetId`
 - Response: `201 {id, opId, version, memoTargetType, memoTargetId}`
-- Errors: `channel_not_allowed`, `police_phone_required`, `police_phone_not_registered`, `incident_access_denied`, `team_not_assigned`, `incident_closed`, `idempotency_mismatch`, `write_conflict`
+- Errors: `channel_not_allowed`, `police_phone_required`, `incident_access_denied`, `team_not_assigned`, `incident_closed`, `idempotency_mismatch`, `write_conflict`
 
 #### GET `/api/handover-memos`
 

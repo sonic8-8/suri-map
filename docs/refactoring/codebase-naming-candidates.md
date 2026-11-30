@@ -24,7 +24,7 @@
 
 | 대상 | 확인할 점 |
 |---|---|
-| [SearchPathService의 `query`와 `queryWithIncidentAccess`](../../backend/src/main/java/com/surimap/api/service/path/SearchPathService.java) | 2026-11-16 Issue #45에서 수색 경로 조회에 사건 권한 확인을 붙이면서 확인했다. `GET /api/search-paths`에서는 사건 권한을 확인하는 `queryWithIncidentAccess`가 호출된다. `query`에는 사건 권한 확인이 없다. `query`는 상황판 원본 수집(`DefaultIncidentBoardSourceRowCollector`)과 Service 테스트에서 호출된다. 이름만 보면 두 메서드 가운데 어느 쪽이 사건 권한을 확인하는지 알기 어렵다. 인증과 접근 권한을 정리할 때 호출처와 함께 이름을 검토한다. 후보 등록이며 이름은 변경하지 않았다. 2026-11-16 Issue #46에서 작업자가 경로 구간 보정에도 같은 짝(`correctSegment`와 `correctSegmentWithIncidentAccess`)을 만들었다. `PATCH /api/search-path-segments/{searchPathSegmentId}`에서는 `correctSegmentWithIncidentAccess`가 호출된다. `correctSegment`는 `correctSegmentWithIncidentAccess` 안과 Service 테스트에서만 호출된다. 같은 작업에서 `requireIncidentAccess`가 사건이 열려 있는지(OPEN)를 돌려주도록 바꿨다. 이름에는 이 반환값이 드러나지 않는다. 두 짝과 함께 이름을 검토한다. 2026-11-16 Issue #47에서 작업자가 `requireIncidentAccess`를 [IncidentAccessService](../../backend/src/main/java/com/surimap/incident/service/IncidentAccessService.java)로 옮겼다. 수색 경로 조회, 경로 구간 보정, 오프라인 패키지 manifest 요청에서 이 메서드가 함께 호출된다. 같은 작업에서 [OfflinePackageService](../../backend/src/main/java/com/surimap/offlinepackage/service/OfflinePackageService.java)에도 같은 짝(`manifest`와 `manifestWithIncidentAccess`)을 만들었다. `GET /api/incidents/{incidentId}/offline-package/manifest`에서는 `manifestWithIncidentAccess`가 호출된다. `manifest`는 `manifestWithIncidentAccess` 안과 Service를 직접 부르는 테스트에서 호출된다. 세 짝과 함께 이름을 검토한다. 2026-11-16 Issue #48에서 작업자가 설치 보고에도 같은 짝(`reportInstallation`과 `reportInstallationWithIncidentAccess`)을 만들었다. `POST /api/incidents/{incidentId}/offline-package/installations`에서는 `reportInstallationWithIncidentAccess`가 호출된다. `reportInstallation`은 `reportInstallationWithIncidentAccess` 안과 Service를 직접 부르는 테스트에서 호출된다. 네 짝과 함께 이름을 검토한다. 오프라인 패키지의 두 `...WithIncidentAccess` 메서드에서는 사건 권한 확인 뒤에 등록된 활성 업무폰인지도 확인된다. 이름에는 이 업무폰 확인이 드러나지 않는다. |
+| [SearchPathService의 `query`와 `queryWithIncidentAccess`](../../backend/src/main/java/com/surimap/api/service/path/SearchPathService.java) | 2026-11-16 Issue #45에서 수색 경로 조회에 사건 권한 확인을 붙이면서 확인했다. `GET /api/search-paths`에서는 사건 권한을 확인하는 `queryWithIncidentAccess`가 호출된다. `query`에는 사건 권한 확인이 없다. `query`는 상황판 원본 수집(`DefaultIncidentBoardSourceRowCollector`)과 Service 테스트에서 호출된다. 이름만 보면 두 메서드 가운데 어느 쪽이 사건 권한을 확인하는지 알기 어렵다. 인증과 접근 권한을 정리할 때 호출처와 함께 이름을 검토한다. 후보 등록이며 이름은 변경하지 않았다. 2026-11-16 Issue #46에서 작업자가 경로 구간 보정에도 같은 짝(`correctSegment`와 `correctSegmentWithIncidentAccess`)을 만들었다. `PATCH /api/search-path-segments/{searchPathSegmentId}`에서는 `correctSegmentWithIncidentAccess`가 호출된다. `correctSegment`는 `correctSegmentWithIncidentAccess` 안과 Service 테스트에서만 호출된다. 같은 작업에서 `requireIncidentAccess`가 사건이 열려 있는지(OPEN)를 돌려주도록 바꿨다. 이름에는 이 반환값이 드러나지 않는다. 두 짝과 함께 이름을 검토한다. 2026-11-16 Issue #47에서 작업자가 `requireIncidentAccess`를 [IncidentAccessService](../../backend/src/main/java/com/surimap/incident/service/IncidentAccessService.java)로 옮겼다. 수색 경로 조회, 경로 구간 보정, 오프라인 패키지 manifest 요청에서 이 메서드가 함께 호출된다. 같은 작업에서 [OfflinePackageService](../../backend/src/main/java/com/surimap/offlinepackage/service/OfflinePackageService.java)에도 같은 짝(`manifest`와 `manifestWithIncidentAccess`)을 만들었다. `GET /api/incidents/{incidentId}/offline-package/manifest`에서는 `manifestWithIncidentAccess`가 호출된다. `manifest`는 `manifestWithIncidentAccess` 안과 Service를 직접 부르는 테스트에서 호출된다. 세 짝과 함께 이름을 검토한다. 2026-11-16 Issue #48에서 작업자가 설치 보고에도 같은 짝(`reportInstallation`과 `reportInstallationWithIncidentAccess`)을 만들었다. `POST /api/incidents/{incidentId}/offline-package/installations`에서는 `reportInstallationWithIncidentAccess`가 호출된다. `reportInstallation`은 `reportInstallationWithIncidentAccess` 안과 Service를 직접 부르는 테스트에서 호출된다. 네 짝과 함께 이름을 검토한다. 오프라인 패키지의 두 `...WithIncidentAccess` 메서드에서는 사건 권한 확인 뒤에 업무폰 ID가 UUID 형식인지도 확인된다(2026-11-19 Issue #51에서 등록 확인을 형식 확인으로 바꿨다). 이름에는 이 업무폰 ID 확인이 드러나지 않는다. |
 | [searchPathPagesApi.ts의 `runner.dirty`·`requestId`](../../frontend/src/features/path/api/searchPathPagesApi.ts) | 2026-10-15 호출 흐름 대조. `dirty`는 저장할 데이터가 아니라 변경분을 다시 확인해야 한다는 신호다. `requestId`는 서버에 보내지 않는 로컬 측정 연결값이다. 향후 해당 로직 수정 시 `changesRefreshRequested`·`measurementRequestId` 등 의미가 드러나는 후보를 검토한다. 후보 등록이며 이름·조회 정책은 변경하지 않았다. |
 | [SearchPathBoardController의 `segments/query`](../../backend/src/main/java/com/surimap/api/controller/path/SearchPathBoardController.java) · `segmentsPerPath` 설정 | 2026-10-16 최초 이력을 한 번의 응답으로 받도록 바꾸면서 확인했다. 이 조회는 이제 구간 일부가 아니라 경로의 최초 이력 전체를 받는 역할이다. 또 경로당 구간 한도를 크게 두면 `segmentsPerPath`는 사실상 쓰이지 않는다. `history`·`initial` 등 역할이 드러나는 URL·설정 이름을 검토한다. URL은 Frontend 계약이고 설정은 서버 `.env`와 연결돼 있어, 두 곳을 함께 바꿔야 한다. 후보 등록이며 이름은 변경하지 않았다. |
 | [boardMapFeatures.ts의 `deviceColor`](../../frontend/src/shared/model/boardMapFeatures.ts) · [SearchMapCanvas.tsx의 레이어 필터](../../frontend/src/features/situationBoard/presentation/components/map/SearchMapCanvas.tsx) | 2026-10-08 표시 누락 진단 중 확인. 계정별 경로 색을 GeoJSON의 `deviceColor`로 전달해 색의 주체가 업무폰인지 계정인지 혼동된다. `routeColor` 등 실제 의미에 맞는 이름을 검토하고 생성자·레이어 필터·paint·테스트를 함께 대조한다. 후보 등록이며 필드는 변경하지 않았다. |
@@ -82,7 +82,7 @@ S4·S3-2 문서 정리에서 수정한 `BoardApiSseConvergenceHarnessRedTest`도
 
 | 영역 | 변경 대상 |
 |---|---|
-| account | [AuthPolicePhoneHarnessRunnerRedTest](../../backend/src/test/java/com/surimap/account/AuthPolicePhoneHarnessRunnerRedTest.java) |
+| account | [AuthPolicePhoneHarnessRunnerRedTest](../../backend/src/test/java/com/surimap/account/AuthPolicePhoneHarnessRunnerRedTest.java). 2026-11-26 #61에서 작업자가 업무폰 배정 mock을 지웠다. `runner_exposes_role_channel_and_police_phone_assignment_mocks`의 메서드 이름에는 배정 mock이 남았다. |
 | account | [S1_2HarnessAuthMockRedTest](../../backend/src/test/java/com/surimap/account/S1_2HarnessAuthMockRedTest.java) |
 | account | [S1_2HarnessSeedLoaderRedTest](../../backend/src/test/java/com/surimap/account/S1_2HarnessSeedLoaderRedTest.java) |
 | account | [S1_2RoleChannelMatrixBoundaryRedTest](../../backend/src/test/java/com/surimap/account/S1_2RoleChannelMatrixBoundaryRedTest.java) |
@@ -91,8 +91,7 @@ S4·S3-2 문서 정리에서 수정한 `BoardApiSseConvergenceHarnessRedTest`도
 | board | [BoardDtoAssemblyModelRedTest](../../backend/src/test/java/com/surimap/board/BoardDtoAssemblyModelRedTest.java) |
 | board | [BoardRefetchConvergenceLagRedTest](../../backend/src/test/java/com/surimap/board/BoardRefetchConvergenceLagRedTest.java) |
 | board | [BoardRefetchGuardRedTest](../../backend/src/test/java/com/surimap/board/BoardRefetchGuardRedTest.java) |
-| board | [IncidentTerminalPackageBadgePrivacyRedTest](../../backend/src/test/java/com/surimap/board/IncidentTerminalPackageBadgePrivacyRedTest.java) |
-| board | [PackageBadgeBoardAssemblyRedTest](../../backend/src/test/java/com/surimap/board/PackageBadgeBoardAssemblyRedTest.java) |
+| board | [IncidentTerminalPackageBadgePrivacyRedTest](../../backend/src/test/java/com/surimap/board/IncidentTerminalPackageBadgePrivacyRedTest.java). 2026-11-22 Issue #55에서 `package_badge` 테스트를 지워 종료 행 테스트만 남았다. 그래서 이름의 `PackageBadge`도 내용과 맞지 않는다. |
 | eventhub | [EventDispatchJobTransactionRedTest](../../backend/src/test/java/com/surimap/eventhub/EventDispatchJobTransactionRedTest.java) |
 | eventhub | [EventHubHarnessRunnerRedTest](../../backend/src/test/java/com/surimap/eventhub/EventHubHarnessRunnerRedTest.java) |
 | eventhub | [OwnerPayloadSchemaValidationRedTest](../../backend/src/test/java/com/surimap/eventhub/OwnerPayloadSchemaValidationRedTest.java) |
@@ -106,9 +105,9 @@ S4·S3-2 문서 정리에서 수정한 `BoardApiSseConvergenceHarnessRedTest`도
 | offlinepackage | [Sc03PackageTileHarnessRedTest](../../backend/src/test/java/com/surimap/offlinepackage/Sc03PackageTileHarnessRedTest.java) |
 | operationalperiod | [OpTransitionRedTest](../../backend/src/test/java/com/surimap/operationalperiod/OpTransitionRedTest.java) |
 | policephone | [FcmTokenQueryRedTest](../../backend/src/test/java/com/surimap/policephone/FcmTokenQueryRedTest.java) |
-| policephone | [PolicePhoneFreshnessQueryRedTest](../../backend/src/test/java/com/surimap/policephone/PolicePhoneFreshnessQueryRedTest.java) |
-| policephone | [PolicePhoneHeartbeatApiRedTest](../../backend/src/test/java/com/surimap/policephone/PolicePhoneHeartbeatApiRedTest.java) |
-| policephone | [PolicePhoneHeartbeatPublishRequestRedTest](../../backend/src/test/java/com/surimap/policephone/PolicePhoneHeartbeatPublishRequestRedTest.java) |
+| policephone | `PolicePhoneFreshnessQueryRedTest`: 2026-11-20 #52에서 지웠다. 통신 상태 조회는 [SyncHeartbeatApiTest](../../backend/src/test/java/com/surimap/app/controller/sync/SyncHeartbeatApiTest.java)에서 확인한다. |
+| policephone | `PolicePhoneHeartbeatApiRedTest`: 2026-11-20 #52에서 지웠다. heartbeat API는 [SyncHeartbeatApiTest](../../backend/src/test/java/com/surimap/app/controller/sync/SyncHeartbeatApiTest.java)에서 확인한다. |
+| policephone | `PolicePhoneHeartbeatPublishRequestRedTest`: 2026-11-20 #52에서 지웠다. heartbeat 이벤트는 [SyncHeartbeatApiTest](../../backend/src/test/java/com/surimap/app/controller/sync/SyncHeartbeatApiTest.java)에서 확인한다. |
 | retention/purge | [PurgeCoordinatorRedTest](../../backend/src/test/java/com/surimap/retention/purge/PurgeCoordinatorRedTest.java) |
 | retention/purge | [PurgeOrchestrationHarnessRunnerRedTest](../../backend/src/test/java/com/surimap/retention/purge/PurgeOrchestrationHarnessRunnerRedTest.java) |
 | searcharea | [SearchAreaApiServicePersistenceRedTest](../../backend/src/test/java/com/surimap/searcharea/SearchAreaApiServicePersistenceRedTest.java) |
@@ -138,7 +137,11 @@ S4·S3-2 문서 정리에서 수정한 `BoardApiSseConvergenceHarnessRedTest`도
 | [PurgeOrchestrationHarnessRunner](../../backend/src/test/java/com/surimap/retention/purge/harness/PurgeOrchestrationHarnessRunner.java) | 실제 실행 역할에 맞는 테스트 지원 코드 이름 |
 | [InMemoryFcmTokenFixtureStoreTest](../../backend/src/test/java/com/surimap/policephone/InMemoryFcmTokenFixtureStoreTest.java) | 2026-11-15 [기능 영역별 조사](codebase-survey.md)에서 확인했다. 이름의 대상인 `InMemoryFcmTokenFixtureStore` 클래스가 운영 코드와 테스트 코드 어디에도 없다. 실제 검증 대상을 확인해 `<검증 대상>Test`로 정리한다. |
 | [IdempotentWriteServiceBehaviorTest](../../backend/src/test/java/com/surimap/sync/idempotency/IdempotentWriteServiceBehaviorTest.java) | 2026-11-15 [기능 영역별 조사](codebase-survey.md)에서 확인했다. `IdempotentWriteServiceTest`와 검증 대상이 겹친다. 운영에서 쓰이지 않는 `@IdempotentWrite`를 붙인 곳은 이 테스트뿐이다. 애너테이션을 남길지 정할 때 통합 여부를 함께 정한다. |
-| [SyncClockContractTest](../../backend/src/test/java/com/surimap/sync/clock/SyncClockContractTest.java), [OfflinePackageInstallationQueryContractTest](../../backend/src/test/java/com/surimap/offlinepackage/OfflinePackageInstallationQueryContractTest.java) | 2026-11-15 [기능 영역별 조사](codebase-survey.md)에서 확인했다. `Contract` 분류 대신 실제 검증 대상을 드러낼 후보다. |
+| [SyncClockContractTest](../../backend/src/test/java/com/surimap/sync/clock/SyncClockContractTest.java) | 2026-11-15 [기능 영역별 조사](codebase-survey.md)에서 확인했다. `Contract` 분류 대신 실제 검증 대상을 드러낼 후보다. 함께 등록했던 `OfflinePackageInstallationQueryContractTest`는 2026-11-22 Issue #55에서 지웠다. |
+| [PolicePhoneDbFixtureSupport](../../backend/src/test/java/com/surimap/policephone/PolicePhoneDbFixtureSupport.java) | 2026-11-26 #61에서 작업자가 `police_phone` 테이블을 지우며 업무폰 행 입력도 지웠다. 남은 입력은 계정 2개와 사건 배정 1개다. 이 입력에 맞는 이름을 정한다. |
+| [search-path-other-phone.sql](../../backend/src/test/resources/sql/path/search-path-other-phone.sql) | 2026-11-26 #61에서 작업자가 업무폰 행 입력을 지웠다. 남은 입력은 다른 계정의 사건 배정과 근무다. 파일 이름의 `phone`은 이 입력과 맞지 않는다. |
+| [PolicePhoneFixtures.REGISTERED_UNASSIGNED_POLICE_PHONE_ID](../../backend/src/main/java/com/surimap/policephone/PolicePhoneFixtures.java) | 2026-11-26 #61에서 작업자가 `police_phone` 테이블과 업무폰 배정 검사를 지웠다. 서버에서는 업무폰의 등록 여부와 배정 여부를 확인하지 않는다. 그래서 이름에 남은 "등록"과 "배정"에 해당하는 상태가 없다. 이 값을 쓰는 테스트가 실제로 무엇을 확인하는지 보고 이름을 정한다. |
+| [InMemoryPolicePhoneFixtureStore](../../backend/src/main/java/com/surimap/policephone/InMemoryPolicePhoneFixtureStore.java) | 2026-11-26 #61 뒤에는 이 클래스에 FCM 토큰 저장과 조회만 남았다. 이 클래스는 테스트 대역이다. 그런데 `src/main`에 있다. 등록 조건과 사용처를 확인해 이름과 위치를 함께 정한다. |
 
 ## Backend — 시나리오 번호 파일
 
@@ -160,7 +163,7 @@ S4·S3-2 문서 정리에서 수정한 `BoardApiSseConvergenceHarnessRedTest`도
 | api/controller/path | [SearchPathQueryApiTest](../../backend/src/test/java/com/surimap/api/controller/path/SearchPathQueryApiTest.java) |
 | api/controller/path | [SearchPathSegmentCorrectionApiTest](../../backend/src/test/java/com/surimap/api/controller/path/SearchPathSegmentCorrectionApiTest.java) |
 | app/map | [AppMapRevisionApiContractTest](../../backend/src/test/java/com/surimap/app/map/AppMapRevisionApiContractTest.java) |
-| offlinepackage | [OfflinePackageInstallationApiTest](../../backend/src/test/java/com/surimap/offlinepackage/OfflinePackageInstallationApiTest.java) |
+| offlinepackage | [OfflinePackageInstallationApiTest](../../backend/src/test/java/com/surimap/offlinepackage/OfflinePackageInstallationApiTest.java). 2026-11-26 #61에서 DisplayName은 "자기가 쓰는"으로 고쳤다. `assigned_app_account_with_linked_police_phone_saves_installation`의 메서드 이름에는 서버에서 없어진 업무폰 연결(linked) 관계가 남았다. |
 | offlinepackage | [OfflinePackageManifestApiTest](../../backend/src/test/java/com/surimap/offlinepackage/OfflinePackageManifestApiTest.java) |
 | opcomparison | [OpComparisonApiServiceTest](../../backend/src/test/java/com/surimap/opcomparison/OpComparisonApiServiceTest.java) |
 | searcharea | [SearchAreaApiServiceQueryTest](../../backend/src/test/java/com/surimap/searcharea/SearchAreaApiServiceQueryTest.java) |
@@ -196,6 +199,7 @@ S8 내용·연결 검토 중 다음 후보도 추가했다. 이름만 바꾸면 
 | [OperationalPeriodFixtureExactnessTest](../../backend/src/test/java/com/surimap/operationalperiod/fixturetest/OperationalPeriodFixtureExactnessTest.java) | 고정값 대조와 실제 차수 전환 검증을 구분. 옛 상태·URL을 고정한 검사의 필요성을 함께 확인 |
 | [IncidentHandoverSupportAssignmentContractTest](../../backend/src/test/java/com/surimap/incident/IncidentHandoverSupportAssignmentContractTest.java) | `Contract` 분류 대신 인계·지원 배정의 실제 검증 대상을 드러낼 필요가 있음 |
 | [resources/mapper/op/OperationalPeriodMapper.xml](../../backend/src/main/resources/mapper/op/OperationalPeriodMapper.xml) | 2026-11-15 [기능 영역별 조사](codebase-survey.md)에서 확인했다. XML 폴더 이름 `op`가 Java 패키지 이름 `operationalperiod`와 다르다. Mapper scan 경로와 함께 확인한다. |
+| [DutyShiftMapper.xml](../../backend/src/main/resources/mapper/dutyshift/DutyShiftMapper.xml)의 `<sql id="dutyShiftColumns">` | 2026-11-25 #58 검수에서 확인했다. 이름은 열 목록처럼 보인다. 실제 조각에는 `SELECT`, `FROM`과 사건 배정, 계정 `JOIN`까지 들어 있다. `findById`와 `findByFilters`에서 이 조각 뒤에 `WHERE`만 붙인다. `dutyShiftSelect`처럼 범위가 드러나는 이름을 검토한다. 후보 등록이며 이름은 바꾸지 않았다. |
 
 2026-11-24 #62를 쓰면서 확인했다. 웹 상황판의 지도 메모(구역 팝업과 마커 팝업에서 쓰는 메모)와 수색 이력의 새 OP 열기 메모는 인수인계와 용도가 다르다. 그런데 두 메모의 화면 문구와 코드 이름은 인수인계와 같은 인수인계 메모, `HandoverMemo`다. 예를 들어 [SearchMapCanvas.tsx](../../frontend/src/features/situationBoard/presentation/components/map/SearchMapCanvas.tsx)에서 지도 메모의 대상 타입은 `HandoverMemoTargetType`이다. [CreateOperationalPeriodModal.tsx](../../frontend/src/features/handover/presentation/components/CreateOperationalPeriodModal.tsx)에서 새 OP 열기 메모 입력란의 제목은 "인수인계 메모"다. 둘을 어떤 이름으로 나눌지는 #62 뒤에 정한다.
 
@@ -228,10 +232,10 @@ S8 내용·연결 검토 중 다음 후보도 추가했다. 이름만 바꾸면 
 | 인증 | [WithMockAccountFixtureContractTest](../../backend/src/test/java/com/surimap/account/WithMockAccountFixtureContractTest.java) — `Fixture`·`Contract` 대신 인증 설정의 검증 대상 확인 |
 | 인증 | [AuthPhoneApiIntegrationTest](../../backend/src/test/java/com/surimap/account/AuthPhoneApiIntegrationTest.java) — API·인증·DB의 실제 검증 경계를 확인해 명명 |
 | 인증 | [AccountIdentityPersistenceIntegrationTest](../../backend/src/test/java/com/surimap/account/AccountIdentityPersistenceIntegrationTest.java) — 저장·Mapper 검증 대상 확인 |
-| 인증 | [AuthPolicePhoneHarnessFixtures](../../backend/src/test/java/com/surimap/account/harness/AuthPolicePhoneHarnessFixtures.java) — `Harness` 대신 인증·업무폰 테스트 데이터라는 역할 검토 |
+| 인증 | [AuthPolicePhoneHarnessFixtures](../../backend/src/test/java/com/surimap/account/harness/AuthPolicePhoneHarnessFixtures.java) — `Harness` 대신 인증과 업무폰 테스트 데이터라는 역할 검토. 2026-11-26 #61에서 작업자가 업무폰 배정 검사를 지웠다. `unassignedPolicePhoneApp`과 `PolicePhoneAssignment.registered`, `assigned`의 "등록"과 "배정"에 해당하는 상태가 서버에 없다. |
 | 인증 | [RealS1_2AuthPolicePhoneContract](../../backend/src/test/java/com/surimap/account/harness/RealS1_2AuthPolicePhoneContract.java) — `Real`·Spec 번호·`Contract` 대신 실제 서비스 연결 범위 확인 |
 | 업무폰 | [PolicePhonePersistenceIntegrationTest](../../backend/src/test/java/com/surimap/policephone/PolicePhonePersistenceIntegrationTest.java) — Service·Mapper 중 검증 책임 확인 |
-| 업무폰 | [PolicePhoneHeartbeatIntegrationTest](../../backend/src/test/java/com/surimap/policephone/PolicePhoneHeartbeatIntegrationTest.java) — heartbeat 저장·이벤트 검증 범위 확인 |
+| 업무폰 | `PolicePhoneHeartbeatIntegrationTest`: 2026-11-20 #52에서 지웠다. heartbeat 저장과 이벤트는 [SyncHeartbeatApiTest](../../backend/src/test/java/com/surimap/app/controller/sync/SyncHeartbeatApiTest.java)에서 확인한다. |
 | Android 인증 | [AuthBootstrapContractTest](../../android/app/src/test/java/com/surimap/feature/bootstrap/AuthBootstrapContractTest.kt) — 인증 초기화의 검증 동작 기준으로 명명 |
 | Android 업무폰 | [PolicePhoneNavigationContractTest](../../android/app/src/test/java/com/surimap/ui/navigation/PolicePhoneNavigationContractTest.kt) — 기존 대표 패턴의 실제 경로 등록. 탐색·복귀 동작의 검증 대상 확인 |
 | 데이터 파기 | [InMemoryS1_3PurgeOrchestrationContract](../../backend/src/test/java/com/surimap/retention/purge/harness/InMemoryS1_3PurgeOrchestrationContract.java) — Spec 번호·`Contract` 대신 대역 역할 확인 |
@@ -258,14 +262,13 @@ S8 내용·연결 검토 중 다음 후보도 추가했다. 이름만 바꾸면 
 | [SearchPathServiceTest](../../backend/src/test/java/com/surimap/api/service/path/SearchPathServiceTest.java)의 영문 `DisplayName` | 2026-10-02 조회 일관성 진단 중 확인. 2026-10-06 클래스 표시명은 제거했다. 남은 영문 메서드 표시명은 기존 검증을 유지하며 조건·기대 결과를 한글로 표현할 후보다. |
 | [SseSequenceMigrationTest](../../backend/src/test/java/com/surimap/database/SseSequenceMigrationTest.java) | 2026-10-06 전체 회귀 검사에서 확인. 프로젝트 SSE 이름을 풀어 쓰는 합의와 맞지 않는 `Sse` 접두사다. 실제 검증 대상인 순번·저장 순서 migration을 드러내는 이름으로 정리한다. 이번에는 검증 대상 migration의 버전만 고정하고 이름은 유지했다. |
 | [SearchPathQueryPerformanceServiceTest](../../backend/src/test/java/com/surimap/api/service/path/SearchPathQueryPerformanceServiceTest.java) | 2026-10-02 조회 시간 초과 수정 중 확인. 실제 대상은 `SearchPathService`이며 이름에 해당하는 별도 서비스는 없다. 기존 Service 테스트로의 통합·성능 태그 유지와 클래스 영문 표시명 제거를 검토한다. 이번에는 이름·실행 범위를 바꾸지 않았다. |
-| [PolicePhonePersistenceService.encryptToken](../../backend/src/main/java/com/surimap/policephone/PolicePhonePersistenceService.java) | 암호화하지 않고 `cipher:`만 붙임. 필요한 토큰 보호 방식을 먼저 정하고 이름을 맞출 것. 2026-11-15 [기능 영역별 조사](codebase-survey.md)에서 클래스 이름도 확인했다. 이름은 저장 서비스지만 heartbeat 기록, FCM 토큰 저장, 배정 검사까지 맡는다. 맡은 일을 나눌지 정한 뒤 클래스 이름을 맞춘다. |
+| [PolicePhonePersistenceService.encryptToken](../../backend/src/main/java/com/surimap/policephone/PolicePhonePersistenceService.java) | 암호화하지 않고 `cipher:`만 붙임. 필요한 토큰 보호 방식을 먼저 정하고 이름을 맞출 것. 2026-11-15 [기능 영역별 조사](codebase-survey.md)에서 클래스 이름도 확인했다. 이름은 저장 서비스지만, 그때 이 클래스에는 heartbeat 기록, FCM 토큰 저장, 배정 검사가 함께 있었다. 2026-11-26 #61에서 작업자가 다시 확인했을 때 이 클래스에는 FCM 토큰 저장과 조회만 남아 있었다. 클래스 이름은 이 역할에 맞춘다. |
 | [GeometryPolicy.s2HarnessDefault](../../backend/src/main/java/com/surimap/maparea/geometry/policy/GeometryPolicy.java) | 운영 검증 설정에서도 쓰는 값에 Spec 번호·시험용 기본값 이름이 남음. 적용 범위 확인 |
 | [DefaultIncidentBoardSourceRowCollector](../../backend/src/main/java/com/surimap/board/DefaultIncidentBoardSourceRowCollector.java)의 `geometryHash`·`latestEventId` 생성 | 좌표 해시·실제 이벤트 조회로 오해할 수 있으나 ID·상태·버전으로 값을 만듦. 공개 필드 호환성과 실제 추적 요구를 함께 검토 |
 | [IncidentBoardController](../../backend/src/main/java/com/surimap/board/IncidentBoardController.java)의 `sinceVersion`·[BoardAssembler](../../backend/src/main/java/com/surimap/board/BoardAssembler.java)의 `boardResponseVersion` | 2026-10-02 확인: `sinceVersion`은 수집기로 전달되지만 조회 필터로 사용되지 않는다. 응답 버전은 서로 다른 원본 행 버전의 최댓값이므로 사건 전체의 변경 순번이 아니다. 증분 조회 기준처럼 사용하는 것을 피하고, 갱신 설계 때 역할·공개 필드 호환성을 함께 검토한다. 이번에는 후보만 등록했다. |
 | [boardMapFeatures.ts](../../frontend/src/shared/model/boardMapFeatures.ts)의 `createMovementCurrentPositionFeature`·`currentPosition` | 2026-10-02 확인: 받은 경로 중 계정별로 선택한 항목의 끝점이며 실제 현재 위치나 미수신 구간까지 포함한 최신 위치를 보장하지 않는다. 부분 로딩 설계에서 마지막 기록 지점·측정 시각과의 관계를 확인하고 이름을 정한다. 연결된 `geometryType`·source/layer·계측 소비자를 대조하기 전에는 변경하지 않는다. 이번에는 후보만 등록했다. |
-| [OfflinePackageRepositoryReadOnlyQueryTest](../../backend/src/test/java/com/surimap/offlinepackage/OfflinePackageRepositoryReadOnlyQueryTest.java) | 읽기 전용 조회뿐 아니라 manifest의 타일 계산·담당 구역 필터도 검증한다. 실제 검증 대상에 맞춘 이름·통합과 영문 DisplayName을 검토한다. 커넥션 대기 회귀는 실제 DB를 쓰는 `OfflinePackageServiceTest`로 구분했으며 기존 테스트 이름은 바꾸지 않았다. |
+| [OfflinePackageRepositoryReadOnlyQueryTest](../../backend/src/test/java/com/surimap/offlinepackage/OfflinePackageRepositoryReadOnlyQueryTest.java) | 읽기 전용 조회뿐 아니라 manifest의 타일 계산과 담당 구역 필터도 검증한다. 실제 검증 대상에 맞춘 이름, 통합, 영문 DisplayName을 검토한다. 기존 테스트 이름은 바꾸지 않았다. 커넥션 대기 회귀를 확인하던 `OfflinePackageServiceTest`는 2026-11-22 Issue #55에서 그 조회와 함께 지웠다. |
 | [IncidentClosedPurgeHandler](../../backend/src/main/java/com/surimap/retention/purge/IncidentClosedPurgeHandler.java) | 2026-11-15 [기능 영역별 조사](codebase-survey.md)에서 확인했다. 이름은 종료 이벤트를 처리하는 Handler다. 그러나 `DomainEventConsumer`를 구현하지 않아서 운영에서는 이 클래스로 이벤트가 전달되지 않는다. 파기 연결 방식을 정한 뒤 이름을 맞춘다. 이름만 바꿔 연결 누락을 해결한 것으로 보지 않는다. |
-| [PackageBadgeBoardAssembler](../../backend/src/main/java/com/surimap/board/PackageBadgeBoardAssembler.java) | 2026-11-15 [기능 영역별 조사](codebase-survey.md)에서 확인했다. 응답을 조립하지 않고 상황판 원본 행만 만든다. 안에 `"S7"`, `"evt-s7-package-status-001"`, 고정 해시가 박혀 있다. 행 생성 역할이 드러나는 이름과 고정값 제거를 함께 검토한다. |
 | [BoardDTO](../../backend/src/main/java/com/surimap/board/BoardDTO.java) | 2026-11-15 [기능 영역별 조사](codebase-survey.md)에서 확인했다. `DTO`만으로는 HTTP 응답인지 조립 중간 값인지 드러나지 않는다. 상황판 패키지를 옮길 때 실제 역할에 맞춘다. |
 | [PathExceptionHandler](../../backend/src/main/java/com/surimap/app/controller/path/PathExceptionHandler.java), [SearchPathApiException](../../backend/src/main/java/com/surimap/domain/path/SearchPathApiException.java) | 2026-11-15 [기능 영역별 조사](codebase-survey.md)에서 확인했다. 앱 쪽 처리기 이름이 웹 쪽 `SearchPathExceptionHandler`와 대칭이 아니다. 도메인 패키지의 예외 이름에 `Api`가 붙었다. 두 처리기를 `GlobalExceptionHandler`로 합칠지 정할 때 함께 정리한다. |
 | [common/auth/SuriMapAuthentication](../../backend/src/main/java/com/surimap/common/auth/SuriMapAuthentication.java), [global/auth/SuriMapAuthentication](../../backend/src/main/java/com/surimap/global/auth/SuriMapAuthentication.java) | 2026-11-15 [기능 영역별 조사](codebase-survey.md)에서 확인했다. 같은 이름의 class와 record가 두 패키지에 있다. 그래서 둘을 이어 주는 Resolver에서 패키지 전체 이름을 쓴다. 하나로 합칠지 정한 뒤 이름을 정리한다. |
@@ -303,8 +306,8 @@ S8 내용·연결 검토 중 다음 후보도 추가했다. 이름만 바꾸면 
 
 | 현재 이름 | 확인할 점 |
 |---|---|
-| [RequireDevice](../../backend/src/main/java/com/surimap/common/auth/RequireDevice.java) / [RequireDeviceRegistered](../../backend/src/main/java/com/surimap/common/auth/RequireDeviceRegistered.java) / [RequireDeviceAssigned](../../backend/src/main/java/com/surimap/common/auth/RequireDeviceAssigned.java) | 기존 PolicePhone 가드와 호환 관계 확인; 애너테이션·오류 코드 변경은 별도 합의 |
-| [DeviceRequiredException](../../backend/src/main/java/com/surimap/common/auth/guard/DeviceRequiredException.java) / [DeviceNotRegisteredException](../../backend/src/main/java/com/surimap/common/auth/guard/DeviceNotRegisteredException.java) / [DeviceNotAssignedException](../../backend/src/main/java/com/surimap/common/auth/guard/DeviceNotAssignedException.java) | 위 별칭 가드의 `device_*` 오류 응답과 함께 확인 |
+| [RequireDevice](../../backend/src/main/java/com/surimap/common/auth/RequireDevice.java) | 기존 PolicePhone 가드와 호환 관계 확인; 애너테이션과 오류 코드 변경은 별도 합의. 2026-11-26 #61에서 쓰는 API가 없던 `RequireDeviceAssigned`, `RequirePolicePhoneAssigned`와 배정 검사를 지웠다. |
+| [DeviceRequiredException](../../backend/src/main/java/com/surimap/common/auth/guard/DeviceRequiredException.java) | 위 별칭 가드의 `device_required` 오류 응답과 함께 확인. `DeviceNotAssignedException`(`device_not_assigned`)은 2026-11-26 #61에서 지웠다. |
 
 ## Frontend
 
@@ -323,11 +326,10 @@ S8 내용·연결 검토 중 다음 후보도 추가했다. 이름만 바꾸면 
 | [assignedAreaIds / unassignedAreaCount](../../frontend/src/features/areaEdit/presentation/pages/AreaEditPage.tsx) | 담당자 배정이 아닌 구역 도형 작성 완료·미완료에 맞춰 명명 |
 | [unassignedPhoneCount](../../frontend/src/features/areaEdit/presentation/components/AreaHierarchyPanel.tsx) | `missingAreaGeometryCount` 후보 — 업무폰 수가 아닌 도형 미지정 구역 수 |
 | [resolveInitialMapView의 overall-ready·overallSearchArea](../../frontend/src/features/situationBoard/presentation/components/map/searchMapCanvasData.ts) | 전체 구역이 없어도 다른 Polygon 범위가 있으면 이 상태·필드로 반환한다. 실제 포함 구역과 초기 지도 표시 상태의 의미를 확인해 명명. 공개 API 필드 변경과 구분 |
-| [createDeviceTitle / createDeviceMeta](../../frontend/src/features/offlinePackage/presentation/model/offlinePackageStatusPageViewModel.ts) | `createPolicePhoneTitle` / `createPolicePhoneMeta` |
 | [errorCode()](../../frontend/src/shared/api/client.ts) | `resolveApiErrorCode` — 응답 본문 또는 HTTP 상태로 오류 코드 결정 |
 | [incidentBoardQueryKeyParams() / emptyCursor()](../../frontend/src/features/board/api/incidentBoardApi.ts) | `buildIncidentBoardQueryKeyParams` / `createEmptyBoardSourceCursor` |
 | [geometryUtils.ts](../../frontend/src/features/areaEdit/presentation/utils/geometryUtils.ts)·[AreaEditMapCanvas.tsx](../../frontend/src/features/areaEdit/presentation/components/AreaEditMapCanvas.tsx)의 signedArea() / isBetween() | 각각 삼각형 부호 면적의 2배 계산·좌표 범위 검사에 맞춰 명명 |
-| [searchPathApi.ts의 `createManualPath`](../../frontend/src/features/path/api/searchPathApi.ts) | 2026-11-15 [기능 영역별 조사](codebase-survey.md)에서 확인했다. 꺼져 있는 개발용 경로 편집기에서만 호출된다. 이 함수로 WEB 채널에서 앱 전용 쓰기가 호출되는데, 이름에는 이 사실이 드러나지 않는다. 남길지부터 정한다. |
+| searchPathApi.ts의 `createManualPath` | 2026-11-15 [기능 영역별 조사](codebase-survey.md)에서 확인했다. 조사 때는 꺼져 있는 개발용 경로 편집기에서만 호출된다고 적었다. 실제로는 구역 팝업에서 편집기를 열 수 있었다. 이 함수로 WEB 채널에서 앱 전용 쓰기가 호출됐지만, 이름에는 이 사실이 드러나지 않았다. 2026-11-25 #60에서 지웠다. 개발용 경로 편집기와, 편집기에서만 호출되던 마커 생성 mutation도 함께 지웠다. |
 
 ## Android
 
@@ -342,6 +344,7 @@ S8 내용·연결 검토 중 다음 후보도 추가했다. 이름만 바꾸면 
 | [MarkerPhotoPayloadReader / read()](../../android/app/src/main/java/com/surimap/feature/marker/data/MarkerPhotoPayloadReader.kt) | 읽기뿐 아니라 이미지 변환·압축을 하는 역할이 드러나도록 명명 |
 | [OutboxHarnessIntegrationTest](../../android/app/src/test/java/com/surimap/core/sync/OutboxHarnessIntegrationTest.kt) | 공용 catalog와 Outbox 대역 흐름을 확인한다. `Harness`·`Integration` 대신 실제 검증 대상을 확인해 `<대상>Test`로 정리 |
 | [NetworkOutboxSender.kt](../../android/app/src/main/java/com/surimap/core/network/NetworkOutboxSender.kt) | 2026-11-15 [기능 영역별 조사](codebase-survey.md)에서 확인했다. 파일 이름과 안의 클래스 이름 `HttpOutboxSender`가 다르다. |
+| [OidcSessionStateStore](../../android/app/src/main/java/com/surimap/core/auth/OidcSessionStateStore.kt) | 2026-11-27 #63에서 작업자가 같은 파일에 로그아웃한 계정의 offline token 저장소 `OfflineTokenStore`를 더하면서 확인했다. 이 클래스에는 지금 로그인해 있는 사람의 화면 세션만 저장된다. 그런데 이름만 보면 OIDC 세션 전체를 저장하는 것처럼 읽힌다. 두 저장소가 모두 AuthState JSON을 담기 때문에 혼동하기 쉽다. 화면 세션이 드러나는 이름을 검토한다. 후보 등록이며 이름은 변경하지 않았다. |
 | [MarkerPhotoRouteContractTest](../../android/app/src/test/java/com/surimap/feature/marker/MarkerPhotoRouteContractTest.kt), [IncidentAssignmentNotificationContractTest](../../android/app/src/test/java/com/surimap/core/fcm/IncidentAssignmentNotificationContractTest.kt) | 2026-11-15 [기능 영역별 조사](codebase-survey.md)에서 확인했다. Android의 `Contract` 접미사 테스트다. 하위 조사에 따르면 뒤의 파일에는 소스 문자열을 검사하는 테스트가 있다. 실제 동작 검증과 구분해 이름과 필요성을 정한다. |
 
 ## mock-112
@@ -375,8 +378,11 @@ S8 내용·연결 검토 중 다음 후보도 추가했다. 이름만 바꾸면 
 | 문서 후보 | 확인할 점 |
 |---|---|
 | [infra/k6/README.md](../../infra/k6/README.md) | 2026-10-28 지운 작업 폴더 참조 정리 중 확인했다. 제목은 "Search-path load test"지만 본문은 GPS 경로 저장 부하뿐 아니라 Android Outbox 재전송, 서버 Breakpoint Test, 상황판 반영 시간 측정, 지휘 계정과 시험 마커 준비까지 614줄에 담는다. 폴더 이름 `k6`도 도구 이름이며, 안에는 k6 스크립트 밖의 Python, Node 준비와 관측 도구가 함께 있다. 제목을 실제 범위(부하 테스트 실행 안내)에 맞추거나 시나리오별 문서로 나눌지 검토한다. 폴더와 스크립트 이름은 위 합의대로 유지하고, Jenkinsfile과 `docs/architecture.md`의 참조를 함께 확인한다. 후보 등록이며 문서는 바꾸지 않았다. |
+| [prepare-search-path-batch-fixtures.py](../../infra/k6/prepare-search-path-batch-fixtures.py)의 `DEFAULT_POLICE_PHONE_COUNT`, `--police-phone-count`, `police_phone_count`와 [k6 README](../../infra/k6/README.md)의 같은 옵션 | 2026-11-26 #61에서 작업자가 이 도구에서 업무폰 행을 만드는 SQL을 지웠다. 이제 이 값은 부하 테스트 계정과 수색 경로의 수다. 옵션 이름을 바꾸면 README와 실행 명령을 함께 바꿔야 한다. |
 
 ## 반영 이력 요약
+
+- 2026-11-25 #58에서 DutyShift의 한국어 이름을 "근무 교대"에서 "근무"로 바꿨다(사용자 결정). 근무는 현장 경찰관이 한 수색 차수 안에서 사건에 배정된 계정으로 수색에 참여한 기록이다. 그런데 "근무 교대"라는 말의 뜻은 근무를 서로 바꾸는 일이다. 화면의 "근무 구간"은 지도의 범위처럼 읽혀서 함께 바꿨다. `GLOSSARY.md`에 근무 항목을 추가했다. DutyShift 코드 식별자, ADR, 문제 해결 기록, `docs/research/`의 조사 문서는 그대로 두었다.
 
 - 2026-10-03 경로 버전 경합 수정과 함께 [AppSearchPathServiceTest](../../backend/src/test/java/com/surimap/app/service/path/AppSearchPathServiceTest.java)의 클래스 영문 표시명을 제거하고 메서드명을 밑줄로 구분했다. 기존 8개 검증과 한글 메서드 표시명은 유지하며 실제 DB 동시 쓰기 검사 11개를 추가했다.
 

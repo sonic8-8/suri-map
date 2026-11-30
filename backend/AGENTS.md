@@ -69,7 +69,7 @@ Suri-Map Spring Boot API 전용 규칙이다. 저장소 공통 규칙은 `../AGE
 - `app/service/path/AppSearchPathService`
 - `app/service/path/request/StartSearchPathServiceRequest`
 - `domain/searcharea/SearchArea`, `domain/searcharea/SearchAreaMapper`
-- `domain/policephone/PolicePhone`, `domain/path/SearchPath`, `domain/op/OperationalPeriod`, `domain/op/DutyShift`
+- `domain/path/SearchPath`, `domain/op/OperationalPeriod`, `domain/op/DutyShift`
 - `client/fcm/FcmDispatcher`
 - `config/SecurityConfig`
 - `global/health/HealthController`
@@ -171,6 +171,8 @@ domain write에서 지켜야 할 순서다. 각 호출부가 실제로 지키는
 8. `ServerSentEventJobWorker`가 SSE 전송 작업 처리
 9. idempotency response cache
 
+- 통신 상태 이벤트 `ACCOUNT_HEARTBEAT_UPDATED`와 `CONNECTION_STATUS_SNAPSHOT`은 위 6, 8단계 대신 `ServerSentEventMessage.unsequenced`로 만들어 연결된 상황판에 바로 보낸다. 두 이벤트는 `event_dispatch_job`에 저장하지 않는다. 중복 확인 목록과 재전송 불가(`gone_refetch_required`) 처리의 대상도 아니다. 보내는 시점과 Backend 서버 한 대 전제는 `../docs/features/event-delivery.md`에서 확인한다.
+
 - Public JSON API는 `/api` prefix를 사용한다.
 - Tileserver는 Spring Boot JSON API가 아니므로 `/tiles`를 사용한다.
 - SSE endpoint는 `text/event-stream` 계약을 따르며 `SseEmitter` 또는 스트림 전용 응답을 쓸 수 있다.
@@ -183,7 +185,7 @@ domain write에서 지켜야 할 순서다. 각 호출부가 실제로 지키는
 
 - Channel은 `X-Client-Channel` 기준으로 `APP`, `WEB`, `INTERNAL`을 구분한다.
 - 권한 검사는 `config/SecurityConfig`와 해당 Controller·Service의 실제 검증 경로를 확인한다. 문서에 적힌 검사만으로 보호되고 있다고 판단하지 않는다.
-- `@RequireIncidentAccess`, `@RequireRole`, `@RequireChannel`, `@RequirePolicePhone`, `@RequirePolicePhoneRegistered`, `@RequirePolicePhoneAssigned`, `@RequireOpenIncident`, `@RequireCurrentOp`, `@IdempotentWrite`의 책임을 섞지 않는다.
+- `@RequireIncidentAccess`, `@RequireRole`, `@RequireChannel`, `@RequirePolicePhone`, `@RequireOpenIncident`, `@RequireCurrentOp`, `@IdempotentWrite`의 책임을 섞지 않는다.
 - 앱 전용 write를 웹에서 허용하지 않는다. 웹 전용 command를 앱에서 허용하지 않는다.
 - 위치 데이터 조회 API는 `@RecordLocationAccess` 적용 여부를 확인한다.
-- 경로 기록 주체는 개인 `accountId`다. `PolicePhone`은 앱 단말 인증, 배정 guard, 전송 컨텍스트로만 함께 남긴다.
+- 기록 주체와 배정 기준은 개인 `accountId`다. 업무폰 인증은 MDM 같은 인프라 계층에서 맡는다(ADR-0037). 서버에서는 업무폰 ID의 형식과 인증 객체 값의 일치만 확인한다. 업무폰 ID는 전송 컨텍스트로만 저장한다.

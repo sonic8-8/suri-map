@@ -68,7 +68,7 @@ describe('createMovementPathMapper', () => {
 
     // when: 배정 색상과 업무폰 최신성을 바꾼다.
     const coloredTree = { ...tree, colorToken: 'AREA_ROSE_01' as const };
-    const nextBoard = { ...board([first]), slots: { path: [first], police_phone_freshness: [
+    const nextBoard = { ...board([first]), slots: { path: [first], connection_status: [
       { accountId: 'account-a', status: 'LOST', lastHeartbeatAt: '2026-10-07T00:00:00Z' },
     ] } };
     const changed = mapPaths(nextBoard, OP_ID, coloredTree, []);
@@ -251,7 +251,7 @@ function createAreaNode(overrides: Partial<SearchAreaTreeNode> = {}): SearchArea
     meta: 'TEAM',
     status: 'ACTIVE',
     geometryState: 'saved',
-    assignedAccounts: [{ accountId: ACCOUNT_ID, displayName: '대원 A', policePhoneId: POLICE_PHONE_ID }],
+    assignedAccounts: [{ accountId: ACCOUNT_ID, displayName: '대원 A' }],
     children: [],
     ...overrides,
   };
@@ -297,6 +297,5 @@ const OP_ID = '88888888-8888-8888-8888-888888880001';
 const NEXT_OP_ID = '88888888-8888-8888-8888-888888880002';
 const AREA_ID = 'cccccccc-cccc-cccc-cccc-cccccccc0001';
 const NEXT_AREA_ID = 'cccccccc-cccc-cccc-cccc-cccccccc0002';
-const POLICE_PHONE_ID = '50000000-0000-0000-0000-000000000001';
 const ACCOUNT_ID = '10000000-0000-0000-0000-000000000001';
 const UNASSIGNED_ACCOUNT_ID = '10000000-0000-0000-0000-000000000002';

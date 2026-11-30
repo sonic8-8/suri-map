@@ -139,14 +139,13 @@ class PhotoServiceTest extends PostGisIntegrationTestSupport {
         PRECINCT_TEAM_ID);
     jdbcTemplate.update(
         """
-        INSERT INTO duty_shift (id, operational_period_id, incident_assignment_id, police_phone_id,
+        INSERT INTO duty_shift (id, operational_period_id, incident_assignment_id,
             status, started_by_account_id, started_at, version, created_at, updated_at)
-        VALUES (?, ?, ?, ?, 'ACTIVE', ?, NOW(), 1, NOW(), NOW())
+        VALUES (?, ?, ?, 'ACTIVE', ?, NOW(), 1, NOW(), NOW())
         """,
         DUTY_SHIFT_ID,
         OP1_ID,
         assignmentId,
-        ASSIGNED_POLICE_PHONE_ID,
         PRECINCT_TEAM_ID);
     insertMarker(MARKER_ID);
   }
@@ -159,7 +158,6 @@ class PhotoServiceTest extends PostGisIntegrationTestSupport {
             .operationalPeriodId(OP1_ID)
             .dutyShiftId(DUTY_SHIFT_ID)
             .createdByAccountId(PRECINCT_TEAM_ID)
-            .policePhoneId(ASSIGNED_POLICE_PHONE_ID)
             .markerType(MarkerType.CLUE)
             .location(MarkerGeometryFixtures.VALID_MARKER_POINT)
             .occurredAt(Instant.parse("2026-04-28T00:05:00Z"))
@@ -259,7 +257,7 @@ class PhotoServiceTest extends PostGisIntegrationTestSupport {
   @Test
   @DisplayName("현재 수색 차수에서 근무 중인 작성자가 요청하면, 사진 업로드 주소와 대기 중인 사진을 생성한다")
   void createUploadUrl_assignedAuthor_savesPendingPhoto() {
-    // given: 배정된 계정의 활성 근무교대와 같은 계정이 만든 현장 마커가 있다.
+    // given: 배정된 계정의 진행 중인 근무와 같은 계정이 만든 현장 마커가 있다.
     Instant requestedAt = Instant.now();
 
     // when: 실제 사진 서비스에서 업로드 주소를 발급한다.
@@ -324,8 +322,8 @@ class PhotoServiceTest extends PostGisIntegrationTestSupport {
   }
 
   @Test
-  @DisplayName("같은 작성자가 다른 등록 업무폰으로 사진을 첨부하면, 요청한 업무폰을 수정 이벤트에 기록한다")
-  void attach_sameAuthorOnAnotherPhone_savesPhotoAndEventWithRequestPhone() {
+  @DisplayName("같은 작성자가 다른 업무폰으로 사진을 첨부하면, 사진이 첨부되고 수정 이벤트에는 업무폰 ID가 없다")
+  void attach_sameAuthorOnAnotherPhone_savesPhotoAndEventWithoutPolicePhoneId() {
     // given: 현재 계정은 마커 작성자이며 요청에 다른 등록 업무폰을 사용한다.
     PhotoUploadUrlServiceResponse response =
         photoService.createUploadUrl(
@@ -353,7 +351,7 @@ class PhotoServiceTest extends PostGisIntegrationTestSupport {
                 .context(attachContext)
                 .build());
 
-    // then: 사진·부모 마커를 함께 변경하고 이번 요청의 업무폰을 이벤트에 기록한다.
+    // then: 사진과 부모 마커가 함께 바뀐다. 이벤트 payload에는 업무폰 ID가 없다.
     assertThat(attached.getStatus()).isEqualTo("ATTACHED");
     assertThat(attached.getPhotoId()).isEqualTo(photo.getId());
     assertThat(attached.getVersion()).isEqualTo(2L);
@@ -373,7 +371,8 @@ class PhotoServiceTest extends PostGisIntegrationTestSupport {
                 SELECT event_id, event_type, incident_id, source_entity_type, source_entity_id,
                     payload_format_version, payload ->> 'id' AS payload_marker_id,
                     payload ->> 'incidentId' AS payload_incident_id,
-                    payload ->> 'opId' AS op_id, payload ->> 'policePhoneId' AS police_phone_id,
+                    payload ->> 'opId' AS op_id,
+                    jsonb_exists(payload, 'policePhoneId') AS has_police_phone_id,
                     payload ->> 'status' AS marker_status, payload ->> 'version' AS marker_version,
                     jsonb_typeof(payload -> 'version') AS marker_version_type,
                     payload -> 'photoDelta' ->> 'photoId' AS photo_id,
@@ -392,7 +391,7 @@ class PhotoServiceTest extends PostGisIntegrationTestSupport {
         .containsEntry("payload_marker_id", MARKER_ID.toString())
         .containsEntry("payload_incident_id", INCIDENT_ID.toString())
         .containsEntry("op_id", OP1_ID.toString())
-        .containsEntry("police_phone_id", OTHER_REGISTERED_POLICE_PHONE_ID.toString())
+        .containsEntry("has_police_phone_id", false)
         .containsEntry("marker_status", "UPDATED")
         .containsEntry("marker_version", "2")
         .containsEntry("marker_version_type", "number")
@@ -1343,13 +1342,13 @@ class PhotoServiceTest extends PostGisIntegrationTestSupport {
   }
 
   @Test
-  @DisplayName("작성자의 활성 근무교대가 없으면, police_phone_not_assigned 오류를 반환하고 사진을 저장하지 않는다")
+  @DisplayName("작성자의 진행 중인 근무가 없으면, police_phone_not_assigned 오류를 반환하고 사진을 저장하지 않는다")
   void createUploadUrl_noActiveDutyShift_rejectsWithoutSavingPhoto() {
-    // given: 사건 배정은 유지하지만 현재 계정의 근무교대가 종료되었다.
+    // given: 사건 배정은 유지하지만 현재 계정의 근무가 종료되었다.
     jdbcTemplate.update(
         "UPDATE duty_shift SET status = 'ENDED', ended_at = NOW() WHERE id = ?", DUTY_SHIFT_ID);
 
-    // when & then: 배정과 활성 근무교대의 실제 SQL 조회 결과를 구분한다.
+    // when & then: 배정과 진행 중인 근무의 실제 SQL 조회 결과를 구분한다.
     assertUploadRejected("police_phone_not_assigned", HttpStatus.FORBIDDEN);
   }
 

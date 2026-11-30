@@ -271,13 +271,12 @@ public final class IncidentReadRows {
     }
   }
 
-  /** 알림 대상 계산을 위한 active assignment + account + police_phone row. */
+  /** 알림 대상 계산을 위한 active assignment + account row. */
   public static class AssignmentTargetRow {
     private String accountId;
     private String incidentRole;
     private String accountType;
     private String organizationType;
-    private String policePhoneId;
 
     public String getAccountId() {
       return accountId;
@@ -309,14 +308,6 @@ public final class IncidentReadRows {
 
     public void setOrganizationType(String organizationType) {
       this.organizationType = organizationType;
-    }
-
-    public String getPolicePhoneId() {
-      return policePhoneId;
-    }
-
-    public void setPolicePhoneId(String policePhoneId) {
-      this.policePhoneId = policePhoneId;
     }
   }
 }

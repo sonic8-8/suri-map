@@ -18,6 +18,8 @@ import com.surimap.api.service.path.request.SearchPathQueryServiceRequest;
 import com.surimap.api.service.path.response.SearchPathQueryRowServiceResponse;
 import com.surimap.api.service.path.response.SearchPathQuerySegmentServiceResponse;
 import com.surimap.api.service.path.response.SearchPathQueryServiceResponse;
+import com.surimap.domain.connectionstatus.ConnectionStatusQuery;
+import com.surimap.domain.connectionstatus.ConnectionStatusRow;
 import com.surimap.domain.marker.MarkerNotificationMapper;
 import com.surimap.domain.marker.MarkerNotificationMapper.NotificationRow;
 import com.surimap.domain.marker.MarkerSource;
@@ -26,8 +28,6 @@ import com.surimap.domain.marker.MarkerType;
 import com.surimap.domain.path.MovementType;
 import com.surimap.domain.path.MovementTypeSource;
 import com.surimap.domain.path.SearchPathStatus;
-import com.surimap.dutyshift.DutyShift;
-import com.surimap.dutyshift.DutyShiftMapper;
 import com.surimap.global.geometry.GeoJsonPoint;
 import com.surimap.handover.query.HandoverMemoQuery;
 import com.surimap.handover.query.HandoverMemoRow;
@@ -43,14 +43,9 @@ import com.surimap.maparea.query.SearchAreaCollection;
 import com.surimap.maparea.query.SearchAreaFilters;
 import com.surimap.maparea.query.SearchAreaQuery;
 import com.surimap.maparea.query.SearchAreaRow;
-import com.surimap.offlinepackage.query.OfflinePackageInstallationQuery;
-import com.surimap.offlinepackage.query.OfflinePackageInstallationStatus;
 import com.surimap.operationalperiod.query.CurrentOpResult;
 import com.surimap.operationalperiod.query.OperationalPeriodQuery;
 import com.surimap.operationalperiod.query.OperationalPeriodRow;
-import com.surimap.policephone.PolicePhoneFreshnessStatus;
-import com.surimap.policephone.query.PolicePhoneFreshnessQuery;
-import com.surimap.policephone.query.PolicePhoneFreshnessRow;
 import com.surimap.retention.purge.IncidentDataPurgeRun;
 import com.surimap.retention.purge.IncidentDataPurgeStatus;
 import com.surimap.retention.purge.IncidentDataPurgeStore;
@@ -89,12 +84,7 @@ class IncidentBoardSourceRowCollectorIntegrationTest {
       UUID.fromString("51000000-0000-4000-8000-000000000001");
   private static final UUID NOTIFICATION_EVENT_ID =
       UUID.fromString("52000000-0000-4000-8000-000000000001");
-  private static final UUID PHONE_ID = UUID.fromString("60000000-0000-4000-8000-000000000001");
   private static final UUID ACCOUNT_ID = UUID.fromString("70000000-0000-4000-8000-000000000001");
-  private static final UUID POLICE_PHONE_ID =
-      UUID.fromString("50000000-0000-4000-8000-000000000001");
-  private static final UUID ACTIVE_DUTY_POLICE_PHONE_ID =
-      UUID.fromString("50000000-0000-4000-8000-000000000002");
   private static final UUID ASSIGNED_BY_ACCOUNT_ID =
       UUID.fromString("70000000-0000-4000-8000-000000000002");
   private static final UUID ASSIGNMENT_ID = UUID.fromString("71000000-0000-4000-8000-000000000001");
@@ -114,9 +104,8 @@ class IncidentBoardSourceRowCollectorIntegrationTest {
         new DefaultIncidentBoardSourceRowCollector(
             provider(new FakeSearchAreaQuery()),
             provider(searchPathService()),
-            provider(new FakePolicePhoneFreshnessQuery()),
+            provider(new FakeConnectionStatusQuery()),
             markerService,
-            new FakePackageQuery(),
             new FakeOperationalPeriodQuery(),
             new FakeHandoverMemoQuery(),
             new FakeSummaryMapper(),
@@ -135,10 +124,9 @@ class IncidentBoardSourceRowCollectorIntegrationTest {
                     "overall_search_area",
                     "area",
                     "path",
-                    "police_phone_freshness",
+                    "connection_status",
                     "marker",
                     "marker_notification",
-                    "package_badge",
                     "op_toggle",
                     "op_history",
                     "handover_memo",
@@ -157,10 +145,9 @@ class IncidentBoardSourceRowCollectorIntegrationTest {
             "overall_search_area",
             "area",
             "path",
-            "police_phone_freshness",
+            "connection_status",
             "marker",
             "marker_notification",
-            "package_badge",
             "op_toggle",
             "op_history",
             "handover_memo",
@@ -177,7 +164,7 @@ class IncidentBoardSourceRowCollectorIntegrationTest {
         .containsKey("geometry")
         .containsKey("startedAt")
         .containsKey("endedAt");
-    assertThat(row(snapshot, "police_phone_freshness").sourceSpec()).isEqualTo("S1-2");
+    assertThat(row(snapshot, "connection_status").sourceSpec()).isEqualTo("S1-2");
     assertThat(row(snapshot, "marker").sourceSpec()).isEqualTo("S5");
     BoardSourceRow notification = row(snapshot, "marker_notification");
     assertThat(notification.sourceSpec()).isEqualTo("S5");
@@ -196,10 +183,8 @@ class IncidentBoardSourceRowCollectorIntegrationTest {
                 "markerId", MARKER_ID.toString(),
                 "incidentId", INCIDENT_ID.toString(),
                 "opId", OP_ID.toString(),
-                "policePhoneId", PHONE_ID.toString(),
                 "createdAt", STARTED_AT));
     verify(notificationMapper).findNotificationRowsByIncidentId(INCIDENT_ID);
-    assertThat(row(snapshot, "package_badge").sourceSpec()).isEqualTo("S7");
     assertThat(row(snapshot, "op_toggle").sourceSpec()).isEqualTo("S8");
     assertThat(row(snapshot, "handover_memo").payload())
         .containsEntry("content", "memo for next team");
@@ -277,9 +262,8 @@ class IncidentBoardSourceRowCollectorIntegrationTest {
         new DefaultIncidentBoardSourceRowCollector(
             provider(new FakeSearchAreaQuery()),
             provider(searchPathService()),
-            provider(new FakePolicePhoneFreshnessQuery()),
+            provider(new FakeConnectionStatusQuery()),
             createMarkerService(),
-            new FakePackageQuery(),
             new FakeOperationalPeriodQuery(),
             new FakeHandoverMemoQuery(),
             new FakeSummaryMapper(),
@@ -302,46 +286,10 @@ class IncidentBoardSourceRowCollectorIntegrationTest {
     assertThat(assignedAccounts.get(0))
         .containsEntry("assignmentId", ASSIGNMENT_ID.toString())
         .containsEntry("accountId", ACCOUNT_ID.toString())
-        .containsEntry("policePhoneId", POLICE_PHONE_ID.toString())
         .containsEntry("displayName", ACCOUNT_DISPLAY_NAME)
         .containsEntry("assignedByAccountId", ASSIGNED_BY_ACCOUNT_ID.toString())
-        .containsEntry("status", "ACTIVE");
-  }
-
-  @Test
-  @DisplayName("area assignment policePhoneId follows active duty shift for the selected OP")
-  void area_assignment_police_phone_id_follows_active_duty_shift_for_selected_op() {
-    DutyShiftMapper dutyShiftMapper = mock(DutyShiftMapper.class);
-    DutyShift activeShift = new DutyShift();
-    activeShift.setPolicePhoneId(ACTIVE_DUTY_POLICE_PHONE_ID);
-    when(dutyShiftMapper.findByFilters(INCIDENT_ID, OP_ID, null, ACCOUNT_ID, "ACTIVE"))
-        .thenReturn(List.of(activeShift));
-    DefaultIncidentBoardSourceRowCollector collector =
-        new DefaultIncidentBoardSourceRowCollector(
-            provider(new FakeSearchAreaQuery()),
-            provider(searchPathService()),
-            provider(new FakePolicePhoneFreshnessQuery()),
-            createMarkerService(),
-            new FakePackageQuery(),
-            new FakeOperationalPeriodQuery(),
-            new FakeHandoverMemoQuery(),
-            new FakeSummaryMapper(),
-            provider(null),
-            provider(new FakeIncidentReadMapper()),
-            provider(null),
-            provider(null),
-            provider(dutyShiftMapper),
-            provider(new FakeSearchAreaAssignmentQuery()));
-
-    IncidentBoardSourceRowSnapshot snapshot =
-        collector.collect(
-            new BoardSourceRowContext(INCIDENT_ID, List.of(OP_ID), List.of("area"), null));
-
-    @SuppressWarnings("unchecked")
-    List<Map<String, Object>> assignedAccounts =
-        (List<Map<String, Object>>) row(snapshot, "area").payload().get("assignedAccounts");
-    assertThat(assignedAccounts.get(0))
-        .containsEntry("policePhoneId", ACTIVE_DUTY_POLICE_PHONE_ID.toString());
+        .containsEntry("status", "ACTIVE")
+        .doesNotContainKey("policePhoneId");
   }
 
   @Test
@@ -353,9 +301,8 @@ class IncidentBoardSourceRowCollectorIntegrationTest {
         new DefaultIncidentBoardSourceRowCollector(
             provider(searchAreaQuery),
             provider(searchPathService()),
-            provider(new FakePolicePhoneFreshnessQuery()),
+            provider(new FakeConnectionStatusQuery()),
             markerService,
-            new FakePackageQuery(),
             new FakeOperationalPeriodQuery(),
             new FakeHandoverMemoQuery(),
             new FakeSummaryMapper());
@@ -363,11 +310,11 @@ class IncidentBoardSourceRowCollectorIntegrationTest {
     IncidentBoardSourceRowSnapshot snapshot =
         collector.collect(
             new BoardSourceRowContext(
-                INCIDENT_ID, List.of(OP_ID), List.of("marker", "package_badge"), null));
+                INCIDENT_ID, List.of(OP_ID), List.of("marker", "op_toggle"), null));
 
     assertThat(snapshot.sourceRows())
         .extracting(BoardSourceRow::slot)
-        .containsOnly("marker", "package_badge");
+        .containsOnly("marker", "op_toggle");
     assertQueriedMarkerOpIds(markerService, OP_ID);
     assertThat(searchAreaQuery.overallCalls()).isZero();
     assertThat(searchAreaQuery.byIncidentCalls()).isZero();
@@ -381,9 +328,8 @@ class IncidentBoardSourceRowCollectorIntegrationTest {
         new DefaultIncidentBoardSourceRowCollector(
             provider(searchAreaQuery),
             provider(searchPathService()),
-            provider(new FakePolicePhoneFreshnessQuery()),
+            provider(new FakeConnectionStatusQuery()),
             createMarkerService(),
-            new FakePackageQuery(),
             new FakeOperationalPeriodQuery(),
             new FakeHandoverMemoQuery(),
             new FakeSummaryMapper());
@@ -408,9 +354,8 @@ class IncidentBoardSourceRowCollectorIntegrationTest {
         new DefaultIncidentBoardSourceRowCollector(
             provider(searchAreaQuery),
             provider(searchPathService()),
-            provider(new FakePolicePhoneFreshnessQuery()),
+            provider(new FakeConnectionStatusQuery()),
             createMarkerService(),
-            new FakePackageQuery(),
             new FakeOperationalPeriodQuery(),
             new FakeHandoverMemoQuery(),
             new FakeSummaryMapper());
@@ -434,9 +379,8 @@ class IncidentBoardSourceRowCollectorIntegrationTest {
         new DefaultIncidentBoardSourceRowCollector(
             provider(searchAreaQuery),
             provider(searchPathService()),
-            provider(new FakePolicePhoneFreshnessQuery()),
+            provider(new FakeConnectionStatusQuery()),
             markerService,
-            new FakePackageQuery(),
             new MultiOpOperationalPeriodQuery(),
             new FakeHandoverMemoQuery(),
             new FakeSummaryMapper());
@@ -478,9 +422,8 @@ class IncidentBoardSourceRowCollectorIntegrationTest {
         new DefaultIncidentBoardSourceRowCollector(
             provider(null),
             provider(null),
-            provider(new FakePolicePhoneFreshnessQuery()),
+            provider(new FakeConnectionStatusQuery()),
             createMarkerService(),
-            new FakePackageQuery(),
             new FakeOperationalPeriodQuery(),
             new FakeHandoverMemoQuery(),
             new FakeSummaryMapper(),
@@ -494,7 +437,7 @@ class IncidentBoardSourceRowCollectorIntegrationTest {
             new BoardSourceRowContext(
                 INCIDENT_ID,
                 List.of(OP_ID),
-                List.of("incident_terminal", "police_phone_freshness"),
+                List.of("incident_terminal", "connection_status"),
                 null));
 
     BoardDTO board =
@@ -519,7 +462,7 @@ class IncidentBoardSourceRowCollectorIntegrationTest {
         .containsEntry("localPurgeState", "completed");
     assertThat(terminal.keySet())
         .doesNotContain("missingPerson", "missing_person", "latestLocation", "packageReloadUrl");
-    assertThat(board.slots().get("police_phone_freshness")).isEqualTo(List.of());
+    assertThat(board.slots().get("connection_status")).isEqualTo(List.of());
     assertThat(board.slotSources().get("incident_terminal")).singleElement();
   }
 
@@ -771,6 +714,11 @@ class IncidentBoardSourceRowCollectorIntegrationTest {
     }
 
     @Override
+    public List<AssignmentRow> findAssignedAccountsByIncidentId(UUID incidentId) {
+      return findActiveAssignmentsByIncidentId(incidentId);
+    }
+
+    @Override
     public List<com.surimap.incident.repository.IncidentReadRows.AssignmentTargetRow>
         findActiveAssignmentTargetsByIncidentId(UUID incidentId) {
       com.surimap.incident.repository.IncidentReadRows.AssignmentTargetRow row =
@@ -779,7 +727,6 @@ class IncidentBoardSourceRowCollectorIntegrationTest {
       row.setIncidentRole("MEMBER");
       row.setAccountType("PATROL_CAR");
       row.setOrganizationType("POLICE_SUBSTATION");
-      row.setPolicePhoneId(POLICE_PHONE_ID.toString());
       return List.of(row);
     }
   }
@@ -847,7 +794,6 @@ class IncidentBoardSourceRowCollectorIntegrationTest {
                               .incidentId(incidentId)
                               .opId(OP_ID)
                               .accountId(ACCOUNT_ID)
-                              .policePhoneId(PHONE_ID)
                               .type(MarkerType.CLUE)
                               .source(MarkerSource.APP)
                               .status(MarkerStatus.ACTIVE)
@@ -888,7 +834,6 @@ class IncidentBoardSourceRowCollectorIntegrationTest {
         .markerId(MARKER_ID)
         .incidentId(INCIDENT_ID)
         .opId(OP_ID)
-        .policePhoneId(PHONE_ID)
         .notificationType("SUPPORT_REQUEST_CREATED")
         .status("SNAPSHOT_CREATED")
         .version(12L)
@@ -904,7 +849,6 @@ class IncidentBoardSourceRowCollectorIntegrationTest {
         provider(null),
         provider(null),
         createMarkerService(),
-        new FakePackageQuery(),
         new FakeOperationalPeriodQuery(),
         new FakeHandoverMemoQuery(),
         new FakeSummaryMapper(),
@@ -914,41 +858,19 @@ class IncidentBoardSourceRowCollectorIntegrationTest {
         mapperProvider);
   }
 
-  private static final class FakePackageQuery implements OfflinePackageInstallationQuery {
+  private static final class FakeConnectionStatusQuery implements ConnectionStatusQuery {
     @Override
-    public List<OfflinePackageInstallationStatus> byIncident(String incidentId) {
+    public List<ConnectionStatusRow> byIncident(UUID incidentId) {
       return List.of(
-          new OfflinePackageInstallationStatus(
-              "pkg-status-test-001",
-              incidentId,
-              PHONE_ID.toString(),
-              "phone-test-001",
-              "Phone Test 001",
-              "READY",
-              7L,
-              701L,
-              1,
-              true));
-    }
-  }
-
-  private static final class FakePolicePhoneFreshnessQuery implements PolicePhoneFreshnessQuery {
-    @Override
-    public List<PolicePhoneFreshnessRow> byIncident(UUID incidentId) {
-      return List.of(
-          new PolicePhoneFreshnessRow(
-              PHONE_ID,
-              ACCOUNT_ID.toString(),
-              com.surimap.common.auth.AccountType.TEAM,
-              com.surimap.common.auth.OrganizationType.POLICE_SUBSTATION,
-              incidentId,
-              null,
-              UUID.fromString("61000000-0000-0000-0000-000000000001"),
-              STARTED_AT,
-              STARTED_AT,
-              11L,
-              111L,
-              PolicePhoneFreshnessStatus.ONLINE));
+          new ConnectionStatusRow(
+                  ACCOUNT_ID,
+                  com.surimap.common.auth.AccountType.TEAM,
+                  com.surimap.common.auth.OrganizationType.POLICE_SUBSTATION,
+                  incidentId,
+                  STARTED_AT,
+                  STARTED_AT,
+                  11L)
+              .withStatusAt(STARTED_AT));
     }
   }
 

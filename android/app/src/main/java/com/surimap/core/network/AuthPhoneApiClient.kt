@@ -1,6 +1,5 @@
 package com.surimap.core.network
 
-import com.surimap.core.sync.jsonNumber
 import com.surimap.core.sync.jsonObject
 import com.surimap.core.sync.jsonString
 
@@ -13,9 +12,7 @@ data class RegisterFcmTokenNetworkRequest(
 data class PolicePhoneHeartbeatNetworkRequest(
     val policePhoneId: String,
     val clientTs: String,
-    val sequence: Long,
-    val lastSyncAt: String? = null,
-    val batteryPercent: Int? = null
+    val lastSyncAt: String? = null
 )
 
 class AuthPhoneApiClient(
@@ -37,16 +34,26 @@ class AuthPhoneApiClient(
         )
     }
 
+    // 이 요청에는 호출한 곳에서 넘긴 로그아웃하는 사람의 access token이 실린다. 그 사이에 다음 사람이 로그인했어도 그 사람의 토큰은 실리지 않는다.
+    suspend fun revokeFcmToken(policePhoneId: String, accessToken: String?): SuriMapApiResponse {
+        return apiClient.execute(
+            SuriMapApiRequest(
+                method = "DELETE",
+                path = "/api/fcm/tokens",
+                accessToken = accessToken,
+                policePhoneId = policePhoneId
+            )
+        )
+    }
+
     suspend fun heartbeat(request: PolicePhoneHeartbeatNetworkRequest): SuriMapApiResponse {
         return apiClient.execute(
             SuriMapApiRequest(
                 method = "POST",
-                path = "/api/police-phones/${request.policePhoneId}/heartbeat",
+                path = "/api/sync/heartbeat",
                 body = jsonObject(
                     "clientTs" to jsonString(request.clientTs),
-                    "sequence" to jsonNumber(request.sequence),
-                    "lastSyncAt" to request.lastSyncAt?.let(::jsonString),
-                    "batteryPercent" to request.batteryPercent?.let(::jsonNumber)
+                    "lastSyncAt" to request.lastSyncAt?.let(::jsonString)
                 ),
                 accessToken = accessTokenProvider.accessToken(),
                 policePhoneId = request.policePhoneId

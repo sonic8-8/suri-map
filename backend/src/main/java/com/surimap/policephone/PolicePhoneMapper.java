@@ -11,24 +11,6 @@ import org.apache.ibatis.annotations.Param;
 @Mapper
 public interface PolicePhoneMapper {
 
-  Optional<PolicePhoneStateRow> findActiveById(@Param("policePhoneId") UUID policePhoneId);
-
-  Optional<String> findDisplayNameById(@Param("policePhoneId") UUID policePhoneId);
-
-  Optional<PolicePhoneAssignmentRow> findActiveAssignmentByPolicePhone(
-      @Param("policePhoneId") UUID policePhoneId);
-
-  Optional<UUID> findActiveIncidentIdByAccount(@Param("accountId") UUID accountId);
-
-  List<PolicePhoneFreshnessStateRow> findFreshnessByIncident(@Param("incidentId") UUID incidentId);
-
-  int updateHeartbeatIfNewer(
-      @Param("policePhoneId") UUID policePhoneId,
-      @Param("eventId") UUID eventId,
-      @Param("sequence") long sequence,
-      @Param("receivedAt") Instant receivedAt,
-      @Param("lastSyncAt") Instant lastSyncAt);
-
   Optional<Long> findActiveTokenVersion(
       @Param("policePhoneId") UUID policePhoneId, @Param("appInstanceId") String appInstanceId);
 

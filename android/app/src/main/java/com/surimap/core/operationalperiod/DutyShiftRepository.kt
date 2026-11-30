@@ -26,7 +26,8 @@ data class StartDutyShiftCommand(
     val sequence: Long,
     val clientTs: Instant,
     val clockOffsetMs: Long? = null,
-    val clockSyncedAt: Instant? = null
+    val clockSyncedAt: Instant? = null,
+    val accountId: String? = null
 )
 
 data class EndDutyShiftCommand(
@@ -40,13 +41,13 @@ data class EndDutyShiftCommand(
     val clientTs: Instant,
     val memo: String? = null,
     val clockOffsetMs: Long? = null,
-    val clockSyncedAt: Instant? = null
+    val clockSyncedAt: Instant? = null,
+    val accountId: String? = null
 )
 
 data class DutyShiftQuery(
     val incidentId: String,
     val opId: String? = null,
-    val policePhoneId: String? = null,
     val accountId: String? = null,
     val status: String? = null
 )
@@ -60,7 +61,6 @@ class DutyShiftRepository(
         val payload = jsonObject(
             "incidentId" to jsonString(command.incidentId),
             "opId" to jsonString(command.opId),
-            "policePhoneId" to jsonString(command.policePhoneId),
             "clientTs" to jsonInstant(command.clientTs)
         )
         return enqueue(
@@ -79,7 +79,8 @@ class DutyShiftRepository(
                 clockOffsetMs = command.clockOffsetMs,
                 clockSyncedAt = command.clockSyncedAt,
                 opId = command.opId,
-                entityType = "duty_shift"
+                entityType = "duty_shift",
+                accountId = command.accountId
             )
         )
     }
@@ -109,7 +110,8 @@ class DutyShiftRepository(
                 clockSyncedAt = command.clockSyncedAt,
                 opId = command.opId,
                 entityId = command.dutyShiftId,
-                entityType = "duty_shift"
+                entityType = "duty_shift",
+                accountId = command.accountId
             )
         )
     }
@@ -133,7 +135,6 @@ class DutyShiftRepository(
         val queryPairs = listOfNotNull(
             "incidentId" to query.incidentId,
             query.opId?.let { "opId" to it },
-            query.policePhoneId?.let { "policePhoneId" to it },
             query.accountId?.let { "accountId" to it },
             query.status?.let { "status" to it }
         )

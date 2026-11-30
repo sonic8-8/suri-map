@@ -7,7 +7,7 @@ AUI-T01~T14의 긴 작업 계획에서 필요한 사용 의도와 검증 한계�
 | 흐름 | 남길 의도·확인 위치 |
 |---|---|
 | 공통 탐색·상태 | Android는 현장 입력, Web은 지휘 상황판이다. 사건·차수·업무폰 맥락과 입력 초안을 탐색 중 유지한다. 로딩·빈 목록·오류·오프라인을 구분하고 저장 버튼의 중복 실행을 막는다. |
-| 업무폰 확인·사건 선택 | 관리 설정 누락·미관리 업무폰·통신 불가·서버 거부를 구분한다. 정상 인증 후 배정 0건은 빈 목록으로 안내한다는 기존 요구와 실제 인증 거부 조건을 [인증 기록](../features/authentication.md)과 대조한다. |
+| 업무폰 확인과 사건 선택 | 관리 설정 누락, 미관리 업무폰, 통신 불가, 서버 거부를 구분한다. 정상 인증 후 배정 0건은 빈 목록으로 안내한다는 기존 요구와 실제 인증 거부 조건을 [인증과 접근 권한 기능 정의 문서](../features/authentication.md)와 대조한다. 사건 선택 화면 상단 바의 오른쪽에는 계정 버튼이 있다. 동기화 상태는 제목 아래에 있다. 사용자는 계정 버튼을 눌러 열린 시트에서 로그인한 사람의 이름과 소속을 확인한다. 같은 시트의 로그아웃 버튼을 누르면 "로그아웃할까요?" 확인 대화상자가 열린다(2026-11-30 #64). 사건 안의 화면에는 로그아웃 버튼이 없다. |
 | 패키지·지도·경로 | 패키지가 덜 준비됐다는 경고와 기록 차단을 구분한다. 로컬 준비·서버 ACK·상황판 반영은 별개다. 실패 항목 재시도와 경로 시작·일시정지·재개·종료는 [패키지](../features/offline-package.md)·[경로](../features/search-path.md)에서 확인한다. |
 | 마커·사진 | 최소 입력으로 생성하고, 수정·삭제 권한과 확인 절차를 구분한다. 사진 업로드 후 첨부가 실패해도 초안·재시도 대상을 잃지 않아야 한다. [마커·사진 기록](../features/marker-photo.md)을 확인한다. |
 | 미전송 기록·알림 | 평상시 미전송 수와 사용자 개입이 필요한 차단 상태를 구분한다. 로컬 저장·서버 반영·알림 확인을 같은 성공으로 표시하지 않는다. 알림에서 해당 위치로 이동할 수 있어야 한다. [오프라인 처리](../features/offline-sync.md)·[전달과 재전송](../features/event-delivery.md)을 확인한다. |
@@ -22,7 +22,7 @@ AUI-T01~T14의 긴 작업 계획에서 필요한 사용 의도와 검증 한계�
 |---|---|
 | 색·글자·간격·모양 | [theme](../../android/app/src/main/java/com/surimap/ui/theme). 선택 이유는 [화면 표현](screen-guidelines.md)에 보존 |
 | 버튼·칩·배너·카드·행·상단 바·다이얼로그·시트 | [PoliComponents.kt](../../android/app/src/main/java/com/surimap/ui/components/PoliComponents.kt) |
-| 접속 확인·사건 선택 | [AuthBootstrapScreen](../../android/app/src/main/java/com/surimap/feature/bootstrap/ui/AuthBootstrapScreen.kt), [IncidentListScreen](../../android/app/src/main/java/com/surimap/feature/incidents/ui/IncidentListScreen.kt) |
+| 접속 확인과 사건 선택 | [AuthBootstrapScreen](../../android/app/src/main/java/com/surimap/feature/bootstrap/ui/AuthBootstrapScreen.kt), [IncidentListScreen](../../android/app/src/main/java/com/surimap/feature/incidents/ui/IncidentListScreen.kt). 사건 선택 화면의 계정 버튼, 시트, 로그아웃 확인 대화상자는 [AccountMenu](../../android/app/src/main/java/com/surimap/feature/incidents/ui/AccountMenu.kt), 로그아웃 절차는 [AccountLogout](../../android/app/src/main/java/com/surimap/core/auth/AccountLogout.kt) |
 | 이전 근무 확인·메모 작성 | [DutyHandoverScreen](../../android/app/src/main/java/com/surimap/feature/handover/ui/DutyHandoverScreen.kt), [HandoverMemoScreen](../../android/app/src/main/java/com/surimap/feature/handover/ui/HandoverMemoScreen.kt) |
 | 종료·처리 불가 알림 | [AppOverlayHost](../../android/app/src/main/java/com/surimap/ui/AppOverlayHost.kt) |
 | 사건 맥락·화면 연결 | [PolicePhoneRoute](../../android/app/src/main/java/com/surimap/ui/navigation/PolicePhoneRoute.kt), [SuriMapApp](../../android/app/src/main/java/com/surimap/ui/SuriMapApp.kt) |

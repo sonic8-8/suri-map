@@ -50,14 +50,11 @@ class Sc03PackageTileHarnessRedTest {
         .containsExactlyInAnyOrder(
             "S1-1:incident",
             "S1-1:missing_person",
-            "S1-2:police_phone_assignment",
             "S2:assigned_area",
             "S2:overall_search_area",
             "S5:initial_marker",
             "S8:operational_period",
-            "S4:offline_package_event",
             "S6:outbox_status_write",
-            "S3-2:package_badge",
             "S7:mock_tile_catalog",
             "S7:mock_tile_server_adapter",
             "S7:maplibre_render_stub");

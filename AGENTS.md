@@ -24,9 +24,9 @@
 - 마커·사진의 재시도·삭제·수색 차수 충돌 처리를 바꿀 때는 `docs/features/marker-photo.md`에서 기존 요구와 현재 구현의 차이를 확인한다.
 - 앱의 미전송 기록·중복 요청·사건 종료 후 정리를 바꿀 때는 `docs/features/offline-sync.md`에서 기존 요구와 현재 구현의 차이를 확인한다.
 - 오프라인 패키지의 다운로드·준비 완료·갱신·파기를 바꿀 때는 `docs/features/offline-package.md`에서 기존 요구와 현재 구현의 차이를 확인한다.
-- 수색 차수·근무 교대·인수인계 메모·수색 이력 요약을 바꿀 때는 `docs/features/handover.md`에서 기존 요구와 현재 구현·테스트 입력의 차이를 확인한다.
+- 수색 차수, 근무, 인수인계 메모, 수색 이력 요약을 바꿀 때는 `docs/features/handover.md`에서 기존 요구와 현재 구현, 테스트 입력의 차이를 확인한다.
 - 사건 가져오기·배정·종료를 바꿀 때는 `docs/features/incident-lifecycle.md`에서 원천 시스템과의 역할 분담, 접근 범위, 종료 후 개인정보 제거의 기존 요구와 구현 차이를 확인한다.
-- 로그인·채널·사건 접근·업무폰 최신성·FCM 토큰을 바꿀 때는 `docs/features/authentication.md`에서 인증 결합·권한 검사·암호화의 기존 요구와 구현 차이를 확인한다.
+- 로그인, 채널, 사건 접근, 업무폰 ID 확인, 통신 상태, FCM 토큰을 바꿀 때는 `docs/features/authentication.md`에서 인증 결합, 권한 검사, 암호화의 기존 요구와 구현 차이를 확인한다.
 - 사건 데이터 파기·위치 조회 감사·운영 로그를 바꿀 때는 `docs/features/data-retention.md`에서 미전송 원본 보존, 실제 삭제 연결과 기록 실패 처리의 차이를 확인한다.
 - 수색 구역의 도형·분할·담당 배정·완료 처리를 바꿀 때는 `docs/features/search-area.md`에서 실제 API에 연결된 검증과 기존 요구의 차이를 확인한다.
 - GPS 수집·묶음 저장·경로 조회를 바꿀 때는 `docs/features/search-path.md`에서 측정 시각·수집 순서, 좌표 저장·도형 조립, 품질 검사의 요구와 구현 차이를 확인한다.
@@ -129,7 +129,7 @@
 - 커밋 메시지, PR과 Issue의 제목과 본문, Issue 댓글을 쓰거나 리뷰할 때 [커밋, PR, Issue 글쓰기 기준](docs/agents/commit-issue-pr-writing.md)을 읽고 따른다.
 - area는 `BE`, `FE`, `Android`, `Infra` 중 실제 영향받는 것만 이 순서로 `/`로 연결한다. 공통 문서·에이전트 지침에 `Infra`를 대신 붙이거나 별도 `Docs`·`Spec`·`Contract` tag를 만들지 않는다.
 - type은 `feat`, `fix`, `refactor`, `style`, `test`, `docs`, `chore`, `ci`, `build`를 사용한다. scope는 제품 도메인·모듈이 분명할 때만 쓰고 area를 반복하지 않는다.
-- 커밋 형식, 바뀐 경로에 필요한 area, 커밋 메시지, `.md` 파일에 추가한 줄과 코드에 추가한 주석의 가운뎃점, 기능 정의 문서에 추가한 미배포 표시는 커밋할 때 `.githooks/`의 훅으로 검사된다. 클론마다 `git config core.hooksPath .githooks`로 켜고, 훅을 고치면 `sh .githooks/test.sh`로 확인한다.
+- 커밋 형식, 바뀐 경로에 필요한 area, fix 커밋의 `Fixes:` 줄, 커밋 메시지, `.md` 파일에 추가한 줄과 코드에 추가한 주석의 가운뎃점, 기능 정의 문서에 추가한 미배포 표시는 커밋할 때 `.githooks/`의 훅으로 검사된다. 클론마다 `git config core.hooksPath .githooks`로 켜고, 훅을 고치면 `sh .githooks/test.sh`로 확인한다.
 - PR 제목도 같은 형식을 사용한다. 본문에는 변경 이유·내용, 호환성 영향, 검증 결과와 미확인 사항을 적고, 관련 Issue가 있으면 연결한다.
 
 ## Agent skills

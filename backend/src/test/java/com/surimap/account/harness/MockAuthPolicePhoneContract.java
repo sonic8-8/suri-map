@@ -21,12 +21,7 @@ public final class MockAuthPolicePhoneContract implements AuthPolicePhoneContrac
     if (fixture.context().policePhoneId() == null) {
       return AuthPolicePhoneHarnessFixtures.GuardOutcome.denied("police_phone_required");
     }
-    if (!fixture.policePhone().registered()) {
-      return AuthPolicePhoneHarnessFixtures.GuardOutcome.denied("police_phone_not_registered");
-    }
-    if (!fixture.policePhone().assigned()) {
-      return AuthPolicePhoneHarnessFixtures.GuardOutcome.denied("police_phone_not_assigned");
-    }
+    // 업무폰 등록과 배정은 확인하지 않는다(ADR-0037).
     return AuthPolicePhoneHarnessFixtures.GuardOutcome.ok();
   }
 

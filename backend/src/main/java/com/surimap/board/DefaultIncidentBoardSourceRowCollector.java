@@ -9,9 +9,11 @@ import com.surimap.api.service.path.response.SearchPathExcludedPointServiceRespo
 import com.surimap.api.service.path.response.SearchPathQueryRowServiceResponse;
 import com.surimap.api.service.path.response.SearchPathQuerySegmentServiceResponse;
 import com.surimap.api.service.path.response.SearchPathQueryServiceResponse;
+import com.surimap.domain.connectionstatus.ConnectionStatus;
+import com.surimap.domain.connectionstatus.ConnectionStatusQuery;
+import com.surimap.domain.connectionstatus.ConnectionStatusRow;
 import com.surimap.domain.marker.MarkerNotificationMapper;
 import com.surimap.domain.marker.MarkerNotificationMapper.NotificationRow;
-import com.surimap.dutyshift.DutyShiftMapper;
 import com.surimap.global.geometry.GeoJsonPoint;
 import com.surimap.handover.query.HandoverMemoQuery;
 import com.surimap.handover.query.HandoverMemoRow;
@@ -25,13 +27,9 @@ import com.surimap.maparea.query.SearchAreaAssignmentRow;
 import com.surimap.maparea.query.SearchAreaFilters;
 import com.surimap.maparea.query.SearchAreaQuery;
 import com.surimap.maparea.query.SearchAreaRow;
-import com.surimap.offlinepackage.query.OfflinePackageInstallationQuery;
 import com.surimap.operationalperiod.query.CurrentOpResult;
 import com.surimap.operationalperiod.query.OperationalPeriodQuery;
 import com.surimap.operationalperiod.query.OperationalPeriodRow;
-import com.surimap.policephone.PolicePhoneFreshnessStatus;
-import com.surimap.policephone.query.PolicePhoneFreshnessQuery;
-import com.surimap.policephone.query.PolicePhoneFreshnessRow;
 import com.surimap.retention.purge.IncidentDataPurgeRun;
 import com.surimap.retention.purge.IncidentDataPurgeStatus;
 import com.surimap.retention.purge.IncidentDataPurgeStore;
@@ -41,8 +39,6 @@ import com.surimap.summary.SearchHistorySummaryRow;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.time.Duration;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
@@ -65,9 +61,8 @@ public class DefaultIncidentBoardSourceRowCollector implements IncidentBoardSour
   private final ObjectProvider<SearchAreaQuery> searchAreaQuery;
   private final ObjectProvider<SearchAreaAssignmentQuery> searchAreaAssignmentQuery;
   private final ObjectProvider<SearchPathService> searchPathService;
-  private final ObjectProvider<PolicePhoneFreshnessQuery> policePhoneFreshnessQuery;
+  private final ObjectProvider<ConnectionStatusQuery> connectionStatusQuery;
   private final MarkerService markerService;
-  private final PackageBadgeBoardAssembler packageBadgeBoardAssembler;
   private final OperationalPeriodQuery operationalPeriodQuery;
   private final HandoverMemoQuery handoverMemoQuery;
   private final SearchHistorySummaryMapper searchHistorySummaryMapper;
@@ -75,23 +70,20 @@ public class DefaultIncidentBoardSourceRowCollector implements IncidentBoardSour
   private final ObjectProvider<IncidentReadMapper> incidentReadMapper;
   private final ObjectProvider<IncidentDataPurgeStore> purgeStore;
   private final ObjectProvider<MarkerNotificationMapper> markerNotificationMapperProvider;
-  private final ObjectProvider<DutyShiftMapper> dutyShiftMapper;
 
   public DefaultIncidentBoardSourceRowCollector(
       ObjectProvider<SearchAreaQuery> searchAreaQuery,
       ObjectProvider<SearchPathService> searchPathService,
-      ObjectProvider<PolicePhoneFreshnessQuery> policePhoneFreshnessQuery,
+      ObjectProvider<ConnectionStatusQuery> connectionStatusQuery,
       MarkerService markerService,
-      OfflinePackageInstallationQuery offlinePackageInstallationQuery,
       OperationalPeriodQuery operationalPeriodQuery,
       HandoverMemoQuery handoverMemoQuery,
       SearchHistorySummaryMapper searchHistorySummaryMapper) {
     this(
         searchAreaQuery,
         searchPathService,
-        policePhoneFreshnessQuery,
+        connectionStatusQuery,
         markerService,
-        offlinePackageInstallationQuery,
         operationalPeriodQuery,
         handoverMemoQuery,
         searchHistorySummaryMapper,
@@ -105,9 +97,8 @@ public class DefaultIncidentBoardSourceRowCollector implements IncidentBoardSour
   public DefaultIncidentBoardSourceRowCollector(
       ObjectProvider<SearchAreaQuery> searchAreaQuery,
       ObjectProvider<SearchPathService> searchPathService,
-      ObjectProvider<PolicePhoneFreshnessQuery> policePhoneFreshnessQuery,
+      ObjectProvider<ConnectionStatusQuery> connectionStatusQuery,
       MarkerService markerService,
-      OfflinePackageInstallationQuery offlinePackageInstallationQuery,
       OperationalPeriodQuery operationalPeriodQuery,
       HandoverMemoQuery handoverMemoQuery,
       SearchHistorySummaryMapper searchHistorySummaryMapper,
@@ -118,9 +109,8 @@ public class DefaultIncidentBoardSourceRowCollector implements IncidentBoardSour
     this(
         searchAreaQuery,
         searchPathService,
-        policePhoneFreshnessQuery,
+        connectionStatusQuery,
         markerService,
-        offlinePackageInstallationQuery,
         operationalPeriodQuery,
         handoverMemoQuery,
         searchHistorySummaryMapper,
@@ -128,48 +118,15 @@ public class DefaultIncidentBoardSourceRowCollector implements IncidentBoardSour
         incidentReadMapper,
         purgeStore,
         markerNotificationMapperProvider,
-        null,
         null);
-  }
-
-  public DefaultIncidentBoardSourceRowCollector(
-      ObjectProvider<SearchAreaQuery> searchAreaQuery,
-      ObjectProvider<SearchPathService> searchPathService,
-      ObjectProvider<PolicePhoneFreshnessQuery> policePhoneFreshnessQuery,
-      MarkerService markerService,
-      OfflinePackageInstallationQuery offlinePackageInstallationQuery,
-      OperationalPeriodQuery operationalPeriodQuery,
-      HandoverMemoQuery handoverMemoQuery,
-      SearchHistorySummaryMapper searchHistorySummaryMapper,
-      ObjectProvider<IncidentMapper> incidentMapper,
-      ObjectProvider<IncidentReadMapper> incidentReadMapper,
-      ObjectProvider<IncidentDataPurgeStore> purgeStore,
-      ObjectProvider<MarkerNotificationMapper> markerNotificationMapperProvider,
-      ObjectProvider<SearchAreaAssignmentQuery> searchAreaAssignmentQuery) {
-    this(
-        searchAreaQuery,
-        searchPathService,
-        policePhoneFreshnessQuery,
-        markerService,
-        offlinePackageInstallationQuery,
-        operationalPeriodQuery,
-        handoverMemoQuery,
-        searchHistorySummaryMapper,
-        incidentMapper,
-        incidentReadMapper,
-        purgeStore,
-        markerNotificationMapperProvider,
-        null,
-        searchAreaAssignmentQuery);
   }
 
   @Autowired
   public DefaultIncidentBoardSourceRowCollector(
       ObjectProvider<SearchAreaQuery> searchAreaQuery,
       ObjectProvider<SearchPathService> searchPathService,
-      ObjectProvider<PolicePhoneFreshnessQuery> policePhoneFreshnessQuery,
+      ObjectProvider<ConnectionStatusQuery> connectionStatusQuery,
       MarkerService markerService,
-      OfflinePackageInstallationQuery offlinePackageInstallationQuery,
       OperationalPeriodQuery operationalPeriodQuery,
       HandoverMemoQuery handoverMemoQuery,
       SearchHistorySummaryMapper searchHistorySummaryMapper,
@@ -177,18 +134,12 @@ public class DefaultIncidentBoardSourceRowCollector implements IncidentBoardSour
       ObjectProvider<IncidentReadMapper> incidentReadMapper,
       ObjectProvider<IncidentDataPurgeStore> purgeStore,
       ObjectProvider<MarkerNotificationMapper> markerNotificationMapperProvider,
-      ObjectProvider<DutyShiftMapper> dutyShiftMapper,
       ObjectProvider<SearchAreaAssignmentQuery> searchAreaAssignmentQuery) {
     this.searchAreaQuery = searchAreaQuery;
     this.searchAreaAssignmentQuery = searchAreaAssignmentQuery;
     this.searchPathService = searchPathService;
-    this.policePhoneFreshnessQuery = policePhoneFreshnessQuery;
+    this.connectionStatusQuery = connectionStatusQuery;
     this.markerService = Objects.requireNonNull(markerService, "markerService must not be null");
-    this.packageBadgeBoardAssembler =
-        new PackageBadgeBoardAssembler(
-            Objects.requireNonNull(
-                offlinePackageInstallationQuery,
-                "offlinePackageInstallationQuery must not be null"));
     this.operationalPeriodQuery =
         Objects.requireNonNull(operationalPeriodQuery, "operationalPeriodQuery must not be null");
     this.handoverMemoQuery =
@@ -200,7 +151,6 @@ public class DefaultIncidentBoardSourceRowCollector implements IncidentBoardSour
     this.incidentReadMapper = incidentReadMapper;
     this.purgeStore = purgeStore;
     this.markerNotificationMapperProvider = markerNotificationMapperProvider;
-    this.dutyShiftMapper = dutyShiftMapper;
   }
 
   @Override
@@ -218,10 +168,9 @@ public class DefaultIncidentBoardSourceRowCollector implements IncidentBoardSour
     Optional<BoardSourceRow> terminalRow = incidentTerminalRow(context.incidentId());
     collectSearchAreaRows(context, selectedOpIds, rows);
     collectPathRows(context, selectedOpIds, rows);
-    collectPolicePhoneFreshnessRows(context, rows, terminalRow.isPresent());
+    collectConnectionStatusRows(context, rows, terminalRow.isPresent());
     collectMarkerRows(context, markerOpIds(context, activeOpId, selectedOpIds), rows);
     collectMarkerNotificationRows(context, rows);
-    collectPackageRows(context, rows);
     collectIncidentTerminalRow(context, rows, terminalRow);
     collectOperationalPeriodRows(context, rows);
     collectHandoverMemoRows(context, selectedOpIds, rows);
@@ -325,23 +274,18 @@ public class DefaultIncidentBoardSourceRowCollector implements IncidentBoardSour
                 .forEach(rows::add));
   }
 
-  private void collectPolicePhoneFreshnessRows(
+  private void collectConnectionStatusRows(
       BoardSourceRowContext context, List<BoardSourceRow> rows, boolean terminalIncident) {
-    if (!context.includes("police_phone_freshness") || terminalIncident) {
+    if (!context.includes("connection_status") || terminalIncident) {
       return;
     }
-    PolicePhoneFreshnessQuery query = policePhoneFreshnessQuery.getIfAvailable();
+    ConnectionStatusQuery query = connectionStatusQuery.getIfAvailable();
     if (query == null) {
       return;
     }
-    query.byIncident(context.incidentId()).stream().map(this::freshnessRow).forEach(rows::add);
-  }
-
-  private void collectPackageRows(BoardSourceRowContext context, List<BoardSourceRow> rows) {
-    if (!context.includes("package_badge")) {
-      return;
-    }
-    rows.addAll(packageBadgeBoardAssembler.sourceRowsByIncident(context.incidentId().toString()));
+    query.byIncident(context.incidentId()).stream()
+        .map(this::connectionStatusRow)
+        .forEach(rows::add);
   }
 
   private void collectMarkerNotificationRows(
@@ -468,8 +412,6 @@ public class DefaultIncidentBoardSourceRowCollector implements IncidentBoardSour
     Map<String, Object> payload = new LinkedHashMap<>();
     long version = areaRowVersion(row, assignments);
     String latestEventId = areaLatestEventId(row, assignments);
-    Map<String, String> activePolicePhoneIdsByAccountId =
-        activePolicePhoneIdsByAccountId(row.incidentId());
     payload.put("incidentId", row.incidentId().toString());
     putUuid(payload, "opId", row.opId());
     putUuid(payload, "parentAreaId", row.parentAreaId());
@@ -484,14 +426,7 @@ public class DefaultIncidentBoardSourceRowCollector implements IncidentBoardSour
     payload.put(
         "assignedAccounts",
         assignments.stream()
-            .map(
-                assignment ->
-                    assignmentPayload(
-                        assignment,
-                        row.incidentId(),
-                        row.opId(),
-                        activeAssignmentsByAccountId,
-                        activePolicePhoneIdsByAccountId))
+            .map(assignment -> assignmentPayload(assignment, activeAssignmentsByAccountId))
             .toList());
     return sourceRow(
         "area",
@@ -575,27 +510,15 @@ public class DefaultIncidentBoardSourceRowCollector implements IncidentBoardSour
   }
 
   private Map<String, Object> assignmentPayload(
-      SearchAreaAssignmentRow row,
-      UUID incidentId,
-      UUID opId,
-      Map<String, AssignmentRow> activeAssignmentsByAccountId,
-      Map<String, String> activePolicePhoneIdsByAccountId) {
+      SearchAreaAssignmentRow row, Map<String, AssignmentRow> activeAssignmentsByAccountId) {
     Map<String, Object> payload = new LinkedHashMap<>();
     AssignmentRow incidentAssignment =
         activeAssignmentsByAccountId.get(row.assignedAccountId().toString());
     String displayName = assignmentDisplayName(incidentAssignment);
-    String activeDutyPhoneId =
-        activeDutyShiftPolicePhoneId(incidentId, opId, row.assignedAccountId()).orElse(null);
     payload.put("assignmentId", row.id().toString());
     payload.put("accountId", row.assignedAccountId().toString());
     payload.put("displayName", displayName);
     payload.put("accountDisplayName", displayName);
-    payload.put(
-        "policePhoneId",
-        activeDutyPhoneId != null
-            ? activeDutyPhoneId
-            : fallbackPolicePhoneId(
-                opId, row.assignedAccountId(), activePolicePhoneIdsByAccountId));
     payload.put(
         "accountType", incidentAssignment == null ? null : incidentAssignment.getAccountType());
     payload.put(
@@ -608,26 +531,6 @@ public class DefaultIncidentBoardSourceRowCollector implements IncidentBoardSour
     payload.put("status", row.status());
     payload.put("version", row.version());
     return payload;
-  }
-
-  private Optional<String> activeDutyShiftPolicePhoneId(
-      UUID incidentId, UUID opId, UUID accountId) {
-    DutyShiftMapper mapper = dutyShiftMapper == null ? null : dutyShiftMapper.getIfAvailable();
-    if (mapper == null || incidentId == null || opId == null || accountId == null) {
-      return Optional.empty();
-    }
-    return mapper.findByFilters(incidentId, opId, null, accountId, "ACTIVE").stream()
-        .map(shift -> shift.getPolicePhoneId() == null ? null : shift.getPolicePhoneId().toString())
-        .filter(Objects::nonNull)
-        .findFirst();
-  }
-
-  private String fallbackPolicePhoneId(
-      UUID opId, UUID accountId, Map<String, String> activePolicePhoneIdsByAccountId) {
-    if (dutyShiftMapper != null && dutyShiftMapper.getIfAvailable() != null && opId != null) {
-      return null;
-    }
-    return activePolicePhoneIdsByAccountId.get(accountId.toString());
   }
 
   private Map<String, AssignmentRow> activeIncidentAssignmentsByAccountId(UUID incidentId) {
@@ -643,24 +546,6 @@ public class DefaultIncidentBoardSourceRowCollector implements IncidentBoardSour
         .filter(row -> row.getAccountId() != null && !row.getAccountId().isBlank())
         .forEach(row -> assignmentsByAccountId.putIfAbsent(row.getAccountId(), row));
     return assignmentsByAccountId;
-  }
-
-  private Map<String, String> activePolicePhoneIdsByAccountId(UUID incidentId) {
-    IncidentReadMapper query =
-        incidentReadMapper == null ? null : incidentReadMapper.getIfAvailable();
-    if (query == null || incidentId == null) {
-      return Map.of();
-    }
-
-    Map<String, String> policePhoneIdsByAccountId = new LinkedHashMap<>();
-    query.findActiveAssignmentTargetsByIncidentId(incidentId).stream()
-        .filter(Objects::nonNull)
-        .filter(row -> row.getAccountId() != null && !row.getAccountId().isBlank())
-        .filter(row -> row.getPolicePhoneId() != null && !row.getPolicePhoneId().isBlank())
-        .forEach(
-            row ->
-                policePhoneIdsByAccountId.putIfAbsent(row.getAccountId(), row.getPolicePhoneId()));
-    return policePhoneIdsByAccountId;
   }
 
   private static String assignmentDisplayName(AssignmentRow assignment) {
@@ -742,7 +627,6 @@ public class DefaultIncidentBoardSourceRowCollector implements IncidentBoardSour
     Map<String, Object> payload = new LinkedHashMap<>();
     putUuid(payload, "opId", row.getOpId());
     putUuid(payload, "accountId", row.getAccountId());
-    putUuid(payload, "policePhoneId", row.getPolicePhoneId());
     payload.put("markerType", row.getType().name());
     if (row.getSupportRequestType() != null) {
       payload.put("supportRequestType", row.getSupportRequestType().name());
@@ -918,7 +802,6 @@ public class DefaultIncidentBoardSourceRowCollector implements IncidentBoardSour
     payload.put("markerId", row.getMarkerId().toString());
     payload.put("incidentId", row.getIncidentId().toString());
     putUuid(payload, "opId", row.getOpId());
-    putUuid(payload, "policePhoneId", row.getPolicePhoneId());
     payload.put("createdAt", row.getCreatedAt());
     // 슬롯 키만 변경하고 기존 상황판 행 ID·대체 이벤트 ID·내용 해시는 유지한다.
     return sourceRow(
@@ -936,36 +819,29 @@ public class DefaultIncidentBoardSourceRowCollector implements IncidentBoardSour
         payload);
   }
 
-  private BoardSourceRow freshnessRow(PolicePhoneFreshnessRow row) {
-    String status = row.derivedFreshness().name();
+  // 행의 키는 계정 ID다. sequence 칸에는 다른 상황판 행처럼 version을 넣는다(heartbeat 순번은 없앴다).
+  private BoardSourceRow connectionStatusRow(ConnectionStatusRow row) {
+    String status = row.status().name();
+    String accountId = row.accountId().toString();
     Map<String, Object> payload = new LinkedHashMap<>();
-    payload.put("policePhoneId", row.policePhoneId().toString());
-    payload.put("accountId", row.accountId());
+    payload.put("accountId", accountId);
     payload.put("accountType", row.accountType().name());
     payload.put("organizationType", row.organizationType().name());
     payload.put("incidentId", row.incidentId().toString());
-    putUuid(payload, "opId", row.opId());
-    payload.put("freshness", frontendFreshness(row.derivedFreshness()));
+    payload.put("freshness", frontendFreshness(row.status()));
     payload.put("freshnessStatus", status);
     payload.put("lastHeartbeatAt", row.lastHeartbeatAt());
     payload.put("lastSyncAt", row.lastSyncAt());
-    if (row.lastHeartbeatAt() != null) {
-      payload.put(
-          "elapsedSeconds", Duration.between(row.lastHeartbeatAt(), Instant.now()).toSeconds());
-    }
     return sourceRow(
-        "police_phone_freshness",
+        "connection_status",
         "S1-2",
-        row.policePhoneId().toString(),
-        "board-PolicePhone-freshness-" + row.policePhoneId(),
+        accountId,
+        "board-connection-status-" + accountId,
         status,
         row.version(),
-        row.heartbeatSequence(),
-        row.latestEventId() == null
-            ? eventId(
-                "S1-2", "police-phone-freshness", row.policePhoneId().toString(), row.version())
-            : row.latestEventId().toString(),
-        sourceHash("police_phone_freshness", row.policePhoneId().toString(), row.version(), status),
+        row.version(),
+        eventId("S1-2", "connection-status", accountId, row.version()),
+        sourceHash("connection_status", accountId, row.version(), status),
         payload);
   }
 
@@ -1089,7 +965,7 @@ public class DefaultIncidentBoardSourceRowCollector implements IncidentBoardSour
     return hash(slot + "|" + id + "|" + status + "|" + version);
   }
 
-  private static String frontendFreshness(PolicePhoneFreshnessStatus status) {
+  private static String frontendFreshness(ConnectionStatus status) {
     return switch (status) {
       case ONLINE -> "normal";
       case STALE -> "stale";

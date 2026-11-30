@@ -146,7 +146,7 @@ class OfflinePackagePurgeHookRedTest {
     assertThatThrownBy(
             () ->
                 offlinePackageService.reportInstallation(
-                    INCIDENT_ID.toString(), "idem-purged-package-ready", readyReport()))
+                    INCIDENT_ID.toString(), "idem-purged-package-ready", readyReport(), true))
         .isInstanceOf(OfflinePackageApiException.class)
         .hasMessageContaining("incident_closed");
 
@@ -215,7 +215,7 @@ class OfflinePackagePurgeHookRedTest {
   private void assertManifestReadBlockedOrSanitized() {
     try {
       OfflinePackageManifestResponse manifest =
-          offlinePackageService.manifest(INCIDENT_ID.toString(), "dev-purge-phone-01");
+          offlinePackageService.manifest(INCIDENT_ID.toString(), "dev-purge-phone-01", null);
       assertThat(manifest.missingPerson()).isNull();
       assertThat(manifest.packageItems())
           .noneSatisfy(

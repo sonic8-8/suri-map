@@ -151,7 +151,7 @@ function createFreshnessStatusByAccountId(board: BoardResponseLike) {
     { status: BoardPolicePhoneFreshnessStatus; lastHeartbeatAt: number }
   >();
 
-  readBoardSlotRows(board, 'police_phone_freshness').forEach((row) => {
+  readBoardSlotRows(board, 'connection_status').forEach((row) => {
     const accountId = readAccountId(row);
     const freshnessStatus = readPolicePhoneFreshnessStatus(row);
     if (!accountId || !freshnessStatus) return;
@@ -201,8 +201,7 @@ export function createBoardMapMarkers(board: BoardResponseLike | null): BoardMap
           readString(row, 'reporter') ??
           readString(row, 'reportedBy') ??
           readString(row, 'createdByAccountDisplayName') ??
-          readString(row, 'createdByAccountId') ??
-          readString(row, 'policePhoneId'),
+          readString(row, 'createdByAccountId'),
         sourceLabel: readString(row, 'source'),
         photoCount: readNumber(row, 'photoCount') ?? readPhotoCount(row),
         photoThumbnailUrl: readPhotoThumbnailUrl(row),
