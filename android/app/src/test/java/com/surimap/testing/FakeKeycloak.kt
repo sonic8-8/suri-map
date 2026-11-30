@@ -13,11 +13,17 @@ import net.openid.appauth.TokenResponse
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.FormBody
+import okhttp3.MediaType
 import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.Response
+import okhttp3.ResponseBody
 import okhttp3.ResponseBody.Companion.toResponseBody
+import okio.Buffer
+import okio.BufferedSource
+import okio.Source
 import okio.Timeout
+import okio.buffer
 import org.json.JSONObject
 
 const val TEST_KEYCLOAK_ISSUER = "https://suri-map.internal/keycloak/realms/suri-map"
@@ -114,6 +120,9 @@ class FakeKeycloak(private val nowMillis: () -> Long) : Call.Factory {
     var beforeRefreshResponse: (() -> Unit)? = null
     var beforeRevokeResponse: (() -> Unit)? = null
 
+    // true면 갱신 응답의 상태 줄까지 받은 뒤 본문을 읽는 도중에 통신이 끊긴다.
+    var refreshBodyReadFails = false
+
     fun issue(accountId: String, refreshToken: String) {
         accountByRefreshToken[refreshToken] = accountId
     }
@@ -141,6 +150,9 @@ class FakeKeycloak(private val nowMillis: () -> Long) : Call.Factory {
 
     private fun refresh(request: Request, form: Map<String, String>): Response {
         beforeRefreshResponse?.invoke()
+        if (refreshBodyReadFails) {
+            return response(request, 200, "").newBuilder().body(BodyReadFailure).build()
+        }
         refreshResponse?.let { (code, body) -> return response(request, code, body) }
         val refreshToken = form.getValue("refresh_token")
         val accountId =
@@ -177,6 +189,21 @@ class FakeKeycloak(private val nowMillis: () -> Long) : Call.Factory {
             .message("fake")
             .body(body.toResponseBody())
             .build()
+
+    private object BodyReadFailure : ResponseBody() {
+        override fun contentType(): MediaType? = null
+
+        override fun contentLength(): Long = -1L
+
+        override fun source(): BufferedSource =
+            object : Source {
+                override fun read(sink: Buffer, byteCount: Long): Long = throw IOException("connection reset")
+
+                override fun timeout(): Timeout = Timeout.NONE
+
+                override fun close() = Unit
+            }.buffer()
+    }
 
     private class FakeCall(
         private val request: Request,

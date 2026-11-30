@@ -34,12 +34,13 @@ class AuthPhoneApiClient(
         )
     }
 
-    suspend fun revokeFcmToken(policePhoneId: String): SuriMapApiResponse {
+    // 이 요청에는 호출한 곳에서 넘긴 로그아웃하는 사람의 access token이 실린다. 그 사이에 다음 사람이 로그인했어도 그 사람의 토큰은 실리지 않는다.
+    suspend fun revokeFcmToken(policePhoneId: String, accessToken: String?): SuriMapApiResponse {
         return apiClient.execute(
             SuriMapApiRequest(
                 method = "DELETE",
                 path = "/api/fcm/tokens",
-                accessToken = accessTokenProvider.accessToken(),
+                accessToken = accessToken,
                 policePhoneId = policePhoneId
             )
         )

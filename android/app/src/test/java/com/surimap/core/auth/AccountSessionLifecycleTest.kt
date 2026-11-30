@@ -1,5 +1,7 @@
 package com.surimap.core.auth
 
+import android.content.Context
+import android.content.SharedPreferences
 import com.surimap.core.database.SearchRecordingStateEntity
 import com.surimap.core.sync.OutboxStatus
 import com.surimap.feature.bootstrap.data.AndroidOidcLoginClient
@@ -28,6 +30,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 // 화면 세션을 쓸 수 없게 됐을 때 로그인 화면이 열리는지와 미전송 기록이 남는지 확인한다.
@@ -148,6 +151,38 @@ class AccountSessionLifecycleTest {
         phone.switchAccount()
 
         assertEquals(listOf(ACCOUNT_A, ACCOUNT_A), phone.replayScheduledFor)
+    }
+
+    @Test
+    fun logoutSavesOfflineTokenBeforeClearingScreenSession() {
+        val session = loggedInAuthStateJson(ACCOUNT_A, "offline-a", phone.nowMillis)
+        val preferences = RuntimeEnvironment.getApplication().getSharedPreferences("test_observed_session", Context.MODE_PRIVATE)
+        OidcSessionStateStore(preferences).save(session)
+        var offlineTokenBeforeClear: String? = null
+        val observedPreferences =
+            object : SharedPreferences by preferences {
+                override fun edit(): SharedPreferences.Editor {
+                    offlineTokenBeforeClear = phone.offlineTokens.load(ACCOUNT_A)
+                    return preferences.edit()
+                }
+            }
+        val screenSessions = OidcSessionStateStore(observedPreferences)
+
+        AccountSessionLifecycle(screenSessions, phone.offlineTokens, scheduleReplay = {}, scheduleRevocation = {})
+            .switchAccount()
+
+        assertEquals(session, offlineTokenBeforeClear)
+        assertNull(screenSessions.load())
+    }
+
+    @Test
+    fun logoutClearsScreenSessionWithoutAccount() {
+        phone.screenSessions.save("{}")
+
+        phone.switchAccount()
+
+        assertNull(phone.screenSessions.load())
+        assertEquals(emptySet<String>(), phone.offlineTokens.accountIds())
     }
 
     private fun recoverableRecordingOf(accountId: String) =

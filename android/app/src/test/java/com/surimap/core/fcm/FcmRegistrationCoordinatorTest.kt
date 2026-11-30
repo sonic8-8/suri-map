@@ -4,6 +4,7 @@ import com.surimap.core.network.RegisterFcmTokenNetworkRequest
 import com.surimap.core.network.SuriMapApiResponse
 import com.surimap.core.network.SuriMapNetworkException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
@@ -197,16 +198,16 @@ class FcmRegistrationCoordinatorTest {
             coordinator(
                 tokenProvider = RecordingFcmTokenProvider(calls),
                 stateStore = stateStore,
-                revokeToken = { policePhoneId ->
-                    calls += "revoke:$policePhoneId"
+                revokeToken = { policePhoneId, accessToken ->
+                    calls += "revoke:$policePhoneId:$accessToken"
                     response(statusCode = 204)
                 }
             )
 
-        coordinator.revokeForLogout(POLICE_PHONE_ID)
+        coordinator.revokeForLogout(POLICE_PHONE_ID) { "access-token-a" }
 
         assertEquals(
-            listOf("revoke:$POLICE_PHONE_ID", "deleteToken", "clearRegistration"),
+            listOf("revoke:$POLICE_PHONE_ID:access-token-a", "deleteToken", "clearRegistration"),
             calls
         )
         assertNull(stateStore.registeredAccountId)
@@ -220,13 +221,13 @@ class FcmRegistrationCoordinatorTest {
             coordinator(
                 tokenProvider = RecordingFcmTokenProvider(calls),
                 stateStore = FakeFcmRegistrationStateStore(calls = calls),
-                revokeToken = {
+                revokeToken = { _, _ ->
                     calls += "revoke"
                     throw SuriMapNetworkException(java.io.IOException("offline"))
                 }
             )
 
-        coordinator.revokeForLogout(POLICE_PHONE_ID)
+        coordinator.revokeForLogout(POLICE_PHONE_ID) { null }
 
         assertEquals(listOf("revoke", "deleteToken", "clearRegistration"), calls)
     }
@@ -238,13 +239,13 @@ class FcmRegistrationCoordinatorTest {
             coordinator(
                 tokenProvider = RecordingFcmTokenProvider(calls),
                 stateStore = FakeFcmRegistrationStateStore(calls = calls),
-                revokeToken = {
+                revokeToken = { _, _ ->
                     calls += "revoke"
                     response(statusCode = 401, errorCode = "unauthorized")
                 }
             )
 
-        coordinator.revokeForLogout(POLICE_PHONE_ID)
+        coordinator.revokeForLogout(POLICE_PHONE_ID) { null }
 
         assertEquals(listOf("revoke", "deleteToken", "clearRegistration"), calls)
     }
@@ -257,13 +258,13 @@ class FcmRegistrationCoordinatorTest {
             coordinator(
                 tokenProvider = RecordingFcmTokenProvider(calls),
                 stateStore = FakeFcmRegistrationStateStore(calls = calls),
-                revokeToken = {
+                revokeToken = { _, _ ->
                     calls += "revoke"
                     awaitCancellation()
                 }
             )
 
-        coordinator.startLogoutCleanup(this, POLICE_PHONE_ID).cancelAndJoin()
+        coordinator.startLogoutCleanup(this, POLICE_PHONE_ID) { null }.cancelAndJoin()
 
         assertEquals(listOf("revoke", "deleteToken", "clearRegistration"), calls)
     }
@@ -278,7 +279,7 @@ class FcmRegistrationCoordinatorTest {
             coordinator(
                 tokenProvider = RecordingFcmTokenProvider(calls),
                 stateStore = stateStore,
-                revokeToken = {
+                revokeToken = { _, _ ->
                     releaseRevoke.await()
                     response(statusCode = 204)
                 }
@@ -294,7 +295,7 @@ class FcmRegistrationCoordinatorTest {
             )
         accountACoordinator.registerCurrentToken(ACCOUNT_A_ID, POLICE_PHONE_ID)
 
-        val logout = accountACoordinator.startLogoutCleanup(this, POLICE_PHONE_ID)
+        val logout = accountACoordinator.startLogoutCleanup(this, POLICE_PHONE_ID) { null }
         val accountBRegistration =
             launch { accountBCoordinator.registerCurrentToken(ACCOUNT_B_ID, POLICE_PHONE_ID) }
         yield()
@@ -308,6 +309,29 @@ class FcmRegistrationCoordinatorTest {
         assertEquals(ACCOUNT_B_ID, stateStore.registeredAccountId)
     }
 
+    @Test
+    fun registrationStartedRightAfterLogoutWaitsForCleanup() = runBlocking {
+        // B의 등록은 로그아웃을 시작한 자리에서 바로 실행된다. 그 전에 잠금을 잡지 않았으면 B의 등록이 먼저 끝난다.
+        val calls = mutableListOf<String>()
+        val coordinator =
+            coordinator(
+                tokenProvider = RecordingFcmTokenProvider(calls),
+                stateStore = FakeFcmRegistrationStateStore(calls = calls),
+                registerToken = {
+                    calls += "register"
+                    response(statusCode = 200)
+                }
+            )
+
+        val logout = coordinator.startLogoutCleanup(this, POLICE_PHONE_ID) { null }
+        val registration =
+            launch(start = CoroutineStart.UNDISPATCHED) { coordinator.registerCurrentToken(ACCOUNT_B_ID, POLICE_PHONE_ID) }
+        logout.join()
+        registration.join()
+
+        assertEquals(listOf("deleteToken", "clearRegistration", "register"), calls)
+    }
+
     private fun coordinator(
         firebaseMessagingEnabled: Boolean = true,
         tokenProvider: FcmTokenProvider = FcmTokenProvider { "fcm-token-001" },
@@ -315,7 +339,7 @@ class FcmRegistrationCoordinatorTest {
         registerToken: suspend (RegisterFcmTokenNetworkRequest) -> SuriMapApiResponse = {
             response(statusCode = 200)
         },
-        revokeToken: suspend (String) -> SuriMapApiResponse = { response(statusCode = 204) }
+        revokeToken: suspend (String, String?) -> SuriMapApiResponse = { _, _ -> response(statusCode = 204) }
     ): FcmRegistrationCoordinator =
         FcmRegistrationCoordinator(
             firebaseMessagingEnabled = firebaseMessagingEnabled,

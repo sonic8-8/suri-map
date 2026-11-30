@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -22,6 +21,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -202,7 +202,9 @@ fun IncidentListScreen(
     onOpenOfflinePackage: (AssignedIncidentUiModel) -> Unit,
     onRefresh: () -> Unit,
     onDismissClosedDialog: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    signedInAccount: SignedInAccountUiModel = SignedInAccountUiModel.fromIdToken(null),
+    accountMenu: AccountMenuState = remember { AccountMenuState(onLogout = {}) }
 ) {
     PoliPullToRefresh(
         refreshing = state.status == IncidentListStatus.Loading,
@@ -214,8 +216,12 @@ fun IncidentListScreen(
             PoliAppBar(
                 title = "사건 선택",
                 trailing = {
-                    IncidentSyncStatus(state = state)
+                    AccountButton(account = signedInAccount, onClick = accountMenu::openSheet)
                 }
+            )
+            IncidentSyncStatus(
+                state = state,
+                modifier = Modifier.padding(start = PoliDimens.SectionPadding, bottom = PoliDimens.Space3)
             )
 
             when {
@@ -269,11 +275,12 @@ fun IncidentListScreen(
                 danger = true
             )
         }
+        AccountMenuOverlay(account = signedInAccount, menu = accountMenu)
     }
 }
 
 @Composable
-private fun IncidentSyncStatus(state: IncidentListUiState) {
+private fun IncidentSyncStatus(state: IncidentListUiState, modifier: Modifier = Modifier) {
     val (label, color) =
         when (state.status) {
             IncidentListStatus.Loading -> "갱신 중" to PoliPrimary
@@ -285,7 +292,7 @@ private fun IncidentSyncStatus(state: IncidentListUiState) {
         }
 
     Row(
-        modifier = Modifier.requiredWidth(72.dp),
+        modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(PoliDimens.Space2),
         verticalAlignment = Alignment.CenterVertically
     ) {

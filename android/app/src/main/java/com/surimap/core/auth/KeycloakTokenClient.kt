@@ -61,14 +61,14 @@ class KeycloakTokenClient(
                 .build()
         val httpRequest = Request.Builder().url(request.configuration.tokenEndpoint.toString()).post(form).build()
         return withContext(Dispatchers.IO) {
-            val response =
+            // 응답 본문을 읽는 도중에 통신이 끊겨도 요청이 실패한 경우와 같이 통신 불가로 처리된다.
+            val (response, body) =
                 try {
-                    callFactory.newCall(httpRequest).execute()
+                    callFactory.newCall(httpRequest).execute().use { it to it.body.string() }
                 } catch (_: IOException) {
                     return@withContext OidcSessionRefreshResult.Unavailable
                 }
-            response.use {
-                val body = it.body.string()
+            response.let {
                 when {
                     it.isSuccessful -> {
                         val tokenResponse =

@@ -75,8 +75,13 @@ import androidx.navigation.navArgument
 import androidx.work.WorkManager
 import com.surimap.BuildConfig
 import com.surimap.SuriMapApplication
+import com.surimap.core.auth.AccountLogout
 import com.surimap.core.auth.AccountSessionLifecycle
+import com.surimap.core.auth.KeycloakLogoutRequest
+import com.surimap.core.auth.KeycloakTokenClient
 import com.surimap.core.auth.OfflineTokenRevocationWorker
+import com.surimap.core.auth.keycloakLogoutClosed
+import com.surimap.core.auth.openKeycloakLogout
 import com.surimap.core.auth.OfflineTokenStore
 import com.surimap.core.auth.OidcSessionStateStore
 import com.surimap.core.database.OfflinePackageInstallationEntity
@@ -110,6 +115,7 @@ import com.surimap.core.marker.MarkerRepository
 import com.surimap.core.network.AccessTokenProvider
 import com.surimap.core.network.AndroidNetworkFactory
 import com.surimap.core.network.AuthPhoneApiClient
+import com.surimap.core.network.NoAccessTokenProvider
 import com.surimap.core.network.OutboxRequeueNetworkRequest
 import com.surimap.core.network.SuriMapApiClient
 import com.surimap.core.network.SyncApiClient
@@ -185,7 +191,9 @@ import com.surimap.feature.handover.ui.HandoverMemoUiState
 import com.surimap.feature.incidents.data.IncidentListStateLoader
 import com.surimap.feature.incidents.data.IncidentSessionContextResolver
 import com.surimap.feature.incidents.data.RoomIncidentSummaryStore
+import com.surimap.feature.incidents.ui.AccountMenuState
 import com.surimap.feature.incidents.ui.AssignedIncidentUiModel
+import com.surimap.feature.incidents.ui.SignedInAccountUiModel
 import com.surimap.feature.incidents.ui.IncidentAssignmentUiState
 import com.surimap.feature.incidents.ui.IncidentHomeMapDataStatus
 import com.surimap.feature.incidents.ui.IncidentHomeScreen
@@ -278,6 +286,7 @@ import java.io.File
 import java.time.Instant
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
@@ -383,10 +392,36 @@ fun SuriMapApp() {
                 initialPolicePhoneContext =
                 persistedSessionSnapshot?.toPolicePhoneContext(
                     accessToken = persistedOidcSession?.accessToken,
-                    accessTokenExpiresAtEpochMs = persistedOidcSession?.accessTokenExpiresAtEpochMs
+                    accessTokenExpiresAtEpochMs = persistedOidcSession?.accessTokenExpiresAtEpochMs,
+                    idToken = persistedOidcSession?.idToken
                 ) ?: debugMapOnlyPolicePhoneContext()
             )
         }
+    val accountLogout = remember(application, accountSessions, oidcSessionStateStore) {
+        AccountLogout(
+            screenSessions = oidcSessionStateStore,
+            accountSessions = accountSessions,
+            keycloak = KeycloakTokenClient(),
+            startFcmCleanup = { accessToken ->
+                val config = AndroidManagedConfigurationReader(context = application).read()
+                startFcmLogoutCleanup(
+                    application = application,
+                    apiBaseUrl = config.apiBaseUrl,
+                    policePhoneId = config.policePhoneId.orEmpty(),
+                    accessToken = accessToken
+                )
+            }
+        )
+    }
+    // 로그아웃 절차 가운데 화면 세션 정리까지를 실행하는 함수다. Keycloak 로그아웃 화면과 새 로그인 화면은 접속 확인 화면에서 열린다.
+    val logOutAccount = {
+        val request = accountLogout.logOut()
+        incidentSessionState.clearPolicePhoneContext()
+        oidcAuthStateJson = null
+        request
+    }
+    // 사용자가 사건 선택 화면에서 로그아웃하면 접속 확인 화면으로 이동한다. 그 뒤 이 요청으로 Keycloak 로그아웃 화면이 열린다.
+    var pendingKeycloakLogout by remember { mutableStateOf<KeycloakLogoutRequest?>(null) }
     val clockSyncState = application.clockSyncState
     var incidentClosed by remember { mutableStateOf<IncidentClosedOverlayState?>(null) }
     var blockedQueue by remember { mutableStateOf<BlockedQueueToastState?>(null) }
@@ -609,7 +644,7 @@ fun SuriMapApp() {
                     application = application,
                     apiBaseUrl = expiredContext.apiBaseUrl,
                     policePhoneId = expiredContext.policePhoneId,
-                    accessToken = expiredContext.accessToken
+                    accessToken = { expiredContext.accessToken }
                 )
             }
             accountSessions.screenSessionRejected()
@@ -707,10 +742,9 @@ fun SuriMapApp() {
                                 accountSessions.screenSessionRejected()
                                 oidcAuthStateJson = null
                             },
-                            onSwitchAccount = {
-                                accountSessions.switchAccount()
-                                oidcAuthStateJson = null
-                            }
+                            logOutAccount = logOutAccount,
+                            pendingKeycloakLogout = pendingKeycloakLogout,
+                            onKeycloakLogoutStarted = { pendingKeycloakLogout = null }
                         )
                     }
                     composable(PolicePhoneRoute.IncidentList.route) {
@@ -720,7 +754,11 @@ fun SuriMapApp() {
                             incidentClosed = incidentClosed,
                             clockSyncState = clockSyncState,
                             assignmentRefreshNonce = assignmentRefreshNonce,
-                            onClearClosedOverlay = { incidentClosed = null }
+                            onClearClosedOverlay = { incidentClosed = null },
+                            onLogout = {
+                                pendingKeycloakLogout = logOutAccount()
+                                navController.navigateToAuthBootstrapRoot()
+                            }
                         )
                     }
                     composable(PolicePhoneRoute.IncidentHome.route) {
@@ -1362,19 +1400,18 @@ private fun fcmRegistrationCoordinator(
     )
 }
 
-// 다른 계정으로 로그인할 때와 세션이 만료됐을 때 같은 FCM 정리를 실행한다. 지금은 두 경우 모두 세션이 만료된 뒤라 서버 해제는 보통 401로 거절된다.
+// 로그아웃할 때와 세션이 만료됐을 때 같은 FCM 정리가 실행된다. 세션이 만료된 뒤의 서버 해제는 보통 401로 거절된다.
 private fun startFcmLogoutCleanup(
     application: SuriMapApplication,
     apiBaseUrl: String,
     policePhoneId: String,
-    accessToken: String?
-) {
+    accessToken: suspend () -> String?
+): Job =
     fcmRegistrationCoordinator(
         context = application,
         apiBaseUrl = apiBaseUrl,
-        accessTokenProvider = { accessToken }
-    ).startLogoutCleanup(application.fcmLogoutScope, policePhoneId)
-}
+        accessTokenProvider = NoAccessTokenProvider
+    ).startLogoutCleanup(application.fcmLogoutScope, policePhoneId, accessToken)
 
 @Composable
 private fun AccountHeartbeatEffect(
@@ -3213,7 +3250,9 @@ private fun AuthBootstrapRoute(
     onLoggedIn: (OidcLoginSession) -> Unit,
     onSessionRefreshed: (previousAuthStateJson: String, OidcLoginSession) -> Unit,
     onSessionRejected: () -> Unit,
-    onSwitchAccount: () -> Unit
+    logOutAccount: () -> KeycloakLogoutRequest,
+    pendingKeycloakLogout: KeycloakLogoutRequest?,
+    onKeycloakLogoutStarted: () -> Unit
 ) {
     val context = LocalContext.current
     val appContext = context.applicationContext
@@ -3252,11 +3291,32 @@ private fun AuthBootstrapRoute(
         )
     }
     val oidcEndSessionLauncher =
-        rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-            switchAccountLogin()
-        }
+        rememberLauncherForActivityResult(
+            ActivityResultContracts.StartActivityForResult(),
+            keycloakLogoutClosed(openLogin = switchAccountLogin)
+        )
+    val openKeycloakLogoutThenLogin = { request: KeycloakLogoutRequest ->
+        openKeycloakLogout(
+            launch = {
+                oidcEndSessionLauncher.launch(
+                    oidcLoginClient.createEndSessionIntent(
+                        apiBaseUrl = managedConfigurationReader.read().apiBaseUrl,
+                        idTokenHint = request.idTokenHint,
+                        toolbarColor = PoliPrimary.toArgb(),
+                        navigationBarColor = PoliBgBase.toArgb()
+                    )
+                )
+            },
+            openLogin = switchAccountLogin
+        )
+    }
     DisposableEffect(oidcLoginClient) {
         onDispose { oidcLoginClient.dispose() }
+    }
+    LaunchedEffect(pendingKeycloakLogout) {
+        val request = pendingKeycloakLogout ?: return@LaunchedEffect
+        onKeycloakLogoutStarted()
+        openKeycloakLogoutThenLogin(request)
     }
     var state by remember {
         mutableStateOf(AuthBootstrapUiState.checking(apiBaseUrl = BuildConfig.SURI_MAP_API_BASE_URL))
@@ -3281,7 +3341,7 @@ private fun AuthBootstrapRoute(
                     application = appContext as SuriMapApplication,
                     apiBaseUrl = config.apiBaseUrl,
                     policePhoneId = config.policePhoneId.orEmpty(),
-                    accessToken = restoredSession?.accessToken
+                    accessToken = { restoredSession?.accessToken }
                 )
             }
             if (restoredSession != null && sessionDecision?.replaceStoredSession == true) {
@@ -3344,27 +3404,10 @@ private fun AuthBootstrapRoute(
             }
         },
         onSwitchAccount = {
-            val previousIdToken = oidcSession?.idToken
-            val previousAccessToken = oidcSession?.accessToken
-            val config = managedConfigurationReader.read()
             // 연결 해제 결과를 기다리지 않고 로그아웃을 이어 간다. 요청이 실패해도 로그아웃은 끝난다.
-            startFcmLogoutCleanup(
-                application = appContext as SuriMapApplication,
-                apiBaseUrl = config.apiBaseUrl,
-                policePhoneId = config.policePhoneId.orEmpty(),
-                accessToken = previousAccessToken
-            )
+            val request = logOutAccount()
             oidcSession = null
-            incidentSessionState.clearPolicePhoneContext()
-            onSwitchAccount()
-            oidcEndSessionLauncher.launch(
-                oidcLoginClient.createEndSessionIntent(
-                    apiBaseUrl = managedConfigurationReader.read().apiBaseUrl,
-                    idTokenHint = previousIdToken,
-                    toolbarColor = PoliPrimary.toArgb(),
-                    navigationBarColor = PoliBgBase.toArgb()
-                )
-            )
+            openKeycloakLogoutThenLogin(request)
         },
         onRefresh = { retryNonce += 1 },
         refreshing = refreshing,
@@ -3388,10 +3431,16 @@ private fun IncidentListRoute(
     incidentClosed: IncidentClosedOverlayState?,
     clockSyncState: ClockSyncState,
     assignmentRefreshNonce: Int,
-    onClearClosedOverlay: () -> Unit
+    onClearClosedOverlay: () -> Unit,
+    onLogout: () -> Unit
 ) {
     val policePhoneContext = incidentSessionState.policePhoneContext
     val policePhoneLabel = policePhoneContext?.policePhoneId ?: "관리 폴리폰"
+    val signedInAccount = remember(policePhoneContext?.idToken) {
+        SignedInAccountUiModel.fromIdToken(policePhoneContext?.idToken)
+    }
+    val currentOnLogout by rememberUpdatedState(onLogout)
+    val accountMenu = remember { AccountMenuState(onLogout = { currentOnLogout() }) }
     val accessTokenProvider = policePhoneContext.accessTokenProvider()
     val context = LocalContext.current.applicationContext
     val database = remember(context) { SuriMapDatabaseProvider.database(context) }
@@ -3508,6 +3557,8 @@ private fun IncidentListRoute(
 
     IncidentListScreen(
         state = state,
+        signedInAccount = signedInAccount,
+        accountMenu = accountMenu,
         onOpenIncident = { incident ->
             coroutineScope.launch {
                 openIncidentRoute(
@@ -3580,7 +3631,8 @@ private fun ManagedPolicePhoneConfig.toPolicePhoneContext(
         allowedHosts = allowedHosts,
         accessToken = outcome.accessToken,
         accessTokenExpiresAtEpochMs = oidcSession?.accessTokenExpiresAtEpochMs,
-        accountId = outcome.accessToken.accountIdClaim()
+        accountId = outcome.accessToken.accountIdClaim(),
+        idToken = oidcSession?.idToken
     )
 }
 
@@ -3588,7 +3640,8 @@ private fun PolicePhoneContext.withOidcSession(oidcSession: OidcLoginSession): P
     copy(
         accessToken = oidcSession.accessToken,
         accessTokenExpiresAtEpochMs = oidcSession.accessTokenExpiresAtEpochMs,
-        accountId = oidcSession.accessToken.accountIdClaim()
+        accountId = oidcSession.accessToken.accountIdClaim(),
+        idToken = oidcSession.idToken
     )
 
 private suspend fun ClockSyncState.syncClockForIncident(

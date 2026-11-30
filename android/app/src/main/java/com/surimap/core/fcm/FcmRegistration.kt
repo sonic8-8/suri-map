@@ -13,6 +13,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.yield
 
 fun interface FcmTokenProvider {
     suspend fun currentToken(): String?
@@ -110,7 +111,7 @@ class FcmRegistrationCoordinator(
     private val tokenProvider: FcmTokenProvider,
     private val stateStore: FcmRegistrationStateStore,
     private val registerToken: suspend (RegisterFcmTokenNetworkRequest) -> SuriMapApiResponse,
-    private val revokeToken: suspend (policePhoneId: String) -> SuriMapApiResponse
+    private val revokeToken: suspend (policePhoneId: String, accessToken: String?) -> SuriMapApiResponse
 ) {
     suspend fun registerCurrentToken(accountId: String, policePhoneId: String): FcmRegistrationResult {
         if (!firebaseMessagingEnabled) {
@@ -158,13 +159,17 @@ class FcmRegistrationCoordinator(
     }
 
     // 통신이 끊겨 연결 해제 요청이 실패하면 서버의 토큰은 다음 로그인 때 다시 등록될 때까지 이전 계정에 연결된 채로 남는다(#59에서 받아들인 한계).
-    suspend fun revokeForLogout(policePhoneId: String) {
+    // access token은 잠금 안에서 받도록 했다. 그래서 토큰을 갱신하는 동안에도 다음 계정의 등록은 이 정리가 끝난 뒤에 진행된다.
+    suspend fun revokeForLogout(policePhoneId: String, accessToken: suspend () -> String?) {
         if (!firebaseMessagingEnabled) {
             return
         }
         registrationLock.withLock {
             try {
-                policePhoneId.takeIf(String::isNotBlank)?.let { revokeToken(it) }
+                // 화면에서 시작한 정리는 여기까지 main thread에서 실행될 수 있다. 정리 범위와 요청 함수의 dispatcher가 모두 Dispatchers.IO라서 요청 함수의 withContext로는 thread가 바뀌지 않는다.
+                // 그래서 요청을 보내기 전에 yield로 정리 범위의 thread로 옮긴다. 옮기는 동안 취소돼도 아래 정리는 이어서 실행된다.
+                withContext(NonCancellable) { yield() }
+                policePhoneId.takeIf(String::isNotBlank)?.let { revokeToken(it, accessToken()) }
             } catch (_: SuriMapNetworkException) {
             } finally {
                 // 해제 요청이 성공하든 실패하든 취소되든 앱의 토큰과 등록 기록은 지운다.
@@ -177,8 +182,8 @@ class FcmRegistrationCoordinator(
     }
 
     // 잠금을 호출한 자리에서 바로 잡으므로, 이어서 로그인한 계정의 등록은 이 정리가 끝난 뒤에 진행된다.
-    fun startLogoutCleanup(scope: CoroutineScope, policePhoneId: String): Job =
-        scope.launch(start = CoroutineStart.UNDISPATCHED) { revokeForLogout(policePhoneId) }
+    fun startLogoutCleanup(scope: CoroutineScope, policePhoneId: String, accessToken: suspend () -> String?): Job =
+        scope.launch(start = CoroutineStart.UNDISPATCHED) { revokeForLogout(policePhoneId, accessToken) }
 
     private companion object {
         // 앱 설치의 FCM 토큰과 등록 기록은 하나뿐이므로 coordinator 인스턴스가 달라도 같은 잠금을 쓴다.

@@ -132,7 +132,9 @@ data class PolicePhoneContext(
     val allowedHosts: Set<String> = emptySet(),
     val accessToken: String? = null,
     val accessTokenExpiresAtEpochMs: Long? = null,
-    val accountId: String? = accessToken.accountIdClaim()
+    val accountId: String? = accessToken.accountIdClaim(),
+    // 사건 선택 화면의 계정 버튼에 보일 이름과 소속은 이 ID token의 claim 값이다.
+    val idToken: String? = null
 )
 
 fun PolicePhoneContext?.accessTokenProvider(): AccessTokenProvider =

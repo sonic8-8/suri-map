@@ -20,6 +20,7 @@ import com.surimap.core.sync.SendResult
 import com.surimap.core.sync.authorOutboxSenders
 import com.surimap.ui.navigation.accountIdClaim
 import java.time.Instant
+import java.util.Collections
 import org.robolectric.RuntimeEnvironment
 
 data class SentRecord(val idempotencyKey: String, val tokenAccountId: String?)
@@ -41,12 +42,14 @@ class AccountSessionHarness(
     val replayScheduledFor = mutableListOf<String>()
     var revocationScheduledCount = 0
     private val revocationRejected = mutableSetOf<String>()
+    private val fcmCleanupInProgress = Collections.synchronizedSet(mutableSetOf<String>())
     val accountSessions =
         AccountSessionLifecycle(
             screenSessions = screenSessions,
             offlineTokens = offlineTokens,
             scheduleReplay = { replayScheduledFor += it },
-            scheduleRevocation = { revocationScheduledCount += 1 }
+            scheduleRevocation = { revocationScheduledCount += 1 },
+            fcmCleanupInProgress = fcmCleanupInProgress
         )
 
     init {
@@ -77,6 +80,17 @@ class AccountSessionHarness(
             dependencyGroup = DependencyGroup.HANDOVER_MEMO,
             method = "POST",
             endpoint = "/api/handover-memos",
+            payload = "{}"
+        )
+
+    suspend fun recordDutyShiftStart(authorAccountId: String, idempotencyKey: String): String =
+        enqueue(
+            authorAccountId = authorAccountId,
+            idempotencyKey = idempotencyKey,
+            incidentId = INCIDENT_ID,
+            dependencyGroup = DependencyGroup.DUTY_SHIFT,
+            method = "POST",
+            endpoint = "/api/duty-shifts",
             payload = "{}"
         )
 
@@ -160,6 +174,7 @@ class AccountSessionHarness(
             unsentRecordCount = database.outboxDao()::countUnsentRowsByAuthor,
             keycloak = keycloakClient(),
             revocationRejected = revocationRejected,
+            fcmCleanupInProgress = fcmCleanupInProgress,
             nowMillis = { nowMillis }
         ).revokeTokensWithoutUnsentRecords()
 

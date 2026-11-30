@@ -20,12 +20,18 @@ private const val OFFLINE_TOKEN_IDLE_LIMIT_MS = 2_592_000_000L
 // 철회가 거절된 계정은 다음에 앱을 켤 때까지 다시 요청하지 않는다. 앱 프로세스가 새로 뜨면 비어 있다.
 private val revocationRejectedInThisProcess: MutableSet<String> = Collections.synchronizedSet(mutableSetOf())
 
+// 로그아웃 때 시작한 FCM 정리가 아직 끝나지 않은 계정이다. FCM 정리에서는 이 계정의 offline token으로 access token을 갱신한다.
+// 그래서 이 계정은 철회 작업에서 빠진다. 그 계정의 철회는 FCM 정리가 끝난 뒤의 예약에서 처리된다.
+// 앱 프로세스가 새로 뜨면 비어 있다. 이때는 앱을 켤 때 예약되는 철회에서 처리된다.
+internal val fcmCleanupInProgressInThisProcess: MutableSet<String> = Collections.synchronizedSet(mutableSetOf())
+
 class OfflineTokenRevocation(
     private val offlineTokens: OfflineTokenStore,
     private val screenSessions: OidcSessionStateStore,
     private val unsentRecordCount: suspend (accountId: String) -> Int,
     private val keycloak: KeycloakTokenClient,
     private val revocationRejected: MutableSet<String> = revocationRejectedInThisProcess,
+    private val fcmCleanupInProgress: Set<String> = fcmCleanupInProgressInThisProcess,
     private val nowMillis: () -> Long = System::currentTimeMillis
 ) {
     // 로그아웃한 계정의 미전송 기록이 모든 사건에서 0건이면 그 계정의 offline token 철회를 요청한다.
@@ -40,14 +46,14 @@ class OfflineTokenRevocation(
                 offlineTokens.removeIfUnchanged(accountId, loaded)
                 continue
             }
-            if (accountId == screenAccountId || accountId in revocationRejected) {
+            if (accountId == screenAccountId || accountId in revocationRejected || accountId in fcmCleanupInProgress) {
                 continue
             }
             if (unsentRecordCount(accountId) > 0) {
                 continue
             }
-            // 그 사이에 같은 계정으로 다시 로그인해 철회가 취소됐으면 보내지 않는다.
-            if (offlineTokens.load(accountId) != loaded) {
+            // 그 사이에 같은 계정으로 다시 로그인해 철회가 취소됐거나 그 계정의 FCM 정리가 시작됐으면 보내지 않는다.
+            if (offlineTokens.load(accountId) != loaded || accountId in fcmCleanupInProgress) {
                 continue
             }
             when (keycloak.revoke(loaded)) {
