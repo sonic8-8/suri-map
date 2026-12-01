@@ -17,7 +17,7 @@ usage:
   role.sh restart-codex <agent> <dir> -- <codex args>
                                             Codex 역할을 끝내고 <dir>에서 다시 띄운다
   role.sh next-verify <agent> <prev dir> <archive dir> <note file> [input...] -- -m <model> <codex args>
-                                            이전 검수 회차를 <archive dir>에 보관하고 새 회차 폴더에서 검수자를 다시 띄운다
+                                            이전 검수 회차를 <archive dir>에 보관하고 새 회차 폴더에서 검수자를 다시 띄워 배정을 보낸다
 EOF
   exit 2
 }
@@ -91,8 +91,9 @@ start_in() {
   local name=$1 kind=$2 pane=$3 dir=$4
   shift 4
   local cmd=(herdr agent start "$name" --kind "$kind" --pane "$pane" --timeout 60000 -- "$@")
-  herdr pane run "$pane" "cd $(printf %q "$dir")" >/dev/null
-  "${cmd[@]}" >/dev/null
+  # next_verify에서는 restart_codex를 || 왼쪽에 둔다. 그래서 이 함수 안에서도 set -e가 꺼지므로 실패하면 바로 1을 돌려준다.
+  herdr pane run "$pane" "cd $(printf %q "$dir")" >/dev/null || return 1
+  "${cmd[@]}" >/dev/null || return 1
   echo "started in $dir: $(printf '%q ' "${cmd[@]}")"
 }
 
@@ -123,7 +124,7 @@ restart_codex() {
   pane=$(field "$name" pane_id)
   [ -n "$pane" ] || { echo "agent_not_found: $name" >&2; return 1; }
   # /exit는 agent prompt가 아니라 pane run으로 보내야 Codex가 끝난다.
-  herdr pane run "$pane" "/exit" >/dev/null
+  herdr pane run "$pane" "/exit" >/dev/null || return 1
   # 검수를 마친 Codex가 15초 대기 뒤에도 Shutting down 화면에 남아 있던 적이 있다.
   for _ in $(seq 1 "${ROLE_EXIT_CHECKS:-90}"); do
     [ -z "$(status "$name")" ] && break
@@ -139,7 +140,7 @@ restart_codex() {
   start_codex "$name" "$pane" "$dir" "$@"
 }
 
-# 검수 회차마다 직접 조합하던 순서(보관, 새 폴더, inputs 복사, 이전 결과 넘기기, 배정 덧붙이기, 다시 띄우기, 모델 확인)를 고정한다.
+# 검수 회차마다 직접 조합하던 순서(보관, 새 폴더, inputs 복사, 이전 결과 넘기기, 배정 덧붙이기, 다시 띄우기, 모델 확인, 배정 보내기)를 고정한다.
 # <note file>은 이번 회차에 바뀐 것을 적은 Markdown이고 assignment.md 끝에 붙는다. [input...]은 inputs/에 같은 이름으로 복사돼 이전 회차의 파일을 바꾼다.
 next_verify() {
   local name=$1 prev=${2%/} archive=$3 note=$4 next model
@@ -162,12 +163,24 @@ next_verify() {
   cp "$prev/result.md" "$next/inputs/previous-result.md"
   { cat "$prev/assignment.md"; echo; cat "$note"; } > "$next/assignment.md"
   echo "next_dir: $next"
-  restart_codex "$name" "$next" "$@"
-  # 화면의 모델 표시는 대소문자만 다르다(gpt-6.1-sol, GPT-6.1-Sol).
-  if ! herdr agent read "$name" --source visible 2>/dev/null | grep -qiF -- "$model"; then
+  # 다시 띄운 뒤 배정을 따로 보내야 했는데, 그 단계를 빠뜨려 검수가 늦게 시작된 적이 있다.
+  # 그래서 실패로 끝날 때도 이어서 보낼 send 명령을 함께 출력한다.
+  local prompt="assignment.md 를 읽고 그대로 검수한다. 맨 끝의 회차 메모에 이번 회차에 바뀐 것이 있다. 끝나면 result.md를 쓰고 멈춘다."
+  local send_hint
+  send_hint="검수자가 배정한 모델로 뜬 것을 확인한 뒤 다음을 실행한다: $(printf '%q ' "$0" send "$name" "$prompt")"
+  restart_codex "$name" "$next" "$@" || { echo "$send_hint" >&2; return 1; }
+  # Codex 상태 줄에는 모델 이름(GPT-6.1-Sol), 추론 수준, 작업 폴더가 차례로 적힌다.
+  # 이전 화면에 남은 모델 이름과 섞이지 않도록 새 폴더가 적힌 줄의 첫 단어만 비교한다.
+  # shortcut: pane이 좁아 폴더가 잘리면 model_not_shown으로 멈춘다. 그때는 안내의 send를 실행한다.
+  # 화면 읽기가 실패하거나 맞는 줄이 없으면(pipefail) 남은 출력을 버리고 model_not_shown으로 보낸다.
+  local shown
+  shown=$(herdr agent read "$name" --source visible 2>/dev/null | grep -F -- "$next" | awk '{print tolower($1)}' | tail -1) || shown=
+  if [ "$shown" != "$(printf '%s' "$model" | tr '[:upper:]' '[:lower:]')" ]; then
     echo "model_not_shown: $model" >&2
+    echo "$send_hint" >&2
     return 1
   fi
+  send "$name" "$prompt"
 }
 
 case ${1:-} in

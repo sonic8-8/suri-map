@@ -17,7 +17,9 @@ case "$1 $2" in
     if [ "$s" = gone ]; then echo '{"error":{"code":"agent_not_found"}}'; exit 0; fi
     echo "{\"result\":{\"agent\":{\"agent_status\":\"$s\",\"pane_id\":\"w1:p9\"}}}" ;;
   "agent prompt") cat "$FAKE/prompt_out"; exit "$(cat "$FAKE/prompt_exit")" ;;
-  "agent read") cat "$FAKE/screen" ;;
+  "agent read") sed "s#@DIR@#$(cat "$FAKE/cwd" 2>/dev/null)#" "$FAKE/screen"; [ -f "$FAKE/fail_read" ] && exit 1; exit 0 ;;
+  "agent start") [ -f "$FAKE/fail_start" ] && exit 1; exit 0 ;;
+  "pane run") case $4 in "cd "*) echo "${4#cd }" >"$FAKE/cwd" ;; esac ;;
   *) exit 0 ;;
 esac
 EOF
@@ -84,20 +86,36 @@ next_verify() { # name, statuses, screen, expected exit, extra env...
   local name=$1 statuses=$2 screen=$3 want_exit=$4
   shift 4
   printf '%b\n' "$statuses" >"$work/statuses"; printf '%s' "$screen" >"$work/screen"; : >"$work/log"
+  echo 0 >"$work/prompt_exit"; echo '{}' >"$work/prompt_out"
   rm -rf "$vroot"/* "$work/archive"
   out=$(env "$@" ROLE_VERIFY_ROOT="$vroot" timeout 10 "$here/role.sh" next-verify a "$prev" "$work/archive" "$work/note.md" "$work/new/m.txt" -- -m gpt-6.1-sol 2>"$work/err")
   code=$?
   dir=$(printf '%s\n' "$out" | sed -n 's/^next_dir: //p')
   if [ "$code" = "$want_exit" ] && [ -n "$dir" ]; then echo "PASS $name"; else echo "FAIL $name: exit=$code out=$out"; failed=1; fi
 }
-next_verify "next-verify archives the round, copies inputs and starts Codex in a new folder" 'working\ngone' 'GPT-6.1-Sol xhigh' 0
+next_verify "next-verify archives the round, copies inputs and starts Codex in a new folder" 'working\ngone' 'GPT-6.1-Sol xhigh · @DIR@' 0
 [ "$(cat "$dir/inputs/m.txt" "$dir/inputs/k.txt" "$dir/inputs/previous-result.md")" = "$(printf 'new\nkeep\nR')" ] &&
   [ "$(cat "$dir/assignment.md")" = "$(printf 'A\n\n## 2회차')" ] && [ -f "$work/archive/result.md" ] && [ -f "$work/archive/evidence/e.txt" ] &&
-  grep -qx "pane run w1:p9 cd $dir" "$work/log" || { echo "FAIL next-verify folder contents"; cat "$work/log"; failed=1; }
-next_verify "next-verify fails when the screen does not show the model" 'working\ngone' 'gpt-5 high' 1
-grep -q 'model_not_shown: gpt-6.1-sol' "$work/err" || { echo "FAIL next-verify did not report the missing model"; failed=1; }
+  grep -qx "pane run w1:p9 cd $dir" "$work/log" && grep -q '^agent prompt a assignment.md ' "$work/log" || { echo "FAIL next-verify folder contents or prompt"; cat "$work/log"; failed=1; }
+next_verify "next-verify fails when the screen does not show the model" 'working\ngone' 'gpt-5 high · @DIR@' 1
+grep -q 'model_not_shown: gpt-6.1-sol' "$work/err" && ! grep -q 'agent prompt' "$work/log" || { echo "FAIL next-verify did not stop on the missing model"; failed=1; }
+grep -q 'send a assignment.md' "$work/err" || { echo "FAIL next-verify did not print the send command after model_not_shown"; failed=1; }
+next_verify "next-verify does not accept a longer model name" 'working\ngone' 'GPT-6.1-Sol-mini xhigh · @DIR@' 1
+grep -q 'model_not_shown' "$work/err" && ! grep -q 'agent prompt' "$work/log" || { echo "FAIL next-verify accepted gpt-6.1-sol-mini"; failed=1; }
+next_verify "next-verify does not accept the model name on another line" 'working\ngone' "$(printf 'gpt-5 high · @DIR@\nPrevious model: gpt-6.1-sol · @DIR@\ngpt-6.1-sol · /old')" 1
+grep -q 'model_not_shown' "$work/err" && ! grep -q 'agent prompt' "$work/log" || { echo "FAIL next-verify accepted the model name on another line"; failed=1; }
+next_verify "next-verify stops with the send command when the status line has no folder" 'working\ngone' 'GPT-6.1-Sol xhigh' 1
+grep -q 'model_not_shown' "$work/err" && grep -q 'send a assignment.md' "$work/err" && ! grep -q 'agent prompt' "$work/log" || { echo "FAIL next-verify without the folder on screen"; failed=1; }
+touch "$work/fail_read"
+next_verify "next-verify stops when reading the screen fails even if the model was printed" 'working\ngone' 'GPT-6.1-Sol xhigh · @DIR@' 1
+rm -f "$work/fail_read"
+grep -q 'model_not_shown' "$work/err" && grep -q 'send a assignment.md' "$work/err" && ! grep -q 'agent prompt' "$work/log" || { echo "FAIL next-verify sent after a failed screen read"; failed=1; }
+touch "$work/fail_start"
+next_verify "next-verify stops when Codex does not start" 'working\ngone' 'GPT-6.1-Sol xhigh · @DIR@' 1
+rm -f "$work/fail_start"
+grep -q 'send a assignment.md' "$work/err" && ! grep -q 'agent prompt\|agent read' "$work/log" || { echo "FAIL next-verify went on after agent start failed"; cat "$work/log"; failed=1; }
 next_verify "next-verify stops before the model check when Codex does not exit" 'working' '' 1 ROLE_EXIT_CHECKS=1
-grep -q 'still_running' "$work/err" && ! grep -q 'agent read\|agent start' "$work/log" || { echo "FAIL next-verify went on after still_running"; cat "$work/log"; failed=1; }
+grep -q 'still_running' "$work/err" && grep -q 'send a assignment.md' "$work/err" && ! grep -q 'agent read\|agent start\|agent prompt' "$work/log" || { echo "FAIL next-verify went on after still_running or gave no send command"; cat "$work/log"; failed=1; }
 : >"$work/log"; rm -rf "$vroot"/*
 ROLE_VERIFY_ROOT="$vroot" timeout 10 "$here/role.sh" next-verify a "$prev" "$work/archive2" "$work/note.md" -- -s x >/dev/null 2>"$work/err"
 [ $? = 1 ] && grep -q no_model "$work/err" && [ -z "$(ls "$vroot")" ] && [ ! -e "$work/archive2" ] && [ ! -s "$work/log" ] &&
