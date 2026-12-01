@@ -37,7 +37,7 @@ Claude 메인 세션이 맡는다. 배정, 전달, 커밋, 사용자와의 결�
 - **Issue 올리기:** spec 본문, 티켓 목록과 본문, blocker를 한 번에 보여 주고 승인받은 뒤 올린다. 티켓에는 `ready-for-agent` 라벨을 붙인다.
 - **배정 대상:** spec의 열린 sub-issue 가운데 이번 런에서 아직 검수를 통과하지 않았고, `ready-for-agent` 라벨이 있고, blocker가 모두 닫힌 티켓이다. 여럿이면 sub-issue 순서의 첫 티켓을 배정한다.
 - **Issue 사본:** 배정할 때 `gh issue view <번호> --json number,title,body,labels` 출력을 실행 기록 폴더의 `inputs/issue-<번호>.json`에 저장하고, 역할에게는 이 경로를 넘긴다. 런 중에 Issue를 고치면 다시 저장한다.
-- **실행 기록:** `.scratch/<도메인>/runs/<YYYYMMDD>-<n>/`에 spec과 티켓 Issue 번호, 배정, 결과, 결정과 이유, 맡기지 않은 선택 제안을 남긴다. 비밀값은 남기지 않는다.
+- **실행 기록:** `.scratch/<도메인>/runs/<YYYYMMDD>-<n>/`에 spec과 티켓 Issue 번호, 배정, 결과, 결정과 이유, 맡기지 않은 선택 제안을 남긴다. 사용자 결정은 `- <날짜> 사용자 결정: 질문 "<물은 질문>", 답 원문: "<사용자 답 그대로>"` 형식으로 한 줄에 남긴다. 글의 근거 파일에는 이 줄의 답 원문을 인용한다. 비밀값은 남기지 않는다.
 - **작업 공간:** 실행을 요청받으면 develop에서 `feature/<spec 번호>-<설명>` 브랜치와 worktree를 만든다. 이 브랜치의 생성과 그 안의 커밋은 실행 요청 범위에 든다. 푸시, PR, develop 반영(PR 병합)은 아래 흐름에서 그때마다 승인받는다. 런 중에 생긴 조사 문서처럼 티켓과 따로 쓸 문서는 feature 브랜치에 넣지 않고, develop에 직접 올리는 작은 변경으로 나눈다. 그러면 그 문서를 리뷰하는 동안에도 티켓을 닫을 수 있다.
 - **역할 띄우기:** `herdr` 스킬대로 pane에 띄운다. 작업자와 검수자는 서로 다른 모델 종류(Claude, Codex)다. 같은 종류만 쓸 수 있으면 사용자에게 묻는다.
   - Claude 역할: `--append-system-prompt-file agents/<역할>.md`로 역할 파일을 덧붙이고, `--permission-mode dontAsk`와 `--allowedTools`, `--disallowedTools`로 권한을 준다. 권한은 공유 설정 파일이 아니라 시작 인자로 준다. 금지 규칙은 막을 명령의 앞부분으로 쓴다(예: `Bash(git push *)`). `Bash(*aside*)`처럼 앞뒤에 `*`를 붙이면 그 글자가 들어간 파일 이름(`check-aside-evaluator.cjs`)을 쓰는 명령까지 막힌다.
