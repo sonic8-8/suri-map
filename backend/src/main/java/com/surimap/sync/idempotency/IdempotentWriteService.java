@@ -66,6 +66,12 @@ public class IdempotentWriteService {
     }
 
     IdempotencyRecord record = existing.get();
+    // 계정이 저장되지 않은 기록은 누가 처음 요청했는지 알 수 없으므로 함께 거절한다.
+    if (record.requesterAccountId() == null
+        || !record.requesterAccountId().equals(request.requesterAccountId())) {
+      return conflict("idempotency_mismatch");
+    }
+
     if (!record.bodyHash().equals(request.bodyHash())
         && !record.bodyHash().equals(legacyBodyHash.get())) {
       return conflict("idempotency_mismatch");

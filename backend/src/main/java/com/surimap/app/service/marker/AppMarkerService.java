@@ -58,6 +58,7 @@ public class AppMarkerService {
     return idempotentResponseCache.replayOrRun(
         "POST /api/markers",
         request.getIdempotencyKey(),
+        authentication.accountId(),
         request,
         () -> MarkerCreateLegacyRequestBody.format(request),
         201,
@@ -76,6 +77,7 @@ public class AppMarkerService {
     return idempotentResponseCache.replayOrRun(
         "PATCH /api/markers/" + request.getMarkerId(),
         request.getIdempotencyKey(),
+        authentication.accountId(),
         request,
         () ->
             MarkerMutationLegacyRequestBody.formatUpdate(
@@ -100,6 +102,7 @@ public class AppMarkerService {
     return idempotentResponseCache.replayOrRun(
         "DELETE /api/markers/" + request.getMarkerId(),
         request.getIdempotencyKey(),
+        authentication.accountId(),
         request,
         () ->
             MarkerMutationLegacyRequestBody.formatDelete(

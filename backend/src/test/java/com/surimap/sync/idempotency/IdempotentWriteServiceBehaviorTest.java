@@ -9,6 +9,7 @@ import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -22,6 +23,9 @@ import org.springframework.http.HttpStatus;
 
 @DisplayName("IdempotentWriteService behavior")
 class IdempotentWriteServiceBehaviorTest {
+
+  private static final UUID REQUESTER_ACCOUNT_ID =
+      UUID.fromString("a0000000-0000-0000-0000-000000006801");
 
   @Test
   @DisplayName("same key and bodyHash replays cached response without invoking owner twice")
@@ -381,7 +385,8 @@ class IdempotentWriteServiceBehaviorTest {
       String entityId,
       String idempotencyKey,
       String bodyHash) {
-    return new IdempotentWriteRequest(endpoint, operationId, entityId, idempotencyKey, bodyHash);
+    return new IdempotentWriteRequest(
+        endpoint, operationId, entityId, idempotencyKey, bodyHash, REQUESTER_ACCOUNT_ID);
   }
 
   private static IdempotentWriteResponse response(

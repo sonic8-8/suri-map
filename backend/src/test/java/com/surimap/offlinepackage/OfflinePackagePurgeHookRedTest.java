@@ -146,7 +146,11 @@ class OfflinePackagePurgeHookRedTest {
     assertThatThrownBy(
             () ->
                 offlinePackageService.reportInstallation(
-                    INCIDENT_ID.toString(), "idem-purged-package-ready", readyReport(), true))
+                    INCIDENT_ID.toString(),
+                    "idem-purged-package-ready",
+                    readyReport(),
+                    true,
+                    UUID.randomUUID()))
         .isInstanceOf(OfflinePackageApiException.class)
         .hasMessageContaining("incident_closed");
 

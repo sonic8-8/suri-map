@@ -9,6 +9,7 @@ public class IdempotencyRecordRow {
   private String clientOperationId;
   private String idempotencyKey;
   private String requestBodyHash;
+  private UUID requesterAccountId;
   private String requestPath;
   private String requestMethod;
   private String idempotencyStatus;
@@ -54,6 +55,14 @@ public class IdempotencyRecordRow {
 
   public void setRequestBodyHash(String requestBodyHash) {
     this.requestBodyHash = requestBodyHash;
+  }
+
+  public UUID getRequesterAccountId() {
+    return requesterAccountId;
+  }
+
+  public void setRequesterAccountId(UUID requesterAccountId) {
+    this.requesterAccountId = requesterAccountId;
   }
 
   public String getRequestPath() {

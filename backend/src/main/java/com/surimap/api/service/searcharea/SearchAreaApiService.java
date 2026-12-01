@@ -1462,6 +1462,7 @@ public class SearchAreaApiService implements SearchAreaQuery {
       return idempotentResponseCache.replayOrRun(
           endpoint,
           idempotencyKey,
+          actorAccountId().orElse(null),
           fingerprint,
           responseStatusCode,
           responseType,

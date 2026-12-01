@@ -104,7 +104,8 @@ class OfflinePackageSearchAreaChangedConsumerRedTest {
         OfflinePackageManifestFixtures.INCIDENT_ID,
         "idem-package-ready-before-stale",
         readyReport(),
-        true);
+        true,
+        UUID.fromString(OfflinePackageManifestFixtures.ACCOUNT_ID));
 
     // when: 전체 구역 변경 이벤트를 소비한다.
     invokeSearchAreaChangedConsumer(searchAreaChangedEvent());
@@ -126,7 +127,8 @@ class OfflinePackageSearchAreaChangedConsumerRedTest {
                     OfflinePackageManifestFixtures.INCIDENT_ID,
                     "idem-package-old-manifest-ready-after-stale",
                     readyReport(),
-                    true))
+                    true,
+                    UUID.fromString(OfflinePackageManifestFixtures.ACCOUNT_ID)))
         .isInstanceOf(OfflinePackageApiException.class)
         .hasMessageContaining("write_conflict");
 

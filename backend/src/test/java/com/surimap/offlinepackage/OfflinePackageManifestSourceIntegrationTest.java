@@ -240,7 +240,8 @@ class OfflinePackageManifestSourceIntegrationTest {
                 null,
                 1_778_686_570_000L,
                 0L),
-            true);
+            true,
+            UUID.randomUUID());
 
     assertThat(response.status()).isEqualTo("READY");
     assertThat(response.manifestVersion()).isEqualTo(manifest.manifestVersion());

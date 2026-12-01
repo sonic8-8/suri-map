@@ -94,6 +94,7 @@ public class PhotoService {
     return idempotentResponseCache.replayOrRun(
         "POST /api/markers/" + markerId + "/photos/upload-url",
         context.getIdempotencyKey(),
+        context.getAuthentication().accountId(),
         request,
         () -> formatLegacyUploadRequestBody(markerId, request),
         201,
@@ -119,6 +120,7 @@ public class PhotoService {
     return idempotentResponseCache.replayOrRun(
         "POST /api/markers/photos/upload-url",
         context.getIdempotencyKey(),
+        context.getAuthentication().accountId(),
         request,
         () -> formatLegacyUploadBeforeMarkerCreationRequestBody(request),
         201,
@@ -156,6 +158,7 @@ public class PhotoService {
     return idempotentResponseCache.replayOrRun(
         "POST /api/markers/" + markerId + "/photos/" + photoId + "/attach",
         context.getIdempotencyKey(),
+        context.getAuthentication().accountId(),
         request,
         () -> formatLegacyAttachRequestBody(markerId, photoId, request),
         200,
