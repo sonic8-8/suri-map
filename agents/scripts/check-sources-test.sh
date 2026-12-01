@@ -27,4 +27,7 @@ case_ "a cited line past the file fails even if the quote is elsewhere" '사용�
 case_ "a quote of the question fails" '사용자 결정(2026-11-30): 백업 없이 병합\n' "- 1: $w/log.md 1행 \"백업 없이 병합할까요?\"\n" 1 '찾지 못했다'
 case_ "a made-up quote beside a real one fails" '사용자 결정(2026-11-30): 병합\n' "- 1: $w/log.md 1행 \"응\", \"백업은 생략\"\n" 1 '백업은 생략'
 case_ "a quote without a cited line number fails" '사용자 결정(2026-11-30): 병합\n' "- 1: $w/log.md \"응\"\n" 1 '찾지 못했다'
+case_ "a decision named only in the source checks its quote" '사실 하나\n' "- 1: 사용자 결정(2026-11-30) $w/log.md 2행 \"응\"\n" 1 '찾지 못했다'
+case_ "a decision named only in the source with the right line passes" '사실 하나\n' "- 1: 사용자 결정(2026-11-30) $w/log.md 1행 \"응\"\n" 0 ok
+case_ "a decision named only in the source without a quote fails" '사실 하나\n' "- 1: 사용자 결정(2026-11-30) $w/log.md 1행\n" 1 '인용("...")이 없다'
 exit $failed

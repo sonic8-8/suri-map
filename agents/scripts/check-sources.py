@@ -12,6 +12,7 @@
 - `- `로 시작하는데 형식을 읽을 수 없는 근거 항목과, 한 항목 안에 이어 쓴 다른 범위(`85: ... 86: ...`)는 오류다.
 - 초안의 사용자 결정 줄은 `사용자 결정(2026-11-30)`이나 `2026-11-30 사용자 결정`처럼 날짜를 붙인다. 줄머리에 날짜 없이 쓴 `사용자 결정:`은 오류다.
 - 사용자 결정 줄의 근거 항목에는 사용자 답을 `"..."`로 인용한다. 그 항목의 인용은 모두 확인한다.
+- 초안 줄에는 없고 근거 항목에만 `사용자 결정(날짜)`를 적은 항목도 같은 규칙으로 인용을 확인한다.
 - 인용은 그 항목에 줄 번호와 함께 적은 파일의 그 줄에서 `답 원문: "..."`의 따옴표 안에 있어야 한다. 질문이나 설명에 있는 글은 통과하지 않는다.
 - 사용자 결정 줄의 인용이 있는 근거 항목에서는, 적은 줄 번호가 파일 밖이면 인용을 다른 줄에서 찾았어도 오류다.
 
@@ -125,6 +126,13 @@ def check(draft: Path, sources: Path) -> list[str]:
             for no, qs, text in quoted:
                 if qs:
                     errors += [f"{sources.name}:{no}: {r}" for r in check_quotes(qs, text)]
+    # 초안 줄에는 결정이라고 쓰지 않고 근거에만 `사용자 결정(날짜)`를 적은 항목도 인용을 대조한다.
+    decided = {no for rng, no, _ in entries for i in rng if DECISION.search(lines[i - 1])}
+    for _, no, text in entries:
+        if no not in decided and DECISION.search(text):
+            qs = QUOTE.findall(text)
+            errors += [f"{sources.name}:{no}: {r}" for r in check_quotes(qs, text)] if qs else [
+                f"{sources.name}:{no}: 사용자 결정의 근거에 사용자 답 인용(\"...\")이 없다"]
     return errors
 
 
