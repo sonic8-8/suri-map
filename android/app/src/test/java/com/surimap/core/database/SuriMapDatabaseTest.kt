@@ -347,7 +347,7 @@ class SuriMapDatabaseTest {
             )
         )
 
-        val pending = database.localMarkerDao().findPendingByIncidentAndPolicePhone(INCIDENT_ID, POLICE_PHONE_ID)
+        val pending = database.localMarkerDao().findPendingByIncidentAndPolicePhone(INCIDENT_ID, POLICE_PHONE_ID, accountId = null)
 
         assertEquals(listOf(MARKER_ID), pending.map { it.localMarkerId })
         assertEquals(126.970321, pending.single().lon, 0.0)
@@ -388,7 +388,7 @@ class SuriMapDatabaseTest {
             )
         )
 
-        val pending = database.localMarkerDao().findPendingByIncidentAndPolicePhone(INCIDENT_ID, POLICE_PHONE_ID)
+        val pending = database.localMarkerDao().findPendingByIncidentAndPolicePhone(INCIDENT_ID, POLICE_PHONE_ID, accountId = null)
 
         assertTrue(pending.isEmpty())
     }
@@ -913,7 +913,7 @@ class SuriMapDatabaseTest {
         assertEquals(draft, migratedDatabase.localWriteDraftDao().findById(GPS_DRAFT_ID))
         assertEquals(
             listOf(marker),
-            migratedDatabase.localMarkerDao().findPendingByIncidentAndPolicePhone(INCIDENT_ID, POLICE_PHONE_ID)
+            migratedDatabase.localMarkerDao().findPendingByIncidentAndPolicePhone(INCIDENT_ID, POLICE_PHONE_ID, accountId = null)
         )
         assertEquals(installation, migratedDatabase.offlinePackageInstallationDao().find(INCIDENT_ID, POLICE_PHONE_ID))
         assertEquals(

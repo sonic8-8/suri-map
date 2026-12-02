@@ -22,12 +22,14 @@ interface LocalMarkerDao {
           AND local_marker.police_phone_id = :policePhoneId
           AND android_outbox_row.idempotency_status NOT IN ('ACKED', 'PURGED')
           AND android_outbox_row.local_mirror_status IN ('PENDING_LOCAL', 'PENDING_SEND', 'SENDING', 'FAILED')
+          AND $OUTBOX_ROW_VISIBLE_TO_ACCOUNT
         ORDER BY local_marker.created_at_millis ASC, local_marker.local_marker_id ASC
         """
     )
     suspend fun findPendingByIncidentAndPolicePhone(
         incidentId: String,
-        policePhoneId: String
+        policePhoneId: String,
+        accountId: String?
     ): List<LocalMarkerEntity>
 
     @Query("SELECT * FROM local_marker WHERE local_marker_id = :localMarkerId LIMIT 1")

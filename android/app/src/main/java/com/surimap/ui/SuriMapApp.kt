@@ -425,12 +425,18 @@ fun SuriMapApp() {
     val clockSyncState = application.clockSyncState
     var incidentClosed by remember { mutableStateOf<IncidentClosedOverlayState?>(null) }
     var blockedQueue by remember { mutableStateOf<BlockedQueueToastState?>(null) }
-    var handoverMemoSaved by remember { mutableStateOf<HandoverMemoSavedToastState?>(null) }
-    var searchPathEnded by remember { mutableStateOf<SearchPathEndedToastState?>(null) }
+    // 앞사람이 "확인"을 누르지 않은 미전송 알림을 다른 사람에게 보이지 않도록 계정이 바뀌면 비운다.
+    var handoverMemoSaved by remember(incidentSessionState.policePhoneContext?.accountId) {
+        mutableStateOf<HandoverMemoSavedToastState?>(null)
+    }
+    var searchPathEnded by remember(incidentSessionState.policePhoneContext?.accountId) {
+        mutableStateOf<SearchPathEndedToastState?>(null)
+    }
     var markerAlert by remember { mutableStateOf<IncidentAlertUiState?>(null) }
     var showIncidentExitConfirm by remember { mutableStateOf(false) }
     var searchMapViewportByIncident by remember { mutableStateOf<Map<String, SearchMapViewportBounds>>(emptyMap()) }
     // 이전 계정에 배정된 수색 구역이 다음 계정의 지도에 강조되지 않도록 계정이 바뀌면 비워지게 했다.
+    // 앞사람의 미전송 마커와 건수가 남은 지도 상태를 다른 사람에게 보이지 않도록 계정이 바뀌면 비운다.
     var searchMapStateByIncident by remember(incidentSessionState.policePhoneContext?.accountId) {
         mutableStateOf<Map<String, SearchMapUiState>>(emptyMap())
     }
@@ -1461,7 +1467,7 @@ private fun BlockedOutboxRoute(
         }
     val loader = remember(outboxDao) {
         BlockedOutboxStateLoader(
-            rowsByIncident = outboxDao::findByIncidentId,
+            rowsByIncident = outboxDao::findVisibleByIncidentId,
             statusSummary = outboxDao::statusSummary
         )
     }
@@ -1479,7 +1485,13 @@ private fun BlockedOutboxRoute(
         )
     }
 
-    LaunchedEffect(incidentContext?.incidentId, policePhoneContext?.policePhoneId, refreshNonce, loader) {
+    LaunchedEffect(
+        incidentContext?.incidentId,
+        policePhoneContext?.policePhoneId,
+        policePhoneContext?.accountId,
+        refreshNonce,
+        loader
+    ) {
         if (refreshNonce > 0) {
             refreshing = true
         }
@@ -1488,7 +1500,8 @@ private fun BlockedOutboxRoute(
                 loader.load(
                     BlockedOutboxQuery(
                         incidentId = incidentContext?.incidentId,
-                        policePhoneId = policePhoneContext?.policePhoneId
+                        policePhoneId = policePhoneContext?.policePhoneId,
+                        accountId = policePhoneContext?.accountId
                     )
                 )
         } finally {
@@ -1995,12 +2008,8 @@ private fun SearchMapRoute(
                         )
                     )
                 },
-                outboxSummary = { incidentId, policePhoneId ->
-                    outboxDao.statusSummary(incidentId = incidentId, policePhoneId = policePhoneId)
-                },
-                pendingMarkers = { incidentId, policePhoneId ->
-                    database.localMarkerDao().findPendingByIncidentAndPolicePhone(incidentId, policePhoneId)
-                },
+                outboxSummary = outboxDao::statusSummary,
+                pendingMarkers = database.localMarkerDao()::findPendingByIncidentAndPolicePhone,
                 responseCache = RoomSearchMapResponseCache(database),
                 recordingStateStore = RoomSearchRecordingStateStore(database)
             )
@@ -2063,11 +2072,13 @@ private fun SearchMapRoute(
     var pendingCurrentLocationCenter by remember { mutableStateOf(false) }
     val localWarningMonitor = remember(
         sessionContext.incidentId,
-        sessionContext.policePhoneId
+        sessionContext.policePhoneId,
+        sessionContext.accountId
     ) { LocalWarningMonitor() }
     var localWarningSnapshot by remember(
         sessionContext.incidentId,
-        sessionContext.policePhoneId
+        sessionContext.policePhoneId,
+        sessionContext.accountId
     ) {
         mutableStateOf(LocalWarningSnapshot(emptySet()))
     }
@@ -2088,6 +2099,7 @@ private fun SearchMapRoute(
     val outboxSummaryForWarnings by remember(
         sessionContext.incidentId,
         sessionContext.policePhoneId,
+        sessionContext.accountId,
         outboxDao
     ) {
         val incidentId = sessionContext.incidentId?.takeIf(String::isNotBlank)
@@ -2095,19 +2107,32 @@ private fun SearchMapRoute(
         if (incidentId == null || policePhoneId == null) {
             flowOf(null)
         } else {
-            outboxDao.observeStatusSummary(incidentId = incidentId, policePhoneId = policePhoneId)
+            outboxDao.observeStatusSummary(incidentId, policePhoneId, sessionContext.accountId)
         }
     }.collectAsState(initial = null)
+    val outboxReplayRowCount by remember(
+        sessionContext.incidentId,
+        sessionContext.policePhoneId,
+        outboxDao
+    ) {
+        val incidentId = sessionContext.incidentId?.takeIf(String::isNotBlank)
+        val policePhoneId = sessionContext.policePhoneId?.takeIf(String::isNotBlank)
+        if (incidentId == null || policePhoneId == null) {
+            flowOf(0)
+        } else {
+            outboxDao.observeReplayRowCount(incidentId, policePhoneId)
+        }
+    }.collectAsState(initial = 0)
 
     LaunchedEffect(
         sessionContext.incidentId,
         sessionContext.policePhoneId,
         apiBaseUrl,
-        outboxSummaryForWarnings?.normalUnsentCount
+        outboxReplayRowCount
     ) {
         val incidentId = sessionContext.incidentId?.takeIf(String::isNotBlank) ?: return@LaunchedEffect
         val policePhoneId = sessionContext.policePhoneId?.takeIf(String::isNotBlank) ?: return@LaunchedEffect
-        if ((outboxSummaryForWarnings?.normalUnsentCount ?: 0) > 0) {
+        if (outboxReplayRowCount > 0) {
             outboxReplayScheduler.schedule(
                 OutboxReplayWorkRequest(
                     incidentId = incidentId,
@@ -2310,7 +2335,7 @@ private fun SearchMapRoute(
             return@LaunchedEffect
         }
         launch {
-            outboxDao.observeStatusSummary(incidentId = incidentId, policePhoneId = policePhoneId).collect {
+            outboxDao.observeStatusSummary(incidentId, policePhoneId, sessionContext.accountId).collect {
                 refreshServerState()
             }
         }
@@ -3061,9 +3086,7 @@ private fun IncidentHomeRoute(
                 initialMarkers = { _, _ ->
                     com.surimap.core.network.SuriMapApiResponse(statusCode = 404, body = null, errorCode = null)
                 },
-                outboxSummary = { incidentId, policePhoneId ->
-                    outboxDao.statusSummary(incidentId = incidentId, policePhoneId = policePhoneId)
-                }
+                outboxSummary = outboxDao::statusSummary
             )
         }
     val offlinePackageInstallation by remember(
@@ -3082,6 +3105,7 @@ private fun IncidentHomeRoute(
     val outboxSummary by remember(
         sessionContext.incidentId,
         sessionContext.policePhoneId,
+        sessionContext.accountId,
         outboxDao
     ) {
         val incidentId = sessionContext.incidentId?.takeIf(String::isNotBlank)
@@ -3089,7 +3113,7 @@ private fun IncidentHomeRoute(
         if (incidentId == null || policePhoneId == null) {
             flowOf(null)
         } else {
-            outboxDao.observeStatusSummary(incidentId = incidentId, policePhoneId = policePhoneId)
+            outboxDao.observeStatusSummary(incidentId, policePhoneId, sessionContext.accountId)
         }
     }.collectAsState(initial = null)
     var refreshNonce by remember { mutableStateOf(0) }

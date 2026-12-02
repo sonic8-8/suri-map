@@ -20,7 +20,7 @@ class BlockedOutboxStateLoaderTest {
     fun roomRowsMapToBlockedDiagnosticsAndPendingSummary() = runBlocking {
         val loader =
             BlockedOutboxStateLoader(
-                rowsByIncident = {
+                rowsByIncident = { _, _ ->
                     listOf(
                         row(
                             operationId = "op-final-closed",
@@ -56,7 +56,7 @@ class BlockedOutboxStateLoaderTest {
                         )
                     )
                 },
-                statusSummary = { _, _ ->
+                statusSummary = { _, _, _ ->
                     OutboxStatusSummary(
                         pendingCount = 1,
                         retryableCount = 1,
@@ -71,7 +71,8 @@ class BlockedOutboxStateLoaderTest {
             loader.load(
                 BlockedOutboxQuery(
                     incidentId = INCIDENT_ID,
-                    policePhoneId = POLICE_PHONE_ID
+                    policePhoneId = POLICE_PHONE_ID,
+                    accountId = null
                 )
             )
 

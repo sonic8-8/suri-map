@@ -12,12 +12,13 @@ import java.time.Instant
 
 data class BlockedOutboxQuery(
     val incidentId: String?,
-    val policePhoneId: String?
+    val policePhoneId: String?,
+    val accountId: String?
 )
 
 class BlockedOutboxStateLoader(
-    private val rowsByIncident: suspend (String) -> List<OutboxEntity> = { emptyList() },
-    private val statusSummary: suspend (String, String) -> OutboxStatusSummary? = { _, _ -> null },
+    private val rowsByIncident: suspend (String, String?) -> List<OutboxEntity> = { _, _ -> emptyList() },
+    private val statusSummary: suspend (String, String, String?) -> OutboxStatusSummary? = { _, _, _ -> null },
     private val nowMs: () -> Long = { System.currentTimeMillis() }
 ) {
     suspend fun load(query: BlockedOutboxQuery): BlockedOutboxUiState {
@@ -27,12 +28,12 @@ class BlockedOutboxStateLoader(
             return fallback(incidentId = incidentId, policePhoneId = policePhoneId)
         }
         val rows =
-            rowsByIncident(incidentId)
+            rowsByIncident(incidentId, query.accountId)
                 .filter { row ->
                     row.policePhoneId == policePhoneId &&
                         row.idempotencyStatus !in setOf(OutboxStatus.ACKED.name, OutboxStatus.PURGED.name)
                 }
-        val summary = statusSummary(incidentId, policePhoneId)
+        val summary = statusSummary(incidentId, policePhoneId, query.accountId)
         return BlockedOutboxUiState(
             title = "미전송 기록",
             subtitle = "현재 사건 · 단말 기록",

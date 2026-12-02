@@ -6,6 +6,16 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import kotlinx.coroutines.flow.Flow
 
+// 화면에 보이는 outbox 행의 조건이다. 작성 계정이 없는 옛 행은 누구의 기록인지 알 수 없어서 로그인한 사람에게 보인다.
+// 오프라인 패키지 설치 상태의 행은 사람이 남긴 기록이 아니라서 누구에게도 보이지 않는다.
+internal const val OUTBOX_ROW_VISIBLE_TO_ACCOUNT = """
+          (
+            android_outbox_row.author_account_id = :accountId
+            OR android_outbox_row.author_account_id IS NULL
+          )
+          AND android_outbox_row.dependency_group != 'PACKAGE_INSTALLATION'
+"""
+
 @Dao
 interface OutboxDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -199,11 +209,13 @@ interface OutboxDao {
         WHERE incident_id = :incidentId
           AND police_phone_id = :policePhoneId
           AND idempotency_status NOT IN ('ACKED', 'PURGED')
+          AND $OUTBOX_ROW_VISIBLE_TO_ACCOUNT
         """
     )
     suspend fun statusSummary(
         incidentId: String,
-        policePhoneId: String
+        policePhoneId: String,
+        accountId: String?
     ): OutboxStatusSummary
 
     @Query(
@@ -226,12 +238,28 @@ interface OutboxDao {
         WHERE incident_id = :incidentId
           AND police_phone_id = :policePhoneId
           AND idempotency_status NOT IN ('ACKED', 'PURGED')
+          AND $OUTBOX_ROW_VISIBLE_TO_ACCOUNT
         """
     )
     fun observeStatusSummary(
         incidentId: String,
-        policePhoneId: String
+        policePhoneId: String,
+        accountId: String?
     ): Flow<OutboxStatusSummary>
+
+    // 재전송 예약에 쓰는 건수다. 작성 계정과 관계없이 센다.
+    @Query(
+        """
+        SELECT COUNT(*) FROM android_outbox_row
+        WHERE incident_id = :incidentId
+          AND police_phone_id = :policePhoneId
+          AND idempotency_status IN ('PENDING', 'SENDING', 'FAILED_RETRYABLE')
+        """
+    )
+    fun observeReplayRowCount(
+        incidentId: String,
+        policePhoneId: String
+    ): Flow<Int>
 
     @Query(
         """
@@ -241,6 +269,16 @@ interface OutboxDao {
         """
     )
     suspend fun findByIncidentId(incidentId: String): List<OutboxEntity>
+
+    @Query(
+        """
+        SELECT * FROM android_outbox_row
+        WHERE incident_id = :incidentId
+          AND $OUTBOX_ROW_VISIBLE_TO_ACCOUNT
+        ORDER BY sequence ASC, outbox_id ASC
+        """
+    )
+    suspend fun findVisibleByIncidentId(incidentId: String, accountId: String?): List<OutboxEntity>
 
     @Query(
         """
