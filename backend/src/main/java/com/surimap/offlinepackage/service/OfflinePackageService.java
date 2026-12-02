@@ -67,20 +67,23 @@ public class OfflinePackageService {
     boolean open =
         incidentAccessService.requireIncidentAccess(parseIncidentId(incidentId), authentication);
     requireUuidPolicePhoneId(request.policePhoneId());
-    return reportInstallation(incidentId, idempotencyKey, request, open);
+    return reportInstallation(
+        incidentId, idempotencyKey, request, open, accountIdOf(authentication));
   }
 
-  // 인수인계 메모처럼 종료 확인을 저장된 응답을 꺼낸 뒤에 두었다. 종료 전에 저장된 같은 Idempotency-Key의 응답은 종료 뒤에도 그대로 돌아온다.
+  // 인수인계 메모처럼 종료 확인을 저장된 응답을 꺼낸 뒤에 두었다. 종료 전에 저장된 같은 Idempotency-Key의 응답은 종료 뒤에도 처음 요청한 사람에게 그대로 돌아온다.
   // 종료된 사건의 새 보고는 패키지가 파기되기 전이어도 incident_closed로 거절된다.
   public OfflinePackageInstallationResponse reportInstallation(
       String incidentId,
       String idempotencyKey,
       OfflinePackageInstallationReportRequest request,
-      boolean incidentOpen) {
+      boolean incidentOpen,
+      UUID accountId) {
     String requestHash = requestHash(incidentId, request);
     return idempotentResponseCache.replayOrRun(
         "POST /api/incidents/" + incidentId + "/offline-package/installations",
         idempotencyKey,
+        accountId,
         requestHash,
         200,
         OfflinePackageInstallationResponse.class,

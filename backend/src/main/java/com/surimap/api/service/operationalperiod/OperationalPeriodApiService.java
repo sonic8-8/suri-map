@@ -71,6 +71,7 @@ public class OperationalPeriodApiService {
     String fingerprint = fingerprint("create", request);
     return replayOrRun(
         idempotencyKey,
+        actorAccountId,
         fingerprint,
         () -> {
           requireManualReason(request.reason(), request.reasonMemo());
@@ -163,11 +164,12 @@ public class OperationalPeriodApiService {
   }
 
   private OperationalPeriodResponse replayOrRun(
-      String idempotencyKey, String fingerprint, Operation operation) {
+      String idempotencyKey, UUID actorAccountId, String fingerprint, Operation operation) {
     if (idempotentResponseCache != null) {
       return idempotentResponseCache.replayOrRun(
           "POST /api/operational-periods",
           idempotencyKey,
+          actorAccountId,
           fingerprint,
           201,
           OperationalPeriodResponse.class,

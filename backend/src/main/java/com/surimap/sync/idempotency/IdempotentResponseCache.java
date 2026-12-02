@@ -7,6 +7,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.Objects;
+import java.util.UUID;
 import java.util.function.Supplier;
 import org.springframework.stereotype.Service;
 
@@ -26,6 +27,7 @@ public class IdempotentResponseCache {
   public <T> T replayOrRun(
       String endpoint,
       String idempotencyKey,
+      UUID requesterAccountId,
       String bodyHash,
       int responseStatusCode,
       Class<T> responseType,
@@ -34,6 +36,7 @@ public class IdempotentResponseCache {
     return replayOrRun(
         endpoint,
         idempotencyKey,
+        requesterAccountId,
         bodyHash,
         () -> null,
         responseStatusCode,
@@ -45,6 +48,7 @@ public class IdempotentResponseCache {
   private <T> T replayOrRun(
       String endpoint,
       String idempotencyKey,
+      UUID requesterAccountId,
       String bodyHash,
       Supplier<String> legacyBodyHash,
       int responseStatusCode,
@@ -53,7 +57,8 @@ public class IdempotentResponseCache {
       ResponseMetadataExtractor<T> metadataExtractor) {
     IdempotentWriteResponse response =
         idempotentWriteService.reserveAndReplay(
-            new IdempotentWriteRequest(endpoint, null, null, idempotencyKey, bodyHash),
+            new IdempotentWriteRequest(
+                endpoint, null, null, idempotencyKey, bodyHash, requesterAccountId),
             () -> toIdempotentResponse(responseStatusCode, ownerOperation.get(), metadataExtractor),
             legacyBodyHash);
     if ("idempotency_mismatch".equals(response.error())) {
@@ -68,6 +73,7 @@ public class IdempotentResponseCache {
   public <T> T replayOrRun(
       String endpoint,
       String idempotencyKey,
+      UUID requesterAccountId,
       Object request,
       int responseStatusCode,
       Class<T> responseType,
@@ -76,6 +82,7 @@ public class IdempotentResponseCache {
     return replayOrRun(
         endpoint,
         idempotencyKey,
+        requesterAccountId,
         hashRequestBody(toJson(request)),
         responseStatusCode,
         responseType,
@@ -86,6 +93,7 @@ public class IdempotentResponseCache {
   public <T> T replayOrRun(
       String endpoint,
       String idempotencyKey,
+      UUID requesterAccountId,
       Object request,
       Supplier<String> legacyRequestBody,
       int responseStatusCode,
@@ -95,6 +103,7 @@ public class IdempotentResponseCache {
     return replayOrRun(
         endpoint,
         idempotencyKey,
+        requesterAccountId,
         hashRequestBody(toJson(request)),
         () -> hashRequestBody(legacyRequestBody.get()),
         responseStatusCode,

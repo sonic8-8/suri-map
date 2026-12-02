@@ -85,6 +85,7 @@ public class AppSearchAreaBoundaryAlertService {
         return idempotentResponseCache.replayOrRun(
             "POST /api/search-area-boundary-alerts",
             request.idempotencyKey(),
+            request.accountId(),
             fingerprint,
             201,
             SearchAreaBoundaryAlertResult.class,

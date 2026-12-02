@@ -91,7 +91,8 @@ public class OpComparisonApiService {
       CreateOpComparisonRequest request, String idempotencyKey, UUID actorAccountId) {
     requireIdempotencyKey(idempotencyKey);
     String fingerprint = fingerprint(request);
-    return replayOrRun(idempotencyKey, fingerprint, () -> createOnce(request, actorAccountId));
+    return replayOrRun(
+        idempotencyKey, actorAccountId, fingerprint, () -> createOnce(request, actorAccountId));
   }
 
   private OpComparisonResponse createOnce(CreateOpComparisonRequest request, UUID actorAccountId) {
@@ -323,11 +324,12 @@ public class OpComparisonApiService {
   }
 
   private OpComparisonResponse replayOrRun(
-      String idempotencyKey, String fingerprint, Operation operation) {
+      String idempotencyKey, UUID actorAccountId, String fingerprint, Operation operation) {
     if (idempotentResponseCache != null) {
       return idempotentResponseCache.replayOrRun(
           ENDPOINT,
           idempotencyKey,
+          actorAccountId,
           fingerprint,
           202,
           OpComparisonResponse.class,
