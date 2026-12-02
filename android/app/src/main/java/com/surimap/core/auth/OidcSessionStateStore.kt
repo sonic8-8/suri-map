@@ -3,7 +3,9 @@ package com.surimap.core.auth
 import android.content.Context
 import android.content.SharedPreferences
 import com.surimap.core.network.AccessTokenProvider
+import com.surimap.core.network.SuriMapNetworkException
 import com.surimap.feature.bootstrap.data.OidcSessionRefreshResult
+import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 
@@ -90,6 +92,44 @@ class OidcAccessTokenProvider(context: Context) : AccessTokenProvider {
     override fun accessToken(): String? = runBlocking(Dispatchers.IO) {
         loadFreshOidcAccessToken(appContext)
     }
+}
+
+// 사건 목록, 준비 화면, 사건에 들어가도 되는지 확인할 때 쓴다. 토큰을 갱신하는 동안 기다리므로 main thread 밖에서 부른다. 토큰 서버에 연결되지 않으면 통신이 끊긴 것과 같이 SuriMapNetworkException이 난다.
+// 로그인이 만료됐으면 토큰이 없다.
+class EntryCheckAccessTokenProvider(context: Context) : AccessTokenProvider {
+    private val store = OidcSessionStateStore(context)
+
+    override fun accessToken(): String? = runBlocking(Dispatchers.IO) {
+        refreshedAccessToken(
+            load = store::load,
+            refresh = KeycloakTokenClient()::refresh,
+            saveIfUnchanged = store::saveIfUnchanged
+        )
+    }
+}
+
+internal suspend fun refreshedAccessToken(
+    load: () -> String?,
+    refresh: suspend (authStateJson: String) -> OidcSessionRefreshResult,
+    saveIfUnchanged: (expectedAuthStateJson: String, authStateJson: String) -> Boolean
+): String? {
+    var loaded = load()
+    while (loaded != null) {
+        val result = refresh(loaded)
+        if (result is OidcSessionRefreshResult.Unavailable) {
+            throw SuriMapNetworkException(IOException("token_server_unavailable"))
+        }
+        if (
+            result is OidcSessionRefreshResult.Refreshed &&
+            saveIfUnchanged(loaded, result.session.authStateJson)
+        ) {
+            return result.session.accessToken
+        }
+        // 다른 곳에서 같은 계정의 세션을 먼저 갱신했으면 그 세션으로 다시 확인한다.
+        val previous = loaded
+        loaded = load()?.takeIf { it != previous && authStateAccountId(it) == authStateAccountId(previous) }
+    }
+    return null
 }
 
 // 갱신하는 동안 로그아웃했거나 다른 계정으로 로그인했으면 옛 세션을 다시 저장하지 않는다. 이때는 토큰도 돌려주지 않는다.

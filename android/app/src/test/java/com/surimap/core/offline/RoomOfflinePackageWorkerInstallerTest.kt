@@ -68,7 +68,6 @@ class RoomOfflinePackageWorkerInstallerTest {
             OfflinePackageWorkerInstallRequest(
                 incidentId = INCIDENT_ID,
                 policePhoneId = POLICE_PHONE_ID,
-                manifestId = MANIFEST_ID,
                 clockOffsetMs = 125L,
                 clockSyncedAt = CLOCK_SYNCED_AT.toString()
             )
@@ -120,8 +119,7 @@ class RoomOfflinePackageWorkerInstallerTest {
         installer.install(
             OfflinePackageWorkerInstallRequest(
                 incidentId = INCIDENT_ID,
-                policePhoneId = POLICE_PHONE_ID,
-                manifestId = MANIFEST_ID
+                policePhoneId = POLICE_PHONE_ID
             )
         )
 
@@ -156,8 +154,7 @@ class RoomOfflinePackageWorkerInstallerTest {
         installer.install(
             OfflinePackageWorkerInstallRequest(
                 incidentId = INCIDENT_ID,
-                policePhoneId = POLICE_PHONE_ID,
-                manifestId = MANIFEST_ID
+                policePhoneId = POLICE_PHONE_ID
             )
         )
 

@@ -6,9 +6,10 @@ import com.surimap.core.offline.OfflinePackageInstallationStatus
 import com.surimap.core.offline.OfflinePackageItemStatus
 import com.surimap.core.offline.OfflinePackageManifestQuery
 import com.surimap.core.offline.OfflinePackageRepository
+import com.surimap.core.offline.couldNotCheckManifest
+import com.surimap.core.offline.hasNoManifestToDownload
 import com.surimap.feature.offline.ui.OfflinePackageItemUiState
 import com.surimap.feature.offline.ui.OfflinePackageUiState
-import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 
@@ -25,9 +26,9 @@ class OfflinePackageStateLoader(
         if (incidentId.isBlank() || policePhoneId.isBlank()) {
             return OfflinePackageUiState.permissionDenied()
         }
+        val readyVersion = localInstallationStatus()?.readyManifestVersion
         return try {
-            val localStatus = localInstallationStatus()
-            val knownRevision = localStatus?.manifestVersion?.toLong() ?: knownManifestRevision
+            val knownRevision = readyVersion?.toLong() ?: knownManifestRevision
             val response =
                 repository.manifest(
                     OfflinePackageManifestQuery(
@@ -37,39 +38,49 @@ class OfflinePackageStateLoader(
                     )
                 )
             when {
-                response.isSuccessful -> manifestState(response.body, localStatus, knownRevision)
-                response.errorCode in MANIFEST_NOT_READY_ERROR_CODES ->
-                    OfflinePackageUiState.searchAreaPending(incidentTitle = incidentId)
+                response.isSuccessful -> manifestState(response.body, readyVersion, knownRevision)
+                response.hasNoManifestToDownload() ->
+                    if (readyVersion == null) {
+                        OfflinePackageUiState.searchAreaPending(incidentTitle = incidentId)
+                    } else {
+                        OfflinePackageUiState.ready(incidentTitle = incidentId, manifestRevision = readyVersion)
+                    }
                 response.errorCode in PERMISSION_ERROR_CODES ->
                     OfflinePackageUiState.permissionDenied(incidentTitle = incidentId)
-                else -> OfflinePackageUiState.unavailable(incidentTitle = incidentId)
+                else ->
+                    OfflinePackageUiState.unavailable(
+                        incidentTitle = incidentId,
+                        canOpenSearchMap = readyVersion != null && response.couldNotCheckManifest()
+                    )
             }
         } catch (_: SuriMapNetworkException) {
-            OfflinePackageUiState.offline(incidentTitle = incidentId)
+            OfflinePackageUiState.offline(incidentTitle = incidentId, canOpenSearchMap = readyVersion != null)
         } catch (_: JSONException) {
-            OfflinePackageUiState.unavailable(incidentTitle = incidentId)
+            OfflinePackageUiState.unavailable(incidentTitle = incidentId, canOpenSearchMap = readyVersion != null)
         }
     }
 
     private suspend fun manifestState(
         body: String?,
-        localStatus: OfflinePackageInstallationStatus?,
+        readyVersion: Int?,
         knownRevision: Long?
     ): OfflinePackageUiState {
         if (body.isNullOrBlank()) {
-            return OfflinePackageUiState.unavailable(incidentTitle = incidentId)
+            return OfflinePackageUiState.unavailable(
+                incidentTitle = incidentId,
+                canOpenSearchMap = readyVersion != null
+            )
         }
         val json = JSONObject(body)
         val manifestId = json.optString("manifestId").takeIf(String::isNotBlank).orEmpty()
         val manifestRevision = json.optInt("manifestVersion", knownRevision?.toInt() ?: 0)
-        val manifestItems = json.optJSONArray("packageItems") ?: JSONArray()
         val downloadPlan = OfflinePackageDownloadPlan.fromManifestJson(body)
         val incidentTitle =
             json.optJSONObject("incident")
                 ?.optString("title")
                 ?.takeIf(String::isNotBlank)
                 ?: incidentId
-        if (localStatus.isReadyForManifest(manifestRevision)) {
+        if (readyVersion != null && manifestRevision <= readyVersion) {
             return OfflinePackageUiState.ready(
                 incidentTitle = incidentTitle,
                 manifestRevision = manifestRevision
@@ -81,34 +92,12 @@ class OfflinePackageStateLoader(
         val localItems = manifestId.takeIf(String::isNotBlank)
             ?.let { id -> localPackageItems(id) }
             .orEmpty()
-        if (localItems.areReadyForManifest(manifestRevision, manifestItems)) {
-            return OfflinePackageUiState.ready(
-                incidentTitle = incidentTitle,
-                manifestRevision = manifestRevision
-            )
-        }
         return OfflinePackageUiState.manifestLoaded(
             incidentTitle = incidentTitle,
             manifestRevision = manifestRevision,
             knownManifestRevision = knownRevision?.toInt(),
-            packageItems = if (localItems.isNotEmpty()) {
-                packageItemStates(localItems)
-            } else {
-                packageItemStates(manifestItems)
-            }
+            packageItems = packageItemStates(localItems)
         )
-    }
-
-    private fun packageItemStates(items: JSONArray): List<OfflinePackageItemUiState> {
-        val progressesByLabel = linkedMapOf<String, MutableList<ItemProgress>>()
-        repeat(items.length()) { index ->
-            val item = items.optJSONObject(index) ?: return@repeat
-            val label = labelForItemType(item.optString("itemType")) ?: return@repeat
-            progressesByLabel.getOrPut(label) { mutableListOf() }.add(
-                ItemProgress(status = item.optString("status"))
-            )
-        }
-        return packageItemStates(progressesByLabel)
     }
 
     private fun packageItemStates(
@@ -179,50 +168,7 @@ class OfflinePackageStateLoader(
             else -> "대기"
         }
 
-    private fun OfflinePackageInstallationStatus?.isReadyForManifest(manifestRevision: Int): Boolean {
-        return this != null &&
-            manifestVersion == manifestRevision &&
-            status == "READY" &&
-            readyForOfflineUse &&
-            totalItems > 0 &&
-            completedItems == totalItems &&
-            failedItems == 0
-    }
-
-    private fun List<OfflinePackageItemStatus>.areReadyForManifest(
-        manifestRevision: Int,
-        manifestItems: JSONArray
-    ): Boolean {
-        if (isEmpty()) {
-            return false
-        }
-        val expectedItemKeys = manifestItems.itemKeys()
-        if (expectedItemKeys.isEmpty()) {
-            return false
-        }
-        val localItemKeys = map(OfflinePackageItemStatus::itemKey).toSet()
-        return all { item ->
-            item.manifestVersion == manifestRevision && item.status.isCompletePackageItemStatus()
-        } && localItemKeys.containsAll(expectedItemKeys)
-    }
-
-    private fun JSONArray.itemKeys(): Set<String> =
-        buildSet {
-            repeat(length()) { index ->
-                optJSONObject(index)
-                    ?.optString("itemKey")
-                    ?.takeIf(String::isNotBlank)
-                    ?.let(::add)
-            }
-        }
-
     private companion object {
-        val MANIFEST_NOT_READY_ERROR_CODES =
-            setOf(
-                "package_manifest_not_ready",
-                "overall_search_area_required"
-            )
-
         val PERMISSION_ERROR_CODES =
             setOf(
                 "police_phone_required",
@@ -250,5 +196,3 @@ class OfflinePackageStateLoader(
             }
     }
 }
-
-private fun String.isCompletePackageItemStatus(): Boolean = this == "DOWNLOADED" || this == "SKIPPED"

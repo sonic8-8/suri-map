@@ -236,7 +236,8 @@ class SuriMapDatabaseTest {
                 ColumnSpec("failed_items", nullable = false),
                 ColumnSpec("version", nullable = false),
                 ColumnSpec("ready_for_offline_use", nullable = false),
-                ColumnSpec("updated_at", nullable = false)
+                ColumnSpec("updated_at", nullable = false),
+                ColumnSpec("ready_manifest_version", nullable = true)
             ),
             tableColumns("offline_package_installation_status")
         )
@@ -627,6 +628,7 @@ class SuriMapDatabaseTest {
         ).allowMainThreadQueries().build()
         val writableDatabase = version6Database.openHelper.writableDatabase
         recreateVersion7OutboxTable(writableDatabase)
+        recreateVersion9InstallationTable(writableDatabase)
 
         val outboxValues = ContentValues().apply {
             put("outbox_id", GPS_OUTBOX_ID)
@@ -689,7 +691,8 @@ class SuriMapDatabaseTest {
             .addMigrations(
                 SuriMapDatabaseProvider.MIGRATION_6_7,
                 SuriMapDatabaseProvider.MIGRATION_7_8,
-                SuriMapDatabaseProvider.MIGRATION_8_9
+                SuriMapDatabaseProvider.MIGRATION_8_9,
+                SuriMapDatabaseProvider.MIGRATION_9_10
             )
             .allowMainThreadQueries()
             .build()
@@ -734,6 +737,7 @@ class SuriMapDatabaseTest {
         ).allowMainThreadQueries().build()
         val writableDatabase = version7Database.openHelper.writableDatabase
         recreateVersion7OutboxTable(writableDatabase)
+        recreateVersion9InstallationTable(writableDatabase)
         val outboxValues = ContentValues().apply {
             put("outbox_id", GPS_OUTBOX_ID)
             put("client_operation_id", GPS_OPERATION_ID)
@@ -768,7 +772,11 @@ class SuriMapDatabaseTest {
             SuriMapDatabase::class.java,
             MIGRATION_DATABASE_NAME
         )
-            .addMigrations(SuriMapDatabaseProvider.MIGRATION_7_8, SuriMapDatabaseProvider.MIGRATION_8_9)
+            .addMigrations(
+                SuriMapDatabaseProvider.MIGRATION_7_8,
+                SuriMapDatabaseProvider.MIGRATION_8_9,
+                SuriMapDatabaseProvider.MIGRATION_9_10
+            )
             .allowMainThreadQueries()
             .build()
 
@@ -870,6 +878,7 @@ class SuriMapDatabaseTest {
         version8Database.offlinePackageItemStatusDao().upsertAll(listOf(packageItem))
         version8Database.searchRecordingStateDao().upsert(recordingState)
         val writableDatabase = version8Database.openHelper.writableDatabase
+        recreateVersion9InstallationTable(writableDatabase)
         writableDatabase.execSQL("DROP TABLE search_map_path_cache")
         writableDatabase.execSQL("DROP TABLE search_map_path_cache_revision")
         writableDatabase.execSQL("DROP TABLE search_map_response_cache")
@@ -899,7 +908,7 @@ class SuriMapDatabaseTest {
             SuriMapDatabase::class.java,
             MIGRATION_DATABASE_NAME
         )
-            .addMigrations(SuriMapDatabaseProvider.MIGRATION_8_9)
+            .addMigrations(SuriMapDatabaseProvider.MIGRATION_8_9, SuriMapDatabaseProvider.MIGRATION_9_10)
             .allowMainThreadQueries()
             .build()
 
@@ -915,7 +924,11 @@ class SuriMapDatabaseTest {
             listOf(marker),
             migratedDatabase.localMarkerDao().findPendingByIncidentAndPolicePhone(INCIDENT_ID, POLICE_PHONE_ID, accountId = null)
         )
-        assertEquals(installation, migratedDatabase.offlinePackageInstallationDao().find(INCIDENT_ID, POLICE_PHONE_ID))
+        // 버전 10으로 올릴 때 타일을 다 받은 설치 상태에는 다 받아 둔 manifest 버전이 채워진다.
+        assertEquals(
+            installation.copy(readyManifestVersion = 18),
+            migratedDatabase.offlinePackageInstallationDao().find(INCIDENT_ID, POLICE_PHONE_ID)
+        )
         assertEquals(
             listOf(packageItem),
             migratedDatabase.offlinePackageItemStatusDao().findByManifest(INCIDENT_ID, POLICE_PHONE_ID, MANIFEST_ID)
@@ -924,6 +937,64 @@ class SuriMapDatabaseTest {
         migratedDatabase.close()
         context.deleteDatabase(MIGRATION_DATABASE_NAME)
     }
+
+    @Test
+    fun migration9To10TreatsOnlyFullyDownloadedPackageAsReady() = runBlocking<Unit> {
+        val context = RuntimeEnvironment.getApplication()
+        context.deleteDatabase(MIGRATION_DATABASE_NAME)
+        val version9Database = Room.databaseBuilder(
+            context,
+            SuriMapDatabase::class.java,
+            MIGRATION_DATABASE_NAME
+        ).allowMainThreadQueries().build()
+        val writableDatabase = version9Database.openHelper.writableDatabase
+        recreateVersion9InstallationTable(writableDatabase)
+        listOf(
+            InstallationRow("ready", "READY", completedItems = 1, ready = 1, tileStatus = "DOWNLOADED"),
+            InstallationRow("partial", "PARTIAL", completedItems = 0, ready = 0, tileStatus = "FAILED"),
+            InstallationRow("skipped-only", "READY", completedItems = 1, ready = 1, tileStatus = "SKIPPED")
+        ).forEach { row ->
+            writableDatabase.execSQL(
+                "INSERT INTO offline_package_installation_status VALUES " +
+                    "('${row.incidentId}', '$POLICE_PHONE_ID', '$MANIFEST_ID', 18, '${row.status}', 1, " +
+                    "${row.completedItems}, 0, 1, ${row.ready}, 1000)"
+            )
+            writableDatabase.execSQL(
+                "INSERT INTO offline_package_item_status VALUES " +
+                    "('${row.incidentId}', '$POLICE_PHONE_ID', '$MANIFEST_ID', 'tile-1', 18, 'TILE', " +
+                    "'${row.tileStatus}', 18, 'sha256:tile', NULL, NULL, 1000)"
+            )
+        }
+        writableDatabase.execSQL(
+            "UPDATE room_master_table SET identity_hash = '$VERSION_9_IDENTITY_HASH' WHERE id = 42"
+        )
+        writableDatabase.version = 9
+        version9Database.close()
+
+        val migrated = Room.databaseBuilder(
+            context,
+            SuriMapDatabase::class.java,
+            MIGRATION_DATABASE_NAME
+        )
+            .addMigrations(SuriMapDatabaseProvider.MIGRATION_9_10)
+            .allowMainThreadQueries()
+            .build()
+        val dao = migrated.offlinePackageInstallationDao()
+
+        assertEquals(18, dao.find("ready", POLICE_PHONE_ID)!!.readyManifestVersion)
+        assertEquals(null, dao.find("partial", POLICE_PHONE_ID)!!.readyManifestVersion)
+        assertEquals(null, dao.find("skipped-only", POLICE_PHONE_ID)!!.readyManifestVersion)
+        migrated.close()
+        context.deleteDatabase(MIGRATION_DATABASE_NAME)
+    }
+
+    private data class InstallationRow(
+        val incidentId: String,
+        val status: String,
+        val completedItems: Int,
+        val ready: Int,
+        val tileStatus: String
+    )
 
     private fun tableColumns(tableName: String): List<ColumnSpec> {
         val columns = mutableListOf<ColumnSpec>()
@@ -1044,11 +1115,36 @@ class SuriMapDatabaseTest {
         )
     }
 
+    // 현재 스키마로 만든 파일에서 설치 상태 테이블만 버전 9 모양으로 되돌린다. 버전 9에는 다 받아 둔 manifest 버전 열이 없다.
+    // 이미 넣은 행은 새 테이블로 옮긴다.
+    private fun recreateVersion9InstallationTable(writableDatabase: androidx.sqlite.db.SupportSQLiteDatabase) {
+        val version9Columns =
+            "`incident_id`, `police_phone_id`, `manifest_id`, `manifest_version`, `status`, `total_items`, " +
+                "`completed_items`, `failed_items`, `version`, `ready_for_offline_use`, `updated_at`"
+        writableDatabase.execSQL(
+            "ALTER TABLE offline_package_installation_status RENAME TO offline_package_installation_status_current"
+        )
+        writableDatabase.execSQL(
+            "CREATE TABLE `offline_package_installation_status` (`incident_id` TEXT NOT NULL, " +
+                "`police_phone_id` TEXT NOT NULL, `manifest_id` TEXT NOT NULL, `manifest_version` INTEGER NOT NULL, " +
+                "`status` TEXT NOT NULL, `total_items` INTEGER NOT NULL, `completed_items` INTEGER NOT NULL, " +
+                "`failed_items` INTEGER NOT NULL, `version` INTEGER NOT NULL, " +
+                "`ready_for_offline_use` INTEGER NOT NULL, `updated_at` INTEGER NOT NULL, " +
+                "PRIMARY KEY(`incident_id`, `police_phone_id`))"
+        )
+        writableDatabase.execSQL(
+            "INSERT INTO offline_package_installation_status ($version9Columns) " +
+                "SELECT $version9Columns FROM offline_package_installation_status_current"
+        )
+        writableDatabase.execSQL("DROP TABLE offline_package_installation_status_current")
+    }
+
     private companion object {
         const val MIGRATION_DATABASE_NAME = "suri-map-migration-test.db"
         const val VERSION_6_IDENTITY_HASH = "a832a337615d0663d90332e403a441bc"
         const val VERSION_7_IDENTITY_HASH = "86e415134ff39d215eb3edbbd1537b61"
         const val VERSION_8_IDENTITY_HASH = "344b60aa665de74c31b1bde031e71117"
+        const val VERSION_9_IDENTITY_HASH = "19f649b8a7387cfa2ed73cba80ec9166"
         const val GPS_OUTBOX_ID= "gps-outbox-001"
         const val GPS_OPERATION_ID = "22222222-2222-4222-8222-222222222010"
         const val GPS_DRAFT_ID = "gps-draft-001"

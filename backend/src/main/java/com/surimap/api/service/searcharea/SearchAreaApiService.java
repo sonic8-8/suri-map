@@ -546,7 +546,8 @@ public class SearchAreaApiService implements SearchAreaQuery {
                   nextStatus, existing.historyCount() + 1, existing.version() + 1, geometry);
           searchAreas.put(updated.id(), updated);
           SearchAreaResponse response = toResponse(updated);
-          publishSearchAreaChanged(response, updated.updatedAt());
+          publishSearchAreaChanged(
+              response, updated.updatedAt(), !geometry.equals(existing.geometry()));
           return response;
         });
   }
@@ -875,7 +876,7 @@ public class SearchAreaApiService implements SearchAreaQuery {
             updatedRecord.updatedAt());
     searchAreas.put(memoryRecord.id(), memoryRecord);
     SearchAreaResponse response = toResponse(updatedRecord);
-    publishSearchAreaChanged(response, now);
+    publishSearchAreaChanged(response, now, !nextGeometry.equalsTopo(existing.geometry()));
     return Optional.of(response);
   }
 
@@ -1111,6 +1112,12 @@ public class SearchAreaApiService implements SearchAreaQuery {
   }
 
   private void publishSearchAreaChanged(SearchAreaResponse response, Instant occurredAt) {
+    publishSearchAreaChanged(response, occurredAt, true);
+  }
+
+  // 사건 전체 구역의 도형이 바뀐 이벤트에만 overallAreaHash를 넣는다. 오프라인 패키지에서는 이 값이 있을 때만 manifest 버전을 올린다.
+  private void publishSearchAreaChanged(
+      SearchAreaResponse response, Instant occurredAt, boolean geometryChanged) {
     Map<String, Object> payload = new LinkedHashMap<>();
     payload.put("id", response.id().toString());
     payload.put("incidentId", response.incidentId().toString());
@@ -1126,7 +1133,7 @@ public class SearchAreaApiService implements SearchAreaQuery {
     payload.put("version", response.version());
     payload.put("sequence", response.version());
     payload.put("geometry", response.geometry());
-    if (OVERALL.equals(response.areaLevel())) {
+    if (geometryChanged && OVERALL.equals(response.areaLevel())) {
       payload.put(
           "overallAreaHash",
           fingerprint(

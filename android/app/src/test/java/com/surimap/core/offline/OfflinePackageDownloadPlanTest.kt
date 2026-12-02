@@ -58,9 +58,9 @@ class OfflinePackageDownloadPlanTest {
 
         assertEquals("PENDING", statuses.single { it.itemKey == "incident-meta" }.status)
         assertNull(statuses.single { it.itemKey == "incident-meta" }.bytesTotal)
-        assertEquals("DOWNLOADED", statuses.single { it.itemType == "TILE" }.status)
+        assertEquals("PENDING", statuses.single { it.itemType == "TILE" }.status)
         assertEquals(4096L, statuses.single { it.itemType == "TILE" }.bytesTotal)
-        assertEquals(4096L, statuses.single { it.itemType == "TILE" }.bytesDownloaded)
+        assertNull(statuses.single { it.itemType == "TILE" }.bytesDownloaded)
     }
 
     @Test

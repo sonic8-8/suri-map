@@ -17,7 +17,7 @@ import androidx.room.RoomDatabase
         IncidentSummaryEntity::class,
         SearchRecordingStateEntity::class
     ],
-    version = 9,
+    version = 10,
     exportSchema = true
 )
 abstract class SuriMapDatabase : RoomDatabase() {

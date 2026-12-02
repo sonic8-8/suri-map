@@ -500,9 +500,9 @@ Field validation 상세 노출 여부는 아직 확정하지 않는다. 아래 �
 - Response: `200 {manifestId, incidentId, manifestVersion, expiresAt, packageHash, incident, missingPerson, operationalPeriods, assignedAreas, initialMarkers, overallSearchArea, tileItems, packageItems}`
 - Incident access: 토큰의 계정이 요청한 사건에 사건 권한을 가질 때만 manifest를 받는다. 사건 권한의 기준은 `GET /api/search-paths`와 같다. 사건 권한이 없거나 `incidentId`가 UUID가 아니면 403 `incident_access_denied`다.
 - PolicePhone: 업무폰 인증은 MDM 같은 인프라 계층이 맡으므로(ADR-0037) 서버는 업무폰의 등록 여부를 확인하지 않는다. `policePhoneId`를 보내면 UUID 형식인지만 확인한다. UUID가 아닌 값은 400 `police_phone_required`다. 서버에는 업무폰마다 두는 기록이 없다. `assignedAreas`에는 요청한 계정에 배정된 구역만 담긴다. 업무폰 ID를 보냈는지, 그 업무폰을 누가 썼는지와 관계없이 `assignedAreas`는 같다. 2026-11-26 #61에서 응답의 `policePhoneContext`를 없앴다. `policePhoneId`를 보내지 않으면 `packageItems`의 설치 상태는 지금처럼 고정 업무폰 ID로 조회된다.
-- Check order: 거절 조건은 사건 권한(403 `incident_access_denied`), 업무폰 ID 형식(400 `police_phone_required`), 준비 전(409 `package_manifest_not_ready`), 파기(410 `package_purged`) 순서로 확인된다. 사건 권한이 없으면 패키지가 준비되지 않았거나 파기된 사건도 `incident_access_denied`로 거절된다.
+- Check order: 거절 조건은 사건 권한(403 `incident_access_denied`), 업무폰 ID 형식(400 `police_phone_required`), 준비 전(409 `package_manifest_not_ready`), 파기(410 `package_purged`), 원천 없음(409 `package_manifest_not_ready`) 순서로 확인된다. 원천 없음은 manifest가 이미 있지만 사건, 수색 차수, `ACTIVE`인 사건 전체 구역 가운데 하나를 찾지 못한 경우다. 사건 권한이 없으면 패키지가 준비되지 않았거나 파기된 사건도 `incident_access_denied`로 거절된다.
 - Errors: `channel_not_allowed`, `incident_access_denied`, `team_not_assigned`, `police_phone_required`, `package_manifest_not_ready`, `package_purged`, `overall_search_area_required`, `tile_unavailable`
-- Note: 오프라인 패키지는 전체 수색구역과 타일 기준 범위가 준비된 뒤 생성된다. 수색구역 미지정 상태의 manifest 요청은 `409 {error: "package_manifest_not_ready"}` 또는 기존 호환 오류 `overall_search_area_required`로 응답할 수 있으며, APP은 이를 사건 진입 실패가 아닌 패키지 대기 상태로 표시한다.
+- Note: 오프라인 패키지는 사건 전체 구역과 타일 기준 범위가 준비된 뒤 생성된다. `ACTIVE`인 사건 전체 구역이 없으면 manifest 요청에 `409 {error: "package_manifest_not_ready"}` 또는 기존 호환 오류 `overall_search_area_required`를 응답한다. 이때 고정 타일은 내려가지 않는다. 2026-12-02 Issue #70부터 업무폰에 다 받아 둔 버전이 없으면 이 응답을 받은 사건에 들어갈 수 없다. 이때 앱에는 패키지 대기 상태가 표시된다. 다 받아 둔 버전이 있으면 그 버전으로 사건에 들어간다.
 
 #### POST `/api/incidents/{incidentId}/offline-package/installations`
 

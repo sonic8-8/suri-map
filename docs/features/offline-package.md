@@ -2,24 +2,56 @@
 
 사건 자료의 사전 다운로드, 준비 완료 표시, 재다운로드·파기를 바꿀 때 확인할 기록이다. 옛 S7의 필요한 요구와 구현 차이를 남겼다. **기존 요구**는 후속 작업에서 유효성과 범위를 다시 확인할 대상이며, 이번 정리로 새 구현 기준을 확정한 것은 아니다.
 
-현재 구현 설명은 2026-09-18 정적 코드 대조 결과다. 패키지를 단말로 내려받는 처리와 단말의 기록·설치 상태를 서버로 보내는 [Outbox 재전송](./offline-sync.md)은 구분한다.
+날짜를 따로 적지 않은 현재 구현 설명은 2026-09-18 정적 코드 대조 결과다. 패키지를 업무폰으로 내려받는 처리와 업무폰의 기록, 설치 상태를 서버로 보내는 [Outbox 재전송](./offline-sync.md)은 구분한다.
 
 ## 타일뿐 아니라 사건 자료도 준비
 
 - 필요한 자료의 범위는 [PRD의 오프라인 사용 요구](../prd.md#오프라인-사용동기화)에 남겼고, 타일만 받던 범위를 사건 자료로 넓힌 이유는 [ADR-0019·0028 이력](../adr/README.md#요약으로-남긴-이력)에 보존했다. 전체 수색 구역은 필요하지만, 담당 구역이 아직 없는 초동 수색도 준비할 수 있어야 한다는 요구가 있었다.
-- [Backend Repository](../../backend/src/main/java/com/surimap/offlinepackage/service/OfflinePackageRepository.java)는 사건·실종자·수색 차수·구역·초기 마커를 조회해 응답을 조립한다. 원천 조회가 불가능할 때 고정 fixture로 이어지는 분기도 있으므로, 실제 사건 자료로 준비됐는지 별도로 확인한다.
+- [Backend Repository](../../backend/src/main/java/com/surimap/offlinepackage/service/OfflinePackageRepository.java)에서 사건, 실종자, 수색 차수, 수색 구역, 초기 마커를 조회해 응답을 조립한다. 2026-12-02 Issue #70부터 사건, 수색 차수, `ACTIVE`인 사건 전체 구역 가운데 하나라도 찾지 못하면 409 `package_manifest_not_ready`로 거절된다. 이전에는 이때 고정 fixture와 고정 타일을 응답했다. 고정 타일이 다 받은 버전으로 저장되지 않게 하려고 작업자는 그 분기를 없앴다.
 - [Android 설치 처리](../../android/app/src/main/java/com/surimap/core/offline/RoomOfflinePackageWorkerInstaller.kt)는 타일 바이트를 캐시에 저장하고 항목별 진행 상태를 Room에 기록한다. URL 없는 항목은 [항목 설치기](../../android/app/src/main/java/com/surimap/core/offline/OfflinePackageItemInstaller.kt)에서 `SKIPPED`가 된다. 진행 상태만으로 실종자 정보·사진·지도 스타일·글꼴까지 통신 없이 다시 열 수 있다고 판단하지 않는다.
+
+## 사건에 들어가기 전에 타일을 모두 받는다
+
+2026-12-02 Issue #70에서 정한 규칙이다. 수색 중에 통신이 끊겨도 받아 둔 지도 타일로 수색 지도를 보게 하려는 것이다. 그런데 2026-12-02 에뮬레이터에서 타일을 다 받은 뒤 통신을 끊고 수색 지도를 열었을 때 지도 타일과 글자가 나오지 않았다. develop 빌드에서도 같았다. 이 문제는 #75에서 고친다.
+
+- **들어가는 조건**: 현장 경찰관은 사건의 지도 타일을 업무폰에 다 받은 버전이 있을 때만 사건에 들어간다. 다 받은 버전이 없으면 준비 화면을 뺀 그 사건의 화면에 들어갈 수 없다. 사건 카드, 버튼, 하단 탭, 뒤로 가기, 마커 알림, 앱을 다시 켤 때의 수색 복구에서 모두 같다. 통신이 약한 곳에서도, 앱을 업데이트하기 전에 타일 없이 수색을 시작한 사람에게도 같다.
+  - 사건 전체 구역이 정해지지 않은 사건에는 받을 타일이 없으므로 들어갈 수 없다.
+  - 일부 타일을 받지 못했고 다 받은 버전도 없으면 들어갈 수 없다. 사용자는 준비 화면의 "실패 항목 다시 받기"로 다시 받는다.
+  - 작업자는 사건 화면을 모두 [`SuriMapApp.kt`](../../android/app/src/main/java/com/surimap/ui/SuriMapApp.kt)의 `incidentScreen`으로 감쌌다. 들어갈 수 있는지는 [`IncidentEntryCoordinator`](../../android/app/src/main/java/com/surimap/feature/incidents/data/IncidentEntryCoordinator.kt)에서 정해진다.
+- **다 받았다는 기준**: 업무폰의 Room에 저장한 `readyManifestVersion`으로 확인한다. 서버에 설치 상태를 보고하고 응답을 받을 때까지 기다리지 않는다. 타일을 모두 받았을 때만 이 값을 새 버전으로 바꾼다. 새 버전을 받다가 실패하면 이전에 다 받은 버전이 그대로 남는다. 앱을 업데이트할 때는 `READY`이면서 타일을 모두 받은 설치 기록만 다 받은 버전으로 옮긴다.
+- **새 버전이 있을 때**: 사건에 들어갈 때 서버 manifest 버전이 다 받은 버전보다 높으면, 새 버전의 타일을 다 받은 뒤에 들어간다. 앱을 다시 켜서 수색을 이어 갈 때도 같다. 수색 경로 기록도 사건에 들어간 뒤에 다시 시작한다. 들어가기 전에는 이미 켜져 있던 수색 경로 기록도 멈춘다.
+  - 통신이 끊기거나 서버 오류가 나서 새 버전을 확인할 수 없으면 다 받아 둔 버전으로 들어간다. 5xx, 408, 429 응답과 버전을 읽을 수 없는 성공 응답이 여기에 들어간다.
+  - 사건 목록을 받다가 통신이 끊기거나 5xx 응답이 오면 업무폰에 마지막으로 저장한 목록이 보인다. 그래서 이때도 사건 카드를 눌러 들어갈 수 있다.
+  - 사건 목록, 준비 화면, 들어갈 때의 확인에는 갱신한 access token을 쓴다. 토큰 서버에 연결되지 않아 갱신하지 못하면 통신이 끊겼을 때와 같이 처리한다. 사건 목록에는 저장한 목록이 보인다. 준비 화면에서는 다 받아 둔 버전으로 수색 지도를 열 수 있다. 로그인이 만료되어 401을 받으면 들어갈 수 없다.
+  - 409 `package_manifest_not_ready`와 `overall_search_area_required`는 서버에 받을 버전이 없다는 응답이다. 다 받아 둔 버전이 있으면 그 버전으로 들어간다.
+  - 403, 404, 410 같은 응답은 서버에서 확인한 결과로 본다. 이때는 들어갈 수 없다.
+  - 확인하는 도중에 사용자가 뒤로 나가면 확인 결과를 버린다. 이때는 사건에 들어가지 않는다. 근무도 시작되지 않는다.
+- **들어가기 전의 기록과 근무**: 타일을 다 받아 사건에 들어가기 전에는 수색 경로와 마커를 새로 기록할 수 없다. 이미 저장한 미전송 기록은 같은 조건으로 계속 전송된다. 사건에 들어갈 때 진행 중인 근무가 없으면 근무 시작을 기록한다. 준비 화면만 열면 근무가 시작되지 않는다.
+  - 진행 중인 근무가 있는지 서버에 확인하지 못했을 때도 근무 시작을 기록한다. 앱을 다시 켜서 이어 가는 수색에서도 같다(2026-12-02 사용자 결정). 같은 수색 차수에 그 계정의 진행 중인 근무가 서버에 이미 있으면 새 근무는 만들어지지 않는다. 이때 근무 시작 요청의 응답에는 진행 중인 근무가 담긴다([근무 API 테스트](../../backend/src/test/java/com/surimap/api/controller/dutyshift/DutyShiftApiTest.java)로 확인).
+- **사건 화면을 쓰는 도중에 버전이 바뀔 때**: 수색을 막지 않는다. 앱에서 60초마다 `map-revisions`를 조회한다. manifest가 바뀌면 함께 바뀌는 `initial_markers` revision이 달라졌을 때만 manifest를 받아 버전을 비교한다. 새 버전의 타일은 통신이 되는 동안 [WorkManager 작업](../../android/app/src/main/java/com/surimap/core/offline/OfflinePackageDownloadScheduler.kt)으로 받는다. 다 받지 못했으면 통신이 돌아온 뒤 다시 받는다. 그동안 지도는 이미 받아 둔 타일로 그려진다. 새 버전을 받다가 실패해도 쓰던 사건의 화면은 막히지 않는다.
+  - 사건 목록으로 나갔다가 다시 들어올 때는 들어가는 조건을 다시 확인한다. 나가기 전에 시작한 수색 경로 기록은, 새 버전을 받느라 다시 들어가지 못하는 동안에도 계속된다.
+- **다시 받을 때**: 타일 전체를 다시 받는다. 바뀐 타일만 받는 처리는 없다.
+- **오래 걸리는 다운로드**: 작업자는 다운로드를 foreground 작업으로 실행하게 했다. 일반 작업은 WorkManager에서 10분이 지나면 중단되기 때문이다. 받는 동안 "지도 데이터 받는 중" 알림이 보인다. 앱이 백그라운드에 있어 foreground로 시작할 수 없으면 일반 작업으로 받는다. 이때는 10분 제한이 남는다.
+  - 남은 한계: 업무폰을 주머니에 넣어 앱이 백그라운드에 있을 때 통신이 돌아와 다운로드가 다시 시작되면 일반 작업으로 받는다. 이때 다 받는 데 10분이 넘으면 다운로드가 중단된다. 다음 실행에서는 타일 전체를 처음부터 다시 받는다.
+  - 2026-12-02 개발 서버에서 무등산 사건에 사건 전체 구역을 만든 뒤 manifest의 타일을 재었다. 사건 전체 구역을 덮는 타일은 줌 15에서 4개, 줌 16에서 16개로 모두 20개였다. 압축을 푼 본문은 3,177,885바이트였다. gzip 전송량은 956,506바이트였다. 한 개씩 차례로 받는 데 8.3초가 걸렸다(Windows 브라우저, 집 네트워크). 10분과 차이가 커서 2026-12-02 사용자 결정으로 이 한계를 받아들였다.
+  - 서버에서는 타일을 하나씩 조회해 manifest를 만든다. 그래서 다운로드 작업, 준비 화면, 버전 확인, 사건에 들어갈 때의 확인에서는 manifest 응답을 2분까지 기다린다. 사건에 들어가려고 기다리는 동안 사용자는 뒤로 나갈 수 있다.
+
+Issue #70에서는 다음을 정하지 않았다.
+
+- 수색 차수가 바뀔 때 수색 지도, 수색 경로 기록, 근무를 새 수색 차수로 넘기는 처리
+- manifest 버전이 바뀔 때의 큰 업데이트와 작은 업데이트를 나누는 기준
+- 설치 상태 보고를 없앨지
 
 ## 다운로드 완료와 서버 반영 완료를 구분
 
 - **기존 요구**: 일부 실패 시 성공 항목은 보존하고 실패 항목만 재시도한다. 다운로드 중 중복 실행을 막고, 실패 항목·진행률·서버 반영 대기를 구분해 표시한다.
 - **현재 차이**: Android 설치기는 받은 타일의 SHA-256을 비교한 뒤 저장한다. 그러나 작업자는 새로 읽은 manifest의 항목을 설치기에 전달하고, 설치기는 기존 완료 상태만으로 다운로드를 건너뛰지 않는다. 실패 항목만 재시도한다는 요구와 실제 작업 예약·캐시 사용을 함께 확인한다.
-- [앱 준비 상태 판정](../../android/app/src/main/java/com/surimap/feature/offline/data/OfflinePackageStateLoader.kt)은 로컬 설치 상태나 완료 항목을 보고 `READY`를 표시할 수 있다. 설치 상태 보고는 Outbox에 넣으므로 로컬 사용 가능과 서버 ACK를 하나의 완료로 취급하지 않는다. 옛 S7의 ACK 전 `READY` 금지와 어느 표시를 뜻하는지부터 맞춘다.
+- [앱 준비 상태 판정](../../android/app/src/main/java/com/surimap/feature/offline/data/OfflinePackageStateLoader.kt)에서는 `readyManifestVersion`이 서버 manifest 버전 이상일 때 `READY`가 표시된다. 설치 상태 보고는 Outbox에 넣으므로 로컬 사용 가능과 서버 ACK를 하나의 완료로 취급하지 않는다. 타일을 다 받았으면 ACK 전에도 사건에 들어간다(Issue #70). 옛 S7의 ACK 전 `READY` 금지가 어느 표시를 뜻하는지는 확인하지 않았다.
 
 ## 자료가 바뀌거나 유효 기간이 지난 경우
 
 - **기존 요구**: 전체 수색 구역·수색 차수·담당 구역이 바뀌면 패키지 갱신 필요 여부를 판단한다. 옛 버전이나 만료된 manifest로 `READY`를 보고하면 거부하고 새 자료를 받도록 한다.
-- **현재 구현**: [이벤트 소비자](../../backend/src/main/java/com/surimap/offlinepackage/consumer/OfflinePackageSearchAreaChangedConsumer.java)는 `SEARCH_AREA_CHANGED`를 받는다. [Service](../../backend/src/main/java/com/surimap/offlinepackage/service/OfflinePackageService.java)는 `opId`가 있는 이벤트를 제외한다. [SQL](../../backend/src/main/resources/mapper/offlinepackage/OfflinePackageMapper.xml)은 전체 구역 변경 시 기존 `READY`·`PARTIAL`·`DOWNLOADING`을 `STALE`로 바꾼다. 차수 전환·담당 구역 변경의 갱신 연결은 이 경로와 별도로 확인해야 한다.
+- **현재 구현 (2026-12-02 Issue #70)**: [이벤트 소비자](../../backend/src/main/java/com/surimap/offlinepackage/consumer/OfflinePackageSearchAreaChangedConsumer.java)에서 `SEARCH_AREA_CHANGED`를 소비한다. [Service](../../backend/src/main/java/com/surimap/offlinepackage/service/OfflinePackageService.java)에서는 사건 전체 구역의 도형이 바뀐 이벤트일 때만 manifest 버전을 올린다. 이벤트에 `areaLevel`이 `OVERALL`이고 `overallAreaHash`가 있으면 도형이 바뀐 것으로 본다. 열린 사건에서만 올린다. 관서 구역이나 팀 구역을 나누거나 고치면 오르지 않는다([API 테스트](../../backend/src/test/java/com/surimap/offlinepackage/OfflinePackageManifestVersionTest.java)로 확인). [SQL](../../backend/src/main/resources/mapper/offlinepackage/OfflinePackageMapper.xml)에서는 이때 기존 `READY`, `PARTIAL`, `DOWNLOADING`이 `STALE`로 바뀐다. 작업자는 첫 manifest 행을 타일을 조회하기 전에 커밋하게 했다. 커밋한 뒤에는 사건 전체 구역을 다시 읽어 응답을 만들게 했다. 그래서 처음 manifest를 만들며 타일을 조회하는 동안 지휘관이 사건 전체 구역의 도형을 고쳐도 버전이 오른다. 남은 한계가 있다. 지휘관이 고친 사건 전체 구역의 도형이 커밋되기 직전에 첫 manifest 행이 커밋되고 도형까지 다시 읽히면 버전이 오르지 않는다. 그러면 도형을 다시 고치기 전까지 옛 도형의 타일이 최신 버전으로 남는다. 사건마다 첫 manifest 행을 만들 때만 생길 수 있어서 2026-12-02 사용자 결정으로 이 한계를 받아들였다. 수색 차수 전환과 담당 구역 변경의 갱신 연결은 이 경로와 별도로 확인해야 한다.
 - **현재 차이**: Repository의 설치 상태 저장은 현재 manifest ID·버전과 파기 표시를 검사하지만, `expiresAt`과 현재 시각을 비교하는 검사는 없다. 만료 거부 요구와 요청 상태·완료 개수의 검증을 후속 작업에서 대조한다.
 
 ## 접근 권한과 사건 종료 후 정리
@@ -30,7 +62,7 @@
   - **요청한 계정의 배정 구역 (2026-11-26 #61, [Service 테스트](../../backend/src/test/java/com/surimap/offlinepackage/service/OfflinePackageServiceTest.java)와 manifest API 테스트로 확인)**: manifest의 배정 구역에는 요청한 계정에 배정된 구역만 담긴다. 경찰관 B가 A가 쓰던 업무폰으로 로그인해 요청해도 B의 배정 구역을 받는다. 업무폰 ID 없이 요청해도 같다. 작업자는 manifest 응답에서 `policePhoneContext`를 없앴다. 서버에는 업무폰마다 두는 기록이 없으므로 작업자는 `police_phone` 테이블도 지웠다.
   - 업무폰 ID의 형식 확인으로는 요청이 실제로 그 업무폰에서 왔는지 증명되지 않는다. 그래서 업무폰 ID 확인을 보안 경계로 보지 않는다. 업무폰 인증은 MDM 같은 인프라 계층이 맡는다([업무폰 인증 결정](../adr/0037-police-phone-authentication-at-infrastructure.md)). 이 내용은 아래 설치 보고에도 같다.
   - `policePhoneId`를 보내지 않으면 패키지 항목의 설치 상태는 지금처럼 고정 업무폰 ID로 조회된다. 지휘관은 그 사건에 개인 배정이 없어도 조직 범위 안의 사건이면 웹으로 manifest를 받는다.
-  - 거절 조건은 사건 권한, 업무폰 ID 형식, 준비 전(409 `package_manifest_not_ready`), 파기(410 `package_purged`) 순서로 확인된다. 작업자는 사건 권한이 없는 계정이 응답 차이로 패키지의 준비나 파기 상태를 알 수 없게 하려고 이 순서로 정했다.
+  - 거절 조건은 사건 권한, 업무폰 ID 형식, 준비 전(409 `package_manifest_not_ready`), 파기(410 `package_purged`), 원천 없음(409 `package_manifest_not_ready`) 순서로 확인된다. 작업자는 사건 권한이 없는 계정이 응답 차이로 패키지의 준비나 파기 상태를 알 수 없게 하려고 이 순서로 정했다.
   - 작업자는 [manifest API 테스트](../../backend/src/test/java/com/surimap/offlinepackage/OfflinePackageManifestApiTest.java)에서 MockMvc와 테스트용 PostGIS로 HTTP 요청을 보내 확인했다. 실서버에서는 확인하지 않았다. 설치 보고의 사건 권한 확인과 업무폰 확인은 아래 항목에 적었다.
 - **설치 보고의 사건 권한 확인과 업무폰 확인 (2026-11-16)**: 요청한 사건에 사건 권한이 있는 계정만 `POST /api/incidents/{incidentId}/offline-package/installations`로 설치 상태를 바꿀 수 있다. 사건 권한의 기준은 manifest와 같다. 사건 권한이 없으면 403 `incident_access_denied`로 거절된다. 본문의 `policePhoneId`는 UUID 형식이어야 한다. 형식이 틀리면 400 `police_phone_required`로 거절된다. 업무폰 ID 확인의 기준은 manifest와 같다.
   - 작업자는 지금의 헤더 확인(`Authorization`, APP 채널, `Idempotency-Key`, 헤더와 본문의 업무폰 일치)을 그대로 두었다. 사건 권한 확인과 업무폰 확인은 헤더 확인 다음에 이뤄진다.

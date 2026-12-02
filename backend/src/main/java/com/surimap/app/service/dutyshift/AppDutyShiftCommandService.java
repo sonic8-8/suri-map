@@ -21,6 +21,7 @@ import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
@@ -71,6 +72,16 @@ public class AppDutyShiftCommandService {
               dutyShiftMapper
                   .findActiveAssignmentId(request.incidentId(), actorAccountId)
                   .orElseThrow(HandoverApiException::writeConflict);
+          // 앱에서 진행 중인 근무를 확인하지 못해도 사건에 들어가면 근무 시작 요청이 온다.
+          // 그래서 진행 중인 근무가 있으면 새 근무는 만들어지지 않고 그 근무가 응답에 담긴다.
+          Optional<DutyShift> active =
+              dutyShiftMapper
+                  .findByFilters(request.incidentId(), request.opId(), actorAccountId, ACTIVE)
+                  .stream()
+                  .findFirst();
+          if (active.isPresent()) {
+            return DutyShiftResponse.from(active.get());
+          }
           Instant now = Instant.now();
           DutyShift dutyShift =
               new DutyShift(

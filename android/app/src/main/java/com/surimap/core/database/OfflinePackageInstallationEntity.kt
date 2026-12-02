@@ -29,5 +29,8 @@ data class OfflinePackageInstallationEntity(
     @ColumnInfo(name = "ready_for_offline_use")
     val readyForOfflineUse: Boolean,
     @ColumnInfo(name = "updated_at")
-    val updatedAt: Long
+    val updatedAt: Long,
+    // 업무폰에 타일을 다 받아 둔 manifest 버전이다. 새 버전을 받다가 실패해도 이전 값이 남는다.
+    @ColumnInfo(name = "ready_manifest_version")
+    val readyManifestVersion: Int? = null
 )

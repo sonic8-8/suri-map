@@ -426,6 +426,8 @@ class OfflinePackagePurgeHookRedTest {
                 "osa-purge-l6-t09a-revised",
                 "incidentId",
                 INCIDENT_ID.toString(),
+                "areaLevel",
+                "OVERALL",
                 "version",
                 2,
                 "overallAreaHash",

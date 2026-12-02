@@ -2,9 +2,11 @@ package com.surimap.feature.incidents
 
 import com.surimap.core.incident.IncidentReadRepository
 import com.surimap.core.network.SuriMapApiClient
+import com.surimap.core.network.SuriMapNetworkException
 import com.surimap.feature.incidents.data.IncidentListStateLoader
 import com.surimap.feature.incidents.ui.AssignedIncidentUiModel
 import com.surimap.feature.incidents.ui.IncidentListStatus
+import com.surimap.feature.incidents.ui.IncidentPackageStatus
 import com.surimap.testing.incidentIdFixture
 import java.io.IOException
 import kotlinx.coroutines.runBlocking
@@ -84,8 +86,14 @@ class IncidentListStateLoaderTest {
         assertEquals(INCIDENT_ID, incident.incidentId)
         assertEquals("광주 북구 산악 실종", incident.title)
         assertEquals("현장 수색 진행 중", incident.summary)
-        assertEquals("현장 기록 열기", state.primaryOpenLabel)
-        assertTrue(state.visibleText().contains("현장 기록 열기"))
+        assertTrue(state.visibleText().contains("지도 데이터 받기"))
+        assertFalse(state.visibleText().contains("현장 기록 열기"))
+        assertTrue(
+            state
+                .copy(incidents = listOf(incident.copy(packageStatus = IncidentPackageStatus.Ready)))
+                .visibleText()
+                .contains("현장 기록 열기")
+        )
         assertEquals(INCIDENT_ID, context.incidentId)
         assertNull(context.currentOpId)
         assertNull(context.currentDutyShiftId)
@@ -189,6 +197,57 @@ class IncidentListStateLoaderTest {
     }
 
     @Test
+    fun serverErrorUsesLastIncidentListForSameAccount() = runBlocking {
+        val cachedIncident =
+            AssignedIncidentUiModel(incidentId = INCIDENT_ID, title = "광주 북구 산악 실종", summary = "실종자")
+        val loadWith: suspend (Int, List<AssignedIncidentUiModel>) -> IncidentListStatus = { status, cached ->
+            IncidentListStateLoader(
+                repository =
+                IncidentReadRepository(
+                    apiClient =
+                    SuriMapApiClient(
+                        baseUrl = "https://suri-map.internal",
+                        callFactory = CapturingCallFactory(response(status, "{}"))
+                    )
+                ),
+                policePhoneLabel = "지구대 순찰차 폴리폰",
+                accountId = ACCOUNT_ID,
+                cachedIncidents = { cached }
+            ).load().status
+        }
+
+        assertEquals(IncidentListStatus.Stale, loadWith(502, listOf(cachedIncident)))
+        assertEquals(IncidentListStatus.Error, loadWith(502, emptyList()))
+        assertEquals(IncidentListStatus.Error, loadWith(403, listOf(cachedIncident)))
+    }
+
+    @Test
+    fun unavailableTokenServerUsesLastIncidentListForSameAccount() = runBlocking {
+        val cachedIncident =
+            AssignedIncidentUiModel(incidentId = INCIDENT_ID, title = "광주 북구 산악 실종", summary = "실종자")
+        val loader =
+            IncidentListStateLoader(
+                repository =
+                IncidentReadRepository(
+                    apiClient =
+                    SuriMapApiClient(
+                        baseUrl = "https://suri-map.internal",
+                        callFactory = CapturingCallFactory(response(401, "{}"))
+                    ),
+                    accessTokenProvider = { throw SuriMapNetworkException(IOException("token_server_unavailable")) }
+                ),
+                policePhoneLabel = "지구대 순찰차 폴리폰",
+                accountId = ACCOUNT_ID,
+                cachedIncidents = { listOf(cachedIncident) }
+            )
+
+        val state = loader.load()
+
+        assertEquals(IncidentListStatus.Stale, state.status)
+        assertEquals(listOf(cachedIncident), state.incidents)
+    }
+
+    @Test
     fun successfulLoadReplacesLastIncidentListForAccount() = runBlocking {
         var savedAccountId: String? = null
         var savedIncidents: List<AssignedIncidentUiModel>? = null
@@ -235,15 +294,21 @@ class IncidentListStateLoaderTest {
     }
 
     @Test
-    fun appIncidentRouteStartsDutyShiftWhenNoActiveShift() {
+    fun appStartsDutyOnIncidentEntryNotWhenIncidentIsSelected() {
         val source = java.io.File("src/main/java/com/surimap/ui/SuriMapApp.kt").readText()
+        val entry = source.substringAfter("IncidentEntryCoordinator(\n").substringBefore("@Composable")
+        val incidentList =
+            source
+                .substringAfter("private fun IncidentListRoute(")
+                .substringBefore("private fun ManagedPolicePhoneConfig.toPolicePhoneContext(")
 
-        assertTrue(source.contains("DutyShiftLocalRecorder"))
-        assertTrue(source.contains("resolvedContext.currentDutyShiftId.isNullOrBlank()"))
-        assertTrue(source.contains("dutyShiftRecorder.start"))
-        assertTrue(source.contains("resolvedContext.toDutyShiftWriteContext(policePhoneContext)"))
-        assertTrue(source.contains("route = PolicePhoneRoute.SearchMap"))
-        assertTrue(source.contains("onOpenOfflinePackage"))
+        assertTrue(
+            entry.contains("dutyShiftRecorder.start(incidentContext.toDutyShiftWriteContext(policePhoneContext))")
+        )
+        assertTrue(incidentList.contains("onOpenOfflinePackage"))
+        assertTrue(incidentList.contains("private suspend fun activateIncident("))
+        assertFalse(incidentList.contains("DutyShiftLocalRecorder"))
+        assertFalse(incidentList.contains("dutyShiftRecorder"))
     }
 
     private fun loaderFor(response: Response): IncidentListStateLoader {

@@ -1,6 +1,7 @@
 package com.surimap.core.offline
 
 import java.security.MessageDigest
+import kotlinx.coroutines.CancellationException
 
 data class OfflinePackageDownloadItem(
     val itemKey: String,
@@ -63,7 +64,8 @@ class OfflinePackageItemInstaller(
                         bytesDownloaded = result.bytesSize.toLong()
                     )
                 },
-                onFailure = {
+                onFailure = { error ->
+                    if (error is CancellationException) throw error
                     item.toStatus(
                         command = command,
                         status = "FAILED",
