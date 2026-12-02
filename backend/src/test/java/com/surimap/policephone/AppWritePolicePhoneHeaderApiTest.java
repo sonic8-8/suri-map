@@ -51,7 +51,6 @@ class AppWritePolicePhoneHeaderApiTest extends PostGisIntegrationTestSupport {
   private static final UUID ACCOUNT_ID = UUID.fromString("62000000-0000-0000-0000-000000005101");
   private static final UUID OTHER_ACCOUNT_ID =
       UUID.fromString("62000000-0000-0000-0000-000000005102");
-  private static final UUID OTHER_OP_ID = UUID.fromString("70000000-0000-0000-0000-000000005102");
   private static final UUID DUTY_SHIFT_ID = UUID.fromString("71000000-0000-0000-0000-000000005101");
   private static final UUID MARKER_ID = UUID.fromString("73000000-0000-0000-0000-000000005101");
   private static final UUID PHOTO_ID = UUID.fromString("74000000-0000-0000-0000-000000005101");
@@ -307,18 +306,6 @@ class AppWritePolicePhoneHeaderApiTest extends PostGisIntegrationTestSupport {
   }
 
   @ParameterizedTest(name = "{0}")
-  @MethodSource("currentOpRequiredWrites")
-  @DisplayName("수색 차수가 바뀐 뒤 이전 수색 차수로 업무폰 ID 헤더 없이 보낸 쓰기는 op_mismatch로 거절된다")
-  void account_record_write_for_previous_op_is_rejected(
-      String name, MockHttpServletRequestBuilder request) throws Exception {
-    startNextOp();
-
-    perform(request, null)
-        .andExpect(status().isConflict())
-        .andExpect(jsonPath("$.error", is("op_mismatch")));
-  }
-
-  @ParameterizedTest(name = "{0}")
   @MethodSource("dutyShiftRequiredWrites")
   @DisplayName("진행 중인 근무 없이 업무폰 ID 헤더 없이 보낸 쓰기는 police_phone_not_assigned로 거절된다")
   void account_record_write_without_active_duty_shift_is_rejected(
@@ -444,18 +431,6 @@ class AppWritePolicePhoneHeaderApiTest extends PostGisIntegrationTestSupport {
         Arguments.of("마커 수정", markerUpdate()), Arguments.of("마커 삭제", markerDelete()));
   }
 
-  static Stream<Arguments> currentOpRequiredWrites() {
-    return Stream.of(
-        Arguments.of("마커 생성", markerCreate()),
-        Arguments.of("마커의 사진 업로드 URL", markerPhotoUploadUrl()),
-        Arguments.of("마커 생성 전 사진 업로드 URL", photoUploadUrl()),
-        Arguments.of("사진 첨부", photoAttach()),
-        Arguments.of("수색 경로 시작", searchPathStart()),
-        Arguments.of("근무 시작", dutyShiftStart()),
-        Arguments.of("근무 종료", dutyShiftEnd()),
-        Arguments.of("인수인계 메모 작성", handoverMemoCreate()));
-  }
-
   static Stream<Arguments> dutyShiftRequiredWrites() {
     return Stream.of(
         Arguments.of("마커 생성", markerCreate(), 403),
@@ -508,26 +483,6 @@ class AppWritePolicePhoneHeaderApiTest extends PostGisIntegrationTestSupport {
         """,
         INCIDENT_ID,
         OTHER_ACCOUNT_ID,
-        base,
-        base,
-        base);
-  }
-
-  private void startNextOp() {
-    Timestamp base = Timestamp.from(BASE_TS);
-    jdbcTemplate.update(
-        "UPDATE operational_period SET status = 'ENDED', ended_at = NOW() WHERE id = ?", OP_ID);
-    jdbcTemplate.update(
-        """
-        INSERT INTO operational_period (
-          id, incident_id, sequence_number, status, reason, started_by_account_id,
-          started_at, version, created_at, updated_at
-        )
-        VALUES (?, ?, 2, 'ACTIVE', 'INITIAL_IMPORT', ?, ?, 1, ?, ?)
-        """,
-        OTHER_OP_ID,
-        INCIDENT_ID,
-        COMMANDER_ID,
         base,
         base,
         base);

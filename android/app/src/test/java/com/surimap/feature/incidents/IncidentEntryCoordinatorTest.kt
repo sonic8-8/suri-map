@@ -15,6 +15,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -147,6 +148,24 @@ class IncidentEntryCoordinatorTest {
         )
 
         assertEquals(listOf(CONTEXT), startedDuties)
+    }
+
+    @Test
+    fun changedOperationalPeriodIsNotEnteredAndDutyIsNotStarted() {
+        val next = IncidentContext(incidentId = "incident-1", currentOpId = "op-2")
+        var opened = false
+
+        val result =
+            enter(
+                readyVersion = 3,
+                manifest = { manifest(3) },
+                resolved = ResolvedIncidentContext(next, ActiveDutyShift.Unknown, operationalPeriodChanged = true),
+                openScreens = { opened = true }
+            )
+
+        assertEquals(IncidentEntryResult.OperationalPeriodChanged(next), result)
+        assertFalse(opened)
+        assertTrue(startedDuties.isEmpty())
     }
 
     private fun enter(

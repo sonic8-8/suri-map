@@ -142,8 +142,7 @@ enum class SearchLifecycleStatus {
     Active,
     Paused,
     Stopped,
-    OpRequired,
-    OpTransition
+    OpRequired
 }
 
 enum class SearchLayerKind {
@@ -294,7 +293,6 @@ data class SearchMapUiState(
             SearchLifecycleStatus.Paused -> "수색 일시정지"
             SearchLifecycleStatus.Stopped -> "수색 대기"
             SearchLifecycleStatus.OpRequired -> "OP 확인 필요"
-            SearchLifecycleStatus.OpTransition -> "OP 전환 확인 필요"
         }
 
     val lifecycleTitle: String =
@@ -303,7 +301,6 @@ data class SearchMapUiState(
             SearchLifecycleStatus.Paused -> "수색 일시정지"
             SearchLifecycleStatus.Stopped -> ""
             SearchLifecycleStatus.OpRequired -> "OP 확인 필요"
-            SearchLifecycleStatus.OpTransition -> "OP 전환 확인 필요"
         }
 
     val lifecycleMessage: String =
@@ -312,7 +309,6 @@ data class SearchMapUiState(
             SearchLifecycleStatus.Paused -> "일시정지 중에는 경로 기록과 마커 생성이 잠시 차단됩니다."
             SearchLifecycleStatus.Stopped -> ""
             SearchLifecycleStatus.OpRequired -> "current OP 누락 또는 조회 실패입니다. 경로·마커 기록 차단 상태입니다."
-            SearchLifecycleStatus.OpTransition -> "OP 전환 중입니다. 이전 OP 기록은 readonly로 유지됩니다."
         }
 
     val primaryActionLabel: String =
@@ -320,8 +316,7 @@ data class SearchMapUiState(
             SearchLifecycleStatus.Active -> "기록 일시정지"
             SearchLifecycleStatus.Paused -> "수색 재개"
             SearchLifecycleStatus.Stopped -> "수색 시작"
-            SearchLifecycleStatus.OpRequired,
-            SearchLifecycleStatus.OpTransition -> "수색 차수 확인"
+            SearchLifecycleStatus.OpRequired -> "수색 차수 확인"
         }
 
     val secondaryActionLabel: String = "수색 종료"
@@ -406,9 +401,6 @@ data class SearchMapUiState(
 
         fun opRequired(): SearchMapUiState =
             base(lifecycleStatus = SearchLifecycleStatus.OpRequired, syncStatus = SearchMapSyncStatus.Idle)
-
-        fun opTransition(): SearchMapUiState =
-            base(lifecycleStatus = SearchLifecycleStatus.OpTransition, syncStatus = SearchMapSyncStatus.Idle)
 
         fun offline(unsentCount: Int, oldestPendingMinutes: Int): SearchMapUiState =
             active(
@@ -616,9 +608,7 @@ fun SearchMapScreen(
                     modifier = Modifier.padding(horizontal = PoliDimens.SectionPadding)
                 )
             }
-            if (state.lifecycleStatus == SearchLifecycleStatus.OpRequired ||
-                state.lifecycleStatus == SearchLifecycleStatus.OpTransition
-            ) {
+            if (state.lifecycleStatus == SearchLifecycleStatus.OpRequired) {
                 PoliBanner(
                     text = state.lifecycleMessage,
                     variant = PoliBannerVariant.Warn,
@@ -1477,8 +1467,7 @@ private fun SearchCollapsedPrimaryActionButton(
                     borderColor = PoliPrimaryBorder,
                     contentColor = Color.White
                 )
-            SearchLifecycleStatus.OpRequired,
-            SearchLifecycleStatus.OpTransition ->
+            SearchLifecycleStatus.OpRequired ->
                 SearchCollapsedActionButtonStyle(
                     topColor = Color(0xFFD97706),
                     bottomColor = Color(0xFFB45309),
@@ -1499,8 +1488,7 @@ private fun SearchCollapsedPrimaryActionButton(
             SearchLifecycleStatus.Active,
             SearchLifecycleStatus.Paused -> MaterialTheme.typography.titleMedium
             SearchLifecycleStatus.Stopped,
-            SearchLifecycleStatus.OpRequired,
-            SearchLifecycleStatus.OpTransition -> MaterialTheme.typography.labelLarge
+            SearchLifecycleStatus.OpRequired -> MaterialTheme.typography.labelLarge
         }
 
     Surface(
@@ -1572,8 +1560,7 @@ private fun SearchCollapsedStatusCard(state: SearchMapUiState) {
                     titleColor = PoliFgPrimary,
                     subtitleColor = PoliFgMuted
                 )
-            SearchLifecycleStatus.OpRequired,
-            SearchLifecycleStatus.OpTransition ->
+            SearchLifecycleStatus.OpRequired ->
                 SearchCollapsedStatusCardStyle(
                     containerColor = Color(0xFF2B2114),
                     borderColor = Color(0xFFD97706),
@@ -1642,8 +1629,7 @@ private val SearchMapUiState.collapsedRecordLabel: String
                 }
             SearchLifecycleStatus.Paused -> "경로·마커 기록 중단"
             SearchLifecycleStatus.Stopped -> "기록 대기"
-            SearchLifecycleStatus.OpRequired,
-            SearchLifecycleStatus.OpTransition -> "기록 차단"
+            SearchLifecycleStatus.OpRequired -> "기록 차단"
         }
 
 @Composable
@@ -1726,8 +1712,7 @@ private fun SearchStatusDot(status: SearchLifecycleStatus) {
             SearchLifecycleStatus.Active -> PoliSuccess
             SearchLifecycleStatus.Paused -> PoliWarning
             SearchLifecycleStatus.Stopped -> PoliPrimaryBorder
-            SearchLifecycleStatus.OpRequired,
-            SearchLifecycleStatus.OpTransition -> PoliWarning
+            SearchLifecycleStatus.OpRequired -> PoliWarning
         }
     Surface(modifier = Modifier.size(12.dp), shape = MaterialTheme.shapes.extraLarge, color = color) {}
 }

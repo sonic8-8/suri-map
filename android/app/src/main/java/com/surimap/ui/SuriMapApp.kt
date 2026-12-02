@@ -101,6 +101,8 @@ import com.surimap.core.fcm.IncidentClosedFcmPayload
 import com.surimap.core.fcm.IncidentClosedSignal
 import com.surimap.core.fcm.MarkerAlertSignal
 import com.surimap.core.fcm.NoFcmTokenProvider
+import com.surimap.core.fcm.OperationalPeriodTransitionedNotification
+import com.surimap.core.fcm.OperationalPeriodTransitionedSignal
 import com.surimap.core.fcm.SearchAreaBoundaryAlertNotification
 import com.surimap.core.fcm.SharedPreferencesFcmRegistrationStateStore
 import com.surimap.feature.alert.ui.IncidentAlertUiState
@@ -113,6 +115,7 @@ import com.surimap.core.location.GpsLocationFix
 import com.surimap.core.map.MapLibreMapViewHandle
 import com.surimap.core.map.MapLibreRuntimeMapState
 import com.surimap.core.map.SearchMapRevisionQuery
+import com.surimap.core.map.changedCurrentOpIdOrNull
 import com.surimap.core.map.SearchMapRevisionRepository
 import com.surimap.core.map.MapLibreViewportBounds
 import com.surimap.core.map.rememberMapLibreMapViewHandle
@@ -172,6 +175,7 @@ import com.surimap.feature.bootstrap.data.OidcLoginSession
 import com.surimap.feature.bootstrap.data.OidcSessionRefreshResult
 import com.surimap.feature.bootstrap.data.OfflineStartupState
 import com.surimap.feature.bootstrap.data.OfflineStartupStateLoader
+import com.surimap.feature.bootstrap.data.OfflineSearchInvalidReason
 import com.surimap.feature.bootstrap.data.OfflineSearchRecoveryRevalidator
 import com.surimap.feature.bootstrap.data.OfflineSearchRevalidationResult
 import com.surimap.feature.bootstrap.data.decideBootstrapOidcSession
@@ -449,6 +453,7 @@ fun SuriMapApp() {
         mutableStateOf<SearchPathEndedToastState?>(null)
     }
     var markerAlert by remember { mutableStateOf<IncidentAlertUiState?>(null) }
+    var operationalPeriodTransitioned by remember { mutableStateOf(false) }
     var showIncidentExitConfirm by remember { mutableStateOf(false) }
     var searchMapViewportByIncident by remember { mutableStateOf<Map<String, SearchMapViewportBounds>>(emptyMap()) }
     // 이전 계정에 배정된 수색 구역이 다음 계정의 지도에 강조되지 않도록 계정이 바뀌면 비워지게 했다.
@@ -520,6 +525,43 @@ fun SuriMapApp() {
         }
     val searchPathLocationUpdates = application.searchPathLocationUpdates
     val searchPathLocationRecorder = application.searchPathLocationRecorder
+    // 사건에서 나가지 않고 새 수색 차수로 넘어간다. 이전 수색 차수의 수색 경로 기록을 멈추고 그 수색 차수의 지도 상태를 비운다.
+    // opId를 모르면 null로 넘긴다. 다시 들어갈 때 서버의 현재 수색 차수를 확인한다.
+    val appLifecycle = LocalLifecycleOwner.current.lifecycle
+    val afterOperationalPeriodMove: suspend (String, String?, String?, Boolean) -> Unit = { incidentId, opId, previousOpId, moved ->
+        // 들어가기 확인이나 60초 확인으로 옮긴 경우에도 화면을 꺼 둔 경찰관이 시스템 알림으로 알 수 있다.
+        // FCM 브로드캐스트로 옮긴 경우에는 FCM 처리에서 이미 같은 전환의 알림이 올라가 있다.
+        // 같은 opId의 알림은 하나로 합쳐진다. 소리와 진동도 한 번만 난다.
+        if (
+            OperationalPeriodTransitionedNotification.shouldShowAfterMove(
+                moved = moved,
+                appResumed = appLifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+            )
+        ) {
+            OperationalPeriodTransitionedNotification.show(context, opId)
+        }
+        if (moved) {
+            recordingSession = SearchRecordingSessionState()
+            pendingRecoveredSearch = null
+            searchMapStateByIncident = searchMapStateByIncident - incidentId
+            operationalPeriodTransitioned = true
+            val accountId = incidentSessionState.policePhoneContext?.accountId
+            withContext(NonCancellable) {
+                searchPathLocationRecorder.stopRecordingOf(incidentId, previousOpId)
+                accountId?.let { offlineStartupStateLoader.clearRecoveredSearch(it, incidentId) }
+            }
+        }
+    }
+    val moveToOperationalPeriod: suspend (String, String?) -> Unit = { incidentId, opId ->
+        val previousOpId =
+            incidentSessionState.incidentContext?.takeIf { it.incidentId == incidentId }?.currentOpId
+        val moved = incidentSessionState.moveToOperationalPeriod(incidentId, opId)
+        afterOperationalPeriodMove(incidentId, opId, previousOpId, moved)
+    }
+    val moveByTransitionMessage: suspend (String, String, String?) -> Unit = { incidentId, opId, fromOpId ->
+        val moved = incidentSessionState.moveByTransitionMessage(incidentId, opId, fromOpId)
+        afterOperationalPeriodMove(incidentId, opId, fromOpId, moved)
+    }
     val activeRecordingSearchPathId = recordingSession.effectiveSearchPathId(serverActiveSearchPathId = null)
     val shouldCollectRecordingGps = recordingSession.shouldCollectGps(serverActiveSearchPathId = null)
     val searchMapViewHandle = rememberMapLibreMapViewHandle(incidentSessionState.incidentContext?.incidentId)
@@ -589,7 +631,7 @@ fun SuriMapApp() {
             incidentSessionState.incidentContext
                 ?.takeIf { incidentEntered && it.incidentId == recovered.incidentContext.incidentId }
                 ?: return@LaunchedEffect
-        // 이어 갈 수색의 수색 차수로 기록한다. 서버의 수색 차수와 다르면 아래 재검증에서 수색이 정리된다.
+        // 이어 갈 수색의 수색 차수로 기록한다. 서버의 수색 차수와 다르면 아래 재검증에서 수색을 정리하고 새 수색 차수로 넘어간다.
         val recoveredContext = enteredContext.copy(currentOpId = recovered.incidentContext.currentOpId)
         if (recoveredContext != enteredContext) {
             incidentSessionState.activateIncidentContext(recoveredContext)
@@ -645,7 +687,8 @@ fun SuriMapApp() {
     OfflinePackageVersionEffect(
         enabled = incidentSessionState.entered,
         incidentSessionState = incidentSessionState,
-        clockSyncState = clockSyncState
+        clockSyncState = clockSyncState,
+        onOperationalPeriodChanged = moveToOperationalPeriod
     )
 
     LaunchedEffect(
@@ -673,13 +716,19 @@ fun SuriMapApp() {
         }
 
         while (true) {
-            when (offlineSearchRecoveryRevalidator.validate(incidentId, opId)) {
+            when (val result = offlineSearchRecoveryRevalidator.validate(incidentId, opId)) {
                 OfflineSearchRevalidationResult.Valid -> {
                     recoveredSearchValidated = true
                     return@LaunchedEffect
                 }
                 OfflineSearchRevalidationResult.Retry -> delay(SEARCH_MAP_SERVER_REFRESH_MS)
                 is OfflineSearchRevalidationResult.Invalid -> {
+                    // 앱을 꺼 둔 동안 수색 차수가 바뀌었으면 사건 목록으로 보내지 않고 새 수색 차수로 넘어간다.
+                    if (result.reason == OfflineSearchInvalidReason.OperationalPeriodChanged) {
+                        recoveredSearchValidated = true
+                        moveToOperationalPeriod(incidentId, null)
+                        return@LaunchedEffect
+                    }
                     withContext(NonCancellable) {
                         searchPathLocationRecorder.stop()
                         offlineStartupStateLoader.clearRecoveredSearch(accountId, incidentId)
@@ -751,6 +800,7 @@ fun SuriMapApp() {
         currentIncidentId = incidentSessionState.incidentContext?.incidentId,
         onClosed = { incidentClosed = it }
     )
+    OperationalPeriodTransitionedEffect(onTransitioned = moveByTransitionMessage)
     NotificationPermissionEffect()
     Surface(modifier = Modifier.fillMaxSize(), color = PoliBgBase) {
         AppOverlayHost(
@@ -760,8 +810,10 @@ fun SuriMapApp() {
                 blockedQueue = blockedQueue,
                 handoverMemoSaved = handoverMemoSaved,
                 searchPathEnded = searchPathEnded,
-                markerAlert = markerAlert
+                markerAlert = markerAlert,
+                operationalPeriodTransitioned = operationalPeriodTransitioned
             ),
+            onDismissOperationalPeriodTransitioned = { operationalPeriodTransitioned = false },
             onDismissIncidentClosed = {
                 incidentClosed = null
                 incidentSessionState.clearIncidentContext()
@@ -790,6 +842,7 @@ fun SuriMapApp() {
                     incidentSessionState = incidentSessionState,
                     navController = navController,
                     clockSyncState = clockSyncState,
+                    moveToOperationalPeriod = moveToOperationalPeriod,
                     content = content
                 )
             }
@@ -1058,6 +1111,7 @@ private fun IncidentEntryGuard(
     incidentSessionState: IncidentSessionState,
     navController: NavHostController,
     clockSyncState: ClockSyncState,
+    moveToOperationalPeriod: suspend (String, String?) -> Unit,
     content: @Composable () -> Unit
 ) {
     if (incidentSessionState.screensOpen || BuildConfig.SURI_MAP_DEBUG_MAP_ONLY) {
@@ -1071,7 +1125,8 @@ private fun IncidentEntryGuard(
         rememberIncidentEntryCoordinator(policePhoneContext, clockSyncState)
     )
 
-    LaunchedEffect(incidentId, policePhoneContext?.policePhoneId) {
+    // 확인하는 동안 수색 차수가 바뀌면 이전 수색 차수로 들어가지 않도록 처음부터 다시 확인한다.
+    LaunchedEffect(incidentId, incidentSessionState.incidentContext?.currentOpId, policePhoneContext?.policePhoneId) {
         // 다른 화면으로 옮겨 가면서 사라지는 화면에서는 들어가기를 시작하지 않는다.
         lifecycle.withResumed {}
         val incidentContext = incidentSessionState.incidentContext
@@ -1088,8 +1143,13 @@ private fun IncidentEntryGuard(
                 }
                 incidentSessionState.enterIncident(enteredContext)
             }
-        if (result == IncidentEntryResult.TilesRequired) {
-            lifecycle.withResumed { navController.navigateToOfflinePackagePreparation() }
+        when (result) {
+            IncidentEntryResult.TilesRequired ->
+                lifecycle.withResumed { navController.navigateToOfflinePackagePreparation() }
+            // 새 수색 차수로 넘어가면 이 확인이 새 수색 차수로 다시 시작된다.
+            is IncidentEntryResult.OperationalPeriodChanged ->
+                moveToOperationalPeriod(result.context.incidentId, result.context.currentOpId)
+            is IncidentEntryResult.Entered -> Unit
         }
     }
     BackHandler { navController.navigateToIncidentListRoot() }
@@ -1181,11 +1241,13 @@ private fun rememberIncidentSessionContextResolver(
     }
 
 // 사건 화면을 쓰는 동안 새 버전이 나오면 화면을 막지 않고 백그라운드에서 받는다.
+// 같은 조회로 서버의 현재 수색 차수도 확인한다. FCM을 받지 못해도 통신이 되면 1분 안에 새 수색 차수로 넘어간다.
 @Composable
 private fun OfflinePackageVersionEffect(
     enabled: Boolean,
     incidentSessionState: IncidentSessionState,
-    clockSyncState: ClockSyncState
+    clockSyncState: ClockSyncState,
+    onOperationalPeriodChanged: suspend (incidentId: String, opId: String) -> Unit
 ) {
     val context = LocalContext.current.applicationContext
     val incidentContext = incidentSessionState.incidentContext
@@ -1213,6 +1275,10 @@ private fun OfflinePackageVersionEffect(
                 mapRevisions = {
                     SearchMapRevisionRepository(apiClient, accessTokenProvider)
                         .revisions(SearchMapRevisionQuery(incidentId, incidentContext.currentOpId, policePhoneId))
+                        .also { response ->
+                            response.changedCurrentOpIdOrNull(incidentContext.currentOpId)
+                                ?.let { opId -> onOperationalPeriodChanged(incidentId, opId) }
+                        }
                 },
                 manifest = {
                     OfflinePackageRepository(
@@ -1645,6 +1711,38 @@ private fun IncidentClosedEffect(
             context,
             receiver,
             IntentFilter(IncidentClosedSignal.Action),
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        )
+        onDispose {
+            runCatching { context.unregisterReceiver(receiver) }
+        }
+    }
+}
+
+@Composable
+private fun OperationalPeriodTransitionedEffect(onTransitioned: suspend (String, String, String?) -> Unit) {
+    val context = LocalContext.current.applicationContext
+    val coroutineScope = rememberCoroutineScope()
+    val currentOnTransitioned by rememberUpdatedState(onTransitioned)
+
+    DisposableEffect(context) {
+        val receiver =
+            object : BroadcastReceiver() {
+                override fun onReceive(context: Context, intent: Intent) {
+                    val incidentId =
+                        intent.getStringExtra(OperationalPeriodTransitionedSignal.ExtraIncidentId)
+                            ?.takeIf(String::isNotBlank) ?: return
+                    val opId =
+                        intent.getStringExtra(OperationalPeriodTransitionedSignal.ExtraOpId)
+                            ?.takeIf(String::isNotBlank) ?: return
+                    val fromOpId = intent.getStringExtra(OperationalPeriodTransitionedSignal.ExtraFromOpId)
+                    coroutineScope.launch { currentOnTransitioned(incidentId, opId, fromOpId) }
+                }
+            }
+        ContextCompat.registerReceiver(
+            context,
+            receiver,
+            IntentFilter(OperationalPeriodTransitionedSignal.Action),
             ContextCompat.RECEIVER_NOT_EXPORTED
         )
         onDispose {
@@ -2887,8 +2985,7 @@ private fun SearchMapRoute(
                                 elapsedTickerNowMs = now
                             }
                         }
-                        SearchLifecycleStatus.OpRequired,
-                        SearchLifecycleStatus.OpTransition -> {
+                        SearchLifecycleStatus.OpRequired -> {
                             searchMapState = loadServerStatePreservingMapContent()
                         }
                     }

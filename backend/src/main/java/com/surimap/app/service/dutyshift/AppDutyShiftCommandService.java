@@ -66,7 +66,9 @@ public class AppDutyShiftCommandService {
         DutyShiftResponse.class,
         () -> {
           requireActor(actorAccountId);
-          requireCurrentOp(request.incidentId(), request.opId());
+          dutyShiftMapper.lockIncidentForRecord(request.opId());
+          OperationalPeriod op = requireOpOfIncident(request.incidentId(), request.opId());
+          boolean currentOp = ACTIVE.equals(op.getStatus());
           incidentLifecycleGuard.requireOpen(request.incidentId());
           UUID assignmentId =
               dutyShiftMapper
@@ -74,26 +76,33 @@ public class AppDutyShiftCommandService {
                   .orElseThrow(HandoverApiException::writeConflict);
           // 앱에서 진행 중인 근무를 확인하지 못해도 사건에 들어가면 근무 시작 요청이 온다.
           // 그래서 진행 중인 근무가 있으면 새 근무는 만들어지지 않고 그 근무가 응답에 담긴다.
-          Optional<DutyShift> active =
+          // 이전 수색 차수의 근무는 새 수색 차수를 열 때 끝났으므로, 끝난 근무도 같은 방식으로 응답에 담긴다.
+          Optional<DutyShift> existing =
               dutyShiftMapper
-                  .findByFilters(request.incidentId(), request.opId(), actorAccountId, ACTIVE)
+                  .findByFilters(
+                      request.incidentId(),
+                      request.opId(),
+                      actorAccountId,
+                      currentOp ? ACTIVE : null)
                   .stream()
                   .findFirst();
-          if (active.isPresent()) {
-            return DutyShiftResponse.from(active.get());
+          if (existing.isPresent()) {
+            return DutyShiftResponse.from(existing.get());
           }
           Instant now = Instant.now();
+          // 이전 수색 차수의 근무 시작이 늦게 도착하면 이전 수색 차수가 끝난 시각의 끝난 근무로 남긴다.
+          Instant startedAt = currentOp ? now : op.getEndedAt();
           DutyShift dutyShift =
               new DutyShift(
                   UUID.randomUUID(),
                   request.incidentId(),
                   request.opId(),
                   assignmentId,
-                  ACTIVE,
+                  currentOp ? ACTIVE : ENDED,
                   actorAccountId,
-                  null,
-                  now,
-                  null,
+                  currentOp ? null : actorAccountId,
+                  startedAt,
+                  currentOp ? null : startedAt,
                   1L,
                   now,
                   now);
@@ -128,11 +137,21 @@ public class AppDutyShiftCommandService {
             throw HandoverApiException.writeConflict();
           }
           requireDutyShiftActor(existing, actorAccountId);
-          requireCurrentOp(request.incidentId(), request.opId());
+          requireOpOfIncident(request.incidentId(), request.opId());
           incidentLifecycleGuard.requireOpen(request.incidentId());
+          // 새 수색 차수를 열 때 서버에서 이미 끝낸 근무다. 처음 끝난 시각을 그대로 두고 성공으로 처리한다.
+          if (existing.isEnded()) {
+            return DutyShiftEndResponse.from(existing);
+          }
           Instant endedAt = Instant.now();
           long nextVersion = existing.getVersion() + 1;
-          dutyShiftMapper.end(dutyShiftId, actorAccountId, endedAt, nextVersion);
+          // 근무가 읽힌 뒤에 새 수색 차수가 열려 근무가 먼저 끝났으면 바뀐 행이 없다. 그때 응답에는 처음 끝난 근무가 담긴다.
+          if (dutyShiftMapper.end(dutyShiftId, actorAccountId, endedAt, nextVersion) == 0) {
+            return DutyShiftEndResponse.from(
+                dutyShiftMapper
+                    .findById(dutyShiftId)
+                    .orElseThrow(HandoverApiException::writeConflict));
+          }
           DutyShift ended =
               new DutyShift(
                   existing.getId(),
@@ -152,14 +171,19 @@ public class AppDutyShiftCommandService {
         });
   }
 
-  private void requireCurrentOp(UUID incidentId, UUID opId) {
+  // 수색 차수가 바뀐 줄 모르고 남긴 근무 기록도 받도록, 사건의 이전 수색 차수도 허용한다.
+  private OperationalPeriod requireOpOfIncident(UUID incidentId, UUID opId) {
     OperationalPeriod current =
         operationalPeriodMapper
             .findActiveByIncident(incidentId)
             .orElseThrow(HandoverApiException::opRequired);
-    if (!current.getId().equals(opId)) {
-      throw HandoverApiException.opMismatch();
+    if (current.getId().equals(opId)) {
+      return current;
     }
+    return operationalPeriodMapper.findAllByIncidentOrderBySequence(incidentId).stream()
+        .filter(op -> op.getId().equals(opId))
+        .findFirst()
+        .orElseThrow(HandoverApiException::opMismatch);
   }
 
   private void requireActor(UUID actorAccountId) {

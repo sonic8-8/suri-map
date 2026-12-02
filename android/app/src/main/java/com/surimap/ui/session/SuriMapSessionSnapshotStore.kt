@@ -140,6 +140,19 @@ class SuriMapSessionSnapshotStore(context: Context) {
         sharedPreferences.edit().putString(PREFS_KEY, snapshot.toJson()).apply()
     }
 
+    // 화면이 없는 동안 수색 차수가 바뀌어도 다음에 앱을 열면 새 수색 차수로 들어가도록 저장한 사건의 수색 차수를 바꾼다.
+    // 저장한 사건이 아니거나 저장한 수색 차수가 전환의 이전 수색 차수(fromOpId)가 아니면 바꾸지 않고 false를 돌려준다.
+    // 그래서 늦게 온 앞 전환의 메시지로는 저장한 세션이 이전 수색 차수로 되돌아가지 않는다.
+    fun moveToOperationalPeriod(incidentId: String, opId: String, fromOpId: String?): Boolean {
+        val snapshot =
+            load()?.takeIf {
+                it.incidentId == incidentId && it.currentOpId == fromOpId && it.currentOpId != opId
+            } ?: return false
+        val moved = snapshot.copy(currentOpId = opId, currentDutyShiftId = null)
+        sharedPreferences.edit().putString(PREFS_KEY, moved.toJson()).apply()
+        return true
+    }
+
     fun clear() {
         sharedPreferences.edit().remove(PREFS_KEY).apply()
     }

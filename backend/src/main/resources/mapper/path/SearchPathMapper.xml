@@ -100,19 +100,6 @@
         <collection property="excludedPoints" resultMap="searchPathExcludedPointMap" columnPrefix="excluded_" notNullColumn="id"/>
     </resultMap>
 
-    <select id="findActiveDutyShiftIdByAccount" resultType="java.util.UUID">
-        SELECT ds.id
-        FROM duty_shift ds
-        JOIN incident_assignment ia
-            ON ia.id = ds.incident_assignment_id
-        WHERE ds.operational_period_id = #{opId,typeHandler=com.surimap.config.mybatis.UuidTypeHandler}
-          AND ia.account_id = #{accountId,typeHandler=com.surimap.config.mybatis.UuidTypeHandler}
-          AND ia.revoked_at IS NULL
-          AND ds.status = 'ACTIVE'
-        ORDER BY ds.started_at DESC, ds.id ASC
-        LIMIT 1
-    </select>
-
     <insert id="insertPath" parameterType="com.surimap.domain.path.SearchPath">
         INSERT INTO search_path (
             id,
@@ -165,6 +152,18 @@
             version = #{version},
             updated_at = #{updatedAt}
         WHERE id = #{id,typeHandler=com.surimap.config.mybatis.UuidTypeHandler}
+    </update>
+
+    <update id="endUnfinishedByOperationalPeriod">
+        UPDATE search_path sp
+        SET status = 'ENDED',
+            ended_at = #{endedAt},
+            version = sp.version + 1,
+            updated_at = #{endedAt}
+        FROM duty_shift ds
+        WHERE ds.id = sp.duty_shift_id
+          AND ds.operational_period_id = #{opId,typeHandler=com.surimap.config.mybatis.UuidTypeHandler}
+          AND sp.status &lt;&gt; 'ENDED'
     </update>
 
     <insert id="insertLifecycleEvent" parameterType="com.surimap.domain.path.SearchPathLifecycleEvent">

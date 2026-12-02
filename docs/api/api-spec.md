@@ -196,7 +196,8 @@ Field validation 상세 노출 여부는 아직 확정하지 않는다. 아래 �
 - Guard: `@RequireChannel(APP)`, `@RequireIncidentAccess`, `@RecordLocationAccess`
 - Idempotency-Key: no
 - Query: optional `opId`, optional `policePhoneId`
-- Response: `200 {incidentId, opId, sources:[{source, revision}]}`
+- Response: `200 {incidentId, opId, currentOpId, sources:[{source, revision}]}`
+- `currentOpId`: 사건의 현재 수색 차수 ID다. 현재 수색 차수가 없으면 `null`이다. `opId`에는 요청에 담긴 값이 그대로 담긴다. 두 값이 다르면 업무폰에서 새 수색 차수로 전환된다(2026-12-02 #71).
 - `source`: one of `incident_detail`, `overall_search_area`, `op_search_areas`, `search_paths`, `live_markers`, `initial_markers`
 - `revision`: opaque source revision string. APP must compare for equality only; it must not infer risk, completion, or next search recommendations from the value.
 - `initial_markers`의 revision은 요청한 계정에 배정된 구역으로 계산된다. 2026-11-26 #61부터 `policePhoneId`는 받기만 하고 계산에 쓰지 않는다.

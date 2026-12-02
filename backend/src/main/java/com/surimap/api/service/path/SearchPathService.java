@@ -23,9 +23,12 @@ import com.surimap.domain.path.SearchPathStatus;
 import com.surimap.domain.path.validation.GpsPointValidationResult;
 import com.surimap.domain.path.validation.GpsPointValidationResult.GpsPointExclusionReason;
 import com.surimap.domain.path.validation.GpsPointValidator;
+import com.surimap.dutyshift.DutyShift;
+import com.surimap.dutyshift.DutyShiftMapper;
 import com.surimap.global.error.BusinessException;
 import com.surimap.global.error.ErrorCode;
 import com.surimap.global.event.SearchPathEventPublisher;
+import com.surimap.incident.lifecycle.IncidentLifecycleGuard;
 import com.surimap.incident.service.IncidentAccessService;
 import com.surimap.sync.idempotency.IdempotentResponseCache;
 import com.surimap.sync.idempotency.IdempotentResponseCache.ResponseMetadata;
@@ -58,22 +61,28 @@ public class SearchPathService {
       new GeometryFactory(new PrecisionModel(PrecisionModel.FLOATING), SRID);
 
   private final SearchPathMapper searchPathMapper;
+  private final DutyShiftMapper dutyShiftMapper;
   private final SearchPathEventPublisher eventPublisher;
   private final GpsPointValidator gpsPointValidator;
   private final IdempotentResponseCache idempotentResponseCache;
   private final IncidentAccessService incidentAccessService;
+  private final IncidentLifecycleGuard incidentLifecycleGuard;
 
   public SearchPathService(
       SearchPathMapper searchPathMapper,
+      DutyShiftMapper dutyShiftMapper,
       SearchPathEventPublisher eventPublisher,
       GpsPointValidator gpsPointValidator,
       IdempotentResponseCache idempotentResponseCache,
-      IncidentAccessService incidentAccessService) {
+      IncidentAccessService incidentAccessService,
+      IncidentLifecycleGuard incidentLifecycleGuard) {
     this.searchPathMapper = searchPathMapper;
+    this.dutyShiftMapper = dutyShiftMapper;
     this.eventPublisher = eventPublisher;
     this.gpsPointValidator = gpsPointValidator;
     this.idempotentResponseCache = idempotentResponseCache;
     this.incidentAccessService = incidentAccessService;
+    this.incidentLifecycleGuard = incidentLifecycleGuard;
   }
 
   // 기존 fetch-size 설정으로 JDBC 결과를 나눠 받도록 읽기 동안 트랜잭션을 유지한다.
@@ -276,7 +285,8 @@ public class SearchPathService {
     List<GpsPoint> acceptedPoints = validationResult.getAcceptedPoints();
     List<SearchPathExcludedPoint> excludedPoints =
         toExcludedPoints(validationResult.getExcludedPoints());
-    UUID activeDutyShiftId = requireActiveDutyShift(request.getOpId(), accountId);
+    DutyShift dutyShift =
+        requireRecordDutyShift(request.getIncidentId(), request.getOpId(), accountId);
 
     SearchPath path =
         searchPathMapper
@@ -290,7 +300,7 @@ public class SearchPathService {
                             .opId(request.getOpId())
                             .accountId(accountId)
                             .build(),
-                        activeDutyShiftId));
+                        dutyShift));
     if (!Objects.equals(request.getOpId(), path.getOpId())) {
       throw new SearchPathApiException("op_mismatch");
     }
@@ -299,7 +309,8 @@ public class SearchPathService {
         && !accountId.equals(path.getAccountId())) {
       throw new SearchPathApiException("write_conflict");
     }
-    if (path.getStatus() != SearchPathStatus.RECORDING) {
+    // 이전 수색 차수의 수색 경로는 끝났어도 늦게 도착한 GPS를 저장한다. 수색 경로는 끝난 상태로 남는다.
+    if (!dutyShift.isEnded() && path.getStatus() != SearchPathStatus.RECORDING) {
       throw new SearchPathApiException("write_conflict");
     }
     int pointOffset = searchPathMapper.findNextGpsPointOrder(path.getId());
@@ -401,22 +412,27 @@ public class SearchPathService {
     };
   }
 
-  private UUID requireActiveDutyShift(UUID opId, UUID accountId) {
-    return searchPathMapper
-        .findActiveDutyShiftIdByAccount(opId, accountId)
+  private DutyShift requireRecordDutyShift(UUID incidentId, UUID opId, UUID accountId) {
+    dutyShiftMapper.lockIncidentForRecord(opId);
+    incidentLifecycleGuard.requireOpen(incidentId);
+    return dutyShiftMapper
+        .findForRecord(opId, accountId)
         .orElseThrow(() -> new SearchPathApiException("police_phone_not_assigned"));
   }
 
-  private SearchPath createPath(SearchPath path, UUID dutyShiftId) {
+  private SearchPath createPath(SearchPath path, DutyShift dutyShift) {
     Instant now = Instant.now();
     Instant startedAt = startedAt(path, now);
     SearchPath persistedPath =
         path.toBuilder()
-            .dutyShiftId(dutyShiftId)
+            .dutyShiftId(dutyShift.getId())
             .startedAt(startedAt)
             .createdAt(path.getCreatedAt() == null ? startedAt : path.getCreatedAt())
             .updatedAt(now)
             .build();
+    if (dutyShift.isEnded()) {
+      persistedPath = persistedPath.endWithEndedDutyShift(dutyShift.getEndedAt());
+    }
 
     if (searchPathMapper.insertPath(persistedPath) == 0) {
       throw new SearchPathApiException("write_conflict");

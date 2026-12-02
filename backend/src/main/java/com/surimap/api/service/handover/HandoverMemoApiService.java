@@ -4,6 +4,7 @@ import com.surimap.api.controller.handover.request.CreateHandoverMemoRequest;
 import com.surimap.api.controller.handover.response.HandoverMemoListItemResponse;
 import com.surimap.api.controller.handover.response.HandoverMemoListResponse;
 import com.surimap.api.controller.handover.response.HandoverMemoResponse;
+import com.surimap.common.auth.Channel;
 import com.surimap.global.event.EventPublishRequest;
 import com.surimap.global.event.EventPublisher;
 import com.surimap.handover.HandoverMemo;
@@ -58,7 +59,10 @@ public class HandoverMemoApiService {
 
   @Transactional
   public synchronized HandoverMemoResponse create(
-      CreateHandoverMemoRequest request, String idempotencyKey, UUID actorAccountId) {
+      CreateHandoverMemoRequest request,
+      String idempotencyKey,
+      UUID actorAccountId,
+      Channel channel) {
     requireIdempotencyKey(idempotencyKey);
     String fingerprint = fingerprint("handover-memo-create", request);
     return replayOrRun(
@@ -68,7 +72,7 @@ public class HandoverMemoApiService {
         HandoverMemoResponse.class,
         () -> {
           requireActor(actorAccountId);
-          requireCurrentOp(request.incidentId(), request.opId());
+          requireWritableOp(request.incidentId(), request.opId(), channel);
           incidentLifecycleGuard.requireOpen(request.incidentId());
           String targetType = requireTargetType(request.memoTargetType());
           UUID targetId = targetId(targetType, request.opId(), request.memoTargetId());
@@ -129,12 +133,18 @@ public class HandoverMemoApiService {
     return UUID.nameUUIDFromBytes(seed.getBytes(StandardCharsets.UTF_8));
   }
 
-  private void requireCurrentOp(UUID incidentId, UUID opId) {
+  // 업무폰에서 수색 차수가 바뀐 줄 모르고 남긴 인수인계 메모도 받도록, 업무폰 요청에만 사건의 이전 수색 차수를 허용한다.
+  private void requireWritableOp(UUID incidentId, UUID opId, Channel channel) {
     OperationalPeriod current =
         operationalPeriodMapper
             .findActiveByIncident(incidentId)
             .orElseThrow(HandoverApiException::opRequired);
-    if (!current.getId().equals(opId)) {
+    if (current.getId().equals(opId)) {
+      return;
+    }
+    if (channel != Channel.APP
+        || operationalPeriodMapper.findAllByIncidentOrderBySequence(incidentId).stream()
+            .noneMatch(op -> op.getId().equals(opId))) {
       throw HandoverApiException.opMismatch();
     }
   }

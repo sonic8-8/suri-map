@@ -83,6 +83,26 @@
         LIMIT 1
     </select>
 
+    <!-- 근무나 수색 경로를 만들기 전에 사건 행을 공유 잠금으로 잡는다. 수색 차수를 전환하는 중이면 이 잠금은 전환이 커밋된 뒤에 잡힌다. 그래서 현재 수색 차수는 전환이 커밋된 뒤의 값으로 읽힌다. -->
+    <select id="lockIncidentForRecord" resultType="java.lang.Integer" flushCache="true" useCache="false">
+        SELECT 1
+        FROM incident i
+        JOIN operational_period op ON op.incident_id = i.id
+        WHERE op.id = #{opId,typeHandler=com.surimap.config.mybatis.UuidTypeHandler}
+        FOR SHARE OF i
+    </select>
+
+    <!-- 현장 기록을 붙일 근무다. 현재 수색 차수에서는 진행 중인 근무만 찾는다. 이전 수색 차수에서는 끝난 근무도 찾는다. -->
+    <select id="findForRecord" resultMap="dutyShiftResultMap">
+        <include refid="dutyShiftColumns"/>
+        WHERE ds.operational_period_id = #{opId,typeHandler=com.surimap.config.mybatis.UuidTypeHandler}
+          AND ia.account_id = #{accountId,typeHandler=com.surimap.config.mybatis.UuidTypeHandler}
+          AND ia.revoked_at IS NULL
+          AND (ds.status = 'ACTIVE' OR op.status &lt;&gt; 'ACTIVE')
+        ORDER BY ds.started_at DESC, ds.id ASC
+        LIMIT 1
+    </select>
+
     <update id="end">
         UPDATE duty_shift
         SET status = 'ENDED',
@@ -91,6 +111,17 @@
             version = #{version},
             updated_at = #{endedAt}
         WHERE id = #{id,typeHandler=com.surimap.config.mybatis.UuidTypeHandler}
+          AND status = 'ACTIVE'
+    </update>
+
+    <update id="endActiveByOperationalPeriod">
+        UPDATE duty_shift
+        SET status = 'ENDED',
+            ended_by_account_id = #{endedByAccountId,typeHandler=com.surimap.config.mybatis.UuidTypeHandler},
+            ended_at = #{endedAt},
+            version = version + 1,
+            updated_at = #{endedAt}
+        WHERE operational_period_id = #{opId,typeHandler=com.surimap.config.mybatis.UuidTypeHandler}
           AND status = 'ACTIVE'
     </update>
 </mapper>

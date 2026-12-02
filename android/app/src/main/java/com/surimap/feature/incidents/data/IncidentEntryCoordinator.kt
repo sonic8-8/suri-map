@@ -13,6 +13,9 @@ sealed interface IncidentEntryResult {
     data class Entered(val context: IncidentContext) : IncidentEntryResult
 
     data object TilesRequired : IncidentEntryResult
+
+    // 서버에서 수색 차수가 바뀌었다. 화면을 열지 않고 새 수색 차수로 넘어간 뒤 다시 들어간다.
+    data class OperationalPeriodChanged(val context: IncidentContext) : IncidentEntryResult
 }
 
 // 사건에 들어가기 전에 타일을 다 받았는지 확인한다. 들어간 다음에 근무를 시작한다.
@@ -31,6 +34,9 @@ class IncidentEntryCoordinator(
             return IncidentEntryResult.TilesRequired
         }
         val resolved = resolveContext(context)
+        if (resolved.operationalPeriodChanged) {
+            return IncidentEntryResult.OperationalPeriodChanged(resolved.context)
+        }
         openScreens(resolved.context)
         // 진행 중인 근무를 확인하지 못했을 때도 근무 시작을 기록한다. 서버에 진행 중인 근무가 있으면 새 근무는 만들어지지 않는다.
         if (resolved.activeDutyShift != ActiveDutyShift.Found) {

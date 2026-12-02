@@ -114,6 +114,8 @@ class S8HandoverApiContractTest {
     when(dutyShiftMapper.findActiveAssignmentId(INCIDENT_ID, OTHER_ACCOUNT_ID))
         .thenReturn(Optional.of(OTHER_INCIDENT_ASSIGNMENT_ID));
     when(dutyShiftMapper.findById(DUTY_SHIFT_ID)).thenReturn(Optional.of(activeDutyShift()));
+    when(dutyShiftMapper.end(any(UUID.class), any(UUID.class), any(Instant.class), anyLong()))
+        .thenReturn(1);
     when(dutyShiftMapper.findByFilters(INCIDENT_ID, OP_ID, null, "ACTIVE"))
         .thenReturn(List.of(activeDutyShift()));
     when(handoverMemoMapper.findByContext(INCIDENT_ID, OP_ID, "OPERATIONAL_PERIOD", OP_ID))

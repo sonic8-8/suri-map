@@ -15,6 +15,8 @@ public interface OperationalPeriodMapper {
   Optional<OperationalPeriod> findByIncidentAndSequence(
       @Param("incidentId") UUID incidentId, @Param("sequenceNumber") int sequenceNumber);
 
+  Integer lockIncidentForTransition(@Param("incidentId") UUID incidentId);
+
   Optional<OperationalPeriod> findActiveByIncident(@Param("incidentId") UUID incidentId);
 
   List<OperationalPeriod> findAllByIncidentOrderBySequence(@Param("incidentId") UUID incidentId);

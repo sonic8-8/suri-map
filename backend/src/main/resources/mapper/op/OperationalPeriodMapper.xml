@@ -50,6 +50,14 @@
           AND sequence_number = #{sequenceNumber}
     </select>
 
+    <!-- 수색 차수 전환이 커밋된 뒤에 근무 시작과 수색 경로 시작이 처리되도록 사건 행을 잠근다. 마커처럼 사건을 외래 키로만 참조하는 쓰기는 이 잠금에 막히지 않는다. -->
+    <select id="lockIncidentForTransition" resultType="java.lang.Integer" flushCache="true" useCache="false">
+        SELECT 1
+        FROM incident
+        WHERE id = #{incidentId,typeHandler=com.surimap.config.mybatis.UuidTypeHandler}
+        FOR NO KEY UPDATE
+    </select>
+
     <select id="findActiveByIncident" resultMap="opResultMap">
         SELECT *
         FROM operational_period

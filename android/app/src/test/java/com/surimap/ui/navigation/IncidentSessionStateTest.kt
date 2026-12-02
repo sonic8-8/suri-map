@@ -67,6 +67,76 @@ class IncidentSessionStateTest {
     }
 
     @Test
+    fun movingToNextOperationalPeriodKeepsIncidentAndChecksEntryAgain() {
+        val state = IncidentSessionState()
+        state.enterIncident(
+            IncidentContext(
+                incidentId = INCIDENT_ID,
+                currentOpId = OP_ID,
+                currentOpLabel = "OP 1차",
+                currentDutyShiftId = DUTY_SHIFT_ID
+            )
+        )
+
+        val moved = state.moveToOperationalPeriod(INCIDENT_ID, NEXT_OP_ID)
+
+        assertTrue(moved)
+        assertEquals(IncidentContext(incidentId = INCIDENT_ID, currentOpId = NEXT_OP_ID), state.incidentContext)
+        assertTrue(state.entered)
+        assertFalse(state.screensOpen)
+    }
+
+    @Test
+    fun movingToOperationalPeriodIgnoresOtherIncidentAndSameOperationalPeriod() {
+        val state = IncidentSessionState()
+        val context = IncidentContext(incidentId = INCIDENT_ID, currentOpId = OP_ID)
+        state.enterIncident(context)
+
+        assertFalse(state.moveToOperationalPeriod("another-incident", NEXT_OP_ID))
+        assertFalse(state.moveToOperationalPeriod(INCIDENT_ID, OP_ID))
+
+        assertSame(context, state.incidentContext)
+        assertTrue(state.screensOpen)
+    }
+
+    @Test
+    fun transitionMessageMovesOnlyFromItsPreviousOperationalPeriod() {
+        // given: 1차에서 2차, 2차에서 3차로 수색 차수가 연이어 바뀌었다. 앱 세션은 주기 확인으로 이미 3차로 옮겨졌다.
+        val state = IncidentSessionState()
+        val context = IncidentContext(incidentId = INCIDENT_ID, currentOpId = THIRD_OP_ID)
+        state.enterIncident(context)
+
+        // when: 1차에서 2차로 바뀌었다는 FCM 메시지가 늦게 도착한다.
+        val moved = state.moveByTransitionMessage(INCIDENT_ID, NEXT_OP_ID, fromOpId = OP_ID)
+
+        // then: 세션은 3차로 남는다. 옮기지 않았으므로 3차의 수색 경로 기록도 멈추지 않는다.
+        assertFalse(moved)
+        assertSame(context, state.incidentContext)
+        assertTrue(state.screensOpen)
+    }
+
+    @Test
+    fun transitionMessageFromCurrentOperationalPeriodMovesToNextOperationalPeriod() {
+        val state = IncidentSessionState()
+        state.enterIncident(IncidentContext(incidentId = INCIDENT_ID, currentOpId = OP_ID))
+
+        assertTrue(state.moveByTransitionMessage(INCIDENT_ID, NEXT_OP_ID, fromOpId = OP_ID))
+        assertEquals(IncidentContext(incidentId = INCIDENT_ID, currentOpId = NEXT_OP_ID), state.incidentContext)
+    }
+
+    @Test
+    fun transitionMessageWithoutPreviousOperationalPeriodMovesOnlyIncidentWithoutOperationalPeriod() {
+        // fromOpId가 없으면 수색 차수가 없던 사건에 첫 수색 차수가 열린 메시지다.
+        val withOp = IncidentSessionState()
+        withOp.enterIncident(IncidentContext(incidentId = INCIDENT_ID, currentOpId = OP_ID))
+        assertFalse(withOp.moveByTransitionMessage(INCIDENT_ID, NEXT_OP_ID, fromOpId = null))
+
+        val withoutOp = IncidentSessionState()
+        withoutOp.enterIncident(IncidentContext(incidentId = INCIDENT_ID, currentOpId = null))
+        assertTrue(withoutOp.moveByTransitionMessage(INCIDENT_ID, NEXT_OP_ID, fromOpId = null))
+    }
+
+    @Test
     fun selectingAnotherIncidentOrClearingResetsEntry() {
         val state = IncidentSessionState()
         state.enterIncident(IncidentContext(incidentId = INCIDENT_ID))
@@ -196,6 +266,8 @@ class IncidentSessionStateTest {
     private companion object {
         val INCIDENT_ID = incidentIdFixture("precinct-first-001")
         val OP_ID = opIdFixture("precinct-001-op1")
+        const val NEXT_OP_ID = "70000000-0000-0000-0000-000000007102"
+        const val THIRD_OP_ID = "70000000-0000-0000-0000-000000007103"
         val DUTY_SHIFT_ID = dutyShiftIdFixture("precinct-op1-001")
         val POLICE_PHONE_ID = policePhoneIdFixture("precinct-car-01")
     }

@@ -148,9 +148,9 @@ public class AppMarkerService {
         markerAccessMapper.findWriteAccessData(
             request.getIncidentId(), request.getOpId(), authentication.accountId());
     markerWriteAccessValidator.validateCreateAccess(accessData, request.getOpId());
-    UUID dutyShiftId = accessData.getActiveDutyShiftId();
+    UUID dutyShiftId = accessData.getDutyShiftId();
 
-    UUID opId = accessData.getCurrentOpId();
+    UUID opId = request.getOpId();
     GeoJsonPoint roundedLocation = request.getLocation().roundToSixDecimals();
     Point location = roundedLocation.toPoint();
     Marker.validateLocation(location);

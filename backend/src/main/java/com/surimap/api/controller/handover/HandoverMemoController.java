@@ -36,7 +36,7 @@ public class HandoverMemoController {
       @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
       @Valid @RequestBody CreateHandoverMemoRequest request) {
     return ResponseEntity.status(HttpStatus.CREATED)
-        .body(service.create(request, idempotencyKey, actorAccountId()));
+        .body(service.create(request, idempotencyKey, actorAccountId(), channel()));
   }
 
   @GetMapping("/api/handover-memos")
@@ -58,6 +58,14 @@ public class HandoverMemoController {
       } catch (IllegalArgumentException ignored) {
         return null;
       }
+    }
+    return null;
+  }
+
+  private Channel channel() {
+    var authentication = SecurityContextHolder.getContext().getAuthentication();
+    if (authentication instanceof SuriMapAuthentication suriMapAuthentication) {
+      return suriMapAuthentication.getChannel();
     }
     return null;
   }

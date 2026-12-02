@@ -100,6 +100,13 @@ public class SearchPath {
     version += 1L;
   }
 
+  // 이미 끝난 근무에 늦게 도착한 수색 경로는 그 근무가 끝난 시각에 끝난 것으로 둔다. 근무가 끝난 뒤에 시작했으면 시작 시각에 끝난다.
+  public SearchPath endWithEndedDutyShift(Instant dutyShiftEndedAt) {
+    Instant start = getStartedAt();
+    Instant end = start != null && start.isAfter(dutyShiftEndedAt) ? start : dutyShiftEndedAt;
+    return toBuilder().status(SearchPathStatus.ENDED).endedAt(end).build();
+  }
+
   public SearchPathSegment correctSegment(
       String segmentId,
       MovementType movementType,
