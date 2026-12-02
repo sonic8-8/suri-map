@@ -12,10 +12,12 @@ import androidx.room.RoomDatabase
         OfflinePackageInstallationEntity::class,
         OfflinePackageItemStatusEntity::class,
         SearchMapResponseCacheEntity::class,
+        SearchMapPathCacheEntity::class,
+        SearchMapPathCacheRevisionEntity::class,
         IncidentSummaryEntity::class,
         SearchRecordingStateEntity::class
     ],
-    version = 8,
+    version = 9,
     exportSchema = true
 )
 abstract class SuriMapDatabase : RoomDatabase() {
@@ -32,6 +34,8 @@ abstract class SuriMapDatabase : RoomDatabase() {
     abstract fun offlinePackageItemStatusDao(): OfflinePackageItemStatusDao
 
     abstract fun searchMapResponseCacheDao(): SearchMapResponseCacheDao
+
+    abstract fun searchMapPathCacheDao(): SearchMapPathCacheDao
 
     abstract fun incidentSummaryDao(): IncidentSummaryDao
 

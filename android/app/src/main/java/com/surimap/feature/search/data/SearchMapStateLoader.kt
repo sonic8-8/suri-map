@@ -89,7 +89,7 @@ class SearchMapStateLoader(
             }
         val markerState = withPendingMarkers(context, serverMarkerState)
         val incidentId = context.incidentId?.takeIf(String::isNotBlank) ?: return markerState
-        if (!shouldFetch(CACHE_SOURCE_INCIDENT_DETAIL, revisionSnapshot)) {
+        if (currentCachedBody(context, CACHE_SOURCE_INCIDENT_DETAIL, revisionSnapshot) != null) {
             return markerState
         }
         val response = runCatching { incidentDetail(incidentId) }.getOrNull() ?: return markerState
@@ -200,7 +200,7 @@ class SearchMapStateLoader(
         areaColorRegistry: WebAreaColorRegistry
     ): SearchMapUiState {
         val incidentId = context.incidentId?.takeIf(String::isNotBlank) ?: return fallback
-        if (!shouldFetch(CACHE_SOURCE_OVERALL_SEARCH_AREA, revisionSnapshot)) {
+        if (currentCachedBody(context, CACHE_SOURCE_OVERALL_SEARCH_AREA, revisionSnapshot) != null) {
             return fallback
         }
         val response = runCatching { overallSearchArea(incidentId) }.getOrNull() ?: return fallback
@@ -252,7 +252,7 @@ class SearchMapStateLoader(
     ): SearchMapUiState {
         val incidentId = context.incidentId?.takeIf(String::isNotBlank) ?: return state
         val opId = context.currentOpId?.takeIf(String::isNotBlank) ?: return state
-        if (!shouldFetch(CACHE_SOURCE_OP_SEARCH_AREAS, revisionSnapshot)) {
+        if (currentCachedBody(context, CACHE_SOURCE_OP_SEARCH_AREAS, revisionSnapshot) != null) {
             return state
         }
         val response = runCatching { opSearchAreas(incidentId, opId) }.getOrNull() ?: return state
@@ -291,13 +291,8 @@ class SearchMapStateLoader(
         val incidentId = context.incidentId?.takeIf(String::isNotBlank) ?: return state
         val opId = context.currentOpId?.takeIf(String::isNotBlank) ?: return state
         context.accountId?.takeIf(String::isNotBlank) ?: return state
-        if (!shouldFetch(CACHE_SOURCE_SEARCH_PATHS, revisionSnapshot)) {
-            val cachedBody = responseCache?.read(context, CACHE_SOURCE_SEARCH_PATHS)
-            return if (cachedBody.isNullOrBlank()) {
-                state
-            } else {
-                withSearchPathsBody(context, state, cachedBody, saveRecordingState = true)
-            }
+        currentCachedBody(context, CACHE_SOURCE_SEARCH_PATHS, revisionSnapshot)?.let { cachedBody ->
+            return withSearchPathsBody(context, state, cachedBody, saveRecordingState = true)
         }
         val response =
             runCatching {
@@ -362,15 +357,30 @@ class SearchMapStateLoader(
     ): SearchMapUiState {
         val incidentId = context.incidentId?.takeIf(String::isNotBlank) ?: return state
         val policePhoneId = context.policePhoneId?.takeIf(String::isNotBlank) ?: return state
-        if (!shouldFetch(CACHE_SOURCE_INITIAL_MARKERS, revisionSnapshot)) {
-            return state
+        // 수색 구역을 다시 받으면 팀 구역이 모두 강조된 채로 만들어진다. 그래서 저장된 배정을 다시 반영하도록 구현했다.
+        val assignedState =
+            responseCache?.read(context, CACHE_SOURCE_INITIAL_MARKERS)
+                ?.let { cachedBody -> state.withAssignedAreas(assignedAreaIds(cachedBody)) }
+                ?: state
+        if (currentCachedBody(context, CACHE_SOURCE_INITIAL_MARKERS, revisionSnapshot) != null) {
+            return assignedState
         }
-        val response = runCatching { initialMarkers(incidentId, policePhoneId) }.getOrNull() ?: return state
+        val response = runCatching { initialMarkers(incidentId, policePhoneId) }.getOrNull() ?: return assignedState
         if (!response.isSuccessful || response.body.isNullOrBlank()) {
-            return state
+            return assignedState
         }
-        cacheResponse(context, CACHE_SOURCE_INITIAL_MARKERS, response.body, revisionSnapshot)
+        assignedAreasAndInitialMarkers(response.body)?.let { body ->
+            cacheResponse(context, CACHE_SOURCE_INITIAL_MARKERS, body, revisionSnapshot)
+        }
         return withInitialMarkersBody(state, response.body)
+    }
+
+    private fun assignedAreasAndInitialMarkers(manifestBody: String): String? {
+        val manifest = runCatching { JSONObject(manifestBody) }.getOrNull() ?: return null
+        return JSONObject()
+            .putOpt("assignedAreas", manifest.optJSONArray("assignedAreas"))
+            .putOpt("initialMarkers", manifest.optJSONArray("initialMarkers") ?: manifest.optJSONArray("markers"))
+            .toString()
     }
 
     private fun withInitialMarkersBody(
@@ -397,7 +407,7 @@ class SearchMapStateLoader(
     ): LiveMarkerLoadResult {
         val incidentId = context.incidentId?.takeIf(String::isNotBlank) ?: return LiveMarkerLoadResult(state, false)
         val opId = context.currentOpId?.takeIf(String::isNotBlank) ?: return LiveMarkerLoadResult(state, false)
-        if (!shouldFetch(CACHE_SOURCE_LIVE_MARKERS, revisionSnapshot)) {
+        if (currentCachedBody(context, CACHE_SOURCE_LIVE_MARKERS, revisionSnapshot) != null) {
             return LiveMarkerLoadResult(state, true)
         }
         val response =
@@ -431,13 +441,17 @@ class SearchMapStateLoader(
         return MapRevisionSnapshot(remote = remote, local = localRevisions)
     }
 
-    private fun shouldFetch(
+    // revision이 같아도 캐시 본문을 읽지 못하면 null이다. null이면 서버에서 다시 받는다.
+    private suspend fun currentCachedBody(
+        context: SearchMapSessionContext,
         source: String,
         revisionSnapshot: MapRevisionSnapshot
-    ): Boolean {
-        val remoteRevision = revisionSnapshot.remote?.get(source) ?: return true
-        val localRevision = revisionSnapshot.local[source] ?: return true
-        return localRevision != remoteRevision
+    ): String? {
+        val remoteRevision = revisionSnapshot.remote?.get(source) ?: return null
+        if (revisionSnapshot.local[source] != remoteRevision) {
+            return null
+        }
+        return responseCache?.read(context, source)?.takeIf(String::isNotBlank)
     }
 
     private suspend fun cacheResponse(
@@ -1388,7 +1402,6 @@ class SearchMapStateLoader(
         const val CACHE_SOURCE_INCIDENT_DETAIL = "incident_detail"
         const val CACHE_SOURCE_OVERALL_SEARCH_AREA = "overall_search_area"
         const val CACHE_SOURCE_OP_SEARCH_AREAS = "op_search_areas"
-        const val CACHE_SOURCE_SEARCH_PATHS = "search_paths"
         const val CACHE_SOURCE_LIVE_MARKERS = "live_markers"
         const val CACHE_SOURCE_INITIAL_MARKERS = "initial_markers"
         const val MILLIS_PER_MINUTE = 60_000L
