@@ -512,7 +512,7 @@ class SuriMapDatabaseTest {
             listOf(
                 ColumnSpec("incident_id", nullable = false, primaryKey = true),
                 ColumnSpec("op_id", nullable = false, primaryKey = true),
-                ColumnSpec("police_phone_id", nullable = false, primaryKey = true),
+                ColumnSpec("account_id", nullable = false, primaryKey = true),
                 ColumnSpec("source", nullable = false, primaryKey = true),
                 ColumnSpec("body_hash", nullable = false),
                 ColumnSpec("source_revision", nullable = false),
@@ -526,11 +526,11 @@ class SuriMapDatabaseTest {
             SearchMapResponseCacheEntity(
                 incidentId = INCIDENT_ID,
                 opId = "88888888-8888-8888-8888-888888880001",
-                policePhoneId = POLICE_PHONE_ID,
-                source = "search_paths",
-                bodyHash = "sha256:paths",
-                sourceRevision = "paths-rev-1",
-                bodyJson = """{"paths":[]}""",
+                accountId = ACCOUNT_A,
+                source = "live_markers",
+                bodyHash = "sha256:markers",
+                sourceRevision = "markers-rev-1",
+                bodyJson = """{"markers":[]}""",
                 updatedAt = 1_000L
             )
         )
@@ -539,15 +539,30 @@ class SuriMapDatabaseTest {
             database.searchMapResponseCacheDao().find(
                 incidentId = INCIDENT_ID,
                 opId = "88888888-8888-8888-8888-888888880001",
-                policePhoneId = POLICE_PHONE_ID,
-                source = "search_paths"
+                accountId = ACCOUNT_A,
+                source = "live_markers"
             )
 
-        assertEquals("""{"paths":[]}""", cached!!.bodyJson)
-        assertEquals("paths-rev-1", cached.sourceRevision)
+        assertEquals("""{"markers":[]}""", cached!!.bodyJson)
+        assertEquals("markers-rev-1", cached.sourceRevision)
         assertEquals(
-            IndexSpec(unique = false, columns = listOf("incident_id", "op_id", "police_phone_id")),
+            IndexSpec(unique = false, columns = listOf("incident_id", "op_id", "account_id")),
             indexSpec("search_map_response_cache", "idx_search_map_response_cache_context")
+        )
+    }
+
+    @Test
+    fun searchMapPathCacheSchemaStoresOneRowPerPath() {
+        assertEquals(
+            listOf(
+                ColumnSpec("incident_id", nullable = false, primaryKey = true),
+                ColumnSpec("op_id", nullable = false, primaryKey = true),
+                ColumnSpec("path_id", nullable = false, primaryKey = true),
+                ColumnSpec("position", nullable = false),
+                ColumnSpec("body_hash", nullable = false),
+                ColumnSpec("body_json", nullable = false)
+            ),
+            tableColumns("search_map_path_cache")
         )
     }
 
@@ -671,7 +686,11 @@ class SuriMapDatabaseTest {
             SuriMapDatabase::class.java,
             MIGRATION_DATABASE_NAME
         )
-            .addMigrations(SuriMapDatabaseProvider.MIGRATION_6_7, SuriMapDatabaseProvider.MIGRATION_7_8)
+            .addMigrations(
+                SuriMapDatabaseProvider.MIGRATION_6_7,
+                SuriMapDatabaseProvider.MIGRATION_7_8,
+                SuriMapDatabaseProvider.MIGRATION_8_9
+            )
             .allowMainThreadQueries()
             .build()
         val migratedDatabase = migratedRoomDatabase.openHelper.writableDatabase
@@ -749,7 +768,7 @@ class SuriMapDatabaseTest {
             SuriMapDatabase::class.java,
             MIGRATION_DATABASE_NAME
         )
-            .addMigrations(SuriMapDatabaseProvider.MIGRATION_7_8)
+            .addMigrations(SuriMapDatabaseProvider.MIGRATION_7_8, SuriMapDatabaseProvider.MIGRATION_8_9)
             .allowMainThreadQueries()
             .build()
 
@@ -765,6 +784,144 @@ class SuriMapDatabaseTest {
         assertEquals(listOf(SentRecord(GPS_IDEMPOTENCY_KEY, ACCOUNT_A)), phone.sent)
         assertEquals("ACKED", migratedRoomDatabase.outboxDao().findById(GPS_OUTBOX_ID)?.idempotencyStatus)
         phone.close()
+        context.deleteDatabase(MIGRATION_DATABASE_NAME)
+    }
+
+    @Test
+    fun migration8To9DeletesOversizedCacheRowsAndKeepsOtherTables() = runBlocking<Unit> {
+        val context = RuntimeEnvironment.getApplication()
+        context.deleteDatabase(MIGRATION_DATABASE_NAME)
+        val version8Database = Room.databaseBuilder(
+            context,
+            SuriMapDatabase::class.java,
+            MIGRATION_DATABASE_NAME
+        ).allowMainThreadQueries().build()
+        val outbox = markerOutboxEntity("outbox-marker-001", MARKER_ID, "PENDING", "PENDING_SEND")
+        val draft =
+            LocalWriteDraftEntity(
+                draftId = GPS_DRAFT_ID,
+                incidentId = INCIDENT_ID,
+                operationId = GPS_OPERATION_ID,
+                entityType = "search_path",
+                entityId = SEARCH_PATH_ID,
+                payload = "{}",
+                createdAtMillis = 1_000L,
+                updatedAtMillis = 1_000L
+            )
+        val marker =
+            LocalMarkerEntity(
+                localMarkerId = MARKER_ID,
+                outboxId = "outbox-marker-001",
+                operationId = MARKER_ID,
+                incidentId = INCIDENT_ID,
+                opId = OP_ID,
+                policePhoneId = POLICE_PHONE_ID,
+                type = "CLUE",
+                lon = 126.97,
+                lat = 37.58,
+                syncStatus = "PENDING_SEND",
+                createdAtMillis = 1_000L,
+                updatedAtMillis = 1_000L
+            )
+        val installation =
+            OfflinePackageInstallationEntity(
+                incidentId = INCIDENT_ID,
+                policePhoneId = POLICE_PHONE_ID,
+                manifestId = MANIFEST_ID,
+                manifestVersion = 18,
+                status = "READY",
+                totalItems = 7,
+                completedItems = 7,
+                failedItems = 0,
+                version = 3,
+                readyForOfflineUse = true,
+                updatedAt = 1_000L
+            )
+        val packageItem =
+            OfflinePackageItemStatusEntity(
+                incidentId = INCIDENT_ID,
+                policePhoneId = POLICE_PHONE_ID,
+                manifestId = MANIFEST_ID,
+                itemKey = "tile-1",
+                manifestVersion = 18,
+                itemType = "TILE",
+                status = "DOWNLOADED",
+                sourceVersion = 18,
+                sourceHash = "sha256:tile",
+                bytesTotal = 100,
+                bytesDownloaded = 100,
+                updatedAt = 1_000L
+            )
+        val recordingState =
+            SearchRecordingStateEntity(
+                accountId = ACCOUNT_A,
+                incidentId = INCIDENT_ID,
+                opId = OP_ID,
+                searchPathId = SEARCH_PATH_ID,
+                lifecycleStatus = "ACTIVE",
+                activeStartedAt = 1_000L,
+                accumulatedElapsed = 0L,
+                updatedAt = 1_000L
+            )
+        version8Database.outboxDao().upsert(outbox)
+        version8Database.localWriteDraftDao().upsert(draft)
+        version8Database.localMarkerDao().upsert(marker)
+        version8Database.offlinePackageInstallationDao().upsert(installation)
+        version8Database.offlinePackageItemStatusDao().upsertAll(listOf(packageItem))
+        version8Database.searchRecordingStateDao().upsert(recordingState)
+        val writableDatabase = version8Database.openHelper.writableDatabase
+        writableDatabase.execSQL("DROP TABLE search_map_path_cache")
+        writableDatabase.execSQL("DROP TABLE search_map_path_cache_revision")
+        writableDatabase.execSQL("DROP TABLE search_map_response_cache")
+        SuriMapDatabaseProvider.MIGRATION_4_5.migrate(writableDatabase)
+        SuriMapDatabaseProvider.MIGRATION_5_6.migrate(writableDatabase)
+        val oversizedRow = ContentValues().apply {
+            put("incident_id", INCIDENT_ID)
+            put("op_id", OP_ID)
+            put("police_phone_id", POLICE_PHONE_ID)
+            put("source", "search_paths")
+            put("body_hash", "sha256:paths")
+            put("source_revision", "paths-rev-1")
+            put("body_json", "x".repeat(3 * 1024 * 1024))
+            put("updated_at", 1_000L)
+        }
+        assertTrue(
+            writableDatabase.insert("search_map_response_cache", SQLiteDatabase.CONFLICT_ABORT, oversizedRow) != -1L
+        )
+        writableDatabase.execSQL(
+            "UPDATE room_master_table SET identity_hash = '$VERSION_8_IDENTITY_HASH' WHERE id = 42"
+        )
+        writableDatabase.version = 8
+        version8Database.close()
+
+        val migratedDatabase = Room.databaseBuilder(
+            context,
+            SuriMapDatabase::class.java,
+            MIGRATION_DATABASE_NAME
+        )
+            .addMigrations(SuriMapDatabaseProvider.MIGRATION_8_9)
+            .allowMainThreadQueries()
+            .build()
+
+        migratedDatabase.openHelper.writableDatabase
+            .query("SELECT COUNT(*) FROM search_map_response_cache")
+            .use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals(0, cursor.getInt(0))
+            }
+        assertEquals(outbox, migratedDatabase.outboxDao().findById(outbox.outboxId))
+        assertEquals(draft, migratedDatabase.localWriteDraftDao().findById(GPS_DRAFT_ID))
+        assertEquals(
+            listOf(marker),
+            migratedDatabase.localMarkerDao().findPendingByIncidentAndPolicePhone(INCIDENT_ID, POLICE_PHONE_ID)
+        )
+        assertEquals(installation, migratedDatabase.offlinePackageInstallationDao().find(INCIDENT_ID, POLICE_PHONE_ID))
+        assertEquals(
+            listOf(packageItem),
+            migratedDatabase.offlinePackageItemStatusDao().findByManifest(INCIDENT_ID, POLICE_PHONE_ID, MANIFEST_ID)
+        )
+        assertEquals(recordingState, migratedDatabase.searchRecordingStateDao().find(ACCOUNT_A, INCIDENT_ID))
+        migratedDatabase.close()
         context.deleteDatabase(MIGRATION_DATABASE_NAME)
     }
 
@@ -891,7 +1048,8 @@ class SuriMapDatabaseTest {
         const val MIGRATION_DATABASE_NAME = "suri-map-migration-test.db"
         const val VERSION_6_IDENTITY_HASH = "a832a337615d0663d90332e403a441bc"
         const val VERSION_7_IDENTITY_HASH = "86e415134ff39d215eb3edbbd1537b61"
-        const val GPS_OUTBOX_ID = "gps-outbox-001"
+        const val VERSION_8_IDENTITY_HASH = "344b60aa665de74c31b1bde031e71117"
+        const val GPS_OUTBOX_ID= "gps-outbox-001"
         const val GPS_OPERATION_ID = "22222222-2222-4222-8222-222222222010"
         const val GPS_DRAFT_ID = "gps-draft-001"
         const val GPS_IDEMPOTENCY_KEY = "gps-idempotency-001"

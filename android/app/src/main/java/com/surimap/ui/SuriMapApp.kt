@@ -430,7 +430,10 @@ fun SuriMapApp() {
     var markerAlert by remember { mutableStateOf<IncidentAlertUiState?>(null) }
     var showIncidentExitConfirm by remember { mutableStateOf(false) }
     var searchMapViewportByIncident by remember { mutableStateOf<Map<String, SearchMapViewportBounds>>(emptyMap()) }
-    var searchMapStateByIncident by remember { mutableStateOf<Map<String, SearchMapUiState>>(emptyMap()) }
+    // 이전 계정에 배정된 수색 구역이 다음 계정의 지도에 강조되지 않도록 계정이 바뀌면 비워지게 했다.
+    var searchMapStateByIncident by remember(incidentSessionState.policePhoneContext?.accountId) {
+        mutableStateOf<Map<String, SearchMapUiState>>(emptyMap())
+    }
     val searchRecordingContext =
         incidentSessionState.incidentContext.toSearchMapSessionContext(incidentSessionState.policePhoneContext)
     var recordingSession by rememberSaveable(
@@ -1998,7 +2001,7 @@ private fun SearchMapRoute(
                 pendingMarkers = { incidentId, policePhoneId ->
                     database.localMarkerDao().findPendingByIncidentAndPolicePhone(incidentId, policePhoneId)
                 },
-                responseCache = RoomSearchMapResponseCache(database.searchMapResponseCacheDao()),
+                responseCache = RoomSearchMapResponseCache(database),
                 recordingStateStore = RoomSearchRecordingStateStore(database)
             )
         }
