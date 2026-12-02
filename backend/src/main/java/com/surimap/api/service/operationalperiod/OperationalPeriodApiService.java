@@ -3,6 +3,8 @@ package com.surimap.api.service.operationalperiod;
 import com.surimap.api.controller.operationalperiod.request.CreateOperationalPeriodRequest;
 import com.surimap.api.controller.operationalperiod.response.OperationalPeriodListResponse;
 import com.surimap.api.controller.operationalperiod.response.OperationalPeriodResponse;
+import com.surimap.domain.path.SearchPathMapper;
+import com.surimap.dutyshift.DutyShiftMapper;
 import com.surimap.global.event.EventPublishRequest;
 import com.surimap.global.event.EventPublisher;
 import com.surimap.handover.HandoverMemo;
@@ -39,6 +41,8 @@ public class OperationalPeriodApiService {
   private static final int PAYLOAD_FORMAT_VERSION = 1;
 
   private final OperationalPeriodMapper mapper;
+  private final DutyShiftMapper dutyShiftMapper;
+  private final SearchPathMapper searchPathMapper;
   private final HandoverMemoMapper handoverMemoMapper;
   private final EventPublisherPort eventPublisher;
   private final EventPublisher eventHub;
@@ -49,6 +53,8 @@ public class OperationalPeriodApiService {
 
   public OperationalPeriodApiService(
       OperationalPeriodMapper mapper,
+      DutyShiftMapper dutyShiftMapper,
+      SearchPathMapper searchPathMapper,
       HandoverMemoMapper handoverMemoMapper,
       EventPublisherPort eventPublisher,
       EventPublisher eventHub,
@@ -56,6 +62,8 @@ public class OperationalPeriodApiService {
       SearchHistorySummaryGenerationJob searchHistorySummaryGenerationJob,
       ObjectProvider<IdempotentResponseCache> idempotentResponseCacheProvider) {
     this.mapper = mapper;
+    this.dutyShiftMapper = dutyShiftMapper;
+    this.searchPathMapper = searchPathMapper;
     this.handoverMemoMapper = handoverMemoMapper;
     this.eventPublisher = eventPublisher;
     this.eventHub = eventHub;
@@ -75,6 +83,7 @@ public class OperationalPeriodApiService {
         fingerprint,
         () -> {
           requireManualReason(request.reason(), request.reasonMemo());
+          mapper.lockIncidentForTransition(request.incidentId());
           incidentLifecycleGuard.requireOpen(request.incidentId());
 
           OperationalPeriod previous =
@@ -92,6 +101,9 @@ public class OperationalPeriodApiService {
 
           Instant now = Instant.now();
           mapper.endActive(previous.getId(), actorAccountId, now, previous.getVersion() + 1);
+          // 업무폰의 통신이 끊겨 있어도 이전 수색 차수의 기록이 이어지지 않도록 서버에서 바로 끝낸다.
+          searchPathMapper.endUnfinishedByOperationalPeriod(previous.getId(), now);
+          dutyShiftMapper.endActiveByOperationalPeriod(previous.getId(), actorAccountId, now);
 
           OperationalPeriod created =
               new OperationalPeriod(

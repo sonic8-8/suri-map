@@ -19,6 +19,8 @@ import com.surimap.common.auth.Channel;
 import com.surimap.common.auth.OrganizationType;
 import com.surimap.common.auth.Role;
 import com.surimap.config.GuardConfig;
+import com.surimap.domain.path.SearchPathMapper;
+import com.surimap.dutyshift.DutyShiftMapper;
 import com.surimap.global.event.EventPublisher;
 import com.surimap.handover.HandoverMemoMapper;
 import com.surimap.incident.lifecycle.IncidentLifecycleGuard;
@@ -54,6 +56,8 @@ class OperationalPeriodApiContractTest {
   @Autowired private MockMvc mockMvc;
 
   @MockitoBean private OperationalPeriodMapper mapper;
+  @MockitoBean private DutyShiftMapper dutyShiftMapper;
+  @MockitoBean private SearchPathMapper searchPathMapper;
   @MockitoBean private HandoverMemoMapper handoverMemoMapper;
   @MockitoBean private EventPublisherPort eventPublisher;
   @MockitoBean private EventPublisher eventHub;

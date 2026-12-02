@@ -572,7 +572,6 @@ private fun SearchLifecycleStatus.showcaseLabel(): String =
         SearchLifecycleStatus.Paused -> "수색 일시정지"
         SearchLifecycleStatus.Stopped -> "수색 종료"
         SearchLifecycleStatus.OpRequired -> "OP 확인 필요"
-        SearchLifecycleStatus.OpTransition -> "OP 전환 확인 필요"
     }
 
 private fun showcaseBackdrop(): Brush =

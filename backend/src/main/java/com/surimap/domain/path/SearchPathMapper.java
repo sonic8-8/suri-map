@@ -12,9 +12,6 @@ public interface SearchPathMapper {
 
   boolean hasInvalidBoardCursors(@Param("segments") List<SearchPathSegment> segments);
 
-  Optional<UUID> findActiveDutyShiftIdByAccount(
-      @Param("opId") UUID opId, @Param("accountId") UUID accountId);
-
   int insertPath(SearchPath path);
 
   int updatePathVersion(
@@ -35,6 +32,9 @@ public interface SearchPathMapper {
       @Param("endedAt") Instant endedAt,
       @Param("version") long version,
       @Param("updatedAt") Instant updatedAt);
+
+  void endUnfinishedByOperationalPeriod(
+      @Param("opId") UUID opId, @Param("endedAt") Instant endedAt);
 
   Optional<SearchPath> findPathById(@Param("id") UUID id);
 

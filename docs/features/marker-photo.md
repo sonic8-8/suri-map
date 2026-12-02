@@ -34,8 +34,9 @@
 
 ## 수색 차수가 바뀐 미전송 마커
 
-- **기존 요구**: `op_mismatch`를 받으면 현재 수색 차수를 다시 동기화하고 기록을 재검토 대상으로 남긴다. 과거 차수의 기록을 새 차수로 자동으로 옮기지 않는다.
-- **현재 차이**: [HTTP 전송기](../../android/app/src/main/java/com/surimap/core/network/NetworkOutboxSender.kt)는 이 응답을 일반 최종 실패로 분류한다. [로컬 재전송 처리](../../android/app/src/main/java/com/surimap/core/sync/RoomLocalSyncServices.kt)는 `FAILED_FINAL`과 오류를 저장한다. 차수 불일치에 맞춘 재동기화·재검토 화면까지 연결됐는지는 별도 확인이 필요하다.
+- 수색 차수가 바뀐 뒤에 도착한 이전 수색 차수의 마커와 사진은 이전 수색 차수의 기록으로 저장된다. 마커 생성, 마커의 사진 업로드 URL, 마커 생성 전 사진 업로드 URL, 사진 첨부가 여기에 해당한다. 그 수색 차수에서 끝난 근무가 있으면 그 근무로 기록된다. 과거 차수의 기록을 새 차수로 옮기지 않는다(2026-12-02 #71, Backend 수색 차수 전환 API 테스트와 마커 쓰기 권한 검사 테스트로 확인).
+- 그 사건에 없는 수색 차수로 보낸 요청은 지금처럼 `op_mismatch`로 거절된다. 사건 종료나 배정 해제로 거절되던 요청도 지금처럼 거절된다. 늦게 도착한 기록의 공통 규칙은 [인수인계와 수색 이력](handover.md#늦게-도착한-이전-수색-차수의-기록)에 있다.
+- 앱에서 `op_mismatch` 응답은 일반 최종 실패로 분류된다([HTTP 전송기](../../android/app/src/main/java/com/surimap/core/network/NetworkOutboxSender.kt)). 이제 이 응답은 사건에 없는 수색 차수로 보낸 요청에만 나온다.
 
 ## 만료되거나 잘못 업로드된 사진의 재시도
 

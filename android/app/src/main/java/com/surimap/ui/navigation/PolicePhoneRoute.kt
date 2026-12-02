@@ -221,6 +221,27 @@ class IncidentSessionState(
         entry.openIncidentId = null
     }
 
+    // 사건에서 나가지 않고 새 수색 차수로 넘어간다. 화면을 다시 열 때 사건에 들어갈 때와 같은 규칙으로 타일과 근무를 확인한다.
+    fun moveToOperationalPeriod(incidentId: String, opId: String?): Boolean {
+        val current = incidentContext ?: return false
+        if (current.incidentId != incidentId || (opId != null && current.currentOpId == opId)) {
+            return false
+        }
+        incidentContext = IncidentContext(incidentId = incidentId, currentOpId = opId)
+        entry.openIncidentId = null
+        return true
+    }
+
+    // FCM으로 받은 전환은 지금 수색 차수가 그 전환의 이전 수색 차수(fromOpId)일 때만 적용한다.
+    // 늦게 온 앞 전환의 메시지로 이전 수색 차수에 되돌아가지 않게 하려는 것이다. 놓친 전환은 60초 확인이나 들어가기 확인에서 반영된다.
+    // fromOpId가 null이면 수색 차수가 없던 사건에 첫 수색 차수가 열린 메시지다.
+    fun moveByTransitionMessage(incidentId: String, opId: String, fromOpId: String?): Boolean {
+        if (incidentContext?.currentOpId != fromOpId) {
+            return false
+        }
+        return moveToOperationalPeriod(incidentId, opId)
+    }
+
     private fun resetEntry() {
         entry.enteredIncidentId = null
         entry.openIncidentId = null

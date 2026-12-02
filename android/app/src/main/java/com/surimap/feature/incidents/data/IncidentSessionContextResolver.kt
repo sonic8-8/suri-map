@@ -17,7 +17,9 @@ enum class ActiveDutyShift {
 
 data class ResolvedIncidentContext(
     val context: IncidentContext,
-    val activeDutyShift: ActiveDutyShift
+    val activeDutyShift: ActiveDutyShift,
+    // 저장한 수색 차수가 서버의 현재 수색 차수와 다르면 true다. context에는 서버의 현재 수색 차수가 담긴다.
+    val operationalPeriodChanged: Boolean = false
 )
 
 class IncidentSessionContextResolver(
@@ -45,6 +47,20 @@ class IncidentSessionContextResolver(
         accountId: String?
     ): ResolvedIncidentContext {
         val resolvedCurrentOp = loadCurrentOp(currentContext.incidentId)
+        val storedOpId = currentContext.currentOpId?.takeIf(String::isNotBlank)
+        // FCM을 받지 못해도 들어갈 때 서버에서 수색 차수가 바뀐 것을 알면 새 수색 차수로 넘어간다.
+        if (resolvedCurrentOp != null && storedOpId != null && storedOpId != resolvedCurrentOp.id) {
+            return ResolvedIncidentContext(
+                context =
+                IncidentContext(
+                    incidentId = currentContext.incidentId,
+                    currentOpId = resolvedCurrentOp.id,
+                    currentOpLabel = resolvedCurrentOp.label
+                ),
+                activeDutyShift = ActiveDutyShift.Unknown,
+                operationalPeriodChanged = true
+            )
+        }
         val currentOpId = currentContext.currentOpId?.takeIf(String::isNotBlank) ?: resolvedCurrentOp?.id
         val currentOpLabel = currentContext.currentOpLabel?.takeIf(String::isNotBlank) ?: resolvedCurrentOp?.label
         val opContext =
