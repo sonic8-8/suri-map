@@ -166,7 +166,7 @@ class MarkerLocalRecorderRoomTest {
         assertEquals(create.operationId, draft.operationId)
         assertTrue(draft.payload.contains("\"type\":\"CLUE\""))
 
-        val pendingMarkers = database.localMarkerDao().findPendingByIncidentAndPolicePhone(INCIDENT_ID, POLICE_PHONE_ID)
+        val pendingMarkers = database.localMarkerDao().findPendingByIncidentAndPolicePhone(INCIDENT_ID, POLICE_PHONE_ID, accountId = null)
         assertEquals(1, pendingMarkers.size)
         assertEquals(create.operationId, pendingMarkers.single().localMarkerId)
         assertEquals("CLUE", pendingMarkers.single().type)
@@ -208,7 +208,7 @@ class MarkerLocalRecorderRoomTest {
         }
 
         val rows = database.outboxDao().findByIncidentId(INCIDENT_ID)
-        val pendingMarkers = database.localMarkerDao().findPendingByIncidentAndPolicePhone(INCIDENT_ID, POLICE_PHONE_ID)
+        val pendingMarkers = database.localMarkerDao().findPendingByIncidentAndPolicePhone(INCIDENT_ID, POLICE_PHONE_ID, accountId = null)
         val pendingByType = pendingMarkers.associateBy { it.type }
 
         assertEquals(5, rows.size)
@@ -246,7 +246,7 @@ class MarkerLocalRecorderRoomTest {
         assertEquals("ACKED", row.idempotencyStatus)
         assertEquals("SYNCED", row.localMirrorStatus)
         assertEquals("SYNCED", database.localMarkerDao().findById(create.operationId)!!.syncStatus)
-        assertTrue(database.localMarkerDao().findPendingByIncidentAndPolicePhone(INCIDENT_ID, POLICE_PHONE_ID).isEmpty())
+        assertTrue(database.localMarkerDao().findPendingByIncidentAndPolicePhone(INCIDENT_ID, POLICE_PHONE_ID, accountId = null).isEmpty())
     }
 
     @Test
@@ -283,7 +283,7 @@ class MarkerLocalRecorderRoomTest {
         assertEquals("ACKED", row.idempotencyStatus)
         assertEquals("SYNCED", row.localMirrorStatus)
         assertEquals("SYNCED", database.localMarkerDao().findById(create.operationId)!!.syncStatus)
-        assertTrue(database.localMarkerDao().findPendingByIncidentAndPolicePhone(INCIDENT_ID, POLICE_PHONE_ID).isEmpty())
+        assertTrue(database.localMarkerDao().findPendingByIncidentAndPolicePhone(INCIDENT_ID, POLICE_PHONE_ID, accountId = null).isEmpty())
     }
 
     private fun sequenceSource(first: Long): () -> Long {

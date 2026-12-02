@@ -62,8 +62,9 @@ class SearchMapStateLoader(
             )
         )
     },
-    private val outboxSummary: suspend (String, String) -> OutboxStatusSummary? = { _, _ -> null },
-    private val pendingMarkers: suspend (String, String) -> List<LocalMarkerEntity> = { _, _ -> emptyList() },
+    private val outboxSummary: suspend (String, String, String?) -> OutboxStatusSummary? = { _, _, _ -> null },
+    private val pendingMarkers: suspend (String, String, String?) -> List<LocalMarkerEntity> =
+        { _, _, _ -> emptyList() },
     private val responseCache: SearchMapResponseCache? = null,
     private val recordingStateStore: RoomSearchRecordingStateStore? = null,
     private val nowMs: () -> Long = { System.currentTimeMillis() }
@@ -488,7 +489,7 @@ class SearchMapStateLoader(
         val incidentId = context.incidentId?.takeIf(String::isNotBlank) ?: return state
         val policePhoneId = context.policePhoneId?.takeIf(String::isNotBlank) ?: return state
         val markerLayers =
-            runCatching { pendingMarkers(incidentId, policePhoneId) }
+            runCatching { pendingMarkers(incidentId, policePhoneId, context.accountId) }
                 .getOrDefault(emptyList())
                 .pendingMarkerLayers()
         if (markerLayers.isEmpty()) {
@@ -681,7 +682,7 @@ class SearchMapStateLoader(
     private suspend fun SearchMapSessionContext.outboxSummaryOrNull(): OutboxStatusSummary? {
         val incidentId = incidentId?.takeIf(String::isNotBlank) ?: return null
         val policePhoneId = policePhoneId?.takeIf(String::isNotBlank) ?: return null
-        return runCatching { outboxSummary(incidentId, policePhoneId) }.getOrNull()
+        return runCatching { outboxSummary(incidentId, policePhoneId, accountId) }.getOrNull()
     }
 
     private fun oldestPendingMinutes(clientRequestedAt: Long): Int {
