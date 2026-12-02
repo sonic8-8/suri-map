@@ -37,6 +37,7 @@ import okhttp3.ResponseBody.Companion.toResponseBody
 import okio.Timeout
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.reflect.KClass
@@ -203,7 +204,7 @@ class MarkerPhotoUploadCoordinatorTest {
             request.url.toString()
         )
         assertEquals("Bearer token-1", request.header("Authorization"))
-        assertEquals(POLICE_PHONE_ID, request.header("X-PolicePhone-Id"))
+        assertNull(request.header("X-PolicePhone-Id"))
         assertEquals("idem-$PHOTO_UPLOAD_OPERATION_ID", request.header("Idempotency-Key"))
         assertEquals(1, uploader.requests.size)
         assertEquals(URI.create(UPLOAD_URL), uploader.requests.single().uploadUrl)
@@ -262,7 +263,7 @@ class MarkerPhotoUploadCoordinatorTest {
             request.url.toString()
         )
         assertEquals("Bearer token-1", request.header("Authorization"))
-        assertEquals(POLICE_PHONE_ID, request.header("X-PolicePhone-Id"))
+        assertNull(request.header("X-PolicePhone-Id"))
         assertEquals("idem-${operationIdFixture("marker-create-photo-upload-url-1")}", request.header("Idempotency-Key"))
         assertEquals(
             """{"markerId":"$MARKER_ID","incidentId":"$INCIDENT_ID","opId":"$OP_ID","contentType":"image/jpeg","sizeBytes":4,"checksumSha256":"sha256-local-photo"}""",

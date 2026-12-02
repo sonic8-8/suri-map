@@ -288,9 +288,6 @@ public class AppMarkerService {
   }
 
   private Marker requireMutationAccess(UUID markerId, SuriMapAuthentication authentication) {
-    if (authentication.policePhoneId() == null) {
-      throw new BusinessException(ErrorCode.POLICE_PHONE_REQUIRED);
-    }
     Marker marker =
         markerMapper
             .findById(markerId)

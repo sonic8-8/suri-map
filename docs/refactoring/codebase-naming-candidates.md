@@ -307,6 +307,7 @@ S8 내용·연결 검토 중 다음 후보도 추가했다. 이름만 바꾸면 
 | 현재 이름 | 확인할 점 |
 |---|---|
 | [RequireDevice](../../backend/src/main/java/com/surimap/common/auth/RequireDevice.java) | 기존 PolicePhone 가드와 호환 관계 확인; 애너테이션과 오류 코드 변경은 별도 합의. 2026-11-26 #61에서 쓰는 API가 없던 `RequireDeviceAssigned`, `RequirePolicePhoneAssigned`와 배정 검사를 지웠다. |
+| [ErrorCode.POLICE_PHONE_NOT_ASSIGNED](../../backend/src/main/java/com/surimap/global/error/ErrorCode.java) | 2026-12-02 #67에서 확인했다. 마커, 사진, 수색 경로 쓰기에서는 업무폰 배정이 아니라 진행 중인 근무가 없을 때 응답된다. 앱과 API 명세에서 쓰는 오류 코드라서 변경은 별도로 합의한다. |
 | [DeviceRequiredException](../../backend/src/main/java/com/surimap/common/auth/guard/DeviceRequiredException.java) | 위 별칭 가드의 `device_required` 오류 응답과 함께 확인. `DeviceNotAssignedException`(`device_not_assigned`)은 2026-11-26 #61에서 지웠다. |
 
 ## Frontend

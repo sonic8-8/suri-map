@@ -1577,42 +1577,35 @@ class AppMarkerServiceTest extends PostGisIntegrationTestSupport {
   }
 
   @Test
-  @DisplayName("업무폰 정보가 없으면, 앱의 수정·삭제 요청을 마커 조회보다 먼저 거부한다")
-  void changeMarker_missingPolicePhone_rejectsBeforeLookingUpMarker() {
-    // given: 요청할 마커가 저장되어 있지 않고, 앱 인증에도 업무폰 정보가 없다.
-    SuriMapAuthentication requestAuthentication = createAuthentication("APP", null);
+  @DisplayName("인증 정보에 업무폰 ID가 없어도 작성 계정이면 마커를 수정할 수 있다")
+  void updateMarker_missingPolicePhone_savesChanges() {
+    // given: 앱 인증에 업무폰 ID가 없다.
+    insertMarker(MarkerSource.APP);
+    MarkerUpdateServiceRequest request =
+        updateRequest().toBuilder().authentication(createAuthentication("APP", null)).build();
 
-    // when: 마커를 수정하거나 삭제하려 한다.
-    assertThatThrownBy(
-            () ->
-                appMarkerService.update(
-                    updateRequest().toBuilder()
-                        .authentication(requestAuthentication)
-                        .idempotencyKey(IDEMPOTENCY_KEY)
-                        .build()))
-        .isInstanceOf(BusinessException.class)
-        .extracting("errorCode.error", "errorCode.status")
-        .containsExactly("police_phone_required", HttpStatus.BAD_REQUEST);
-    assertThatThrownBy(
-            () ->
-                appMarkerService.delete(
-                    deleteRequest().toBuilder()
-                        .authentication(requestAuthentication)
-                        .idempotencyKey(IDEMPOTENCY_KEY)
-                        .build()))
-        .isInstanceOf(BusinessException.class)
-        .extracting("errorCode.error", "errorCode.status")
-        .containsExactly("police_phone_required", HttpStatus.BAD_REQUEST);
+    // when: 작성 계정으로 마커를 수정한다.
+    MarkerMutationServiceResponse response = appMarkerService.update(request);
 
-    // then: 마커 없음 오류보다 업무폰 누락 오류가 우선하며, 기록도 남지 않는다.
-    assertThat(readMarkerIds()).isEmpty();
-    assertThat(readEventTypes()).isEmpty();
-    assertThat(
-            jdbcTemplate.queryForObject(
-                "SELECT count(*) FROM idempotency_record WHERE idempotency_key = ?",
-                Integer.class,
-                IDEMPOTENCY_KEY))
-        .isZero();
+    // then: 마커가 수정된다.
+    assertResponse(response, "UPDATED");
+    assertThat(readEventTypes()).containsExactly("MARKER_UPDATED");
+  }
+
+  @Test
+  @DisplayName("인증 정보에 업무폰 ID가 없어도 작성 계정이면 마커를 삭제할 수 있다")
+  void deleteMarker_missingPolicePhone_savesDeletedStatus() {
+    // given: 앱 인증에 업무폰 ID가 없다.
+    insertMarker(MarkerSource.APP);
+    MarkerDeleteServiceRequest request =
+        deleteRequest().toBuilder().authentication(createAuthentication("APP", null)).build();
+
+    // when: 작성 계정으로 마커를 삭제한다.
+    MarkerMutationServiceResponse response = appMarkerService.delete(request);
+
+    // then: 마커가 삭제된다.
+    assertResponse(response, "DELETED");
+    assertThat(readEventTypes()).containsExactly("MARKER_DELETED");
   }
 
   @Test

@@ -7,7 +7,6 @@ import com.surimap.api.service.handover.HandoverMemoApiService;
 import com.surimap.common.auth.Channel;
 import com.surimap.common.auth.RequireChannel;
 import com.surimap.common.auth.RequireIncidentAccess;
-import com.surimap.common.auth.RequirePolicePhone;
 import com.surimap.common.auth.SuriMapAuthentication;
 import jakarta.validation.Valid;
 import java.util.UUID;
@@ -32,7 +31,6 @@ public class HandoverMemoController {
 
   @PostMapping("/api/handover-memos")
   @RequireChannel({Channel.APP, Channel.WEB})
-  @RequirePolicePhone
   @RequireIncidentAccess
   public ResponseEntity<HandoverMemoResponse> create(
       @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
