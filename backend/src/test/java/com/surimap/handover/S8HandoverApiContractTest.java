@@ -420,8 +420,8 @@ class S8HandoverApiContractTest {
       organizationType = OrganizationType.MISSING_TEAM,
       channel = Channel.APP,
       accountId = "11111111-1111-1111-1111-111111110001")
-  @DisplayName("APP handover memo write requires police phone")
-  void appHandoverMemoWriteRequiresPolicePhone() throws Exception {
+  @DisplayName("업무폰 ID 헤더 없이도 앱에서 인수인계 메모를 남길 수 있다")
+  void createHandoverMemo_appWithoutPolicePhoneHeader_returnsCreated() throws Exception {
     mockMvc
         .perform(
             post("/api/handover-memos")
@@ -435,12 +435,12 @@ class S8HandoverApiContractTest {
                       "incidentId": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaa0001",
                       "opId": "88888888-8888-8888-8888-888888880001",
                       "memoTargetType": "OPERATIONAL_PERIOD",
+                      "memoTargetId": "88888888-8888-8888-8888-888888880001",
                       "content": "APP 메모",
                       "clientTs": "2026-05-11T10:40:00+09:00"
                     }
                     """))
-        .andExpect(status().isBadRequest())
-        .andExpect(jsonPath("$.error", is("police_phone_required")));
+        .andExpect(status().isCreated());
   }
 
   @Test

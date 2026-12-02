@@ -9,7 +9,6 @@ import com.surimap.api.service.marker.response.MarkerMutationServiceResponse;
 import com.surimap.common.auth.Channel;
 import com.surimap.common.auth.RequireChannel;
 import com.surimap.common.auth.RequireIncidentAccess;
-import com.surimap.common.auth.RequirePolicePhone;
 import com.surimap.global.auth.MarkerAuthenticationResolver;
 import com.surimap.global.auth.SuriMapAuthentication;
 import com.surimap.global.error.BusinessException;
@@ -58,18 +57,16 @@ public class MarkerController {
   // APP는 AppMarkerController로 보낸다. 헤더 누락·오류는 기존 guard와 resolver에서 거부한다.
   @PatchMapping(value = "/{markerId}", headers = "X-Client-Channel!=APP")
   @RequireChannel({Channel.APP, Channel.WEB})
-  @RequirePolicePhone
   public ResponseEntity<MarkerMutationResponse> update(
       @PathVariable UUID markerId,
       @RequestHeader(value = "Authorization", required = false) String authorization,
       @RequestHeader(value = "X-Client-Channel", required = false) String channel,
-      @RequestHeader(value = "X-PolicePhone-Id", required = false) String policePhoneId,
       @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
       @Valid @RequestBody(required = false) MarkerUpdateRequest request,
       BindingResult validation) {
     SuriMapAuthentication authentication =
         markerAuthenticationResolver.resolveForAppOrWebWrite(
-            authorization, channel, policePhoneId, idempotencyKey);
+            authorization, channel, idempotencyKey);
     if (request == null || validation.hasErrors()) {
       throw new BusinessException(ErrorCode.WRITE_CONFLICT);
     }
@@ -80,18 +77,16 @@ public class MarkerController {
 
   @DeleteMapping(value = "/{markerId}", headers = "X-Client-Channel!=APP")
   @RequireChannel({Channel.APP, Channel.WEB})
-  @RequirePolicePhone
   public ResponseEntity<MarkerMutationResponse> delete(
       @PathVariable UUID markerId,
       @RequestHeader(value = "Authorization", required = false) String authorization,
       @RequestHeader(value = "X-Client-Channel", required = false) String channel,
-      @RequestHeader(value = "X-PolicePhone-Id", required = false) String policePhoneId,
       @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
       @Valid @RequestBody(required = false) MarkerDeleteRequest request,
       BindingResult validation) {
     SuriMapAuthentication authentication =
         markerAuthenticationResolver.resolveForAppOrWebWrite(
-            authorization, channel, policePhoneId, idempotencyKey);
+            authorization, channel, idempotencyKey);
     if (request == null || validation.hasErrors()) {
       throw new BusinessException(ErrorCode.WRITE_CONFLICT);
     }

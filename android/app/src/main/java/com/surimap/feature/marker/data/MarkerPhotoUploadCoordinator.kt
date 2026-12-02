@@ -333,7 +333,6 @@ class MarkerPhotoUiUploadCoordinator(
                             "checksumSha256" to payload.checksumSha256?.takeIf(String::isNotBlank)?.let(::jsonString)
                         ),
                         accessToken = accessTokenProvider.accessToken(),
-                        policePhoneId = context.policePhoneId,
                         idempotencyKey = "idem-$uploadUrlOperationId"
                     )
                 )
@@ -385,7 +384,6 @@ class MarkerPhotoUiUploadCoordinator(
                             "checksumSha256" to payload.checksumSha256?.takeIf(String::isNotBlank)?.let(::jsonString)
                         ),
                         accessToken = accessTokenProvider.accessToken(),
-                        policePhoneId = context.policePhoneId,
                         idempotencyKey = "idem-$uploadUrlOperationId"
                     )
                 )
