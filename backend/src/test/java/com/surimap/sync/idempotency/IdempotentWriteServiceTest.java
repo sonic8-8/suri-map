@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.fail;
 
 import com.surimap.maparea.support.PostGisIntegrationTestSupport;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -26,6 +27,10 @@ class IdempotentWriteServiceTest extends PostGisIntegrationTestSupport {
   private static final String OPERATION_ID = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaa2721";
   private static final String ENTITY_ID = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbb2721";
   private static final String BODY_HASH = "hash-marker-body-272";
+  private static final UUID REQUESTER_ACCOUNT_ID =
+      UUID.fromString("a0000000-0000-0000-0000-000000006801");
+  private static final UUID OTHER_ACCOUNT_ID =
+      UUID.fromString("a0000000-0000-0000-0000-000000006802");
 
   @Autowired private IdempotencyRecordRepository repository;
   @Autowired private IdempotentWriteService service;
@@ -40,7 +45,8 @@ class IdempotentWriteServiceTest extends PostGisIntegrationTestSupport {
       "committed response cache survives service recreation and replays without owner write")
   void committedResponseCacheSurvivesServiceRecreationAndReplaysWithoutOwnerWrite() {
     IdempotentWriteRequest request =
-        new IdempotentWriteRequest(ENDPOINT, OPERATION_ID, ENTITY_ID, IDEMPOTENCY_KEY, BODY_HASH);
+        new IdempotentWriteRequest(
+            ENDPOINT, OPERATION_ID, ENTITY_ID, IDEMPOTENCY_KEY, BODY_HASH, REQUESTER_ACCOUNT_ID);
     IdempotentWriteService firstService =
         new IdempotentWriteService(new NoOwnerReplayRecoveryPort(), repository);
 
@@ -92,7 +98,8 @@ class IdempotentWriteServiceTest extends PostGisIntegrationTestSupport {
   @DisplayName("same key with different body hash returns mismatch from DB record")
   void sameKeyWithDifferentBodyHashReturnsMismatchFromDbRecord() {
     IdempotentWriteRequest request =
-        new IdempotentWriteRequest(ENDPOINT, OPERATION_ID, ENTITY_ID, IDEMPOTENCY_KEY, BODY_HASH);
+        new IdempotentWriteRequest(
+            ENDPOINT, OPERATION_ID, ENTITY_ID, IDEMPOTENCY_KEY, BODY_HASH, REQUESTER_ACCOUNT_ID);
     IdempotentWriteService service =
         new IdempotentWriteService(new NoOwnerReplayRecoveryPort(), repository);
     service.reserveAndReplay(
@@ -114,7 +121,12 @@ class IdempotentWriteServiceTest extends PostGisIntegrationTestSupport {
     IdempotentWriteResponse mismatch =
         service.reserveAndReplay(
             new IdempotentWriteRequest(
-                ENDPOINT, OPERATION_ID, ENTITY_ID, IDEMPOTENCY_KEY, "hash-conflicting-body"),
+                ENDPOINT,
+                OPERATION_ID,
+                ENTITY_ID,
+                IDEMPOTENCY_KEY,
+                "hash-conflicting-body",
+                REQUESTER_ACCOUNT_ID),
             () -> failOwner("owner write must not run on body hash mismatch"));
 
     assertThat(mismatch.statusCode()).isEqualTo(409);
@@ -219,7 +231,12 @@ class IdempotentWriteServiceTest extends PostGisIntegrationTestSupport {
     String idempotencyKey = "idem-same-key-different-endpoints";
     IdempotentWriteRequest markerRequest =
         new IdempotentWriteRequest(
-            "POST /api/markers", "operation-marker", ENTITY_ID, idempotencyKey, "marker-hash");
+            "POST /api/markers",
+            "operation-marker",
+            ENTITY_ID,
+            idempotencyKey,
+            "marker-hash",
+            REQUESTER_ACCOUNT_ID);
     IdempotentWriteRequest pathRequest =
         request(idempotencyKey, "operation-path", "entity-path", "path-hash");
     AtomicInteger ownerInvocations = new AtomicInteger();
@@ -266,6 +283,62 @@ class IdempotentWriteServiceTest extends PostGisIntegrationTestSupport {
     assertThat(rowCount(ownerWrite.idempotencyKey())).isZero();
   }
 
+  @Test
+  @DisplayName("다른 사람이 자기 계정으로 같은 멱등키와 본문을 보내면 거절되고, 처음 요청한 사람은 저장된 응답을 받는다")
+  void same_key_and_body_from_another_account_is_rejected() {
+    // given
+    service.reserveAndReplay(
+        request(IDEMPOTENCY_KEY, OPERATION_ID, ENTITY_ID, BODY_HASH), () -> response(ENTITY_ID));
+
+    // when
+    IdempotentWriteResponse other =
+        service.reserveAndReplay(
+            request(IDEMPOTENCY_KEY, OPERATION_ID, ENTITY_ID, BODY_HASH, OTHER_ACCOUNT_ID),
+            () -> failOwner("다른 계정의 요청으로 쓰기가 실행되면 안 된다"));
+    IdempotentWriteResponse withoutAccount =
+        service.reserveAndReplay(
+            request(IDEMPOTENCY_KEY, OPERATION_ID, ENTITY_ID, BODY_HASH, null),
+            () -> failOwner("계정이 없는 요청으로 쓰기가 실행되면 안 된다"));
+    IdempotentWriteResponse first =
+        service.reserveAndReplay(
+            request(IDEMPOTENCY_KEY, OPERATION_ID, ENTITY_ID, BODY_HASH),
+            () -> failOwner("다시 온 요청으로 쓰기가 실행되면 안 된다"));
+
+    // then
+    assertRejected(other);
+    assertRejected(withoutAccount);
+    assertThat(first.replayed()).isTrue();
+    assertThat(first.bodyJson()).isEqualTo(response(ENTITY_ID).bodyJson());
+    assertThat(rowCount()).isEqualTo(1);
+    assertThat(storedRequesterAccountId()).isEqualTo(REQUESTER_ACCOUNT_ID);
+  }
+
+  @Test
+  @DisplayName("처음 요청한 사람의 계정이 저장되지 않은 기록의 멱등키로 다시 요청하면 거절된다")
+  void replay_of_record_without_requester_account_is_rejected() {
+    // given
+    service.reserveAndReplay(
+        request(IDEMPOTENCY_KEY, OPERATION_ID, ENTITY_ID, BODY_HASH), () -> response(ENTITY_ID));
+    jdbcTemplate.update(
+        "UPDATE idempotency_record SET requester_account_id = NULL WHERE idempotency_key = ?",
+        IDEMPOTENCY_KEY);
+
+    // when
+    IdempotentWriteResponse replay =
+        service.reserveAndReplay(
+            request(IDEMPOTENCY_KEY, OPERATION_ID, ENTITY_ID, BODY_HASH),
+            () -> failOwner("계정이 없는 기록으로 온 요청으로 쓰기가 실행되면 안 된다"));
+    IdempotentWriteResponse withoutAccount =
+        service.reserveAndReplay(
+            request(IDEMPOTENCY_KEY, OPERATION_ID, ENTITY_ID, BODY_HASH, null),
+            () -> failOwner("계정이 없는 기록으로 온 요청으로 쓰기가 실행되면 안 된다"));
+
+    // then
+    assertRejected(replay);
+    assertRejected(withoutAccount);
+    assertThat(storedRequesterAccountId()).isNull();
+  }
+
   private int rowCount() {
     return rowCount(IDEMPOTENCY_KEY);
   }
@@ -293,8 +366,22 @@ class IdempotentWriteServiceTest extends PostGisIntegrationTestSupport {
 
   private static IdempotentWriteRequest request(
       String idempotencyKey, String operationId, String entityId, String bodyHash) {
+    return request(idempotencyKey, operationId, entityId, bodyHash, REQUESTER_ACCOUNT_ID);
+  }
+
+  private static IdempotentWriteRequest request(
+      String idempotencyKey,
+      String operationId,
+      String entityId,
+      String bodyHash,
+      UUID requesterAccountId) {
     return new IdempotentWriteRequest(
-        "POST /api/search-paths/batch", operationId, entityId, idempotencyKey, bodyHash);
+        "POST /api/search-paths/batch",
+        operationId,
+        entityId,
+        idempotencyKey,
+        bodyHash,
+        requesterAccountId);
   }
 
   private static IdempotentWriteResponse response(String entityId) {
@@ -326,6 +413,19 @@ class IdempotentWriteServiceTest extends PostGisIntegrationTestSupport {
   private static IdempotentWriteResponse failOwner(String message) {
     fail(message);
     return null;
+  }
+
+  private static void assertRejected(IdempotentWriteResponse response) {
+    assertThat(response.statusCode()).isEqualTo(409);
+    assertThat(response.error()).isEqualTo("idempotency_mismatch");
+    assertThat(response.bodyJson()).doesNotContain(ENTITY_ID);
+  }
+
+  private UUID storedRequesterAccountId() {
+    return jdbcTemplate.queryForObject(
+        "SELECT requester_account_id FROM idempotency_record WHERE idempotency_key = ?",
+        UUID.class,
+        IDEMPOTENCY_KEY);
   }
 
   private static final class NoOwnerReplayRecoveryPort implements OwnerReplayRecoveryPort {

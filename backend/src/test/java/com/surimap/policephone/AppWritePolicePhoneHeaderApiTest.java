@@ -3,10 +3,12 @@ package com.surimap.policephone;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.is;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.surimap.client.storage.MockObjectStorageAdapter;
 import com.surimap.common.auth.AccountType;
 import com.surimap.common.auth.Channel;
 import com.surimap.common.auth.OrganizationType;
@@ -31,11 +33,13 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.http.MediaType;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.test.context.TestSecurityContextHolder;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 @AutoConfigureMockMvc(addFilters = false)
+@TestPropertySource(properties = "surimap.object-storage.provider=mock")
 @DisplayName("APP 쓰기 API의 업무폰 ID 헤더 확인")
 class AppWritePolicePhoneHeaderApiTest extends PostGisIntegrationTestSupport {
 
@@ -45,6 +49,15 @@ class AppWritePolicePhoneHeaderApiTest extends PostGisIntegrationTestSupport {
       UUID.fromString("72000000-0000-0000-0000-000000005100");
   private static final UUID TEAM_AREA_ID = UUID.fromString("72000000-0000-0000-0000-000000005101");
   private static final UUID ACCOUNT_ID = UUID.fromString("62000000-0000-0000-0000-000000005101");
+  private static final UUID OTHER_ACCOUNT_ID =
+      UUID.fromString("62000000-0000-0000-0000-000000005102");
+  private static final UUID OTHER_OP_ID = UUID.fromString("70000000-0000-0000-0000-000000005102");
+  private static final UUID DUTY_SHIFT_ID = UUID.fromString("71000000-0000-0000-0000-000000005101");
+  private static final UUID MARKER_ID = UUID.fromString("73000000-0000-0000-0000-000000005101");
+  private static final UUID PHOTO_ID = UUID.fromString("74000000-0000-0000-0000-000000005101");
+  private static final String PHOTO_OBJECT_KEY = "photo-5101.jpg";
+  private static final UUID SEARCH_PATH_ID =
+      UUID.fromString("75000000-0000-0000-0000-000000005101");
   private static final UUID COMMANDER_ID = UUID.fromString("63000000-0000-0000-0000-000000005101");
   private static final UUID INCIDENT_ASSIGNMENT_ID =
       UUID.fromString("61000000-0000-0000-0000-000000005101");
@@ -54,6 +67,7 @@ class AppWritePolicePhoneHeaderApiTest extends PostGisIntegrationTestSupport {
   private static final Instant BASE_TS = Instant.parse("2026-11-19T00:00:00Z");
 
   @Autowired private MockMvc mockMvc;
+  @Autowired private MockObjectStorageAdapter objectStorage;
 
   @BeforeEach
   void seedIncidentWithoutPolicePhoneRows() {
@@ -87,10 +101,15 @@ class AppWritePolicePhoneHeaderApiTest extends PostGisIntegrationTestSupport {
         VALUES
           (?, 'acct-phone-header-app', '{noop}fixture', '현장 계정', 'TEAM', 'MISSING_TEAM',
            'ACTIVE', ?, ?),
+          (?, 'acct-phone-header-other', '{noop}fixture', '다른 현장 계정', 'TEAM', 'MISSING_TEAM',
+           'ACTIVE', ?, ?),
           (?, 'acct-phone-header-command', '{noop}fixture', '지휘 계정', 'COMMAND',
            'POLICE_SUBSTATION', 'ACTIVE', ?, ?)
         """,
         ACCOUNT_ID,
+        base,
+        base,
+        OTHER_ACCOUNT_ID,
         base,
         base,
         COMMANDER_ID,
@@ -167,49 +186,148 @@ class AppWritePolicePhoneHeaderApiTest extends PostGisIntegrationTestSupport {
           id, operational_period_id, incident_assignment_id, status,
           started_by_account_id, started_at, version, created_at, updated_at
         )
-        VALUES (gen_random_uuid(), ?, ?, 'ACTIVE', ?, ?, 1, ?, ?)
+        VALUES (?, ?, ?, 'ACTIVE', ?, ?, 1, ?, ?)
         """,
+        DUTY_SHIFT_ID,
         OP_ID,
         INCIDENT_ASSIGNMENT_ID,
         ACCOUNT_ID,
         base,
         base,
         base);
+    jdbcTemplate.update(
+        """
+        INSERT INTO marker (
+          id, incident_id, operational_period_id, duty_shift_id, marker_type, location,
+          occurred_at, created_by_account_id, marker_source, status, version, created_at, updated_at
+        )
+        VALUES (?, ?, ?, ?, 'CLUE', ST_SetSRID(ST_MakePoint(126.913400, 35.163100), 4326),
+          ?, ?, 'APP', 'ACTIVE', 1, ?, ?)
+        """,
+        MARKER_ID,
+        INCIDENT_ID,
+        OP_ID,
+        DUTY_SHIFT_ID,
+        base,
+        ACCOUNT_ID,
+        base,
+        base);
+    jdbcTemplate.update(
+        """
+        INSERT INTO photo (
+          id, marker_id, object_key, status, content_type, size_bytes, upload_url_expires_at,
+          version, created_at, updated_at
+        )
+        VALUES (?, ?, ?, 'PENDING_UPLOAD', 'image/jpeg', 1024, NOW() + INTERVAL '15 minutes',
+          1, ?, ?)
+        """,
+        PHOTO_ID,
+        MARKER_ID,
+        PHOTO_OBJECT_KEY,
+        base,
+        base);
+    objectStorage.clear();
+    objectStorage.simulateUpload(PHOTO_OBJECT_KEY, "image/jpeg", 1024);
   }
 
-  @Test
-  @DisplayName("DB에 기록이 없는 업무폰 ID로도 마커를 만들 수 있다")
-  void create_marker_with_unknown_police_phone_succeeds() throws Exception {
-    perform(markerCreate(), UNKNOWN_POLICE_PHONE_ID.toString()).andExpect(status().isCreated());
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("accountRecordWrites")
+  @DisplayName("기록을 계정으로 남기는 쓰기를 업무폰 ID 헤더 없이 보내도 성공한다")
+  void account_record_write_without_police_phone_header_succeeds(
+      String name, MockHttpServletRequestBuilder request) throws Exception {
+    prepare(name);
+
+    perform(request, null).andExpect(status().is2xxSuccessful());
   }
 
-  @Test
-  @DisplayName("DB에 기록이 없는 업무폰 ID로도 사진 업로드 URL을 받을 수 있다")
-  void create_photo_upload_url_with_unknown_police_phone_succeeds() throws Exception {
-    perform(photoUploadUrl(), UNKNOWN_POLICE_PHONE_ID.toString()).andExpect(status().isCreated());
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("accountRecordWrites")
+  @DisplayName("기록을 계정으로 남기는 쓰기를 DB에 기록이 없는 업무폰 ID 헤더와 함께 보내도 성공한다")
+  void account_record_write_with_police_phone_header_succeeds(
+      String name, MockHttpServletRequestBuilder request) throws Exception {
+    prepare(name);
+
+    perform(request, UNKNOWN_POLICE_PHONE_ID.toString()).andExpect(status().is2xxSuccessful());
   }
 
-  @Test
-  @DisplayName("DB에 기록이 없는 업무폰 ID로도 수색 경로를 시작할 수 있다")
-  void start_search_path_with_unknown_police_phone_succeeds() throws Exception {
-    perform(searchPathStart(), UNKNOWN_POLICE_PHONE_ID.toString())
-        .andExpect(status().isCreated());
+  @ParameterizedTest(name = "{0}, {2}")
+  @MethodSource("accountRecordWritesWithMalformedPolicePhoneIds")
+  @DisplayName("기록을 계정으로 남기는 쓰기를 형식이 틀린 업무폰 ID 헤더와 함께 보내도 성공한다")
+  void account_record_write_with_malformed_police_phone_header_succeeds(
+      String name, MockHttpServletRequestBuilder request, String policePhoneId) throws Exception {
+    prepare(name);
+
+    perform(request, policePhoneId).andExpect(status().is2xxSuccessful());
   }
 
-  @Test
-  @DisplayName("DB에 기록이 없는 업무폰 ID로도 근무를 시작할 수 있다")
-  void start_duty_shift_with_unknown_police_phone_succeeds() throws Exception {
-    // given: 시작할 근무와 겹치지 않도록 seed의 근무를 지운다.
-    jdbcTemplate.update("DELETE FROM duty_shift");
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("accountRecordWrites")
+  @DisplayName("업무폰 ID 헤더와 함께 처리된 요청을 같은 멱등키와 본문으로 헤더 없이 다시 보내면 저장된 응답이 돌아온다")
+  void replay_without_police_phone_header_returns_stored_response(
+      String name, MockHttpServletRequestBuilder request) throws Exception {
+    prepare(name);
+    String idempotencyKey = "idem-" + UUID.randomUUID();
+    TestSecurityContextHolder.setAuthentication(
+        appAuthentication(ACCOUNT_ID, UNKNOWN_POLICE_PHONE_ID.toString()));
+    request
+        .header("X-Client-Channel", "APP")
+        .header("Authorization", "Bearer app-token")
+        .header("Idempotency-Key", idempotencyKey);
+    String first = responseBody(mockMvc.perform(request));
 
-    perform(dutyShiftStart(), UNKNOWN_POLICE_PHONE_ID.toString()).andExpect(status().isCreated());
+    TestSecurityContextHolder.setAuthentication(appAuthentication(ACCOUNT_ID, null));
+    String replayed = responseBody(mockMvc.perform(request));
+
+    assertThat(replayed).isEqualTo(first);
   }
 
-  @Test
-  @DisplayName("DB에 기록이 없는 업무폰 ID로도 인수인계 메모를 남길 수 있다")
-  void create_handover_memo_with_unknown_police_phone_succeeds() throws Exception {
-    perform(handoverMemoCreate(), UNKNOWN_POLICE_PHONE_ID.toString())
-        .andExpect(status().isCreated());
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("unassignedAccountRejections")
+  @DisplayName("사건에 배정되지 않은 계정으로 업무폰 ID 헤더 없이 보낸 쓰기는 거절된다")
+  void account_record_write_by_unassigned_account_is_rejected(
+      String name, MockHttpServletRequestBuilder request, int status, String error)
+      throws Exception {
+    prepare(name);
+
+    performAs(OTHER_ACCOUNT_ID, request, null)
+        .andExpect(status().is(status))
+        .andExpect(jsonPath("$.error", is(error)));
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("markerMutations")
+  @DisplayName("같은 사건에 배정된 다른 계정으로 업무폰 ID 헤더 없이 마커를 고치거나 지우려는 요청은 거절된다")
+  void marker_mutation_by_other_account_is_rejected(
+      String name, MockHttpServletRequestBuilder request) throws Exception {
+    assignOtherAccountToIncident();
+
+    performAs(OTHER_ACCOUNT_ID, request, null)
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.error", is("incident_access_denied")));
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("currentOpRequiredWrites")
+  @DisplayName("수색 차수가 바뀐 뒤 이전 수색 차수로 업무폰 ID 헤더 없이 보낸 쓰기는 op_mismatch로 거절된다")
+  void account_record_write_for_previous_op_is_rejected(
+      String name, MockHttpServletRequestBuilder request) throws Exception {
+    startNextOp();
+
+    perform(request, null)
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.error", is("op_mismatch")));
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("dutyShiftRequiredWrites")
+  @DisplayName("진행 중인 근무 없이 업무폰 ID 헤더 없이 보낸 쓰기는 police_phone_not_assigned로 거절된다")
+  void account_record_write_without_active_duty_shift_is_rejected(
+      String name, MockHttpServletRequestBuilder request, int status) throws Exception {
+    endDutyShift();
+
+    perform(request, null)
+        .andExpect(status().is(status))
+        .andExpect(jsonPath("$.error", is("police_phone_not_assigned")));
   }
 
   @Test
@@ -245,7 +363,7 @@ class AppWritePolicePhoneHeaderApiTest extends PostGisIntegrationTestSupport {
 
   @ParameterizedTest(name = "{0}")
   @MethodSource("appWriteRequests")
-  @DisplayName("업무폰 ID 헤더가 없으면 police_phone_required로 거절된다")
+  @DisplayName("업무폰 ID 헤더를 그대로 확인하는 요청은 헤더가 없으면 police_phone_required로 거절된다")
   void app_write_without_police_phone_header_is_rejected(
       String name, MockHttpServletRequestBuilder request) throws Exception {
     perform(request, null)
@@ -255,7 +373,7 @@ class AppWritePolicePhoneHeaderApiTest extends PostGisIntegrationTestSupport {
 
   @ParameterizedTest(name = "{0}, {2}")
   @MethodSource("appWriteRequestsWithMalformedPolicePhoneIds")
-  @DisplayName("업무폰 ID 헤더가 36자 UUID 형식이 아니면 police_phone_required로 거절된다")
+  @DisplayName("업무폰 ID 헤더를 그대로 확인하는 요청은 헤더가 36자 UUID 형식이 아니면 police_phone_required로 거절된다")
   void app_write_with_non_uuid_police_phone_header_is_rejected(
       String name, MockHttpServletRequestBuilder request, String policePhoneId) throws Exception {
     perform(request, policePhoneId)
@@ -274,11 +392,6 @@ class AppWritePolicePhoneHeaderApiTest extends PostGisIntegrationTestSupport {
 
   static Stream<Arguments> appWriteRequests() {
     return Stream.of(
-        Arguments.of("마커", markerCreate()),
-        Arguments.of("사진", photoUploadUrl()),
-        Arguments.of("수색 경로", searchPathStart()),
-        Arguments.of("근무 시작", dutyShiftStart()),
-        Arguments.of("인수인계 메모", handoverMemoCreate()),
         Arguments.of("수색 구역 경계 알림", boundaryAlertCreate()),
         Arguments.of("FCM 토큰", fcmTokenRegister()),
         Arguments.of("FCM 토큰 연결 해제", fcmTokenRevoke()),
@@ -286,23 +399,171 @@ class AppWritePolicePhoneHeaderApiTest extends PostGisIntegrationTestSupport {
         Arguments.of("미전송 기록 재전송", outboxRequeue()));
   }
 
+  static Stream<Arguments> accountRecordWrites() {
+    return Stream.of(
+        Arguments.of("마커 생성", markerCreate()),
+        Arguments.of("마커 수정", markerUpdate()),
+        Arguments.of("마커 삭제", markerDelete()),
+        Arguments.of("마커의 사진 업로드 URL", markerPhotoUploadUrl()),
+        Arguments.of("마커 생성 전 사진 업로드 URL", photoUploadUrl()),
+        Arguments.of("사진 첨부", photoAttach()),
+        Arguments.of("수색 경로 시작", searchPathStart()),
+        Arguments.of("수색 경로 상태 변경", searchPathEnd()),
+        Arguments.of("좌표 묶음 저장", searchPathBatch()),
+        Arguments.of("근무 시작", dutyShiftStart()),
+        Arguments.of("근무 종료", dutyShiftEnd()),
+        Arguments.of("인수인계 메모 작성", handoverMemoCreate()));
+  }
+
+  static Stream<Arguments> accountRecordWritesWithMalformedPolicePhoneIds() {
+    return Stream.of("phone-not-uuid", "1-1-1-1-1")
+        .flatMap(
+            policePhoneId ->
+                accountRecordWrites()
+                    .map(arguments -> Arguments.of(arguments.get()[0], arguments.get()[1], policePhoneId)));
+  }
+
+  static Stream<Arguments> unassignedAccountRejections() {
+    return Stream.of(
+        Arguments.of("마커 생성", markerCreate(), 403, "team_not_assigned"),
+        Arguments.of("마커 수정", markerUpdate(), 403, "team_not_assigned"),
+        Arguments.of("마커 삭제", markerDelete(), 403, "team_not_assigned"),
+        Arguments.of("마커의 사진 업로드 URL", markerPhotoUploadUrl(), 403, "team_not_assigned"),
+        Arguments.of("마커 생성 전 사진 업로드 URL", photoUploadUrl(), 403, "team_not_assigned"),
+        Arguments.of("사진 첨부", photoAttach(), 403, "team_not_assigned"),
+        Arguments.of("수색 경로 시작", searchPathStart(), 403, "police_phone_not_assigned"),
+        Arguments.of("수색 경로 상태 변경", searchPathEnd(), 409, "write_conflict"),
+        Arguments.of("좌표 묶음 저장", searchPathBatch(), 409, "police_phone_not_assigned"),
+        Arguments.of("근무 시작", dutyShiftStart(), 403, "team_not_assigned"),
+        Arguments.of("근무 종료", dutyShiftEnd(), 403, "team_not_assigned"),
+        Arguments.of("인수인계 메모 작성", handoverMemoCreate(), 403, "team_not_assigned"));
+  }
+
+  static Stream<Arguments> markerMutations() {
+    return Stream.of(
+        Arguments.of("마커 수정", markerUpdate()), Arguments.of("마커 삭제", markerDelete()));
+  }
+
+  static Stream<Arguments> currentOpRequiredWrites() {
+    return Stream.of(
+        Arguments.of("마커 생성", markerCreate()),
+        Arguments.of("마커의 사진 업로드 URL", markerPhotoUploadUrl()),
+        Arguments.of("마커 생성 전 사진 업로드 URL", photoUploadUrl()),
+        Arguments.of("사진 첨부", photoAttach()),
+        Arguments.of("수색 경로 시작", searchPathStart()),
+        Arguments.of("근무 시작", dutyShiftStart()),
+        Arguments.of("근무 종료", dutyShiftEnd()),
+        Arguments.of("인수인계 메모 작성", handoverMemoCreate()));
+  }
+
+  static Stream<Arguments> dutyShiftRequiredWrites() {
+    return Stream.of(
+        Arguments.of("마커 생성", markerCreate(), 403),
+        Arguments.of("마커의 사진 업로드 URL", markerPhotoUploadUrl(), 403),
+        Arguments.of("마커 생성 전 사진 업로드 URL", photoUploadUrl(), 403),
+        Arguments.of("사진 첨부", photoAttach(), 403),
+        Arguments.of("수색 경로 시작", searchPathStart(), 403),
+        Arguments.of("좌표 묶음 저장", searchPathBatch(), 409));
+  }
+
+  private void prepare(String name) {
+    if (name.equals("근무 시작")) {
+      endDutyShift();
+    }
+    if (name.equals("수색 경로 상태 변경")) {
+      insertRecordingSearchPath();
+    }
+  }
+
+  private void endDutyShift() {
+    jdbcTemplate.update(
+        "UPDATE duty_shift SET status = 'ENDED', ended_at = NOW() WHERE id = ?", DUTY_SHIFT_ID);
+  }
+
+  private void insertRecordingSearchPath() {
+    Timestamp base = Timestamp.from(BASE_TS);
+    jdbcTemplate.update(
+        """
+        INSERT INTO search_path (
+          id, duty_shift_id, account_id, status, started_at, version, created_at, updated_at
+        )
+        VALUES (?, ?, ?, 'RECORDING', ?, 1, ?, ?)
+        """,
+        SEARCH_PATH_ID,
+        DUTY_SHIFT_ID,
+        ACCOUNT_ID,
+        base,
+        base,
+        base);
+  }
+
+  private void assignOtherAccountToIncident() {
+    Timestamp base = Timestamp.from(BASE_TS);
+    jdbcTemplate.update(
+        """
+        INSERT INTO incident_assignment (
+          id, incident_id, account_id, incident_role, assigned_at, created_at, updated_at
+        )
+        VALUES (gen_random_uuid(), ?, ?, 'MEMBER', ?, ?, ?)
+        """,
+        INCIDENT_ID,
+        OTHER_ACCOUNT_ID,
+        base,
+        base,
+        base);
+  }
+
+  private void startNextOp() {
+    Timestamp base = Timestamp.from(BASE_TS);
+    jdbcTemplate.update(
+        "UPDATE operational_period SET status = 'ENDED', ended_at = NOW() WHERE id = ?", OP_ID);
+    jdbcTemplate.update(
+        """
+        INSERT INTO operational_period (
+          id, incident_id, sequence_number, status, reason, started_by_account_id,
+          started_at, version, created_at, updated_at
+        )
+        VALUES (?, ?, 2, 'ACTIVE', 'INITIAL_IMPORT', ?, ?, 1, ?, ?)
+        """,
+        OTHER_OP_ID,
+        INCIDENT_ID,
+        COMMANDER_ID,
+        base,
+        base,
+        base);
+  }
+
+  private static String responseBody(ResultActions result) throws Exception {
+    return result
+        .andExpect(status().is2xxSuccessful())
+        .andReturn()
+        .getResponse()
+        .getContentAsString();
+  }
+
   // 운영에서는 인증 필터가 X-PolicePhone-Id 헤더 값을 인증 정보에 담는다. 테스트도 같은 값을 넣는다.
   private ResultActions perform(MockHttpServletRequestBuilder request, String policePhoneId)
+      throws Exception {
+    return performAs(ACCOUNT_ID, request, policePhoneId);
+  }
+
+  private ResultActions performAs(
+      UUID accountId, MockHttpServletRequestBuilder request, String policePhoneId)
       throws Exception {
     request
         .header("X-Client-Channel", "APP")
         .header("Authorization", "Bearer app-token")
         .header("Idempotency-Key", "idem-" + UUID.randomUUID());
-    TestSecurityContextHolder.setAuthentication(appAuthentication(policePhoneId));
+    TestSecurityContextHolder.setAuthentication(appAuthentication(accountId, policePhoneId));
     if (policePhoneId != null) {
       request.header("X-PolicePhone-Id", policePhoneId);
     }
     return mockMvc.perform(request);
   }
 
-  private static SuriMapAuthentication appAuthentication(String policePhoneId) {
+  private static SuriMapAuthentication appAuthentication(UUID accountId, String policePhoneId) {
     return new SuriMapAuthentication(
-        ACCOUNT_ID.toString(),
+        accountId.toString(),
         AccountType.TEAM,
         OrganizationType.MISSING_TEAM,
         Channel.APP,
@@ -325,6 +586,38 @@ class AppWritePolicePhoneHeaderApiTest extends PostGisIntegrationTestSupport {
         }
         """
             .formatted(INCIDENT_ID, OP_ID));
+  }
+
+  private static MockHttpServletRequestBuilder markerUpdate() {
+    return json(
+        patch("/api/markers/{markerId}", MARKER_ID),
+        """
+        { "version": 1, "memo": "고친 마커" }
+        """);
+  }
+
+  private static MockHttpServletRequestBuilder markerDelete() {
+    return json(
+        delete("/api/markers/{markerId}", MARKER_ID),
+        """
+        { "version": 1, "reason": "잘못 남긴 마커" }
+        """);
+  }
+
+  private static MockHttpServletRequestBuilder markerPhotoUploadUrl() {
+    return json(
+        post("/api/markers/{markerId}/photos/upload-url", MARKER_ID),
+        """
+        { "contentType": "image/jpeg", "sizeBytes": 1048576 }
+        """);
+  }
+
+  private static MockHttpServletRequestBuilder photoAttach() {
+    return json(
+        post("/api/markers/{markerId}/photos/{photoId}/attach", MARKER_ID, PHOTO_ID),
+        """
+        { "contentType": "image/jpeg", "sizeBytes": 1024 }
+        """);
   }
 
   private static MockHttpServletRequestBuilder photoUploadUrl() {
@@ -357,6 +650,47 @@ class AppWritePolicePhoneHeaderApiTest extends PostGisIntegrationTestSupport {
             .formatted(UUID.randomUUID(), INCIDENT_ID, OP_ID));
   }
 
+  private static MockHttpServletRequestBuilder searchPathEnd() {
+    return json(
+        patch("/api/search-paths/{searchPathId}", SEARCH_PATH_ID),
+        """
+        { "action": "END", "clientTs": "2026-11-19T00:30:00Z" }
+        """);
+  }
+
+  private static MockHttpServletRequestBuilder searchPathBatch() {
+    return json(
+        post("/api/search-paths/batch"),
+        """
+        {
+          "incidentId": "%s",
+          "opId": "%s",
+          "pathId": "%s",
+          "points": [
+            {
+              "pointId": "point-5101-1",
+              "lon": 126.913400,
+              "lat": 35.163100,
+              "speedMps": 1.0,
+              "horizontalAccuracyM": 5,
+              "clientTs": "2026-11-19T00:10:00Z",
+              "locationProvider": "gps"
+            },
+            {
+              "pointId": "point-5101-2",
+              "lon": 126.913410,
+              "lat": 35.163110,
+              "speedMps": 1.0,
+              "horizontalAccuracyM": 5,
+              "clientTs": "2026-11-19T00:10:05Z",
+              "locationProvider": "gps"
+            }
+          ]
+        }
+        """
+            .formatted(INCIDENT_ID, OP_ID, SEARCH_PATH_ID));
+  }
+
   private static MockHttpServletRequestBuilder dutyShiftStart() {
     return json(
         post("/api/duty-shifts"),
@@ -365,6 +699,20 @@ class AppWritePolicePhoneHeaderApiTest extends PostGisIntegrationTestSupport {
           "incidentId": "%s",
           "opId": "%s",
           "clientTs": "2026-11-19T09:00:00+09:00"
+        }
+        """
+            .formatted(INCIDENT_ID, OP_ID));
+  }
+
+  private static MockHttpServletRequestBuilder dutyShiftEnd() {
+    return json(
+        patch("/api/duty-shifts/{dutyShiftId}", DUTY_SHIFT_ID),
+        """
+        {
+          "incidentId": "%s",
+          "opId": "%s",
+          "action": "END",
+          "clientTs": "2026-11-19T10:00:00+09:00"
         }
         """
             .formatted(INCIDENT_ID, OP_ID));

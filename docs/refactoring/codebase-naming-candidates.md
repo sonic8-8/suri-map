@@ -307,6 +307,7 @@ S8 내용·연결 검토 중 다음 후보도 추가했다. 이름만 바꾸면 
 | 현재 이름 | 확인할 점 |
 |---|---|
 | [RequireDevice](../../backend/src/main/java/com/surimap/common/auth/RequireDevice.java) | 기존 PolicePhone 가드와 호환 관계 확인; 애너테이션과 오류 코드 변경은 별도 합의. 2026-11-26 #61에서 쓰는 API가 없던 `RequireDeviceAssigned`, `RequirePolicePhoneAssigned`와 배정 검사를 지웠다. |
+| [ErrorCode.POLICE_PHONE_NOT_ASSIGNED](../../backend/src/main/java/com/surimap/global/error/ErrorCode.java) | 2026-12-02 #67에서 확인했다. 마커, 사진, 수색 경로 쓰기에서는 업무폰 배정이 아니라 진행 중인 근무가 없을 때 응답된다. 앱과 API 명세에서 쓰는 오류 코드라서 변경은 별도로 합의한다. |
 | [DeviceRequiredException](../../backend/src/main/java/com/surimap/common/auth/guard/DeviceRequiredException.java) | 위 별칭 가드의 `device_required` 오류 응답과 함께 확인. `DeviceNotAssignedException`(`device_not_assigned`)은 2026-11-26 #61에서 지웠다. |
 
 ## Frontend
@@ -336,6 +337,7 @@ S8 내용·연결 검토 중 다음 후보도 추가했다. 이름만 바꾸면 
 | 현재 이름 | 변경 후보·확인할 점 |
 |---|---|
 | [PolicePhoneContext](../../android/app/src/main/java/com/surimap/ui/navigation/PolicePhoneRoute.kt) | 2026-11-24 #62를 쓰면서 확인했다. 앱 세션 클래스로, 업무폰 ID, 계정 ID, API와 tile 같은 서버 주소, access token을 담는다. manifest 응답 필드 `policePhoneContext`와 이름이 같지만 다른 것이다. 그 필드는 #61에서 Backend 응답에서 지운다. 클래스 이름은 담는 값에 맞춰 정한다. |
+| [SearchMapLayerUiState.assignedToCurrentPhone](../../android/app/src/main/java/com/surimap/feature/search/ui/SearchMapScreen.kt) | 2026-12-02 #66에서 확인했다. manifest에는 요청한 계정에 배정된 수색 구역이 담긴다. 그런데 이름은 업무폰에 배정된 것처럼 읽힌다. 계정 기준이 드러나는 이름을 검토한다. 후보 등록이며 이름은 변경하지 않았다. |
 | [AndroidHarnessFixtureCatalog / AndroidHarnessFixtureEntry](../../android/app/src/test/java/com/surimap/testing/AndroidHarnessFixtureCatalog.kt) | 공용 JSON의 catalog를 읽는 테스트 지원 코드다. 시나리오 실행기처럼 보이는 `Harness`를 덜고 데이터 조회 역할 기준으로 명명 검토 |
 | [AndroidHarnessFixtureCatalogTest](../../android/app/src/test/java/com/surimap/testing/AndroidHarnessFixtureCatalogTest.kt) | 리소스 로딩·ID·사용 시나리오 검증이다. 위 로더 이름과 함께 정리하며 실제 앱 흐름 검증과 구분 |
 | [HarnessSyncStatus / EnqueueResult.harnessStatus](../../android/app/src/main/java/com/surimap/core/sync/LocalWriteOperation.kt) | `LocalSyncStatus` / `localSyncStatus` 후보 — 실제 앱의 로컬 동기화 상태 |

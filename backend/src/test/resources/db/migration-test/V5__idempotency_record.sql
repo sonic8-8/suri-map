@@ -3,6 +3,7 @@ CREATE TABLE idempotency_record (
     client_operation_id VARCHAR(120),
     incident_id UUID,
     police_phone_id UUID,
+    requester_account_id UUID,
     idempotency_key VARCHAR(160) NOT NULL,
     request_body_hash CHAR(64) NOT NULL,
     request_path VARCHAR(200) NOT NULL,

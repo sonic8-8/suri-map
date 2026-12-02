@@ -14,8 +14,10 @@ import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
+import okio.Buffer
 import okio.Timeout
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 import kotlin.reflect.KClass
 
@@ -166,9 +168,50 @@ class HttpOutboxSenderTest {
         assertEquals("POST", request.method)
         assertEquals("APP", request.header("X-Client-Channel"))
         assertEquals("Bearer token-1", request.header("Authorization"))
-        assertEquals(policePhoneIdFixture("precinct-car-01"), request.header("X-PolicePhone-Id"))
+        assertNull(request.header("X-PolicePhone-Id"))
         assertEquals("idem-outbox-001", request.header("Idempotency-Key"))
         assertEquals("https://suri-map.example.com/api/search-paths/batch", request.url.toString())
+    }
+
+    @Test
+    fun sendOmitsPolicePhoneHeaderForAccountRecordWritesAndKeepsRowContent() = runBlocking {
+        val accountRecordWrites =
+            listOf(
+                "POST" to "/api/markers",
+                "PATCH" to "/api/markers/marker-1",
+                "DELETE" to "/api/markers/marker-1",
+                "POST" to "/api/markers/marker-1/photos/upload-url",
+                "POST" to "/api/markers/photos/upload-url",
+                "POST" to "/api/markers/marker-1/photos/photo-1/attach",
+                "POST" to "/api/search-paths",
+                "PATCH" to "/api/search-paths/path-1",
+                "POST" to "/api/search-paths/batch",
+                "POST" to "/api/duty-shifts",
+                "PATCH" to "/api/duty-shifts/shift-1",
+                "POST" to "/api/handover-memos"
+            )
+
+        accountRecordWrites.forEach { (method, path) ->
+            val request = sentRequest(method, path)
+
+            assertNull("$method $path", request.header("X-PolicePhone-Id"))
+            assertEquals("idem-outbox-001", request.header("Idempotency-Key"))
+            val body = Buffer().also { request.body!!.writeTo(it) }.readUtf8()
+            assertEquals("""{"points":[]}""", body)
+        }
+    }
+
+    @Test
+    fun sendKeepsPolicePhoneHeaderForInstallationReportsAndBoundaryAlerts() = runBlocking {
+        listOf(
+            "/api/incidents/incident-1/offline-package/installations",
+            "/api/search-area-boundary-alerts"
+        ).forEach { path ->
+            assertEquals(
+                policePhoneIdFixture("precinct-car-01"),
+                sentRequest("POST", path).header("X-PolicePhone-Id")
+            )
+        }
     }
 
     @Test
@@ -207,6 +250,18 @@ private fun senderForStatus(statusCode: Int): HttpOutboxSender {
             callFactory = StaticCallFactory(response = response(statusCode))
         )
     )
+}
+
+private suspend fun sentRequest(method: String, path: String): Request {
+    val callFactory = StaticCallFactory(response = response(200))
+    val sender = HttpOutboxSender(
+        apiClient = SuriMapApiClient(
+            baseUrl = "https://suri-map.example.com",
+            callFactory = callFactory
+        )
+    )
+    sender.send(outboxRow().copy(requestMethod = method, requestPath = path))
+    return callFactory.lastRequest!!
 }
 
 private fun outboxRow(): OutboxEntity {

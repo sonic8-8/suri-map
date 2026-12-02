@@ -26,7 +26,7 @@ class HttpOutboxSender(
                     path = row.requestPath,
                     body = row.payloadJson,
                     accessToken = accessTokenProvider.accessToken(),
-                    policePhoneId = row.policePhoneId,
+                    policePhoneId = row.policePhoneId.takeUnless { isAccountRecordWrite(row.requestPath) },
                     idempotencyKey = row.idempotencyKey
                 )
             )
@@ -69,7 +69,14 @@ class HttpOutboxSender(
         }
     }
 
+    private fun isAccountRecordWrite(requestPath: String): Boolean =
+        accountRecordWritePaths.any { requestPath == it || requestPath.startsWith("$it/") }
+
     private companion object {
+        // 기록을 계정으로 남기는 쓰기에는 업무폰 ID 헤더를 보내지 않는다(ADR-0037).
+        val accountRecordWritePaths =
+            listOf("/api/markers", "/api/search-paths", "/api/duty-shifts", "/api/handover-memos")
+
         val finalAccessGuardErrors =
             setOf(
                 "police_phone_not_registered",

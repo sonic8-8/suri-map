@@ -20,6 +20,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 
 /** Test-local SC-07/SC-09 harness runner for offline replay, dedupe, and board convergence. */
 public class Sc07Sc09OfflineReplayHarnessRunner {
@@ -30,7 +31,10 @@ public class Sc07Sc09OfflineReplayHarnessRunner {
   private static final String GEOMETRY_HASH = "hash-board-geometry-current";
   private static final OffsetDateTime SERVER_TS = OffsetDateTime.parse("2026-04-28T10:30:00+09:00");
 
-  private static final String PATH_ENDPOINT = "POST /search-paths/batch";
+  private static final UUID REQUESTER_ACCOUNT_ID =
+      UUID.fromString("a0000000-0000-0000-0000-000000000009");
+
+  private static final String PATH_ENDPOINT ="POST /search-paths/batch";
   private static final String PATH_OPERATION_ID = "op-outbox-path-001";
   private static final String PATH_ID = "path-precinct-mixed-001";
   private static final String PATH_IDEMPOTENCY_KEY = "idem-path-001";
@@ -386,7 +390,12 @@ public class Sc07Sc09OfflineReplayHarnessRunner {
 
   private static IdempotentWriteRequest pathRequest() {
     return new IdempotentWriteRequest(
-        PATH_ENDPOINT, PATH_OPERATION_ID, PATH_ID, PATH_IDEMPOTENCY_KEY, PATH_BODY_HASH);
+        PATH_ENDPOINT,
+        PATH_OPERATION_ID,
+        PATH_ID,
+        PATH_IDEMPOTENCY_KEY,
+        PATH_BODY_HASH,
+        REQUESTER_ACCOUNT_ID);
   }
 
   private static IdempotentWriteRequest markerRequest() {
@@ -395,7 +404,8 @@ public class Sc07Sc09OfflineReplayHarnessRunner {
         MARKER_OPERATION_ID,
         MARKER_ID,
         MARKER_IDEMPOTENCY_KEY,
-        MARKER_BODY_HASH);
+        MARKER_BODY_HASH,
+        REQUESTER_ACCOUNT_ID);
   }
 
   private static IdempotentWriteResponse pathOwnerResponse() {

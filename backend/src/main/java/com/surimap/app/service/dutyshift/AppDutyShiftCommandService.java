@@ -60,6 +60,7 @@ public class AppDutyShiftCommandService {
     String fingerprint = fingerprint("duty-start", request);
     return replayOrRun(
         idempotencyKey,
+        actorAccountId,
         fingerprint,
         DutyShiftResponse.class,
         () -> {
@@ -101,6 +102,7 @@ public class AppDutyShiftCommandService {
     String fingerprint = fingerprint("duty-end:" + dutyShiftId, request);
     return replayOrRun(
         idempotencyKey,
+        actorAccountId,
         fingerprint,
         DutyShiftEndResponse.class,
         () -> {
@@ -172,11 +174,16 @@ public class AppDutyShiftCommandService {
   }
 
   private <T> T replayOrRun(
-      String idempotencyKey, String fingerprint, Class<T> responseType, Operation<T> operation) {
+      String idempotencyKey,
+      UUID actorAccountId,
+      String fingerprint,
+      Class<T> responseType,
+      Operation<T> operation) {
     if (idempotentResponseCache != null) {
       return idempotentResponseCache.replayOrRun(
           endpointFor(responseType),
           idempotencyKey,
+          actorAccountId,
           fingerprint,
           responseType.equals(DutyShiftResponse.class) ? 201 : 200,
           responseType,

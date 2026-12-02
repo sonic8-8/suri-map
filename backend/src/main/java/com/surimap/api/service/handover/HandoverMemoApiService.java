@@ -63,6 +63,7 @@ public class HandoverMemoApiService {
     String fingerprint = fingerprint("handover-memo-create", request);
     return replayOrRun(
         idempotencyKey,
+        actorAccountId,
         fingerprint,
         HandoverMemoResponse.class,
         () -> {
@@ -172,11 +173,16 @@ public class HandoverMemoApiService {
   }
 
   private <T> T replayOrRun(
-      String idempotencyKey, String fingerprint, Class<T> responseType, Operation<T> operation) {
+      String idempotencyKey,
+      UUID actorAccountId,
+      String fingerprint,
+      Class<T> responseType,
+      Operation<T> operation) {
     if (idempotentResponseCache != null) {
       return idempotentResponseCache.replayOrRun(
           "POST /api/handover-memos",
           idempotencyKey,
+          actorAccountId,
           fingerprint,
           201,
           responseType,

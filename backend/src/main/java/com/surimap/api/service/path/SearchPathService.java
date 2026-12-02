@@ -96,6 +96,7 @@ public class SearchPathService {
     return idempotentResponseCache.replayOrRun(
         "POST /api/search-paths/batch",
         request.getIdempotencyKey(),
+        request.getAccountId(),
         request,
         200,
         SearchPathPointsAppendServiceResponse.class,
@@ -166,6 +167,7 @@ public class SearchPathService {
     return idempotentResponseCache.replayOrRun(
         "PATCH /api/search-path-segments/" + request.getSearchPathSegmentId(),
         request.getIdempotencyKey(),
+        request.getCorrectedByAccountId(),
         request,
         200,
         SearchPathSegmentCorrectionServiceResponse.class,

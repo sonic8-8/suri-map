@@ -47,6 +47,7 @@ public class AppSearchPathService {
     return idempotentResponseCache.replayOrRun(
         "POST /api/search-paths",
         request.getIdempotencyKey(),
+        request.getAccountId(),
         request,
         201,
         SearchPathStartServiceResponse.class,
@@ -61,6 +62,7 @@ public class AppSearchPathService {
     return idempotentResponseCache.replayOrRun(
         "PATCH /api/search-paths/" + request.getSearchPathId(),
         request.getIdempotencyKey(),
+        request.getAccountId(),
         request,
         200,
         SearchPathStatusUpdateServiceResponse.class,

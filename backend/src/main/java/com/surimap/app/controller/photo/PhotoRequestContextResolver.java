@@ -1,12 +1,10 @@
 package com.surimap.app.controller.photo;
 
 import com.surimap.app.service.photo.PhotoRequestContext;
-import com.surimap.global.auth.PolicePhoneIdFormat;
 import com.surimap.global.auth.SuriMapAuthentication;
 import com.surimap.global.auth.SuriMapAuthenticationResolver;
 import com.surimap.global.error.BusinessException;
 import com.surimap.global.error.ErrorCode;
-import java.util.UUID;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -19,14 +17,13 @@ public class PhotoRequestContextResolver {
   }
 
   public PhotoRequestContext resolve(
-      String authorization, String channel, String policePhoneId, String idempotencyKey) {
+      String authorization, String channel, String idempotencyKey) {
     requireAppChannel(channel);
     requireIdempotencyKey(idempotencyKey);
     requireAuthorization(authorization);
 
-    UUID headerPolicePhoneId = parsePolicePhoneId(policePhoneId);
     SuriMapAuthentication authentication = authenticationResolver.resolve(authorization, channel);
-    requireMatchingPolicePhone(authentication, headerPolicePhoneId);
+    requireAppChannel(authentication.channel());
 
     return new PhotoRequestContext(authentication, idempotencyKey);
   }
@@ -50,21 +47,5 @@ public class PhotoRequestContextResolver {
       return;
     }
     throw new BusinessException(ErrorCode.INCIDENT_ACCESS_DENIED);
-  }
-
-  private UUID parsePolicePhoneId(String policePhoneId) {
-    return PolicePhoneIdFormat.parse(policePhoneId)
-        .orElseThrow(() -> new BusinessException(ErrorCode.POLICE_PHONE_REQUIRED));
-  }
-
-  private void requireMatchingPolicePhone(
-      SuriMapAuthentication authentication, UUID headerPolicePhoneId) {
-    if (!"APP".equals(authentication.channel())) {
-      throw new BusinessException(ErrorCode.CHANNEL_NOT_ALLOWED);
-    }
-    if (headerPolicePhoneId.equals(authentication.policePhoneId())) {
-      return;
-    }
-    throw new BusinessException(ErrorCode.POLICE_PHONE_NOT_REGISTERED);
   }
 }

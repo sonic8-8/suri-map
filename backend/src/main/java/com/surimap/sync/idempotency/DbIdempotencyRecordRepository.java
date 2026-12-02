@@ -72,6 +72,7 @@ public class DbIdempotencyRecordRepository implements IdempotencyRecordRepositor
         row.getResultEntityId() == null ? null : row.getResultEntityId().toString(),
         row.getIdempotencyKey(),
         normalizedBodyHash(row.getRequestBodyHash()),
+        row.getRequesterAccountId(),
         statusFromDb(row.getIdempotencyStatus()),
         nullToZero(row.getResponseStatusCode()),
         valueOrDefault(row.getResultEntityVersion(), 0L),
@@ -89,6 +90,7 @@ public class DbIdempotencyRecordRepository implements IdempotencyRecordRepositor
     row.setClientOperationId(record.operationId());
     row.setIdempotencyKey(record.idempotencyKey());
     row.setRequestBodyHash(record.bodyHash());
+    row.setRequesterAccountId(record.requesterAccountId());
     row.setRequestPath(endpoint.path());
     row.setRequestMethod(endpoint.method());
     row.setIdempotencyStatus(statusToDb(record.status()));

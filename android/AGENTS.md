@@ -74,7 +74,8 @@ Outbox 상태와 전이 조건은 `app/src/main/java/com/surimap/core/sync/Outbo
 
 - 경로 기록 주체는 로그인한 `accountId`다.
 - 업무폰 ID는 outbox 전송 컨텍스트로 유지한다. 업무폰 인증은 MDM 같은 인프라 계층에서 맡는다(ADR-0037).
-- 모든 현장 write는 현재 `incidentId`, `opId`, `accountId`, `policePhoneId`, 필요 시 `dutyShiftId`에 귀속된다.
+- 마커, 사진, 수색 경로, 근무, 인수인계 메모 쓰기는 계정으로 기록되므로 업무폰 ID 헤더 없이 보낸다. FCM 토큰 등록과 해제, 통신 상태, 오프라인 패키지 설치 보고, 수색 구역 경계 알림, 시각 동기화, Outbox 재요청은 업무폰 ID 헤더와 함께 보낸다.
+- 모든 현장 write는 현재 `incidentId`, `opId`, `accountId`, 필요 시 `dutyShiftId`에 귀속된다.
 - SearchPath는 수색 시작부터 종료까지의 경로 단위다. 기록 종료 후 다시 시작하면 새 SearchPath다.
 - GPS 수집 주기, 좌표 묶음 조건, HTTP 전송 간격을 구분한다. 각각 `LocationRecorder.kt`, `SearchPathGpsBatchRecorder.kt`, `OutboxWorker.kt`와 호출·설정 경로에서 확인한다. 묶음 조건을 고정 전송 간격으로 해석하거나 부하테스트 가정을 제품 설정으로 취급하지 않는다.
 - 차량/도보 자동 분류 결과는 표시할 수 있지만, 수동 보정 command는 웹 전용이다.

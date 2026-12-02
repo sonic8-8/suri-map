@@ -15,7 +15,7 @@ interface SearchMapResponseCacheDao {
         SELECT * FROM search_map_response_cache
         WHERE incident_id = :incidentId
           AND op_id = :opId
-          AND police_phone_id = :policePhoneId
+          AND account_id = :accountId
           AND source = :source
         LIMIT 1
         """
@@ -23,21 +23,37 @@ interface SearchMapResponseCacheDao {
     suspend fun find(
         incidentId: String,
         opId: String,
-        policePhoneId: String,
+        accountId: String,
         source: String
     ): SearchMapResponseCacheEntity?
 
     @Query(
         """
-        SELECT * FROM search_map_response_cache
+        SELECT source, body_hash, source_revision FROM search_map_response_cache
         WHERE incident_id = :incidentId
           AND op_id = :opId
-          AND police_phone_id = :policePhoneId
+          AND account_id = :accountId
         """
     )
-    suspend fun findByContext(
+    suspend fun findVersions(
         incidentId: String,
         opId: String,
-        policePhoneId: String
-    ): List<SearchMapResponseCacheEntity>
+        accountId: String
+    ): List<SearchMapResponseCacheVersion>
+
+    @Query(
+        """
+        DELETE FROM search_map_response_cache
+        WHERE incident_id = :incidentId
+          AND op_id = :opId
+          AND account_id = :accountId
+          AND source = :source
+        """
+    )
+    suspend fun delete(
+        incidentId: String,
+        opId: String,
+        accountId: String,
+        source: String
+    )
 }

@@ -435,6 +435,7 @@ fun SuriMapApp() {
     var markerAlert by remember { mutableStateOf<IncidentAlertUiState?>(null) }
     var showIncidentExitConfirm by remember { mutableStateOf(false) }
     var searchMapViewportByIncident by remember { mutableStateOf<Map<String, SearchMapViewportBounds>>(emptyMap()) }
+    // 이전 계정에 배정된 수색 구역이 다음 계정의 지도에 강조되지 않도록 계정이 바뀌면 비워지게 했다.
     // 앞사람의 미전송 마커와 건수가 남은 지도 상태를 다른 사람에게 보이지 않도록 계정이 바뀌면 비운다.
     var searchMapStateByIncident by remember(incidentSessionState.policePhoneContext?.accountId) {
         mutableStateOf<Map<String, SearchMapUiState>>(emptyMap())
@@ -2009,7 +2010,7 @@ private fun SearchMapRoute(
                 },
                 outboxSummary = outboxDao::statusSummary,
                 pendingMarkers = database.localMarkerDao()::findPendingByIncidentAndPolicePhone,
-                responseCache = RoomSearchMapResponseCache(database.searchMapResponseCacheDao()),
+                responseCache = RoomSearchMapResponseCache(database),
                 recordingStateStore = RoomSearchRecordingStateStore(database)
             )
         }
