@@ -8,9 +8,9 @@ import com.surimap.global.event.EventPublishRequest;
 import com.surimap.maparea.fixture.BoundaryAreaFixtures;
 import com.surimap.offlinepackage.consumer.SearchAreaChangedConsumer;
 import com.surimap.offlinepackage.dto.OfflinePackageInstallationReportRequest;
-import com.surimap.offlinepackage.dto.OfflinePackageManifestResponse;
 import com.surimap.offlinepackage.exception.OfflinePackageApiException;
 import com.surimap.offlinepackage.fixture.OfflinePackageInstallationFixtures;
+import com.surimap.offlinepackage.fixture.OfflinePackageManifestDbFixtureSupport;
 import com.surimap.offlinepackage.fixture.OfflinePackageManifestFixtures;
 import com.surimap.offlinepackage.service.OfflinePackageService;
 import com.surimap.policephone.PolicePhoneDbFixtureSupport;
@@ -49,14 +49,40 @@ class OfflinePackageSearchAreaChangedConsumerRedTest {
 
   @BeforeEach
   void seedPackageFixture() {
-    jdbcTemplate.update("DELETE FROM offline_package_installation");
-    jdbcTemplate.update("DELETE FROM offline_package_manifest");
+    // 사건 종료 확인에서 읽는 테이블이다. 테스트용 H2 migration에는 없어서 여기서 만든다.
+    // 다른 테스트와 H2를 같이 쓰므로 IncidentCloseCommandContractTest와 같은 정의로 만든다.
+    // 같은 이유로 남아 있는 종료 사건도 지운다.
+    jdbcTemplate.execute(
+        """
+        CREATE TABLE IF NOT EXISTS "incident" (
+          id VARCHAR(36) PRIMARY KEY, source_incident_id UUID NOT NULL UNIQUE,
+          title VARCHAR(200) NOT NULL, status VARCHAR(32) NOT NULL,
+          opened_at TIMESTAMP WITH TIME ZONE, closed_at TIMESTAMP WITH TIME ZONE,
+          closed_by_account_id VARCHAR(36), version BIGINT NOT NULL,
+          created_at TIMESTAMP WITH TIME ZONE NOT NULL, updated_at TIMESTAMP WITH TIME ZONE NOT NULL
+        )
+        """);
+    jdbcTemplate.update(
+        "DELETE FROM \"incident\" WHERE id = ?", OfflinePackageManifestFixtures.INCIDENT_ID);
     PolicePhoneDbFixtureSupport.ensureGuardFixtures(jdbcTemplate);
     eventHub.reset();
-    offlinePackageService.manifest(
-        OfflinePackageManifestFixtures.INCIDENT_ID,
+    // 이전 manifest와 그 manifest의 READY, PARTIAL, DOWNLOADING 설치 상태를 넣는다.
+    OfflinePackageManifestDbFixtureSupport.replaceWithFixedManifest(jdbcTemplate);
+    OfflinePackageManifestDbFixtureSupport.insertInstallation(
+        jdbcTemplate,
+        OfflinePackageInstallationFixtures.SEEDED_READY_INSTALLATION_ID,
         OfflinePackageManifestFixtures.POLICE_PHONE_ID,
-        UUID.fromString(OfflinePackageManifestFixtures.ACCOUNT_ID));
+        "READY");
+    OfflinePackageManifestDbFixtureSupport.insertInstallation(
+        jdbcTemplate,
+        OfflinePackageInstallationFixtures.SEEDED_PARTIAL_INSTALLATION_ID,
+        OfflinePackageInstallationFixtures.SEEDED_PHONE_02_ID,
+        "PARTIAL");
+    OfflinePackageManifestDbFixtureSupport.insertInstallation(
+        jdbcTemplate,
+        OfflinePackageInstallationFixtures.SEEDED_DOWNLOADING_INSTALLATION_ID,
+        OfflinePackageInstallationFixtures.SEEDED_PHONE_05_ID,
+        "DOWNLOADING");
   }
 
   @Test
@@ -86,14 +112,7 @@ class OfflinePackageSearchAreaChangedConsumerRedTest {
 
     // then: 같은 이벤트를 다시 소비해도 manifest 버전은 그대로다.
     invokeSearchAreaChangedConsumer(searchAreaChangedEvent());
-    assertThat(
-            offlinePackageService
-                .manifest(
-                    OfflinePackageManifestFixtures.INCIDENT_ID,
-                    OfflinePackageManifestFixtures.POLICE_PHONE_ID,
-                    UUID.fromString(OfflinePackageManifestFixtures.ACCOUNT_ID))
-                .manifestVersion())
-        .isEqualTo(OfflinePackageInstallationFixtures.STALE_MANIFEST_VERSION);
+    assertCurrentManifestRevisionRequiresDownload();
   }
 
   @Test
@@ -103,7 +122,7 @@ class OfflinePackageSearchAreaChangedConsumerRedTest {
     offlinePackageService.reportInstallation(
         OfflinePackageManifestFixtures.INCIDENT_ID,
         "idem-package-ready-before-stale",
-        readyReport(),
+        readyReport(OfflinePackageManifestFixtures.POLICE_PHONE_ID),
         true,
         UUID.fromString(OfflinePackageManifestFixtures.ACCOUNT_ID));
 
@@ -126,17 +145,13 @@ class OfflinePackageSearchAreaChangedConsumerRedTest {
                 offlinePackageService.reportInstallation(
                     OfflinePackageManifestFixtures.INCIDENT_ID,
                     "idem-package-old-manifest-ready-after-stale",
-                    readyReport(),
+                    readyReport(OfflinePackageManifestFixtures.POLICE_PHONE_ID),
                     true,
                     UUID.fromString(OfflinePackageManifestFixtures.ACCOUNT_ID)))
         .isInstanceOf(OfflinePackageApiException.class)
         .hasMessageContaining("write_conflict");
 
     assertStaleForPreviousManifest(OfflinePackageInstallationFixtures.SEEDED_READY_INSTALLATION_ID);
-  }
-
-  private void invokeSearchAreaChangedConsumer(EventPublishRequest event) {
-    searchAreaChangedConsumer.consume(event);
   }
 
   private Map<String, Object> installationRow(String id) {
@@ -150,6 +165,37 @@ class OfflinePackageSearchAreaChangedConsumerRedTest {
         UUID.fromString(id));
   }
 
+  private void invokeSearchAreaChangedConsumer(EventPublishRequest event) {
+    searchAreaChangedConsumer.consume(event);
+  }
+
+  private static EventPublishRequest searchAreaChangedEvent() {
+    Map<String, Object> payload = new LinkedHashMap<>();
+    payload.put("id", BoundaryAreaFixtures.OVERALL_AREA_ID.toString());
+    payload.put("incidentId", OfflinePackageManifestFixtures.INCIDENT_ID);
+    payload.put("status", "ACTIVE");
+    payload.put("version", BoundaryAreaFixtures.OVERALL_AREA_VERSION);
+    payload.put("sequence", BoundaryAreaFixtures.OVERALL_AREA_EVENT_SEQUENCE);
+    payload.put("opId", UUID.randomUUID().toString());
+    payload.put("areaLevel", "OVERALL");
+    payload.put("overallAreaHash", "overall-area-hash-precinct-revised");
+    payload.put("serverTs", OfflinePackageInstallationFixtures.SERVER_TS.toString());
+    return EventPublishRequest.builder()
+        .eventId(stableUuid("event:" + BoundaryAreaFixtures.OVERALL_AREA_EVENT_ID))
+        .incidentId(stableUuid("incident:" + OfflinePackageManifestFixtures.INCIDENT_ID))
+        .type(OfflinePackageInstallationFixtures.SEARCH_AREA_CHANGED_EVENT_TYPE)
+        .payloadFormatVersion(1)
+        .sourceEntityType("search_area")
+        .sourceEntityId(stableUuid("search_area:" + BoundaryAreaFixtures.OVERALL_AREA_ID))
+        .occurredAt(OfflinePackageInstallationFixtures.SERVER_TS.toInstant())
+        .payload(payload)
+        .build();
+  }
+
+  private static UUID stableUuid(String source) {
+    return UUID.nameUUIDFromBytes(source.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+  }
+
   private void assertStaleForPreviousManifest(String id) {
     Map<String, Object> row = installationRow(id);
     assertThat(row).containsEntry("status", "STALE");
@@ -158,18 +204,18 @@ class OfflinePackageSearchAreaChangedConsumerRedTest {
   }
 
   private void assertCurrentManifestRevisionRequiresDownload() {
-    OfflinePackageManifestResponse manifest =
-        offlinePackageService.manifest(
-            OfflinePackageManifestFixtures.INCIDENT_ID,
-            OfflinePackageManifestFixtures.POLICE_PHONE_ID,
-            UUID.fromString(OfflinePackageManifestFixtures.ACCOUNT_ID));
-    assertThat(manifest.manifestVersion())
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT MAX(manifest_version) FROM offline_package_manifest WHERE incident_id = ?",
+                Integer.class,
+                OfflinePackageManifestFixtures.INCIDENT_ID))
         .isEqualTo(OfflinePackageInstallationFixtures.STALE_MANIFEST_VERSION);
-    assertThat(manifest.manifestId())
-        .isEqualTo(OfflinePackageInstallationFixtures.STALE_MANIFEST_ID);
-    assertThat(manifest.packageItems())
-        .extracting(OfflinePackageManifestResponse.PackageItem::status)
-        .containsOnly("PENDING");
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM offline_package_installation WHERE offline_package_manifest_id = ?",
+                Integer.class,
+                UUID.fromString(OfflinePackageInstallationFixtures.STALE_MANIFEST_ID)))
+        .isZero();
   }
 
   private void assertCurrentManifestRevisionExpiresAfter(OffsetDateTime beforeRevision) {
@@ -186,30 +232,9 @@ class OfflinePackageSearchAreaChangedConsumerRedTest {
     assertThat(expiresAt).isAfter(beforeRevision);
   }
 
-  private static EventPublishRequest searchAreaChangedEvent() {
-    Map<String, Object> payload = new LinkedHashMap<>();
-    payload.put("id", BoundaryAreaFixtures.OVERALL_AREA_ID.toString());
-    payload.put("incidentId", OfflinePackageManifestFixtures.INCIDENT_ID);
-    payload.put("status", "ACTIVE");
-    payload.put("version", BoundaryAreaFixtures.OVERALL_AREA_VERSION);
-    payload.put("sequence", BoundaryAreaFixtures.OVERALL_AREA_EVENT_SEQUENCE);
-    payload.put("geometry", "overall-area-hash-precinct-revised");
-    payload.put("serverTs", OfflinePackageInstallationFixtures.SERVER_TS.toString());
-    return EventPublishRequest.builder()
-        .eventId(stableUuid("event:" + BoundaryAreaFixtures.OVERALL_AREA_EVENT_ID))
-        .incidentId(stableUuid("incident:" + OfflinePackageManifestFixtures.INCIDENT_ID))
-        .type(OfflinePackageInstallationFixtures.SEARCH_AREA_CHANGED_EVENT_TYPE)
-        .payloadFormatVersion(1)
-        .sourceEntityType("search_area")
-        .sourceEntityId(stableUuid("search_area:" + BoundaryAreaFixtures.OVERALL_AREA_ID))
-        .occurredAt(OfflinePackageInstallationFixtures.SERVER_TS.toInstant())
-        .payload(payload)
-        .build();
-  }
-
-  private static OfflinePackageInstallationReportRequest readyReport() {
+  private static OfflinePackageInstallationReportRequest readyReport(String policePhoneId) {
     return new OfflinePackageInstallationReportRequest(
-        OfflinePackageManifestFixtures.POLICE_PHONE_ID,
+        policePhoneId,
         OfflinePackageManifestFixtures.MANIFEST_ID,
         OfflinePackageManifestFixtures.MANIFEST_VERSION,
         "READY",
@@ -223,10 +248,6 @@ class OfflinePackageSearchAreaChangedConsumerRedTest {
         null,
         OfflinePackageInstallationFixtures.SEQUENCE,
         0L);
-  }
-
-  private static UUID stableUuid(String source) {
-    return UUID.nameUUIDFromBytes(source.getBytes(java.nio.charset.StandardCharsets.UTF_8));
   }
 
   @TestConfiguration

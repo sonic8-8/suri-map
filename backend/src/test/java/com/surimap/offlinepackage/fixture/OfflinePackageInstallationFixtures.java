@@ -32,9 +32,9 @@ public final class OfflinePackageInstallationFixtures {
   public static final String IDEMPOTENCY_KEY = "idem-package-001";
 
   public static final String INITIAL_MARKER_ITEM_KEY =
-      "initial-marker:" + OfflinePackageManifestFixtures.INITIAL_MARKER_ID;
+      "initial-marker:none:" + OfflinePackageManifestFixtures.INCIDENT_ID;
   public static final String TILE_ITEM_KEY =
-      "tile-manifest:" + OfflinePackageManifestFixtures.MANIFEST_ALIAS;
+      "tile-manifest:" + OfflinePackageManifestFixtures.MANIFEST_ID;
 
   private OfflinePackageInstallationFixtures() {}
 

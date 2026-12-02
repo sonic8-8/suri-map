@@ -5,8 +5,10 @@ import com.surimap.testing.incidentIdFixture
 import com.surimap.testing.opIdFixture
 import com.surimap.testing.policePhoneIdFixture
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class IncidentSessionStateTest {
@@ -25,6 +27,76 @@ class IncidentSessionStateTest {
 
         state.clearIncidentContext()
         assertNull(state.incidentContext)
+    }
+
+    @Test
+    fun selectedIncidentIsNotEnteredUntilTilesAreChecked() {
+        val state = IncidentSessionState()
+
+        state.activateIncidentContext(IncidentContext(incidentId = INCIDENT_ID))
+
+        assertFalse(state.entered)
+        assertFalse(state.screensOpen)
+
+        state.enterIncident(IncidentContext(incidentId = INCIDENT_ID, currentOpId = OP_ID))
+
+        assertTrue(state.entered)
+        assertTrue(state.screensOpen)
+        assertEquals(OP_ID, state.incidentContext?.currentOpId)
+    }
+
+    @Test
+    fun leavingToListKeepsRecordingButRequiresNewEntryCheck() {
+        val state = IncidentSessionState()
+        state.enterIncident(IncidentContext(incidentId = INCIDENT_ID))
+
+        state.closeIncidentScreens()
+
+        assertTrue(state.entered)
+        assertFalse(state.screensOpen)
+    }
+
+    @Test
+    fun contextUpdateOfEnteredIncidentKeepsScreensOpen() {
+        val state = IncidentSessionState()
+        state.enterIncident(IncidentContext(incidentId = INCIDENT_ID, currentDutyShiftId = DUTY_SHIFT_ID))
+
+        state.activateIncidentContext(IncidentContext(incidentId = INCIDENT_ID))
+
+        assertTrue(state.screensOpen)
+    }
+
+    @Test
+    fun selectingAnotherIncidentOrClearingResetsEntry() {
+        val state = IncidentSessionState()
+        state.enterIncident(IncidentContext(incidentId = INCIDENT_ID))
+        state.activateIncidentContext(IncidentContext(incidentId = "another-incident"))
+        assertFalse(state.entered)
+        assertFalse(state.screensOpen)
+
+        state.activateIncidentContext(IncidentContext(incidentId = INCIDENT_ID))
+        assertFalse(state.entered)
+
+        state.enterIncident(IncidentContext(incidentId = INCIDENT_ID))
+        state.clearIncidentContext()
+        state.activateIncidentContext(IncidentContext(incidentId = INCIDENT_ID))
+        assertFalse(state.entered)
+        assertFalse(state.screensOpen)
+    }
+
+    @Test
+    fun entrySurvivesScreenRecreationButNotAppRestart() {
+        val entry = IncidentEntryState()
+        IncidentSessionState(entry = entry).enterIncident(IncidentContext(incidentId = INCIDENT_ID))
+        val saved = entry.save(processToken = "process-1")
+
+        val recreated = IncidentEntryState.restore(saved, processToken = "process-1")
+        val restarted = IncidentEntryState.restore(saved, processToken = "process-2")
+
+        assertEquals(INCIDENT_ID, recreated.enteredIncidentId)
+        assertEquals(INCIDENT_ID, recreated.openIncidentId)
+        assertNull(restarted.enteredIncidentId)
+        assertNull(restarted.openIncidentId)
     }
 
     @Test

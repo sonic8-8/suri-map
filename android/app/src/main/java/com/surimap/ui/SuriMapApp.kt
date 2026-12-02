@@ -65,6 +65,9 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.withResumed
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -77,6 +80,7 @@ import com.surimap.BuildConfig
 import com.surimap.SuriMapApplication
 import com.surimap.core.auth.AccountLogout
 import com.surimap.core.auth.AccountSessionLifecycle
+import com.surimap.core.auth.EntryCheckAccessTokenProvider
 import com.surimap.core.auth.KeycloakLogoutRequest
 import com.surimap.core.auth.KeycloakTokenClient
 import com.surimap.core.auth.OfflineTokenRevocationWorker
@@ -87,6 +91,7 @@ import com.surimap.core.auth.OidcSessionStateStore
 import com.surimap.core.database.OfflinePackageInstallationEntity
 import com.surimap.core.database.OfflinePackageInstallationDao
 import com.surimap.core.database.OfflinePackageItemStatusEntity
+import com.surimap.core.database.OutboxDao
 import com.surimap.core.database.SuriMapDatabase
 import com.surimap.core.database.SuriMapDatabaseProvider
 import com.surimap.core.fcm.FcmRegistrationCoordinator
@@ -121,10 +126,13 @@ import com.surimap.core.network.SuriMapApiClient
 import com.surimap.core.network.SyncApiClient
 import com.surimap.core.offline.OfflinePackageDownloadScheduler
 import com.surimap.core.offline.OfflinePackageDownloadWorkRequest
-import com.surimap.core.offline.OfflinePackageInstallationStatus
 import com.surimap.core.offline.OfflinePackageItemStatus
 import com.surimap.core.offline.OfflinePackageManifestQuery
 import com.surimap.core.offline.OfflinePackageRepository
+import com.surimap.core.offline.OfflinePackageVersionWatcher
+import com.surimap.core.offline.manifestVersionOrNull
+import com.surimap.core.offline.slowManifestApiClient
+import com.surimap.core.offline.toOfflinePackageInstallationStatus
 import com.surimap.core.offline.toOfflinePackageItemStatusEntity
 import com.surimap.core.operationalperiod.DutyShiftQuery
 import com.surimap.core.operationalperiod.DutyShiftRepository
@@ -189,6 +197,8 @@ import com.surimap.feature.handover.ui.HandoverMemoScreen
 import com.surimap.feature.handover.ui.HandoverMemoTarget
 import com.surimap.feature.handover.ui.HandoverMemoUiState
 import com.surimap.feature.incidents.data.IncidentListStateLoader
+import com.surimap.feature.incidents.data.IncidentEntryCoordinator
+import com.surimap.feature.incidents.data.IncidentEntryResult
 import com.surimap.feature.incidents.data.IncidentSessionContextResolver
 import com.surimap.feature.incidents.data.RoomIncidentSummaryStore
 import com.surimap.feature.incidents.ui.AccountMenuState
@@ -261,6 +271,7 @@ import com.surimap.ui.components.PoliButton
 import com.surimap.ui.components.PoliButtonVariant
 import com.surimap.ui.components.PoliCard
 import com.surimap.ui.navigation.IncidentContext
+import com.surimap.ui.navigation.IncidentEntryState
 import com.surimap.ui.navigation.IncidentSessionState
 import com.surimap.ui.navigation.MarkerDetailDeepLink
 import com.surimap.ui.navigation.PolicePhoneBackNavigation
@@ -286,6 +297,7 @@ import java.io.File
 import java.time.Instant
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
@@ -301,6 +313,7 @@ private const val ACCESS_TOKEN_REFRESH_SKEW_MS = 60_000L
 private const val ACCESS_TOKEN_REFRESH_FALLBACK_MS = 4 * 60 * 1_000L
 private const val ACCESS_TOKEN_REFRESH_RETRY_MS = 30_000L
 private const val SEARCH_MAP_SERVER_REFRESH_MS = 10_000L
+private const val OFFLINE_PACKAGE_VERSION_CHECK_MS = 60_000L
 private const val HANDOVER_PROMPT_PREFS_NAME = "suri_map_handover_prompt_seen"
 private val SearchRecordingSessionStateSaver =
     listSaver<MutableState<SearchRecordingSessionState>, Any>(
@@ -384,9 +397,12 @@ fun SuriMapApp() {
         AndroidOidcLoginClient.sessionFromAuthStateJson(oidcAuthStateJson)
     }
     val persistedSessionSnapshot = remember(sessionSnapshotStore) { sessionSnapshotStore.load() }
+    val incidentEntryState =
+        rememberSaveable(saver = IncidentEntryStateSaver) { IncidentEntryState() }
     val incidentSessionState =
         remember {
             IncidentSessionState(
+                entry = incidentEntryState,
                 initialIncidentContext =
                 persistedSessionSnapshot?.toIncidentContext() ?: debugMapOnlyIncidentContext(),
                 initialPolicePhoneContext =
@@ -469,6 +485,11 @@ fun SuriMapApp() {
         mutableStateOf<OfflineStartupState?>(null)
     }
     var offlineStartupHandled by remember(startupAccountId) { mutableStateOf(false) }
+    // 앱을 다시 켰을 때 이어 갈 수색이다. 그 사건에 들어간 뒤에 적용한다.
+    var pendingRecoveredSearch by remember(startupAccountId) {
+        mutableStateOf<OfflineStartupState.SearchMap?>(null)
+    }
+    var recoveredSearchValidated by remember(startupAccountId) { mutableStateOf(false) }
     val searchRecordingApiBaseUrl =
         incidentSessionState.policePhoneContext?.apiBaseUrl ?: BuildConfig.SURI_MAP_API_BASE_URL
     val searchRecoveryAccessTokenProvider = incidentSessionState.policePhoneContext.accessTokenProvider()
@@ -507,7 +528,9 @@ fun SuriMapApp() {
     val showIncidentBottomNavigation =
         PolicePhoneBottomNavigation.shouldShow(
             currentRoute = currentRoute,
-            hasIncidentContext = incidentSessionState.incidentContext != null
+            incidentScreensOpen =
+                incidentSessionState.screensOpen ||
+                    (BuildConfig.SURI_MAP_DEBUG_MAP_ONLY && incidentSessionState.incidentContext != null)
         )
     val selectedBottomNavigationRoute = PolicePhoneBottomNavigation.selectedRouteFor(currentRoute)
 
@@ -541,7 +564,7 @@ fun SuriMapApp() {
                     incidentSessionState.activateIncidentContext(startupState.incidentContext)
                     return@LaunchedEffect
                 }
-                recordingSession = startupState.recordingSession
+                pendingRecoveredSearch = startupState
                 offlineStartupHandled = true
                 navController.navigate(PolicePhoneRoute.SearchMap.route) {
                     popUpTo(PolicePhoneRoute.AuthBootstrap.route) {
@@ -555,6 +578,27 @@ fun SuriMapApp() {
         }
     }
 
+    val incidentEntered = incidentSessionState.entered || BuildConfig.SURI_MAP_DEBUG_MAP_ONLY
+    val resumingSearch =
+        pendingRecoveredSearch != null &&
+            pendingRecoveredSearch?.incidentContext?.incidentId == incidentSessionState.incidentContext?.incidentId
+
+    LaunchedEffect(pendingRecoveredSearch, incidentEntered, incidentSessionState.incidentContext) {
+        val recovered = pendingRecoveredSearch ?: return@LaunchedEffect
+        val enteredContext =
+            incidentSessionState.incidentContext
+                ?.takeIf { incidentEntered && it.incidentId == recovered.incidentContext.incidentId }
+                ?: return@LaunchedEffect
+        // 이어 갈 수색의 수색 차수로 기록한다. 서버의 수색 차수와 다르면 아래 재검증에서 수색이 정리된다.
+        val recoveredContext = enteredContext.copy(currentOpId = recovered.incidentContext.currentOpId)
+        if (recoveredContext != enteredContext) {
+            incidentSessionState.activateIncidentContext(recoveredContext)
+            return@LaunchedEffect
+        }
+        recordingSession = recovered.recordingSession
+        pendingRecoveredSearch = null
+    }
+
     LaunchedEffect(
         application,
         context,
@@ -563,29 +607,54 @@ fun SuriMapApp() {
         searchRecordingContext,
         searchRecordingApiBaseUrl,
         shouldCollectRecordingGps,
-        activeRecordingSearchPathId
+        activeRecordingSearchPathId,
+        incidentEntered,
+        pendingRecoveredSearch
     ) {
         if (!canUpdateSearchPathLocationService(offlineStartupState, offlineStartupHandled)) {
             return@LaunchedEffect
         }
-        if (!shouldCollectRecordingGps || activeRecordingSearchPathId == null) {
-            application.stopSearchPathLocationRecording()
-            SearchPathLocationService.stop(context)
-            return@LaunchedEffect
+        val action =
+            searchPathLocationServiceAction(
+                entered = incidentEntered,
+                recoveryPending = resumingSearch,
+                recording = shouldCollectRecordingGps && activeRecordingSearchPathId != null
+            )
+        when (action) {
+            SearchPathLocationServiceAction.Leave -> Unit
+            SearchPathLocationServiceAction.Stop -> {
+                application.stopSearchPathLocationRecording()
+                SearchPathLocationService.stop(context)
+            }
+            SearchPathLocationServiceAction.Start ->
+                SearchPathLocationService.start(
+                    context = context,
+                    writeContext = searchRecordingContext.toSearchPathWriteContext(),
+                    searchPathId = checkNotNull(activeRecordingSearchPathId),
+                    apiBaseUrl = searchRecordingApiBaseUrl
+                )
         }
-        SearchPathLocationService.start(
-            context = context,
-            writeContext = searchRecordingContext.toSearchPathWriteContext(),
-            searchPathId = activeRecordingSearchPathId,
-            apiBaseUrl = searchRecordingApiBaseUrl
-        )
     }
+
+    LaunchedEffect(currentRoute) {
+        if (currentRoute == PolicePhoneRoute.IncidentList || currentRoute == PolicePhoneRoute.AuthBootstrap) {
+            incidentSessionState.closeIncidentScreens()
+        }
+    }
+
+    OfflinePackageVersionEffect(
+        enabled = incidentSessionState.entered,
+        incidentSessionState = incidentSessionState,
+        clockSyncState = clockSyncState
+    )
 
     LaunchedEffect(
         offlineStartupState,
         offlineStartupHandled,
         offlineSearchRecoveryRevalidator,
-        startupAccountId
+        startupAccountId,
+        incidentSessionState.incidentContext?.incidentId,
+        incidentSessionState.incidentContext?.currentOpId
     ) {
         val recovered = offlineStartupState as? OfflineStartupState.SearchMap
             ?: return@LaunchedEffect
@@ -597,10 +666,18 @@ fun SuriMapApp() {
         val incidentId = recovered.incidentContext.incidentId
         val opId = recovered.incidentContext.currentOpId?.takeIf(String::isNotBlank)
             ?: return@LaunchedEffect
+        // 들어가지 못한 동안 다른 사건을 골랐으면 그 사건의 화면을 닫지 않는다.
+        val selected = incidentSessionState.incidentContext
+        if (recoveredSearchValidated || selected?.incidentId != incidentId || selected.currentOpId != opId) {
+            return@LaunchedEffect
+        }
 
         while (true) {
             when (offlineSearchRecoveryRevalidator.validate(incidentId, opId)) {
-                OfflineSearchRevalidationResult.Valid -> return@LaunchedEffect
+                OfflineSearchRevalidationResult.Valid -> {
+                    recoveredSearchValidated = true
+                    return@LaunchedEffect
+                }
                 OfflineSearchRevalidationResult.Retry -> delay(SEARCH_MAP_SERVER_REFRESH_MS)
                 is OfflineSearchRevalidationResult.Invalid -> {
                     withContext(NonCancellable) {
@@ -608,6 +685,7 @@ fun SuriMapApp() {
                         offlineStartupStateLoader.clearRecoveredSearch(accountId, incidentId)
                     }
                     recordingSession = SearchRecordingSessionState()
+                    pendingRecoveredSearch = null
                     incidentSessionState.clearIncidentContext()
                     offlineStartupState = OfflineStartupState.IncidentList
                     navController.navigateToIncidentListRoot()
@@ -706,6 +784,15 @@ fun SuriMapApp() {
                 scheduler = application.accountHeartbeatScheduler,
                 policePhoneContext = incidentSessionState.policePhoneContext
             )
+            // 어떤 경로로 사건 화면을 열어도 여기에서 타일을 다 받았는지 확인한다.
+            val incidentScreen: @Composable (content: @Composable () -> Unit) -> Unit = { content ->
+                IncidentEntryGuard(
+                    incidentSessionState = incidentSessionState,
+                    navController = navController,
+                    clockSyncState = clockSyncState,
+                    content = content
+                )
+            }
             Scaffold(
                 modifier = Modifier.fillMaxSize(),
                 containerColor = PoliBgBase,
@@ -771,10 +858,12 @@ fun SuriMapApp() {
                         )
                     }
                     composable(PolicePhoneRoute.IncidentHome.route) {
-                        IncidentHomeRoute(
-                            incidentSessionState = incidentSessionState,
-                            navController = navController
-                        )
+                        incidentScreen {
+                            IncidentHomeRoute(
+                                incidentSessionState = incidentSessionState,
+                                navController = navController
+                            )
+                        }
                     }
                     composable(PolicePhoneRoute.OfflinePackage.route) {
                         OfflinePackageRoute(
@@ -794,76 +883,87 @@ fun SuriMapApp() {
                                 }
                             )
                     ) { backStackEntry ->
-                        SearchMapRoute(
-                            incidentSessionState = incidentSessionState,
-                            navController = navController,
-                            focusMarkerId = backStackEntry.arguments?.getString(SearchMapDeepLink.FocusMarkerIdArg),
-                            clockSyncState = clockSyncState,
-                            mapViewHandle = searchMapViewHandle,
-                            recordingSession = recordingSession,
-                            onRecordingSessionChanged = { recordingSession = it },
-                            searchPathRecorder = searchPathRecorder,
-                            searchPathLocationRecorder = searchPathLocationRecorder,
-                            locationUpdates = searchPathLocationUpdates,
-                            recordingLocationFix = latestRecordingLocationFix,
-                            cachedSearchMapState =
-                            incidentSessionState.incidentContext
-                                ?.incidentId
-                                ?.let(searchMapStateByIncident::get),
-                            restoredViewportBounds =
-                            incidentSessionState.incidentContext
-                                ?.incidentId
-                                ?.let(searchMapViewportByIncident::get),
-                            onSearchMapStateChanged = { incidentId, state ->
-                                searchMapStateByIncident = searchMapStateByIncident + (incidentId to state)
-                            },
-                            onViewportBoundsChanged = { incidentId, bounds ->
-                                searchMapViewportByIncident = searchMapViewportByIncident + (incidentId to bounds)
-                            },
-                            onOpenBlockedOutbox = {
-                                navController.navigateToIncidentTopLevel(PolicePhoneRoute.BlockedOutbox)
-                            },
-                            onRequestIncidentExit = {
-                                showIncidentExitConfirm = true
-                            },
-                            onSearchPathEnded = { pendingSync ->
-                                searchPathEnded = SearchPathEndedToastState(pendingSync = pendingSync)
-                            }
-                        )
+                        incidentScreen {
+                            SearchMapRoute(
+                                incidentSessionState = incidentSessionState,
+                                navController = navController,
+                                focusMarkerId =
+                                    backStackEntry.arguments?.getString(SearchMapDeepLink.FocusMarkerIdArg),
+                                clockSyncState = clockSyncState,
+                                mapViewHandle = searchMapViewHandle,
+                                recordingSession = recordingSession,
+                                onRecordingSessionChanged = { recordingSession = it },
+                                searchPathRecorder = searchPathRecorder,
+                                searchPathLocationRecorder = searchPathLocationRecorder,
+                                locationUpdates = searchPathLocationUpdates,
+                                recordingLocationFix = latestRecordingLocationFix,
+                                cachedSearchMapState =
+                                    incidentSessionState.incidentContext
+                                        ?.incidentId
+                                        ?.let(searchMapStateByIncident::get),
+                                restoredViewportBounds =
+                                    incidentSessionState.incidentContext
+                                        ?.incidentId
+                                        ?.let(searchMapViewportByIncident::get),
+                                onSearchMapStateChanged = { incidentId, state ->
+                                    searchMapStateByIncident = searchMapStateByIncident + (incidentId to state)
+                                },
+                                onViewportBoundsChanged = { incidentId, bounds ->
+                                    searchMapViewportByIncident = searchMapViewportByIncident + (incidentId to bounds)
+                                },
+                                onOpenBlockedOutbox = {
+                                    navController.navigateToIncidentTopLevel(PolicePhoneRoute.BlockedOutbox)
+                                },
+                                onRequestIncidentExit = {
+                                    showIncidentExitConfirm = true
+                                },
+                                onSearchPathEnded = { pendingSync ->
+                                    searchPathEnded = SearchPathEndedToastState(pendingSync = pendingSync)
+                                }
+                            )
+                        }
                     }
                     composable(PolicePhoneRoute.HandoverSummary.route) {
-                        HandoverSummaryRoute(
-                            incidentSessionState = incidentSessionState,
-                            navController = navController,
-                            clockSyncState = clockSyncState,
-                            mode = DutyHandoverScreenMode.HandoverFinalize
-                        )
+                        incidentScreen {
+                            HandoverSummaryRoute(
+                                incidentSessionState = incidentSessionState,
+                                navController = navController,
+                                clockSyncState = clockSyncState,
+                                mode = DutyHandoverScreenMode.HandoverFinalize
+                            )
+                        }
                     }
                     composable(PolicePhoneRoute.WorkStatus.route) {
-                        HandoverSummaryRoute(
-                            incidentSessionState = incidentSessionState,
-                            navController = navController,
-                            clockSyncState = clockSyncState,
-                            mode = DutyHandoverScreenMode.WorkStatus
-                        )
+                        incidentScreen {
+                            HandoverSummaryRoute(
+                                incidentSessionState = incidentSessionState,
+                                navController = navController,
+                                clockSyncState = clockSyncState,
+                                mode = DutyHandoverScreenMode.WorkStatus
+                            )
+                        }
                     }
                     composable(PolicePhoneRoute.HandoverMemo.route) {
-                        HandoverMemoRoute(
-                            incidentSessionState = incidentSessionState,
-                            navController = navController,
-                            clockSyncState = clockSyncState,
-                            onMemoSaved = { pendingSync ->
-                                handoverMemoSaved = HandoverMemoSavedToastState(pendingSync = pendingSync)
-                            }
-                        )
+                        incidentScreen {
+                            HandoverMemoRoute(
+                                incidentSessionState = incidentSessionState,
+                                navController = navController,
+                                clockSyncState = clockSyncState,
+                                onMemoSaved = { pendingSync ->
+                                    handoverMemoSaved = HandoverMemoSavedToastState(pendingSync = pendingSync)
+                                }
+                            )
+                        }
                     }
                     composable(PolicePhoneRoute.MarkerDetail.route) {
-                        MarkerDetailRoute(
-                            incidentSessionState = incidentSessionState,
-                            navController = navController,
-                            markerId = null,
-                            clockSyncState = clockSyncState
-                        )
+                        incidentScreen {
+                            MarkerDetailRoute(
+                                incidentSessionState = incidentSessionState,
+                                navController = navController,
+                                markerId = null,
+                                clockSyncState = clockSyncState
+                            )
+                        }
                     }
                     composable(
                         route = MarkerDetailDeepLink.RoutePattern,
@@ -874,24 +974,29 @@ fun SuriMapApp() {
                                 }
                             )
                     ) { backStackEntry ->
-                        MarkerDetailRoute(
-                            incidentSessionState = incidentSessionState,
-                            navController = navController,
-                            markerId = backStackEntry.arguments?.getString(MarkerDetailDeepLink.MarkerIdArg),
-                            clockSyncState = clockSyncState
-                        )
+                        incidentScreen {
+                            MarkerDetailRoute(
+                                incidentSessionState = incidentSessionState,
+                                navController = navController,
+                                markerId = backStackEntry.arguments?.getString(MarkerDetailDeepLink.MarkerIdArg),
+                                clockSyncState = clockSyncState
+                            )
+                        }
                     }
                     composable(PolicePhoneRoute.BlockedOutbox.route) {
-                        BlockedOutboxRoute(
-                            incidentSessionState = incidentSessionState,
-                            navController = navController,
-                            clockSyncState = clockSyncState
-                        )
+                        incidentScreen {
+                            BlockedOutboxRoute(
+                                incidentSessionState = incidentSessionState,
+                                navController = navController,
+                                clockSyncState = clockSyncState
+                            )
+                        }
                     }
                 }
             }
             PolicePhoneBackPolicyHandler(
                 currentRoute = currentRoute,
+                incidentScreensOpen = incidentSessionState.screensOpen,
                 navController = navController,
                 onIncidentSupportTabBack = { navController.navigateToIncidentTopLevel(PolicePhoneRoute.SearchMap) }
             )
@@ -940,9 +1045,245 @@ private fun accountSessionLifecycle(
     )
 }
 
+private val IncidentEntryProcessToken = UUID.randomUUID().toString()
+
+private val IncidentEntryStateSaver =
+    listSaver<IncidentEntryState, String>(
+        save = { it.save(IncidentEntryProcessToken) },
+        restore = { IncidentEntryState.restore(it, IncidentEntryProcessToken) }
+    )
+
+@Composable
+private fun IncidentEntryGuard(
+    incidentSessionState: IncidentSessionState,
+    navController: NavHostController,
+    clockSyncState: ClockSyncState,
+    content: @Composable () -> Unit
+) {
+    if (incidentSessionState.screensOpen || BuildConfig.SURI_MAP_DEBUG_MAP_ONLY) {
+        content()
+        return
+    }
+    val incidentId = incidentSessionState.incidentContext?.incidentId
+    val policePhoneContext = incidentSessionState.policePhoneContext
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val coordinator by rememberUpdatedState(
+        rememberIncidentEntryCoordinator(policePhoneContext, clockSyncState)
+    )
+
+    LaunchedEffect(incidentId, policePhoneContext?.policePhoneId) {
+        // 다른 화면으로 옮겨 가면서 사라지는 화면에서는 들어가기를 시작하지 않는다.
+        lifecycle.withResumed {}
+        val incidentContext = incidentSessionState.incidentContext
+        if (incidentContext == null || policePhoneContext == null) {
+            navController.navigateToIncidentListRoot()
+            return@LaunchedEffect
+        }
+        val result =
+            coordinator.enter(incidentContext) { enteredContext ->
+                // 확인하는 동안 사용자가 나갔으면 이 화면은 다시 RESUMED가 되지 않고 사라진다.
+                // withResumed 안에서 들어가면 들어간 직후에 취소되어 근무 시작이 빠질 수 있으므로 기다린 다음에 들어간다.
+                while (!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                    lifecycle.withResumed {}
+                }
+                incidentSessionState.enterIncident(enteredContext)
+            }
+        if (result == IncidentEntryResult.TilesRequired) {
+            lifecycle.withResumed { navController.navigateToOfflinePackagePreparation() }
+        }
+    }
+    BackHandler { navController.navigateToIncidentListRoot() }
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(text = "지도 데이터를 확인하고 있습니다.", style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
+@Composable
+private fun rememberIncidentEntryCoordinator(
+    policePhoneContext: PolicePhoneContext?,
+    clockSyncState: ClockSyncState
+): IncidentEntryCoordinator {
+    val context = LocalContext.current.applicationContext
+    // 앱을 다시 켜면 저장된 access token이 만료됐을 수 있으므로 갱신한 토큰으로 확인한다.
+    val accessTokenProvider = remember(context) { EntryCheckAccessTokenProvider(context) }
+    val contextResolver = rememberIncidentSessionContextResolver(policePhoneContext, accessTokenProvider)
+    return remember(context, policePhoneContext, clockSyncState, contextResolver) {
+        val database = SuriMapDatabaseProvider.database(context)
+        val policePhoneId = policePhoneContext?.policePhoneId.orEmpty()
+        val apiBaseUrl = policePhoneContext?.apiBaseUrl ?: BuildConfig.SURI_MAP_API_BASE_URL
+        val packageRepository =
+            OfflinePackageRepository(
+                apiClient = slowManifestApiClient(apiBaseUrl),
+                accessTokenProvider = accessTokenProvider
+            )
+        val dutyShiftRecorder =
+            DutyShiftLocalRecorder(
+                syncClient =
+                    SchedulingSyncClient(
+                        delegate = RoomSyncClient(database),
+                        scheduleReplay = OutboxReplayScheduler(WorkManager.getInstance(context))::schedule,
+                        apiBaseUrl = apiBaseUrl
+                    ),
+                clockOffsetMs = clockSyncState::clockOffsetMs,
+                clockSyncedAt = clockSyncState::clockSyncedAt
+            )
+        IncidentEntryCoordinator(
+            readyManifestVersion = { incidentId ->
+                database.offlinePackageInstallationDao().find(incidentId, policePhoneId)?.readyManifestVersion
+            },
+            // 토큰을 갱신하는 동안 화면이 멈추지 않도록 main thread 밖에서 요청한다.
+            manifest = { incidentId ->
+                withContext(Dispatchers.IO) {
+                    packageRepository.manifest(OfflinePackageManifestQuery(incidentId, policePhoneId))
+                }
+            },
+            resolveContext = { incidentContext ->
+                withContext(Dispatchers.IO) {
+                    contextResolver.resolve(
+                        currentContext = incidentContext,
+                        policePhoneId = policePhoneId,
+                        accountId = policePhoneContext?.accountId
+                    )
+                }
+            },
+            startDuty = { incidentContext ->
+                clockSyncState.syncClockForIncident(incidentContext.incidentId, policePhoneContext)
+                dutyShiftRecorder.start(incidentContext.toDutyShiftWriteContext(policePhoneContext))
+            }
+        )
+    }
+}
+
+@Composable
+private fun rememberIncidentSessionContextResolver(
+    policePhoneContext: PolicePhoneContext?,
+    accessTokenProvider: AccessTokenProvider = policePhoneContext.accessTokenProvider()
+): IncidentSessionContextResolver =
+    remember(policePhoneContext?.apiBaseUrl, policePhoneContext?.accessToken) {
+        val apiClient =
+            SuriMapApiClient(baseUrl = policePhoneContext?.apiBaseUrl ?: BuildConfig.SURI_MAP_API_BASE_URL)
+        IncidentSessionContextResolver(
+            operationalPeriods =
+                OperationalPeriodReadRepository(
+                    apiClient = apiClient,
+                    accessTokenProvider = accessTokenProvider
+                )::list,
+            dutyShifts =
+                DutyShiftRepository(
+                    apiClient = apiClient,
+                    accessTokenProvider = accessTokenProvider
+                )::listDutyShifts
+        )
+    }
+
+// 사건 화면을 쓰는 동안 새 버전이 나오면 화면을 막지 않고 백그라운드에서 받는다.
+@Composable
+private fun OfflinePackageVersionEffect(
+    enabled: Boolean,
+    incidentSessionState: IncidentSessionState,
+    clockSyncState: ClockSyncState
+) {
+    val context = LocalContext.current.applicationContext
+    val incidentContext = incidentSessionState.incidentContext
+    val policePhoneContext = incidentSessionState.policePhoneContext
+    LaunchedEffect(
+        enabled,
+        incidentContext?.incidentId,
+        incidentContext?.currentOpId,
+        policePhoneContext?.policePhoneId,
+        policePhoneContext?.apiBaseUrl,
+        policePhoneContext?.accessToken
+    ) {
+        if (!enabled || incidentContext == null || policePhoneContext == null) {
+            return@LaunchedEffect
+        }
+        val incidentId = incidentContext.incidentId
+        val policePhoneId = policePhoneContext.policePhoneId
+        val apiClient = SuriMapApiClient(baseUrl = policePhoneContext.apiBaseUrl)
+        val accessTokenProvider = policePhoneContext.accessTokenProvider()
+        val installationDao = SuriMapDatabaseProvider.database(context).offlinePackageInstallationDao()
+        val scheduler = OfflinePackageDownloadScheduler(WorkManager.getInstance(context))
+        val watcher =
+            OfflinePackageVersionWatcher(
+                readyManifestVersion = { installationDao.find(incidentId, policePhoneId)?.readyManifestVersion },
+                mapRevisions = {
+                    SearchMapRevisionRepository(apiClient, accessTokenProvider)
+                        .revisions(SearchMapRevisionQuery(incidentId, incidentContext.currentOpId, policePhoneId))
+                },
+                manifest = {
+                    OfflinePackageRepository(
+                        apiClient = slowManifestApiClient(policePhoneContext.apiBaseUrl),
+                        accessTokenProvider = accessTokenProvider
+                    ).manifest(OfflinePackageManifestQuery(incidentId, policePhoneId))
+                },
+                scheduleDownload = {
+                    scheduler.schedule(
+                        offlinePackageDownloadRequest(incidentId, policePhoneContext, clockSyncState)
+                    )
+                }
+            )
+        while (true) {
+            watcher.check()
+            delay(OFFLINE_PACKAGE_VERSION_CHECK_MS)
+        }
+    }
+}
+
+private fun offlinePackageDownloadRequest(
+    incidentId: String,
+    policePhoneContext: PolicePhoneContext,
+    clockSyncState: ClockSyncState
+): OfflinePackageDownloadWorkRequest {
+    val clockSnapshot = clockSyncState.snapshot()
+    return OfflinePackageDownloadWorkRequest(
+        incidentId = incidentId,
+        policePhoneId = policePhoneContext.policePhoneId,
+        apiBaseUrl = policePhoneContext.apiBaseUrl,
+        clockOffsetMs = clockSnapshot.clockOffsetMs,
+        clockSyncedAt = clockSnapshot.clockSyncedAt?.toString()
+    )
+}
+
+// 사건에 들어가지 못해 준비 화면에 있어도, 수색 지도에서와 같은 조건으로 미전송 기록의 전송을 예약한다.
+// 화면의 미전송 건수에는 로그인한 계정이 작성한 기록만 들어가므로, 재전송 예약에는 작성 계정과 관계없이 센 건수를 쓴다.
+@Composable
+private fun UnsentOutboxReplayEffect(
+    incidentId: String?,
+    policePhoneId: String?,
+    apiBaseUrl: String,
+    outboxDao: OutboxDao,
+    scheduleReplay: (OutboxReplayWorkRequest) -> Unit
+) {
+    val readyIncidentId = incidentId?.takeIf(String::isNotBlank)
+    val readyPolicePhoneId = policePhoneId?.takeIf(String::isNotBlank)
+    val outboxReplayRowCount by remember(readyIncidentId, readyPolicePhoneId, outboxDao) {
+        if (readyIncidentId == null || readyPolicePhoneId == null) {
+            flowOf(0)
+        } else {
+            outboxDao.observeReplayRowCount(readyIncidentId, readyPolicePhoneId)
+        }
+    }.collectAsState(initial = 0)
+    LaunchedEffect(readyIncidentId, readyPolicePhoneId, apiBaseUrl, outboxReplayRowCount) {
+        if (readyIncidentId != null && readyPolicePhoneId != null && outboxReplayRowCount > 0) {
+            scheduleReplay(
+                OutboxReplayWorkRequest(
+                    incidentId = readyIncidentId,
+                    policePhoneId = readyPolicePhoneId,
+                    apiBaseUrl = apiBaseUrl
+                )
+            )
+        }
+    }
+}
+
 @Composable
 private fun PolicePhoneBackPolicyHandler(
     currentRoute: PolicePhoneRoute?,
+    incidentScreensOpen: Boolean,
     navController: NavHostController,
     onIncidentSupportTabBack: () -> Unit
 ) {
@@ -953,7 +1294,7 @@ private fun PolicePhoneBackPolicyHandler(
             currentRoute != PolicePhoneRoute.AuthBootstrap &&
             !handledByRoute
     ) {
-        val parentRoute = PolicePhoneBackNavigation.parentRouteFor(currentRoute)
+        val parentRoute = PolicePhoneBackNavigation.parentRouteFor(currentRoute, incidentScreensOpen)
         when {
             currentRoute == PolicePhoneRoute.IncidentHome ||
                 currentRoute == PolicePhoneRoute.WorkStatus ||
@@ -2110,38 +2451,14 @@ private fun SearchMapRoute(
             outboxDao.observeStatusSummary(incidentId, policePhoneId, sessionContext.accountId)
         }
     }.collectAsState(initial = null)
-    val outboxReplayRowCount by remember(
-        sessionContext.incidentId,
-        sessionContext.policePhoneId,
-        outboxDao
-    ) {
-        val incidentId = sessionContext.incidentId?.takeIf(String::isNotBlank)
-        val policePhoneId = sessionContext.policePhoneId?.takeIf(String::isNotBlank)
-        if (incidentId == null || policePhoneId == null) {
-            flowOf(0)
-        } else {
-            outboxDao.observeReplayRowCount(incidentId, policePhoneId)
-        }
-    }.collectAsState(initial = 0)
 
-    LaunchedEffect(
-        sessionContext.incidentId,
-        sessionContext.policePhoneId,
-        apiBaseUrl,
-        outboxReplayRowCount
-    ) {
-        val incidentId = sessionContext.incidentId?.takeIf(String::isNotBlank) ?: return@LaunchedEffect
-        val policePhoneId = sessionContext.policePhoneId?.takeIf(String::isNotBlank) ?: return@LaunchedEffect
-        if (outboxReplayRowCount > 0) {
-            outboxReplayScheduler.schedule(
-                OutboxReplayWorkRequest(
-                    incidentId = incidentId,
-                    policePhoneId = policePhoneId,
-                    apiBaseUrl = apiBaseUrl
-                )
-            )
-        }
-    }
+    UnsentOutboxReplayEffect(
+        incidentId = sessionContext.incidentId,
+        policePhoneId = sessionContext.policePhoneId,
+        apiBaseUrl = apiBaseUrl,
+        outboxDao = outboxDao,
+        scheduleReplay = outboxReplayScheduler::schedule
+    )
 
     fun centerMapOnCurrentLocation(fix: GpsLocationFix) {
         latestLocationFix = fix
@@ -2410,15 +2727,16 @@ private fun SearchMapRoute(
         outboxSummaryForWarnings
     ) {
         val nowMs = localWarningTickerNowMs
-        val packageStatus = offlinePackageInstallation?.status ?: "MISSING"
-        val manifestVersion = offlinePackageInstallation?.manifestVersion?.toString()
+        val readyVersion = offlinePackageInstallation?.readyManifestVersion
+        val packageStatus = if (readyVersion != null) "READY" else offlinePackageInstallation?.status ?: "MISSING"
+        val manifestVersion = (readyVersion ?: offlinePackageInstallation?.manifestVersion)?.toString()
         val packageAvailability =
             PackageAvailabilityInputAdapter.fromS7Status(
                 status = packageStatus,
                 manifestVersion = manifestVersion,
                 activeManifestVersion = manifestVersion,
                 failedRequiredItemKeys =
-                if ((offlinePackageInstallation?.failedItems ?: 0) > 0) {
+                if (readyVersion == null && (offlinePackageInstallation?.failedItems ?: 0) > 0) {
                     setOf("offline-package-required-item")
                 } else {
                     emptySet()
@@ -3172,7 +3490,7 @@ private fun OfflinePackageRoute(
             )
         }
     }.collectAsState(initial = null)
-    val accessTokenProvider = policePhoneContext.accessTokenProvider()
+    val accessTokenProvider = remember(context) { EntryCheckAccessTokenProvider(context) }
     LaunchedEffect(
         incidentContext?.incidentId,
         policePhoneContext?.policePhoneId,
@@ -3197,7 +3515,7 @@ private fun OfflinePackageRoute(
                 OfflinePackageStateLoader(
                     repository =
                     OfflinePackageRepository(
-                        apiClient = SuriMapApiClient(baseUrl = policePhoneContext.apiBaseUrl),
+                        apiClient = slowManifestApiClient(policePhoneContext.apiBaseUrl),
                         accessTokenProvider = accessTokenProvider
                     ),
                     incidentId = incidentContext.incidentId,
@@ -3230,15 +3548,11 @@ private fun OfflinePackageRoute(
                                 ).map { status -> status.toOfflinePackageItemStatusEntity(updatedAt) }
                             )
                         }
-                        val clockSnapshot = clockSyncState.snapshot()
                         offlinePackageDownloadScheduler.schedule(
-                            OfflinePackageDownloadWorkRequest(
-                                incidentId = incidentContext.incidentId,
-                                policePhoneId = policePhoneContext.policePhoneId,
-                                manifestId = plan.manifestId,
-                                apiBaseUrl = policePhoneContext.apiBaseUrl,
-                                clockOffsetMs = clockSnapshot.clockOffsetMs,
-                                clockSyncedAt = clockSnapshot.clockSyncedAt?.toString()
+                            offlinePackageDownloadRequest(
+                                incidentContext.incidentId,
+                                policePhoneContext,
+                                clockSyncState
                             )
                         )
                     }
@@ -3254,16 +3568,37 @@ private fun OfflinePackageRoute(
     LaunchedEffect(loader, fallbackIncidentTitle, retryNonce, installationRefreshSignal) {
         state = OfflinePackageUiState.loading(incidentTitle = fallbackIncidentTitle)
         state =
-            loader?.load()
+            withContext(Dispatchers.IO) { loader?.load() }
                 ?: OfflinePackageUiState.permissionDenied(incidentTitle = fallbackIncidentTitle)
     }
 
     OfflinePackageScreen(
         state = state,
-        onBack = { navController.navigateToIncidentHomeRoot() },
+        incidentScreensOpen = incidentSessionState.screensOpen,
+        onBack = {
+            if (incidentSessionState.screensOpen) {
+                navController.navigateToIncidentHomeRoot()
+            } else {
+                navController.navigateToIncidentListRoot()
+            }
+        },
         onOpenSearchMap = { navController.navigateToIncidentTopLevel(PolicePhoneRoute.SearchMap) },
-        onRetryFailedItems = { retryNonce += 1 },
+        onRetryFailedItems = {
+            if (incidentContext != null && policePhoneContext != null) {
+                offlinePackageDownloadScheduler.restart(
+                    offlinePackageDownloadRequest(incidentContext.incidentId, policePhoneContext, clockSyncState)
+                )
+            }
+            retryNonce += 1
+        },
         onRefresh = { retryNonce += 1 }
+    )
+    UnsentOutboxReplayEffect(
+        incidentId = incidentContext?.incidentId,
+        policePhoneId = policePhoneContext?.policePhoneId,
+        apiBaseUrl = policePhoneContext?.apiBaseUrl ?: BuildConfig.SURI_MAP_API_BASE_URL,
+        outboxDao = remember(database) { database.outboxDao() },
+        scheduleReplay = remember(context) { OutboxReplayScheduler(WorkManager.getInstance(context)) }::schedule
     )
 }
 
@@ -3468,31 +3803,13 @@ private fun IncidentListRoute(
     }
     val currentOnLogout by rememberUpdatedState(onLogout)
     val accountMenu = remember { AccountMenuState(onLogout = { currentOnLogout() }) }
-    val accessTokenProvider = policePhoneContext.accessTokenProvider()
     val context = LocalContext.current.applicationContext
+    val accessTokenProvider = remember(context) { EntryCheckAccessTokenProvider(context) }
     val database = remember(context) { SuriMapDatabaseProvider.database(context) }
     val incidentSummaryStore = remember(database) {
         RoomIncidentSummaryStore(database.incidentSummaryDao())
     }
     val offlinePackageInstallationDao = remember(database) { database.offlinePackageInstallationDao() }
-    val outboxReplayScheduler = remember(context) {
-        OutboxReplayScheduler(WorkManager.getInstance(context))
-    }
-    val syncClient =
-        remember(database, outboxReplayScheduler, policePhoneContext?.apiBaseUrl) {
-            SchedulingSyncClient(
-                delegate = RoomSyncClient(database),
-                scheduleReplay = outboxReplayScheduler::schedule,
-                apiBaseUrl = policePhoneContext?.apiBaseUrl ?: BuildConfig.SURI_MAP_API_BASE_URL
-            )
-        }
-    val dutyShiftRecorder = remember(syncClient, clockSyncState) {
-        DutyShiftLocalRecorder(
-            syncClient = syncClient,
-            clockOffsetMs = clockSyncState::clockOffsetMs,
-            clockSyncedAt = clockSyncState::clockSyncedAt
-        )
-    }
     val offlinePackageRepository =
         remember(policePhoneContext?.apiBaseUrl, policePhoneContext?.accessToken) {
             OfflinePackageRepository(
@@ -3547,28 +3864,7 @@ private fun IncidentListRoute(
                 }
             )
         }
-    val contextResolver = remember(policePhoneContext?.apiBaseUrl, policePhoneContext?.accessToken) {
-        IncidentSessionContextResolver(
-            operationalPeriods = { incidentId ->
-                OperationalPeriodReadRepository(
-                    apiClient =
-                    SuriMapApiClient(
-                        baseUrl = policePhoneContext?.apiBaseUrl ?: BuildConfig.SURI_MAP_API_BASE_URL
-                    ),
-                    accessTokenProvider = accessTokenProvider
-                ).list(incidentId)
-            },
-            dutyShifts = { query ->
-                DutyShiftRepository(
-                    apiClient =
-                    SuriMapApiClient(
-                        baseUrl = policePhoneContext?.apiBaseUrl ?: BuildConfig.SURI_MAP_API_BASE_URL
-                    ),
-                    accessTokenProvider = accessTokenProvider
-                ).listDutyShifts(query)
-            }
-        )
-    }
+    val contextResolver = rememberIncidentSessionContextResolver(policePhoneContext, accessTokenProvider)
     var manualRefreshNonce by remember { mutableStateOf(0) }
     var state by remember {
         mutableStateOf(IncidentListUiState.loading(policePhoneLabel = policePhoneLabel))
@@ -3576,7 +3872,7 @@ private fun IncidentListRoute(
 
     LaunchedEffect(assignmentRefreshNonce, manualRefreshNonce, incidentClosed, loader, policePhoneLabel) {
         state = IncidentListUiState.loading(policePhoneLabel = policePhoneLabel)
-        state = loader.load().copy(showClosedDialog = incidentClosed != null)
+        state = withContext(Dispatchers.IO) { loader.load() }.copy(showClosedDialog = incidentClosed != null)
         if (state.shouldClearIncidentContext || incidentClosed != null) {
             incidentSessionState.clearIncidentContext()
         }
@@ -3588,30 +3884,14 @@ private fun IncidentListRoute(
         accountMenu = accountMenu,
         onOpenIncident = { incident ->
             coroutineScope.launch {
-                openIncidentRoute(
-                    incident = incident,
-                    policePhoneContext = policePhoneContext,
-                    contextResolver = contextResolver,
-                    clockSyncState = clockSyncState,
-                    dutyShiftRecorder = dutyShiftRecorder,
-                    incidentSessionState = incidentSessionState,
-                    navController = navController,
-                    route = PolicePhoneRoute.SearchMap
-                )
+                activateIncident(incident, policePhoneContext, contextResolver, incidentSessionState)
+                navController.navigateToIncidentTopLevel(PolicePhoneRoute.SearchMap)
             }
         },
         onOpenOfflinePackage = { incident ->
             coroutineScope.launch {
-                openIncidentRoute(
-                    incident = incident,
-                    policePhoneContext = policePhoneContext,
-                    contextResolver = contextResolver,
-                    clockSyncState = clockSyncState,
-                    dutyShiftRecorder = dutyShiftRecorder,
-                    incidentSessionState = incidentSessionState,
-                    navController = navController,
-                    route = PolicePhoneRoute.OfflinePackage
-                )
+                activateIncident(incident, policePhoneContext, contextResolver, incidentSessionState)
+                navController.navigateToOfflinePackagePreparation()
             }
         },
         onRefresh = { manualRefreshNonce += 1 },
@@ -3622,28 +3902,21 @@ private fun IncidentListRoute(
     )
 }
 
-private suspend fun openIncidentRoute(
+private suspend fun activateIncident(
     incident: AssignedIncidentUiModel,
     policePhoneContext: PolicePhoneContext?,
     contextResolver: IncidentSessionContextResolver,
-    clockSyncState: ClockSyncState,
-    dutyShiftRecorder: DutyShiftLocalRecorder,
-    incidentSessionState: IncidentSessionState,
-    navController: NavHostController,
-    route: PolicePhoneRoute
+    incidentSessionState: IncidentSessionState
 ) {
-    val resolvedContext =
-        contextResolver.resolve(
-            incident = incident,
-            policePhoneId = policePhoneContext?.policePhoneId,
-            accountId = policePhoneContext?.accountId
-        )
-    clockSyncState.syncClockForIncident(resolvedContext.incidentId, policePhoneContext)
-    if (resolvedContext.currentDutyShiftId.isNullOrBlank()) {
-        dutyShiftRecorder.start(resolvedContext.toDutyShiftWriteContext(policePhoneContext))
-    }
-    incidentSessionState.activateIncidentContext(resolvedContext)
-    navController.navigateToIncidentContextRoute(route)
+    incidentSessionState.activateIncidentContext(
+        withContext(Dispatchers.IO) {
+            contextResolver.resolve(
+                incident = incident,
+                policePhoneId = policePhoneContext?.policePhoneId,
+                accountId = policePhoneContext?.accountId
+            )
+        }
+    )
 }
 
 private fun ManagedPolicePhoneConfig.toPolicePhoneContext(
@@ -3707,8 +3980,13 @@ private suspend fun resolveIncidentPackageStatus(
             incidentId = incidentId,
             policePhoneId = readyPolicePhoneId
         ) ?: return IncidentPackageStatus.NotInstalled
-    if (local.failedItems > 0 || local.status == "FAILED") {
-        return IncidentPackageStatus.Failed
+    val readyVersion = local.readyManifestVersion
+    if (readyVersion == null) {
+        return if (local.failedItems > 0 || local.status == "FAILED") {
+            IncidentPackageStatus.Failed
+        } else {
+            IncidentPackageStatus.NotInstalled
+        }
     }
 
     val manifestVersion =
@@ -3718,28 +3996,15 @@ private suspend fun resolveIncidentPackageStatus(
                     OfflinePackageManifestQuery(
                         incidentId = incidentId,
                         policePhoneId = readyPolicePhoneId,
-                        knownManifestRevision = local.manifestVersion.toLong()
+                        knownManifestRevision = readyVersion.toLong()
                     )
                 )
-            if (response.isSuccessful && !response.body.isNullOrBlank()) {
-                JSONObject(response.body).optInt("manifestVersion", local.manifestVersion)
-            } else {
-                local.manifestVersion
-            }
-        }.getOrDefault(local.manifestVersion)
-    if (manifestVersion > local.manifestVersion) {
-        return IncidentPackageStatus.UpdateRequired
-    }
-
-    return if (
-        local.status == "READY" &&
-        local.readyForOfflineUse &&
-        local.totalItems > 0 &&
-        local.completedItems == local.totalItems
-    ) {
-        IncidentPackageStatus.Ready
+            response.manifestVersionOrNull() ?: readyVersion
+        }.getOrDefault(readyVersion)
+    return if (manifestVersion > readyVersion) {
+        IncidentPackageStatus.UpdateRequired
     } else {
-        IncidentPackageStatus.NotInstalled
+        IncidentPackageStatus.Ready
     }
 }
 
@@ -3802,28 +4067,34 @@ private fun OfflinePackageInstallationEntity?.toIncidentHomeMapData(): IncidentH
                 detail = "오프라인 지도와 사건 기본 정보가 아직 단말에 준비되지 않았습니다."
             )
 
+        readyManifestVersion != null && readyManifestVersion != manifestVersion ->
+            IncidentHomeMapData(
+                status = IncidentHomeMapDataStatus.Preparing,
+                detail = "새 지도 데이터를 받고 있습니다. 이미 받아 둔 지도 데이터로 계속 볼 수 있습니다."
+            )
+
+        readyManifestVersion != null ->
+            IncidentHomeMapData(
+                status = IncidentHomeMapDataStatus.Ready,
+                detail = "오프라인 지도와 사건 기본 정보가 준비되어 있습니다."
+            )
+
         failedItems > 0 || status == "FAILED" ->
             IncidentHomeMapData(
                 status = IncidentHomeMapDataStatus.NeedsAttention,
                 detail = "일부 지도 데이터 준비가 실패했습니다. 실패 항목만 다시 확인하세요."
             )
 
-        status == "READY" && readyForOfflineUse ->
-            IncidentHomeMapData(
-                status = IncidentHomeMapDataStatus.Ready,
-                detail = "오프라인 지도와 사건 기본 정보가 준비되어 있습니다."
-            )
-
         status == "DOWNLOADING" || completedItems in 1 until totalItems ->
             IncidentHomeMapData(
                 status = IncidentHomeMapDataStatus.Preparing,
-                detail = "지도 데이터 준비가 진행 중입니다. 수색 기록은 계속 사용할 수 있습니다."
+                detail = "지도 데이터 준비가 진행 중입니다."
             )
 
         else ->
             IncidentHomeMapData(
                 status = IncidentHomeMapDataStatus.Missing,
-                detail = "지도 데이터 준비 상태를 확인하세요. 준비 전에도 현장 기록은 열 수 있습니다."
+                detail = "지도 데이터 준비 상태를 확인하세요."
             )
     }
 
@@ -3840,20 +4111,6 @@ private fun OfflinePackageInstallationEntity?.relativeUpdatedAtLabel(): String {
 
 private fun String.toSearchRoundLabelForHome(): String =
     replace(Regex("""OP\s*(\d+)차"""), "$1차 수색")
-
-private fun OfflinePackageInstallationEntity.toOfflinePackageInstallationStatus(): OfflinePackageInstallationStatus =
-    OfflinePackageInstallationStatus(
-        incidentId = incidentId,
-        policePhoneId = policePhoneId,
-        manifestId = manifestId,
-        manifestVersion = manifestVersion,
-        status = status,
-        totalItems = totalItems,
-        completedItems = completedItems,
-        failedItems = failedItems,
-        version = version,
-        readyForOfflineUse = readyForOfflineUse
-    )
 
 private fun OfflinePackageItemStatusEntity.toOfflinePackageItemStatus(): OfflinePackageItemStatus =
     OfflinePackageItemStatus(
@@ -4343,6 +4600,26 @@ internal fun canUpdateSearchPathLocationService(
         is OfflineStartupState.SearchMap -> offlineStartupHandled
     }
 
+internal enum class SearchPathLocationServiceAction {
+    Leave,
+    Start,
+    Stop
+}
+
+// 사건에 들어간 뒤에만 수색 경로 기록을 시작한다.
+internal fun searchPathLocationServiceAction(
+    entered: Boolean,
+    recoveryPending: Boolean,
+    recording: Boolean
+): SearchPathLocationServiceAction =
+    when {
+        !entered -> SearchPathLocationServiceAction.Stop
+        // 들어간 뒤 이어 갈 수색을 적용하기까지는 그대로 둔다.
+        recoveryPending -> SearchPathLocationServiceAction.Leave
+        recording -> SearchPathLocationServiceAction.Start
+        else -> SearchPathLocationServiceAction.Stop
+    }
+
 private enum class SearchMapLocationPermissionAction {
     StartSearch,
     CenterMap
@@ -4522,6 +4799,15 @@ private fun NavHostController.navigateToIncidentHomeRoot() {
     }
     popBackStack(PolicePhoneRoute.IncidentList.route, inclusive = false)
     navigateToSingleTop(PolicePhoneRoute.IncidentHome)
+}
+
+private fun NavHostController.navigateToOfflinePackagePreparation() {
+    navigate(PolicePhoneRoute.OfflinePackage.route) {
+        popUpTo(PolicePhoneRoute.IncidentList.route) {
+            inclusive = false
+        }
+        launchSingleTop = true
+    }
 }
 
 private fun NavHostController.navigateToIncidentListRoot() {

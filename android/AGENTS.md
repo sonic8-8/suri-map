@@ -94,7 +94,8 @@ Outbox 상태와 전이 조건은 `app/src/main/java/com/surimap/core/sync/Outbo
 - Manifest revision과 installation status를 구분한다.
 - `search_area.area_level = OVERALL`은 package 범위와 초기 viewport 기준이다.
 - MapLibre attribution을 숨기지 않는다.
-- 지도 실패가 SearchPath/Marker/Outbox 기록을 막지 않게 분리한다.
+- 사건에 들어갈 때 필요한 타일은 `readyManifestVersion`(다 받아 둔 manifest 버전)으로 확인한다. 새 사건 화면은 `SuriMapApp.kt`의 `incidentScreen`으로 감싼다. 준비 화면(`OfflinePackage`)은 예외로 감싸지 않는다. 자세한 규칙은 [오프라인 패키지 기능 정의 문서](../docs/features/offline-package.md#사건에-들어가기-전에-타일을-모두-받는다)에서 확인한다.
+- 지도 실패가 SearchPath/Marker/Outbox 기록을 막지 않게 분리한다. 예외로, 타일을 다 받아 사건에 들어가기 전에는 SearchPath와 Marker를 새로 기록하지 않는다. 이미 저장한 Outbox 기록은 이때도 같은 조건으로 전송한다.
 
 ## Compose / State
 

@@ -84,7 +84,16 @@ class OfflineTileCache(
             ?: return
         withContext(Dispatchers.IO) {
             tileFile.parentFile?.mkdirs()
-            tileFile.writeBytes(bytes)
+            // 새 버전을 받는 동안에도 지도를 그릴 때 이 파일을 읽으므로, 다 쓴 뒤에 이름을 바꿔 교체한다.
+            val tempFile = File.createTempFile("tile", ".tmp", tileFile.parentFile)
+            try {
+                tempFile.writeBytes(bytes)
+                if (!tempFile.renameTo(tileFile)) {
+                    throw IOException("tile_write_failed")
+                }
+            } finally {
+                tempFile.delete()
+            }
         }
     }
 

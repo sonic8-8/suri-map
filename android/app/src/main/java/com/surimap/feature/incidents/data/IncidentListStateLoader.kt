@@ -38,28 +38,27 @@ class IncidentListStateLoader(
                         showClosedDialog = true,
                         shouldClearIncidentContext = true
                     )
-                else ->
-                    IncidentListUiState.error(
-                        policePhoneLabel = policePhoneLabel,
-                        message = "사건 목록을 불러오지 못했습니다"
-                    )
+                // 서버 오류가 나도 다 받아 둔 버전으로 들어갈 수 있도록, 통신이 끊겼을 때처럼 저장한 목록을 보여 준다.
+                response.statusCode >= 500 -> savedState() ?: errorState()
+                else -> errorState()
             }
         } catch (_: SuriMapNetworkException) {
-            val savedIncidents =
-                accountId
-                    ?.takeIf(String::isNotBlank)
-                    ?.let { cachedIncidents(it) }
-                    .orEmpty()
-            if (savedIncidents.isEmpty()) {
-                IncidentListUiState.offline(policePhoneLabel = policePhoneLabel)
-            } else {
-                IncidentListUiState.stale(
-                    policePhoneLabel = policePhoneLabel,
-                    incidents = savedIncidents
-                )
-            }
+            savedState() ?: IncidentListUiState.offline(policePhoneLabel = policePhoneLabel)
         }
     }
+
+    private suspend fun savedState(): IncidentListUiState? =
+        accountId
+            ?.takeIf(String::isNotBlank)
+            ?.let { cachedIncidents(it) }
+            ?.takeIf { it.isNotEmpty() }
+            ?.let { IncidentListUiState.stale(policePhoneLabel = policePhoneLabel, incidents = it) }
+
+    private fun errorState(): IncidentListUiState =
+        IncidentListUiState.error(
+            policePhoneLabel = policePhoneLabel,
+            message = "사건 목록을 불러오지 못했습니다"
+        )
 
     private suspend fun successState(body: String?): IncidentListUiState {
         val incidents = parseIncidents(body)

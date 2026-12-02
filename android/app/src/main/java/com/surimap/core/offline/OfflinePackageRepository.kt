@@ -20,6 +20,9 @@ import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 import java.time.Instant
 import java.util.UUID
+import java.util.concurrent.TimeUnit
+import okhttp3.OkHttpClient
+import org.json.JSONObject
 
 data class OfflinePackageManifestQuery(
     val incidentId: String,
@@ -123,6 +126,26 @@ class OfflinePackageRepository(
             .orEmpty()
         return "/api/incidents/${encodePathSegment(query.incidentId)}/offline-package/manifest$queryString"
     }
+}
+
+/** 서버에서는 타일을 하나씩 조회해 manifest를 만든다. 그래서 OkHttp 기본 읽기 제한(10초)보다 오래 기다린다. */
+fun slowManifestApiClient(baseUrl: String): SuriMapApiClient =
+    SuriMapApiClient(
+        baseUrl = baseUrl,
+        callFactory = OkHttpClient.Builder().readTimeout(2, TimeUnit.MINUTES).build()
+    )
+
+/** 서버 오류 때문에 서버의 manifest 버전을 확인하지 못한 응답이다. */
+fun SuriMapApiResponse.couldNotCheckManifest(): Boolean =
+    statusCode >= 500 || statusCode in setOf(408, 429)
+
+/** 서버에 받을 manifest 버전이 없다는 응답이다. */
+fun SuriMapApiResponse.hasNoManifestToDownload(): Boolean =
+    errorCode == "package_manifest_not_ready" || errorCode == "overall_search_area_required"
+
+fun SuriMapApiResponse.manifestVersionOrNull(): Int? {
+    val json = body?.takeIf { isSuccessful && it.isNotBlank() } ?: return null
+    return runCatching { JSONObject(json).getInt("manifestVersion") }.getOrNull()
 }
 
 private fun encodePathSegment(value: String): String = encodeQueryValue(value).replace("+", "%20")

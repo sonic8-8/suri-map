@@ -24,7 +24,8 @@ object SuriMapDatabaseProvider {
                     MIGRATION_5_6,
                     MIGRATION_6_7,
                     MIGRATION_7_8,
-                    MIGRATION_8_9
+                    MIGRATION_8_9,
+                    MIGRATION_9_10
                 )
                 .build().also { database ->
                 instance = database
@@ -263,6 +264,35 @@ object SuriMapDatabaseProvider {
                         `source_revision` TEXT NOT NULL,
                         PRIMARY KEY(`incident_id`, `op_id`)
                     )
+                    """.trimIndent()
+                )
+            }
+        }
+
+    internal val MIGRATION_9_10 =
+        object : Migration(9, 10) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE `offline_package_installation_status` ADD COLUMN `ready_manifest_version` INTEGER"
+                )
+                // 앱을 업데이트하기 전에 타일을 다 받은 사람은 다시 받지 않고 들어간다.
+                db.execSQL(
+                    """
+                    UPDATE `offline_package_installation_status`
+                    SET `ready_manifest_version` = `manifest_version`
+                    WHERE `status` = 'READY'
+                      AND `ready_for_offline_use` = 1
+                      AND `total_items` > 0
+                      AND `completed_items` = `total_items`
+                      AND EXISTS (
+                          SELECT 1
+                          FROM `offline_package_item_status` AS item
+                          WHERE item.`incident_id` = `offline_package_installation_status`.`incident_id`
+                            AND item.`police_phone_id` = `offline_package_installation_status`.`police_phone_id`
+                            AND item.`manifest_id` = `offline_package_installation_status`.`manifest_id`
+                            AND item.`item_type` = 'TILE'
+                            AND item.`status` = 'DOWNLOADED'
+                      )
                     """.trimIndent()
                 )
             }

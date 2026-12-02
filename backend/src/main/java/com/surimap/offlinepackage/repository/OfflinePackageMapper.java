@@ -7,8 +7,6 @@ import org.apache.ibatis.annotations.Param;
 @Mapper
 public interface OfflinePackageMapper {
 
-  int countManifest(@Param("manifestId") String manifestId);
-
   int countPurgeTargetManifestsByIncident(
       @Param("incidentId") String incidentId,
       @Param("purgedManifestHash") String purgedManifestHash);
@@ -28,8 +26,6 @@ public interface OfflinePackageMapper {
       @Param("manifestId") String manifestId, @Param("policePhoneId") String policePhoneId);
 
   void insertInstallation(@Param("record") OfflinePackageInstallationRecord record);
-
-  int countInstallation(@Param("id") String id);
 
   int countActiveInstallationsByManifest(@Param("manifestId") String manifestId);
 

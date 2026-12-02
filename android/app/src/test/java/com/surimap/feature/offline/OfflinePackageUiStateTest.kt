@@ -31,13 +31,12 @@ class OfflinePackageUiStateTest {
         assertEquals(1f, ready.overallProgress)
         assertTrue(ready.readyForOfflineUse)
         assertFalse(ready.autoOpenSearchMap)
-        assertFalse(ready.requiresLimitedOpenConfirmation)
         assertTrue(ready.canOpenSearchMap)
         assertTrue(ready.visibleText().any { it.contains("현장 기록 열기") })
     }
 
     @Test
-    fun partialStateRequiresLimitedOpenConfirmationAndShowsRiskCopy() {
+    fun partialStateDoesNotOpenSearchMap() {
         val partial = OfflinePackageUiState.partial(
             incidentTitle = "광주 북구 산악 실종",
             manifestRevision = 17,
@@ -47,9 +46,9 @@ class OfflinePackageUiStateTest {
         assertEquals(OfflinePackageDownloadStatus.Partial, partial.status)
         assertFalse(partial.readyForOfflineUse)
         assertFalse(partial.autoOpenSearchMap)
-        assertTrue(partial.requiresLimitedOpenConfirmation)
+        assertFalse(partial.canOpenSearchMap)
         assertTrue(partial.visibleText().any { it.contains("오프라인 지도 준비") })
-        assertTrue(partial.visibleText().any { it.contains("지도 준비 전 현장 기록 열기") })
+        assertFalse(partial.visibleText().any { it.contains("현장 기록 열기") })
     }
 
     @Test
@@ -90,14 +89,14 @@ class OfflinePackageUiStateTest {
         assertEquals(OfflinePackageDownloadStatus.ManifestChanged, state.status)
         assertFalse(state.readyForOfflineUse)
         assertFalse(state.autoOpenSearchMap)
-        assertTrue(state.requiresLimitedOpenConfirmation)
+        assertFalse(state.canOpenSearchMap)
         assertTrue(state.shouldDownloadPackage)
         assertTrue(state.visibleText().any { it.contains("단말 준비 상태와 구분") })
-        assertTrue(state.visibleText().any { it.contains("지도 준비 전 현장 기록 열기") })
+        assertFalse(state.visibleText().any { it.contains("현장 기록 열기") })
     }
 
     @Test
-    fun packageUnavailableStatesDoNotAutoOpenButAllowLimitedSearchMapEntry() {
+    fun packageUnavailableStatesOpenSearchMapOnlyWithReadyTiles() {
         val offline = OfflinePackageUiState.offline(incidentTitle = "inc-001")
         val permissionDenied = OfflinePackageUiState.permissionDenied(incidentTitle = "inc-001")
         val unavailable = OfflinePackageUiState.unavailable(incidentTitle = "inc-001")
@@ -113,16 +112,15 @@ class OfflinePackageUiStateTest {
         assertFalse(offline.autoOpenSearchMap)
         assertFalse(permissionDenied.autoOpenSearchMap)
         assertFalse(searchAreaPending.autoOpenSearchMap)
-        assertTrue(offline.requiresLimitedOpenConfirmation)
-        assertTrue(unavailable.requiresLimitedOpenConfirmation)
-        assertTrue(offline.visibleText().any { it.contains("지도 준비 전 현장 기록 열기") })
-        assertTrue(unavailable.visibleText().any { it.contains("지도 준비 전 현장 기록 열기") })
+        listOf(offline, unavailable, searchAreaPending, permissionDenied).forEach { state ->
+            assertFalse(state.canOpenSearchMap)
+            assertFalse(state.visibleText().any { it.contains("현장 기록") })
+        }
         assertTrue(searchAreaPending.visibleText().any { it.contains("수색구역 지정 전") })
-        assertTrue(searchAreaPending.canOpenSearchMap)
-        assertTrue(searchAreaPending.visibleText().any { it.contains("현장 기록 열기") })
         assertTrue(unavailable.canManualRetry)
-        assertFalse(permissionDenied.canOpenSearchMap)
-        assertFalse(permissionDenied.requiresLimitedOpenConfirmation)
+
+        assertTrue(OfflinePackageUiState.offline(canOpenSearchMap = true).canOpenSearchMap)
+        assertTrue(OfflinePackageUiState.unavailable(canOpenSearchMap = true).canOpenSearchMap)
     }
 
     @Test
@@ -139,8 +137,8 @@ class OfflinePackageUiStateTest {
 
         assertEquals("자동 재시도 2/3", retrying.retryLabel)
         assertFalse(retrying.canManualRetry)
-        assertTrue(retrying.requiresLimitedOpenConfirmation)
+        assertFalse(retrying.canOpenSearchMap)
         assertTrue(exhausted.canManualRetry)
-        assertTrue(exhausted.requiresLimitedOpenConfirmation)
+        assertFalse(exhausted.canOpenSearchMap)
     }
 }

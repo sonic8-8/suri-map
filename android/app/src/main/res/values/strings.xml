@@ -18,6 +18,9 @@
     <string name="notification_search_path_recording_channel">수색 경로 기록</string>
     <string name="notification_search_path_recording_title">수색 경로 기록 중</string>
     <string name="notification_search_path_recording_text">GPS 좌표를 저장하고 있습니다.</string>
+    <string name="notification_offline_package_download_channel">지도 데이터 받기</string>
+    <string name="notification_offline_package_download_title">지도 데이터 받는 중</string>
+    <string name="notification_offline_package_download_text">사건 지도에 필요한 타일을 받고 있습니다.</string>
     <string name="restriction_police_phone_id_title">폴리폰 ID</string>
     <string name="restriction_police_phone_id_description">관리 콘솔에서 배정한 폴리폰 식별값</string>
     <string name="restriction_api_base_url_title">내부망 API URL</string>

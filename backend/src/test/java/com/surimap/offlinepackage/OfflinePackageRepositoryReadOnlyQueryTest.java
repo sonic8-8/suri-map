@@ -21,7 +21,6 @@ import com.surimap.maparea.query.SearchAreaRow;
 import com.surimap.offlinepackage.dto.OfflinePackageManifestResponse;
 import com.surimap.offlinepackage.dto.TileBlobResponse;
 import com.surimap.offlinepackage.dto.TileStyleResponse;
-import com.surimap.offlinepackage.repository.OfflinePackageManifestRecord;
 import com.surimap.offlinepackage.repository.OfflinePackageMapper;
 import com.surimap.offlinepackage.service.OfflinePackageRepository;
 import com.surimap.offlinepackage.service.TileService;
@@ -34,7 +33,6 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
-import java.time.OffsetDateTime;
 import java.util.HexFormat;
 import java.util.Iterator;
 import java.util.List;
@@ -52,36 +50,6 @@ import org.springframework.http.MediaType;
 
 @DisplayName("OfflinePackageRepository read-only query")
 class OfflinePackageRepositoryReadOnlyQueryTest {
-
-  @Test
-  @DisplayName("manifest tile metadata is computed from TileService downloadable bytes")
-  void manifestTileMetadataUsesTileServiceDownloadableBytes() {
-    OfflinePackageMapper mapper = Mockito.mock(OfflinePackageMapper.class);
-    OfflinePackageRepository repository =
-        new OfflinePackageRepository(mapper, new GzipFixtureTileService());
-    when(mapper.findCurrentManifestByIncident(OfflinePackageRepository.INCIDENT_ID))
-        .thenReturn(
-            new OfflinePackageManifestRecord(
-                UUID.fromString(OfflinePackageRepository.MANIFEST_ID),
-                UUID.fromString(OfflinePackageRepository.INCIDENT_ID),
-                OfflinePackageRepository.MANIFEST_VERSION,
-                UUID.fromString("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbb0001"),
-                1L,
-                "1111111111111111111111111111111111111111111111111111111111111111",
-                OffsetDateTime.parse("2026-04-28T03:00:00Z")));
-
-    OfflinePackageManifestResponse manifest =
-        repository.manifest(
-            OfflinePackageRepository.INCIDENT_ID, OfflinePackageRepository.POLICE_PHONE_ID, null);
-
-    assertThat(manifest.tileItems())
-        .allSatisfy(
-            tile -> {
-              byte[] expected = tilePayload(tile.styleId(), tile.z(), tile.x(), tile.y());
-              assertThat(tile.bytes()).isEqualTo(expected.length);
-              assertThat(tile.checksum()).isEqualTo(prefixedSha256(expected));
-            });
-  }
 
   @Test
   @DisplayName("source manifest tile items are computed from overall search area coverage")

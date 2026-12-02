@@ -11,16 +11,28 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.surimap.api.service.marker.MarkerService;
+import com.surimap.api.service.searcharea.SearchAreaApiService;
 import com.surimap.common.auth.AccountType;
 import com.surimap.common.auth.Channel;
 import com.surimap.common.auth.OrganizationType;
 import com.surimap.common.auth.SuriMapAuthentication;
 import com.surimap.global.event.CapturingEventPublisher;
+import com.surimap.incident.domain.IncidentRecord;
+import com.surimap.incident.repository.IncidentMapper;
 import com.surimap.incident.repository.IncidentReadMapper;
 import com.surimap.incident.repository.IncidentReadRows.DetailRow;
+import com.surimap.maparea.geometry.geojson.GeoJsonPolygon;
+import com.surimap.maparea.query.OverallSearchAreaResult;
+import com.surimap.maparea.query.SearchAreaAssignmentQuery;
 import com.surimap.offlinepackage.fixture.OfflinePackageInstallationFixtures;
+import com.surimap.offlinepackage.fixture.OfflinePackageManifestDbFixtureSupport;
 import com.surimap.offlinepackage.fixture.OfflinePackageManifestFixtures;
+import com.surimap.operationalperiod.query.OperationalPeriodQuery;
+import com.surimap.operationalperiod.query.OperationalPeriodRow;
 import com.surimap.support.auth.WithMockAccount;
+import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -62,15 +74,26 @@ class OfflinePackageInstallationApiRedTest {
 
   @Autowired private JdbcTemplate jdbcTemplate;
 
-  // H2 테스트 DB에는 incident 테이블이 없다. 그래서 작업자는 manifest 요청과 설치 보고의 사건 권한 확인에 쓰이는 사건 조회만 대역으로 바꿨다.
+  // H2 테스트 DB에는 incident 테이블이 없다. 그래서 작업자는 manifest 요청과 설치 보고의 사건 권한 확인에 쓰이는 사건 조회를 대역으로 바꿨다.
   // 사건 권한 확인은 OfflinePackageManifestApiTest와 OfflinePackageInstallationApiTest에서 테스트용 PostGIS로 검증된다.
   @MockitoBean private IncidentReadMapper incidentReadMapper;
+
+  // H2에는 PostGIS 함수가 없어 manifest에 담을 사건 전체 구역과 마커를 조회할 수 없다. 그래서 작업자는 manifest의 원천 조회를 대역으로 바꿨다.
+  // 실제 원천 조회는 OfflinePackageManifestApiTest와 OfflinePackageManifestVersionTest에서 테스트용 PostGIS로 검증된다.
+  @MockitoBean private IncidentMapper incidentMapper;
+  @MockitoBean private OperationalPeriodQuery operationalPeriodQuery;
+  @MockitoBean private SearchAreaApiService searchAreaQuery;
+  @MockitoBean private SearchAreaAssignmentQuery assignmentQuery;
+  @MockitoBean private MarkerService markerService;
 
   private final ObjectMapper objectMapper = new ObjectMapper();
 
   @BeforeEach
-  void resetEventHub() {
+  void resetEventHubAndPrepareManifestSources() {
     eventHub.reset();
+    // 설치 보고 본문에 담긴 고정 manifest를 사건의 현재 manifest로 넣는다.
+    OfflinePackageManifestDbFixtureSupport.replaceWithFixedManifest(jdbcTemplate);
+    givenManifestSources();
     when(incidentReadMapper.findActiveDetailByIncidentIdAndAccountId(
             UUID.fromString(OfflinePackageManifestFixtures.INCIDENT_ID),
             UUID.fromString(PHONE_ACCOUNT_ID)))
@@ -166,8 +189,10 @@ class OfflinePackageInstallationApiRedTest {
                     .formatted(OfflinePackageInstallationFixtures.TILE_ITEM_KEY),
                 contains("FAILED")))
         .andExpect(
-            jsonPath("$.packageItems[?(@.itemKey == 'incident:inc-precinct-first-001')].status")
-                .value(contains("DOWNLOADED")));
+            jsonPath(
+                "$.packageItems[?(@.itemKey == 'incident:%s')].status"
+                    .formatted(OfflinePackageManifestFixtures.INCIDENT_ID),
+                contains("DOWNLOADED")));
   }
 
   @Test
@@ -334,6 +359,43 @@ class OfflinePackageInstallationApiRedTest {
           .andExpect(jsonPath("$.id", is(OfflinePackageInstallationFixtures.INSTALLATION_ID)))
           .andExpect(jsonPath("$.status", is("READY")));
     }
+  }
+
+  private void givenManifestSources() {
+    UUID incidentId = UUID.fromString(OfflinePackageManifestFixtures.INCIDENT_ID);
+    UUID opId = UUID.fromString(OfflinePackageManifestFixtures.OP_ID);
+    Instant now = Instant.parse("2026-04-28T00:00:00Z");
+    IncidentRecord incident = new IncidentRecord();
+    incident.setId(incidentId);
+    incident.setSourceIncidentId(UUID.randomUUID());
+    incident.setStatus("OPEN");
+    incident.setVersion(1L);
+    when(incidentMapper.findByIncidentId(incidentId)).thenReturn(Optional.of(incident));
+    when(operationalPeriodQuery.list(incidentId))
+        .thenReturn(
+            List.of(
+                new OperationalPeriodRow(
+                    opId, incidentId, "ACTIVE", 1, now, null, "INITIAL_IMPORT", 1L)));
+    GeoJsonPolygon polygon =
+        new GeoJsonPolygon(
+            "Polygon",
+            List.of(
+                List.of(
+                    List.of(new BigDecimal("126.90"), new BigDecimal("35.15")),
+                    List.of(new BigDecimal("126.92"), new BigDecimal("35.15")),
+                    List.of(new BigDecimal("126.92"), new BigDecimal("35.17")),
+                    List.of(new BigDecimal("126.90"), new BigDecimal("35.15")))));
+    when(searchAreaQuery.overallOf(incidentId))
+        .thenReturn(
+            Optional.of(
+                new OverallSearchAreaResult(
+                    UUID.fromString(OfflinePackageManifestFixtures.OVERALL_SEARCH_AREA_ID),
+                    incidentId,
+                    "ACTIVE",
+                    1L,
+                    polygon,
+                    List.of(),
+                    now)));
   }
 
   private List<Map<String, Object>> installationRows() {

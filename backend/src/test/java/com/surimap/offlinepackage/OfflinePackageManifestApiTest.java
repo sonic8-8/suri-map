@@ -30,6 +30,7 @@ class OfflinePackageManifestApiTest extends PostGisIntegrationTestSupport {
 
   private static final UUID INCIDENT_A = UUID.fromString("10000000-0000-0000-0000-000000004701");
   private static final UUID INCIDENT_B = UUID.fromString("10000000-0000-0000-0000-000000004702");
+  private static final String OP_A = "65000000-0000-4000-8000-000000004701";
   private static final String MANIFEST_A = "77777777-0000-4000-8000-000000004701";
   private static final String MANIFEST_B = "77777777-0000-4000-8000-000000004702";
   private static final String APP_A = "62000000-0000-0000-0000-000000004701";
@@ -60,6 +61,7 @@ class OfflinePackageManifestApiTest extends PostGisIntegrationTestSupport {
     insertAssignment(INCIDENT_B, APP_B, "4703");
     // 사건 A만 오프라인 패키지가 준비돼 있다.
     insertManifest(MANIFEST_A, INCIDENT_A, READY_HASH);
+    insertManifestSources();
   }
 
   @Test
@@ -204,6 +206,10 @@ class OfflinePackageManifestApiTest extends PostGisIntegrationTestSupport {
         INCIDENT_A.toString(),
         INCIDENT_B.toString());
     jdbcTemplate.update(
+        "DELETE FROM operational_period WHERE incident_id = ?::uuid", INCIDENT_A.toString());
+    jdbcTemplate.update(
+        "DELETE FROM missing_person WHERE incident_id = ?::uuid", INCIDENT_A.toString());
+    jdbcTemplate.update(
         "DELETE FROM incident_assignment WHERE incident_id IN (?::uuid, ?::uuid)",
         INCIDENT_A.toString(),
         INCIDENT_B.toString());
@@ -284,6 +290,48 @@ class OfflinePackageManifestApiTest extends PostGisIntegrationTestSupport {
         Timestamp.from(BASE_TS.plusSeconds(86_400 * 365)),
         Timestamp.from(BASE_TS),
         Timestamp.from(BASE_TS));
+  }
+
+  // 사건 A의 수색 차수, 사건 전체 구역, 실종자다.
+  private void insertManifestSources() {
+    Timestamp now = Timestamp.from(BASE_TS);
+    jdbcTemplate.update(
+        """
+        INSERT INTO operational_period (
+          id, incident_id, sequence_number, status, reason, started_by_account_id,
+          started_at, version, created_at, updated_at
+        )
+        VALUES (?::uuid, ?::uuid, 1, 'ACTIVE', 'INITIAL_IMPORT', ?::uuid, ?, 1, ?, ?)
+        """,
+        OP_A,
+        INCIDENT_A.toString(),
+        COMMANDER,
+        now,
+        now,
+        now);
+    jdbcTemplate.update(
+        """
+        INSERT INTO search_area (
+          id, operational_period_id, name, area_level, geometry, status, version,
+          created_by_account_id, created_at, updated_at
+        )
+        VALUES (
+          gen_random_uuid(), ?::uuid, '사건 전체 구역', 'OVERALL',
+          ST_GeomFromText('POLYGON((126.91 35.16,126.918 35.16,126.918 35.166,126.91 35.166,126.91 35.16))', 4326),
+          'ACTIVE', 1, ?::uuid, ?, ?
+        )
+        """,
+        OP_A,
+        COMMANDER,
+        now,
+        now);
+    jdbcTemplate.update(
+        """
+        INSERT INTO missing_person (incident_id, display_name, imported_at)
+        VALUES (?::uuid, '가상 실종자 001', ?)
+        """,
+        INCIDENT_A.toString(),
+        now);
   }
 
   private static MockHttpServletRequestBuilder manifestRequest(UUID incidentId) {

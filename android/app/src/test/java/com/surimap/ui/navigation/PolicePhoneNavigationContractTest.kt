@@ -49,13 +49,58 @@ class PolicePhoneNavigationContractTest {
         )
         assertEquals(listOf("사건", "지도", "인수인계", "미전송"), PolicePhoneBottomNavigation.items.map { it.label })
 
-        assertFalse(PolicePhoneBottomNavigation.shouldShow(PolicePhoneRoute.AuthBootstrap, hasIncidentContext = true))
-        assertFalse(PolicePhoneBottomNavigation.shouldShow(PolicePhoneRoute.IncidentList, hasIncidentContext = true))
-        assertFalse(PolicePhoneBottomNavigation.shouldShow(PolicePhoneRoute.SearchMap, hasIncidentContext = false))
-        assertTrue(PolicePhoneBottomNavigation.shouldShow(PolicePhoneRoute.SearchMap, hasIncidentContext = true))
-        assertTrue(PolicePhoneBottomNavigation.shouldShow(PolicePhoneRoute.WorkStatus, hasIncidentContext = true))
-        assertTrue(PolicePhoneBottomNavigation.shouldShow(PolicePhoneRoute.HandoverMemo, hasIncidentContext = true))
-        assertTrue(PolicePhoneBottomNavigation.shouldShow(PolicePhoneRoute.MarkerDetail, hasIncidentContext = true))
+        assertFalse(PolicePhoneBottomNavigation.shouldShow(PolicePhoneRoute.AuthBootstrap, incidentScreensOpen = true))
+        assertFalse(PolicePhoneBottomNavigation.shouldShow(PolicePhoneRoute.IncidentList, incidentScreensOpen = true))
+        assertFalse(PolicePhoneBottomNavigation.shouldShow(PolicePhoneRoute.SearchMap, incidentScreensOpen = false))
+        assertFalse(PolicePhoneBottomNavigation.shouldShow(PolicePhoneRoute.OfflinePackage, incidentScreensOpen = false))
+        assertTrue(PolicePhoneBottomNavigation.shouldShow(PolicePhoneRoute.SearchMap, incidentScreensOpen = true))
+        assertTrue(PolicePhoneBottomNavigation.shouldShow(PolicePhoneRoute.WorkStatus, incidentScreensOpen = true))
+        assertTrue(PolicePhoneBottomNavigation.shouldShow(PolicePhoneRoute.HandoverMemo, incidentScreensOpen = true))
+        assertTrue(PolicePhoneBottomNavigation.shouldShow(PolicePhoneRoute.MarkerDetail, incidentScreensOpen = true))
+    }
+
+    @Test
+    fun everyIncidentScreenExceptPackagePreparationIsGuarded() {
+        val source = File("src/main/java/com/surimap/ui/SuriMapApp.kt").readText()
+        val navHost = source.substring(source.indexOf("NavHost("), source.indexOf("PolicePhoneBackPolicyHandler("))
+        val guardedRoutes =
+            listOf(
+                "IncidentHomeRoute(",
+                "SearchMapRoute(",
+                "HandoverSummaryRoute(",
+                "HandoverMemoRoute(",
+                "MarkerDetailRoute(",
+                "BlockedOutboxRoute("
+            )
+
+        guardedRoutes.forEach { route ->
+            Regex(Regex.escape(route)).findAll(navHost).forEach { call ->
+                val before = navHost.substring(0, call.range.first)
+                assertTrue(route, before.trimEnd().endsWith("incidentScreen {"))
+            }
+            assertTrue(route, navHost.contains(route))
+        }
+        assertFalse(
+            navHost.substring(0, navHost.indexOf("OfflinePackageRoute(")).trimEnd().endsWith("incidentScreen {")
+        )
+    }
+
+    @Test
+    fun incidentListPreparationAndEntryUseRefreshedTokenOffMainThread() {
+        val source = File("src/main/java/com/surimap/ui/SuriMapApp.kt").readText()
+        val entry = source.section("private fun rememberIncidentEntryCoordinator(", "private fun rememberIncidentSessionContextResolver(")
+        val preparation = source.section("private fun OfflinePackageRoute(", "onOpenSearchMap = ")
+        val incidentList = source.section("private fun IncidentListRoute(", "private fun ManagedPolicePhoneConfig.toPolicePhoneContext(")
+
+        listOf(entry, preparation, incidentList).forEach { section ->
+            assertTrue(section.contains("remember(context) { EntryCheckAccessTokenProvider(context) }"))
+            assertFalse(section.contains("policePhoneContext.accessTokenProvider()"))
+        }
+        assertTrue(entry.contains("apiClient = slowManifestApiClient(apiBaseUrl)"))
+        assertTrue(preparation.contains("withContext(Dispatchers.IO) { loader?.load() }"))
+        assertTrue(incidentList.contains("withContext(Dispatchers.IO) { loader.load() }"))
+        assertTrue(incidentList.contains("rememberIncidentSessionContextResolver(policePhoneContext, accessTokenProvider)"))
+        assertTrue(Regex("""withContext\(Dispatchers\.IO\) \{\s+contextResolver\.resolve\(""").containsMatchIn(incidentList))
     }
 
     @Test
@@ -89,6 +134,10 @@ class PolicePhoneNavigationContractTest {
         assertEquals(
             PolicePhoneRoute.IncidentHome,
             PolicePhoneBackNavigation.parentRouteFor(PolicePhoneRoute.OfflinePackage)
+        )
+        assertEquals(
+            PolicePhoneRoute.IncidentList,
+            PolicePhoneBackNavigation.parentRouteFor(PolicePhoneRoute.OfflinePackage, incidentScreensOpen = false)
         )
         assertNull(PolicePhoneBackNavigation.parentRouteFor(PolicePhoneRoute.SearchMap))
         assertEquals(
@@ -202,6 +251,11 @@ class PolicePhoneNavigationContractTest {
         assertEquals("marker_detail/mk-person%2Ffound%20001", route)
         assertEquals("mk-person/found 001", MarkerDetailDeepLink.markerIdFromRoute(route))
         assertNull(MarkerDetailDeepLink.markerIdFromRoute(PolicePhoneRoute.MarkerDetail.route))
+    }
+
+    private fun String.section(start: String, end: String): String {
+        assertTrue(start, contains(start))
+        return substringAfter(start).substringBefore(end)
     }
 
     private companion object {
