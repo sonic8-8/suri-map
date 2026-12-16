@@ -24,3 +24,35 @@
 - 고친 페이지: brain/wiki/domains/사건(112에서 가져오는 이유, 가져올 수 있는 지휘관과 그 이유는 사용자 채택)
 - 남긴 일: 웹훅 자동 가져오기, 배정 추가 전용 처리, 조회 범위, 알림 수신자의 차이는 기존 요구와 현재 구현의 차이 기록이라 원본에 둔다
 - 다음에 볼 것: docs/features/handover.md
+## [2026-12-16] ingest | docs/features/handover.md
+- 고친 페이지: brain/wiki/domains/인수인계를 brain/wiki/domains/수색-이력-요약으로 이름을 바꿈(내용이 GLOSSARY의 "수색 이력 요약"이고, GLOSSARY의 "인수인계"는 팀 사이에 수색을 넘기는 기록이다). 같은 페이지에 차수를 바꿔도 기록을 옮기지 않는 이유와 미전송 기록을 다 보낸 뒤 근무를 끝내는 이유(사용자 채택과 사용자 확인)를 더함. brain/wiki/domains/업무폰에 근무도 계정으로 기록한다는 것을 더함
+- 남긴 일: 메모 대상 확인, 타임라인 행위자, 늦은 기록의 요약 재생성 연결, 요약 상태 구분은 기존 요구와 현재 구현의 차이 기록이라 원본에 둔다
+- 다음에 볼 것: docs/features/search-area.md
+## [2026-12-16] ingest | docs/features/search-area.md
+- 고친 페이지: brain/wiki/domains/수색-구역(관서와 팀에 배정하는 이유, ADR-0038을 함께 이음. 결정이 아직 코드에 없다는 것도 적음)
+- 남긴 일: 도형 검증, 분할, 경계 알림의 사건 권한 누락, 멱등성은 기존 요구와 현재 구현의 차이 기록이라 원본에 둔다. ADR-0038의 팀 인수인계(대기, 받음, 삭제됨)는 GLOSSARY "인수인계"의 정의와 같고 아직 코드에 없다. 페이지는 구현할 때 만든다
+- 다음에 볼 것: docs/features/search-path.md
+## [2026-12-16] ingest | docs/features/search-path.md
+- 고친 페이지: brain/wiki/domains/수색-경로(같은 이동 유형의 구간을 이어 붙이는 이유. 이유는 GitHub Issue #33 제목에서 확인)
+- 남긴 일: 좌표 저장 방식 변경(문제 해결 기록 16), 측정 시각과 순서 검사(문제 해결 기록 12), 수집과 전송 주기(문제 해결 기록 5, 8), 조회 시간 초과와 객체 생성 비용은 문제 해결 기록을 ingest할 때 교훈으로 쓴다
+- 다음에 볼 것: docs/features/marker-photo.md
+## [2026-12-16] ingest | docs/features/marker-photo.md
+- 고친 페이지: brain/wiki/domains/업무폰(마커와 마커 알림도 업무폰이 아니라 계정으로 다룬다는 것과 수정 버튼 조건)
+- 남긴 일: 사진을 저장소에 먼저 올리고 마커 요청에는 사진 ID만 넣는 이유는 모른다. 사용자와 상의 없이 에이전트가 구현한 것 같다(사용자 확인, 2026-12-16). GLOSSARY에 "마커" 표제어가 없어 마커 페이지는 만들지 않았다. 마커 관련 원본이 더 모이면 이 질문을 그 페이지의 열린 질문으로 옮긴다. 마커 삭제 뒤의 사진과 op_mismatch 처리는 원본이 확인할 범위로 남긴 항목이라 원본에 둔다
+- 다음에 볼 것: docs/features/situation-board.md
+## [2026-12-16] ingest | docs/features/situation-board.md
+- 고친 페이지: brain/wiki/domains/수색-경로(상황판이 경로를 변경분으로 받는 이유, 에이전트 가설을 사용자가 채택)
+- 남긴 일: 재조회 합치기, 재시도 간격과 대상, 숨긴 탭, 오프라인 판정, 요청 시간 제한, 장애 안내 같은 합의는 이유가 원본의 같은 문장에 있어 페이지를 만들지 않았다. 경로 조회 측정과 배포 이력은 문제 해결 기록을 ingest할 때 교훈으로 쓴다
+- 다음에 볼 것: docs/features/offline-sync.md
+## [2026-12-16] ingest | docs/features/offline-sync.md
+- 고친 페이지: 없음. 이 문서의 결정은 이미 brain/wiki/patterns/오프라인-동기화(서버 반영 확인 뒤 정리, 기록 시각과 수신 시각)와 brain/wiki/domains/업무폰(작성 계정의 토큰으로 전송)이 가리킨다
+- 남긴 일: 재전송 순서와 의존 관계, 응답 복구 등록, 종료 후 마지막 전송, 진단 API는 기존 요구와 현재 구현의 차이 기록이라 원본에 둔다
+- 다음에 볼 것: docs/features/offline-package.md
+## [2026-12-16] ingest | docs/features/offline-package.md
+- 고친 페이지: brain/wiki/domains/오프라인-패키지(새 페이지). GLOSSARY.md에 "오프라인 패키지" 항목을 더함. 지휘관이 상태를 보지 않는 이유와 설치 상태를 업무폰마다 남기는 이유는 GitHub Issue #55 본문에서 확인
+- 남긴 일: 실패 항목 재시도, 준비 표시와 서버 ACK의 구분, 만료 검사, 거절 순서, 단말 파기 범위는 기존 요구와 현재 구현의 차이 기록이라 원본에 둔다. 사건 진입 전 준비 보장은 별도 spec으로 남아 있다
+- 다음에 볼 것: docs/features/data-retention.md
+## [2026-12-16] ingest | docs/features/data-retention.md
+- 고친 페이지: brain/wiki/domains/수색-경로(누가 봤는지 기록하지 못하면 위치를 보여 주지 않는 이유, 에이전트 가설을 사용자가 채택)
+- 남긴 일: 파기 Handler와 조율자의 운영 연결 누락, 보관 기한, 데이터별 수명, 운영 로그 미연결은 원본이 확인하거나 정할 항목으로 남긴 것이라 원본에 둔다
+- 다음에 볼 것: docs/adr/ (기능 문서 11개를 마쳤다)
