@@ -44,6 +44,7 @@
 | 외부 근거·비교 조사를 읽는다 | [research/](research/) — 조사 시점·출처·적용 범위 확인 |
 | 문제의 정의, 해결법 선택과 트레이드오프, 수치 검증 결과를 찾는다 | [problem-solving-records/](problem-solving-records/) — 번호는 기록 순서이며, 1~16번은 같은 번호의 GitHub Issue에서 옮긴 기록 |
 | 실제로 무엇을 검증했는지 확인한다 | [test-results/](test-results/) — 시험 조건·결과·한계·캡처. 실패·부분 결과도 포함하며 과거 원본은 각 요약의 고정 Git 링크에서 확인 |
+| 팀 프로젝트 당시의 설계를 찾는다 | [축약 전 Architecture 원문 `7f2ea69a`](https://github.com/sonic8-8/suri-map/blob/7f2ea69ad46fa47ce07a6db6c66861fd95731978/docs/architecture.md) — 당시의 배포, 엔티티 표, 운영 가정, 미정 항목. 옛 ADR과 시험 기록의 Architecture 절 번호는 이 원문을 가리킨다. 현재 운영 보장이 아님 |
 | 아직 채택하지 않은 안을 검토한다 | [Knox·MDM 도입 검토안](proposals/knox-mdm.md) — 보류 자료이며 실행 지침이 아님 |
 | 공용 테스트 데이터를 사용·수정한다 | [test-fixtures/README.md](../test-fixtures/README.md) — 입력·검사기·소비 테스트 안내 |
 

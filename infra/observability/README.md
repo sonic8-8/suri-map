@@ -19,3 +19,11 @@
 연속해서 실행한 Breakpoint Test를 볼 때는 `Breakpoint RPS`로 목표 RPS를 선택해 인접 실행의 k6 metric이 섞이지 않게 한다. Backend 응답 시간은 histogram이 없어 평균을 표시하고, p95·p99는 k6 지표를 사용한다.
 
 k6 지표는 Ops 서버의 `http://127.0.0.1:9090/api/v1/write`로 전송한다. Prometheus 실행 옵션에는 `--web.enable-remote-write-receiver`가 필요하다.
+
+## 확인이 남은 운영 계획
+
+옛 문서에 적힌 단일 EC2, AWS 비밀값 관리, S3 암호화, Loki 수집과 Alertmanager 알림, 정기 백업과 자동 롤백은 지금의 운영 보장이 아니다. 이 항목을 바꾸기 전에 실제 배포 설정, 권한, 실행 증거를 확인한다.
+
+- 백업의 주기, 보관 위치, 복원 가능 여부
+- 비밀값의 주입과 교체, 관리 도구의 접근 제어, 파일 저장소 암호화
+- 중앙 로그의 수집 범위, 실패 기록, 보존 기간과 장애 알림. 도메인 파기 로그가 아직 연결되지 않은 부분은 [데이터 파기 기능 정의 문서](../../docs/features/data-retention.md)에 있다.
