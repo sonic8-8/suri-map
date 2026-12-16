@@ -4,7 +4,7 @@ description: 상황판 SSE 연결 하나가 실패하거나 느려도 다른 연
 type: lesson
 created: 2026-12-16
 updated: 2026-12-16
-checked: 8f1afdb8a5a357fbdf41588fe8f32d48708ee1a1
+checked: 63bb21b5474e63268a6f8bac8e4b9cbff19dabd6
 ---
 상황판 SSE 전송 코드를 바꿀 때 지킬 교훈이다.
 

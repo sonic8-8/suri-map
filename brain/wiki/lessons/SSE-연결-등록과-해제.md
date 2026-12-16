@@ -4,7 +4,7 @@ description: 연결 목록의 등록과 해제는 구독 대상 키 안에서 �
 type: lesson
 created: 2026-12-16
 updated: 2026-12-16
-checked: 8f1afdb8a5a357fbdf41588fe8f32d48708ee1a1
+checked: 63bb21b5474e63268a6f8bac8e4b9cbff19dabd6
 ---
 SSE 연결의 생명주기 코드를 바꿀 때 지킬 교훈이다.
 
