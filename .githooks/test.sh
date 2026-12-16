@@ -169,4 +169,25 @@ git -C "$tmp/r" add a.md
 git -C "$tmp/r" -c user.name=t -c user.email=t@t commit -q --no-verify -m "docs: 기록"
 expect_pre pass "기존 .scratch 링크는 두고 다른 줄 추가" a.md "새 줄"
 
+# 코드 지도 hook: 가짜 build.py가 느리고 실패해도 git 명령은 바로 성공하고, 빌드의 출력은 code-map.log에 남아야 한다.
+reset
+git -C "$tmp/r" -c user.name=t -c user.email=t@t commit -q --allow-empty -m "docs: a"
+git -C "$tmp/r" config core.hooksPath "$hooks"
+mkdir -p "$tmp/r/brain/code-map"
+printf 'import sys, time\ntime.sleep(2)\nsys.exit("build ran")\n' > "$tmp/r/brain/code-map/build.py"
+log="$tmp/r/.git/code-map.log"
+
+# 사례 이름과 git 명령을 받아, 명령이 빌드보다 먼저 성공하고 그 뒤 로그가 생기는지 본다.
+expect_map() {
+  name=$1; shift
+  rm -f "$log"
+  if git -C "$tmp/r" -c user.name=t -c user.email=t@t "$@" && [ ! -e "$log" ]; then got=pass; else got=block; fi
+  n=0; while [ ! -e "$log" ] && [ $n -lt 10 ]; do sleep 1; n=$((n + 1)); done
+  if [ $got = pass ] && grep -q "build ran" "$log" 2> /dev/null; then echo "ok   $name"; else echo "FAIL $name"; failed=1; fi
+}
+expect_map "브랜치 전환 뒤 지도 빌드" checkout -q -b other
+expect_map "커밋 뒤 지도 빌드" commit -q --allow-empty -m "docs: b"
+git -C "$tmp/r" -c core.hooksPath=/dev/null checkout -q -
+expect_map "병합 뒤 지도 빌드" merge -q other
+
 exit $failed

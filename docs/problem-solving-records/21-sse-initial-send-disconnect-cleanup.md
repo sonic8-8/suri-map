@@ -60,3 +60,7 @@ Spring이 초기 버퍼를 보낸 뒤 종료 콜백을 등록한다는 점에서
 처음에는 Docker 부재로 DB 검사가 건너뛰어졌습니다. 이후 `cd backend && ./gradlew test --rerun-tasks --console=plain`으로 다시 실행한 전체 결과에는 실제 PostgreSQL/PostGIS의 Service 20개·Mapper 11개·Worker 12개가 포함됩니다. 재검증 중 코드·테스트를 바꾸지는 않았습니다.
 
 첫 번째 해결 기준은 대역 검사 범위에서 충족했습니다. 실제 HTTP 연결 정리와 반복 재접속의 두 기준은 미완료입니다. 주기적인 연결 확인, DB 이력 재전송, 실시간 전환, 대기량 제한은 [이벤트 전달의 후속 범위](../features/event-delivery.md#sse-재연결과-중복-처리)에서 이어갑니다. 이 문서는 GitHub에 등록하지 않은 로컬 이슈입니다.
+
+## 후속 변경
+
+[문제 해결 기록 29](29-slow-sse-connection-blocks-live-delivery.md)에서 SSE 전송을 Servlet 비차단 쓰기로 바꿨다(2026-09-29 `f546da52`, 2026-09-30 `03e58775`). 그래서 이 기록이 유지한다고 적은 `SseEmitter`는 지금 코드에 없다. 2026-10-02 `513b5f31`에서 새 이벤트가 없을 때도 15초마다 heartbeat를 보내도록 바꿨다. 체크리스트의 남은 두 항목을 실제 HTTP 연결로 다시 검증하지는 않았다.

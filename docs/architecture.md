@@ -33,7 +33,7 @@
 - 앱은 현장 입력, 웹은 지휘 상황판을 맡는다. 공통 기능과 채널별 권한은 실제 Controller·소비자를 함께 확인한다.
 - 마커·사진은 Backend의 `app`·`api` Controller/Service와 `domain`으로 정리돼 있다. `incident`, `board`, `eventhub`, `offlinepackage` 등 기존 최상위 패키지도 남아 있으므로 저장소 전체가 같은 구조로 정리됐다고 보지 않는다. 신규·리팩토링 기준은 [Backend 지침](../backend/AGENTS.md#패키지-설계-원칙)을 따른다.
 - Android의 Room Outbox는 미전송 HTTP 요청을, 서버의 SSE 이력은 재연결한 웹에 다시 보낼 이벤트를 저장한다. 저장 대상과 전송 방향이 다르다. 경로 기록 주체도 현재 코드는 계정이며, 옛 문서의 업무폰 중심 설명과의 차이는 [수색 경로 기록](features/search-path.md#경로의-주체와-생명주기)에 남긴다.
-- FCM은 마커·사건 관련 호출부에서 별도로 전송한다. 공통 SSE 작업이 FCM 재시도까지 담당하지 않는다. OpenAI 연동은 수색 이력 요약·차수 비교에 사용하도록 구현돼 있다. 둘 다 [환경 설정](../backend/src/main/resources/application.yml)에 따라 활성화되며, 기본값은 FCM mock·OpenAI 비활성이다. 실제 전달·요약 생성 완료 여부는 [이벤트 전달](features/event-delivery.md)·[인수인계 기록](features/handover.md)과 실행 결과를 대조한다.
+- FCM은 마커, 사건 배정, 사건 종료, 수색 구역 경계, 수색 차수 전환의 호출부에서 별도로 전송한다. 공통 SSE 작업이 FCM 재시도까지 담당하지 않는다. OpenAI 연동은 수색 이력 요약과 차수 비교에 사용하도록 구현돼 있다. 둘 다 [환경 설정](../backend/src/main/resources/application.yml)에 따라 활성화되며, 기본값은 FCM mock과 OpenAI 비활성이다. 실제 전달과 요약 생성 완료 여부는 [이벤트 전달](features/event-delivery.md), [인수인계 기록](features/handover.md)과 실행 결과를 대조한다.
 
 ## 배포와 관측
 
@@ -45,18 +45,3 @@
 | 빌드, 배포 파이프라인 | Hetzner Jenkins는 inline 설정을 사용한다. 전환용 수동 승인 두 단계를 제거하고, Backend의 새 이미지와 health 확인이 실패하면 웹 배포를 차단한다. 2026-10-14 #65에서 테스트, 기동 확인, 웹 배포가 통과했다. 2026-10-29 #93부터 Frontend 테스트도 Sync보다 먼저 실행하고, 실패하면 배포하지 않는다. Ops 서버의 DB 테스트, 이전 이미지 보존, 동시 빌드 방지는 유지한다. [hetzner.Jenkinsfile](../infra/ci/hetzner.Jenkinsfile)은 설정 대조용 사본이며 SCM에서 자동으로 읽지 않는다. 기존 `infra/Jenkinsfile`도 현재 작업에서 사용하지 않는다. 단계, 적용 상태, 검증 한계는 [Jenkins CI 실행 안내](../infra/ci/README.md)를 따른다. |
 | 메트릭 | [관측 설정](../infra/observability/README.md)은 Hetzner App 서버의 Actuator·호스트·컨테이너·PostgreSQL 지표를 Ops 서버의 Prometheus·Grafana에서 보는 구성이다. k6 시험 절차는 [부하 테스트 안내](../infra/k6/README.md)에서 확인한다. |
 | 로그·백업 | Runtime Compose는 Docker 로그 회전을 설정한다. [부하 시험 전 백업](../infra/observability/app/backup-before-load-test.sh)은 수동 실행 스크립트다. 중앙 로그 수집·정기 백업·복원 검증을 완료했다는 뜻은 아니다. |
-
-## 확인이 남은 운영 계획
-
-옛 문서에 적힌 단일 EC2, AWS 비밀값 관리, S3 암호화, Loki 수집·Alertmanager 알림, 정기 백업·자동 롤백은 현재 운영 보장으로 옮기지 않는다. 변경 작업 전에 실제 배포 설정·권한·실행 증거를 확인한다.
-
-- 백업의 주기·보관 위치·복원 가능 여부, 비밀값 주입·회전, 관리 도구의 접근 제어와 파일 저장소 암호화.
-- 중앙 로그의 수집 범위·실패 기록·보존과 장애 알림. 도메인 파기 로그의 미연결 부분은 [데이터 파기 기록](features/data-retention.md)에 있다.
-- GPS 수집, 묶음, HTTP 전송, 상황판 지연, 복구 시간은 별도 기준이다. 옛 5초, 10초, 3초를 확정 운영 기준으로 채택하지 않으며 [Issue #8](problem-solving-records/8-gps-collection-transmission-basis.md)의 측정, 합의를 따른다.
-- 서버·앱의 사건 종료 후 미전송 기록 처리와 개인정보 파기 조건. [데이터 파기](features/data-retention.md), [오프라인 동기화](features/offline-sync.md), [사진 복구](features/marker-photo.md)를 함께 확인한다.
-
-## 과거 설계와 출처
-
-[축약 전 Architecture (`7f2ea69a`)](https://github.com/sonic8-8/suri-map/blob/7f2ea69ad46fa47ce07a6db6c66861fd95731978/docs/architecture.md)에 팀 프로젝트 당시의 배포·엔티티 표·운영 가정·미정 항목을 보존한다. 옛 ADR·시험 기록의 Architecture 절 번호는 이 원문을 가리킨다. 원문에 적힌 요구사항·인터뷰 문서의 사본은 현재 저장소에 없다.
-
-옛 팀 일정·Git Flow·Lane 분담은 현재 작업 절차로 사용하지 않는다. 변경 절차는 [AGENTS.md](../AGENTS.md), 기존 선택 이유와 대체 관계는 [ADR 기록](adr/README.md)에서 확인한다.

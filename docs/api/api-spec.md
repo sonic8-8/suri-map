@@ -279,7 +279,7 @@ Field validation 상세 노출 여부는 아직 확정하지 않는다. 아래 �
 
 - Consumer: APP
 - Headers: `Authorization`, `Idempotency-Key`
-- Guard: `@RequireChannel(APP)`, `incident-read`, `write-common`, `@RequireCurrentOp`
+- Guard: `@RequireChannel(APP)`, `incident-read`, `write-common`. 사건의 현재 수색 차수와 이전 수색 차수의 요청을 모두 받는다. 이전 수색 차수의 기록은 끝난 수색 경로로 저장한다(2026-12-02 #71)
 - Idempotency-Key: yes
 - Request: `incidentId`, `opId`, `clientTs`, optional `searchPathId`, `clockOffsetMs`
 - Response: `201 {id, incidentId, opId, accountId, version, status}`
@@ -290,18 +290,18 @@ Field validation 상세 노출 여부는 아직 확정하지 않는다. 아래 �
 
 - Consumer: APP
 - Headers: `Authorization`, `Idempotency-Key`
-- Guard: `@RequireChannel(APP)`, `incident-read`, `write-common`, `@RequireCurrentOp`
+- Guard: `@RequireChannel(APP)`, `incident-read`, `write-common`. 사건의 현재 수색 차수와 이전 수색 차수의 요청을 모두 받는다. 이전 수색 차수의 기록은 끝난 수색 경로로 저장한다(2026-12-02 #71)
 - Idempotency-Key: yes
 - Request: `action` (`PAUSE`, `RESUME`, `END`), `clientTs`, optional `clockOffsetMs`
 - Response: `200 {id, version, status}`
 - Errors: `channel_not_allowed`, `police_phone_not_assigned`, `incident_access_denied`, `team_not_assigned`, `incident_closed`, `idempotency_mismatch`, `write_conflict`, `op_required`, `op_mismatch`
-- Note: `PAUSE`는 `RECORDING -> PAUSED`, `RESUME`은 `PAUSED -> RECORDING`, `END`는 `RECORDING|PAUSED -> ENDED` 전이만 허용한다. 모든 전이는 `search_path_lifecycle_event`에 `STARTED`/`PAUSED`/`RESUMED`/`ENDED` 감사 이력으로 남긴다.
+- Note: `PAUSE`는 `RECORDING -> PAUSED`, `RESUME`은 `PAUSED -> RECORDING`, `END`는 `RECORDING|PAUSED -> ENDED` 전이만 허용한다. 다만 이전 수색 차수의 끝난 수색 경로에 온 `PAUSE`, `RESUME`, `END`는 상태를 바꾸지 않고 성공으로 응답하며 이력만 남긴다(2026-12-02 #71). 모든 전이는 `search_path_lifecycle_event`에 `STARTED`/`PAUSED`/`RESUMED`/`ENDED` 감사 이력으로 남긴다.
 
 #### POST `/api/search-paths/batch`
 
 - Consumer: APP
 - Headers: `Authorization`, `Idempotency-Key`
-- Guard: `@RequireChannel(APP)`, `incident-read`, `write-common`, `@RequireCurrentOp`
+- Guard: `@RequireChannel(APP)`, `incident-read`, `write-common`. 사건의 현재 수색 차수와 이전 수색 차수의 요청을 모두 받는다. 이전 수색 차수의 기록은 끝난 수색 경로로 저장한다(2026-12-02 #71)
 - Idempotency-Key: yes
 - Request: `incidentId`, `opId`, `pathId`, `points[]`, optional `clockOffsetMs`
 - `points[]`: `pointId`, `lon`, `lat`, `clientTs`, optional `speedMps`, `horizontalAccuracyM`, `locationProvider`, `elapsedRealtimeNanos`
@@ -316,7 +316,7 @@ Field validation 상세 노출 여부는 아직 확정하지 않는다. 아래 �
 
 - Consumer: APP
 - Headers: `Authorization`, `Idempotency-Key`, `X-PolicePhone-Id`
-- Guard: `app-police-phone`, `incident-read`, `write-common`, `@RequireCurrentOp`
+- Guard: `app-police-phone`, `incident-read`, `write-common`
 - Idempotency-Key: yes
 - Request: `incidentId`, `opId`, `searchAreaId`, `alertType` (`OUTSIDE_ASSIGNED_AREA`, `REENTERED_ASSIGNED_AREA`), `location {type:"Point", coordinates:[lon,lat]}`, `clientTs`, optional `pathId`, `clockOffsetMs`
 - Response: `201 {id, incidentId, opId, searchAreaId, policePhoneId, alertType, version, status}`

@@ -51,7 +51,7 @@
 - 오프라인에서 만든 알림은 생성 단말의 전송 대기로 표시하며 수신 알림처럼 보이지 않아야 한다. 서버 저장 성공도 수신자의 알림 확인을 뜻하지 않는다. 지원 요청·발견의 수신 대상·출처·강조와 중복 노출은 [연결 검증 흐름](../guides/feature-verification.md#흐름별-확인-항목)에서 이어서 확인한다.
 - 알림 표시 시각은 [마커 기록 시각](../../GLOSSARY.md#language)을 따른다. 전달 실패, 중복, 놓친 알림 복구는 [이벤트 전달과 재전송](./event-delivery.md)에서 다룬다.
 - 사진 제한은 [PhotoService](../../backend/src/main/java/com/surimap/app/service/photo/PhotoService.java)의 현재 값과 [PRD의 미정 기준](../prd.md#현장-기록알림)을 구분한다. S5의 전파 3초·조회 p95 1초도 과거 목표이며, 채택하거나 달성했다고 보지 않는다.
-- 장변 2048px·JPEG 85%, EXIF 원본 보존·축소본 제거는 [옛 설계](../architecture.md#과거-설계와-출처)의 제안이다. 실제 앱 변환·원본 보관·개인정보 처리와 대조할 항목이며 이번 정리로 새 기준을 확정하지 않는다.
+- 장변 2048px와 JPEG 85%, EXIF 원본 보존과 축소본 제거는 [옛 설계](https://github.com/sonic8-8/suri-map/blob/7f2ea69ad46fa47ce07a6db6c66861fd95731978/docs/architecture.md)의 제안이다. 실제 앱 변환, 원본 보관, 개인정보 처리와 대조할 항목이며 이번 정리로 새 기준을 확정하지 않는다.
 
 ## 테스트 입력과 원문
 

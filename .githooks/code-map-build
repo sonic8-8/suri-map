@@ -1,0 +1,12 @@
+#!/bin/sh
+# 코드 지도를 백그라운드에서 만든다. git 명령을 막거나 실패시키지 않는다. 겹친 빌드를 기다리게 하고 코드가 그대로면 건너뛰는 일은 build.py가 한다.
+# 마지막에 끝난 빌드의 출력이 <git dir>/code-map.log에 남는다.
+root=$(git rev-parse --show-toplevel 2> /dev/null) || exit 0
+log=$(git rev-parse --absolute-git-dir 2> /dev/null)/code-map.log
+[ -f "$root/brain/code-map/build.py" ] || exit 0
+# git이 hook에 넘긴 GIT_DIR, GIT_INDEX_FILE 등이 build.py의 git 호출을 다른 곳으로 돌리지 않게 지운다.
+env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE -u GIT_PREFIX nohup sh -c '
+  python3 -I "$1/brain/code-map/build.py" > "$2.$$" 2>&1
+  mv "$2.$$" "$2"
+' sh "$root" "$log" < /dev/null > /dev/null 2>&1 &
+exit 0
