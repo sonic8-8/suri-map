@@ -28,7 +28,7 @@ ingest, query, lint 절차는 `wiki-ingest`, `brain-query`, `wiki-lint` 스킬�
 - **설계 결정**은 업무 규칙과 기술 선택을 함께 담는다. 항목마다 `### 왜 …` 물음을 제목으로 두고, 고른 것과 이유를 한두 줄로 쓴다. 그 규칙을 적은 원본은 모두 항목 안에서 링크로 가리키고, 이유가 적힌 원본도 가리킨다. 에이전트는 결정을 확인할 때 항목 안의 링크를 따라가 원본끼리, 원본과 코드를 대조한다.
 - **열린 질문**은 답을 모르는 물음이다. `(미확인)`을 붙이고, 다음 ingest나 lint에서 사용자에게 묻는다. 답을 받으면 설계 결정의 `### 왜` 항목으로 옮긴다.
 - **관측**은 문제 해결 기록마다 한 줄 요약과 링크다.
-- 파일 이름은 suri-map `GLOSSARY.md` 용어를 그대로 쓴 한국어다: `brain/wiki/domains/마커.md`, `brain/wiki/patterns/멱등-키.md`. GLOSSARY에 없으면 ingest에서 정의를 GLOSSARY에 더하고 그 이름을 쓴다. suri-map `AGENTS.md`가 합의한 이름을 GLOSSARY 한 곳에 두기 때문이다.
+- 파일 이름은 suri-map `GLOSSARY.md` 용어를 그대로 쓴 한국어다: `brain/wiki/domains/마커.md`, `brain/wiki/patterns/멱등-키.md`. GLOSSARY에 없으면 ingest에서 정의를 GLOSSARY에 더하고 그 이름을 쓴다. suri-map `AGENTS.md`가 합의한 이름을 GLOSSARY 한 곳에 두기 때문이다. `lessons/`는 예외다. 교훈은 업무 용어가 아니라 작업 규칙이라, 파일 이름은 교훈을 줄인 한국어로 쓰고 GLOSSARY에 더하지 않는다: `brain/wiki/lessons/시각-역행.md`.
 
 ## 페이지 머리
 
