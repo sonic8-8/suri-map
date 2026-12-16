@@ -9,4 +9,9 @@
 ## [2026-12-16] ingest | docs/architecture.md
 - 고친 페이지: brain/wiki/patterns/오프라인-동기화(규칙을 적은 원본에 architecture의 "경로 기록부터 상황판 표시까지"를 더함)
 - 남긴 일: 구성 요소와 호출 순서는 코드 지도로 찾으므로 페이지를 만들지 않았다. 앱은 현장 입력, 웹은 지휘 상황판을 맡는 이유는 docs/features/authentication.md ingest 때 쓴다. FCM을 공통 SSE 작업과 따로 보내는 이유는 docs/features/event-delivery.md ingest 때 쓴다. 배포, 운영 계획, 과거 설계는 결정이나 이유가 아니어서 옮기지 않았다
+- 남긴 일(docs): architecture.md의 "확인이 남은 운영 계획"과 "과거 설계와 출처" 절은 시스템 구조가 아니므로 나중에 다른 문서로 옮긴다(사용자 결정, 2026-12-16)
 - 다음에 볼 것: docs/features/ 문서
+## [2026-12-16] ingest | docs/features/authentication.md
+- 고친 페이지: brain/wiki/domains/업무폰(새 페이지, ADR-0037과 ADR-0039를 함께 이음), brain/wiki/domains/채널(새 페이지, 앱과 웹의 역할 분담 이유는 사용자 확인). GLOSSARY.md에 "채널" 항목을 더함
+- 남긴 일: HTTPS 프록시 대목과 인증 서버 장애의 401, 503 구분은 문제 해결 기록 25, 32를 ingest할 때 교훈으로 쓴다. 로그아웃 순서, heartbeat 주기, ID token 검증, Keycloak 설정, 확인하지 않은 것은 구현과 검증 기록이라 원본에 둔다. ADR-0039의 "MDM 전제로 생략한 보안 조건"과 "결과" 절은 이번에 페이지로 옮기지 않았다
+- 다음에 볼 것: docs/features/incident-lifecycle.md
