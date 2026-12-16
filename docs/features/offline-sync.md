@@ -8,7 +8,7 @@
 
 - 로컬 저장 우선·유실 및 중복 방지·서버 반영 전 원본 보존은 [PRD의 동기화 요구](../prd.md#오프라인-사용동기화)를 따른다. [RoomSyncClient](../../android/app/src/main/java/com/surimap/core/sync/RoomLocalSyncServices.kt)는 Outbox와 로컬 쓰기 데이터를 트랜잭션으로 저장하고, 별도 전송 처리가 성공 응답을 확인한 뒤 ACK를 기록한다.
 - 복구 중 일부만 성공하면 항목별 결과를 남긴다. 프로세스 종료, 서버 저장 후 응답 유실, 응답 수신 후 로컬 ACK 저장 전 종료를 각각 검증해야 한다. 로컬 저장 테스트의 통과만으로 실제 서버·상황판까지 전달됐다고 판단하지 않는다.
-- 재전송 시 작성자가 바뀌는 문제와 계정 전환 조건은 [Issue #6](../problem-solving-records/6-outbox-account-ownership.md)을 따른다. 옛 S6의 업무폰 단위 큐 설명을 작성자 보존 정책으로 채택하지 않는다.
+- 재전송 시 작성자가 바뀌는 문제는 [문제 해결 기록 6](../problem-solving-records/6-outbox-account-ownership.md)이 분석했고, 결론은 [ADR-0039](../adr/0039-logged-out-records-sent-with-offline-token.md)를 따른다. 옛 S6의 업무폰 단위 큐 설명을 작성자 보존 정책으로 채택하지 않는다.
 
 ## 작성 계정별 토큰으로 전송
 
