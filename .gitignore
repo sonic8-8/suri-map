@@ -104,3 +104,6 @@ graphify-out/
 
 .frontend/release
 .gstack/
+
+# Code map (rebuilt by .githooks/code-map-build)
+brain/code-map/map-index.db*
