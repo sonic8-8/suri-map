@@ -68,3 +68,22 @@
 - docs에 고칠 것(제안): 기록 37 체크리스트가 미완료로 남았지만 743827cd와 db32c603에서 고쳐졌다. docs/features/offline-sync.md는 작성자 보존을 기록 6에 맡기지만 결론은 ADR-0039에 있다. 기록 18의 FAILED 재시도 서술이 event-delivery.md와 다르다. 기록 21은 SseEmitter 유지를 적었지만 지금 코드는 Servlet에 직접 쓴다. 기록 5에 변경과 검증 절이 없다
 - 코드에 남은 것(제안): 인수인계 타임라인과 수색 차수 비교가 아직 경로 전체를 읽은 뒤 Java에서 거른다(기록 1의 규칙 밖). 쓰지 않는 recordCommittedWithoutResponse에 synchronized가 남았다. application.yml에 옛 허용 출처 k14c106이 남았다. before-build 이미지 태그를 정리하는 정책이 없다
 - 다음에 볼 것: wiki-ingest 스킬은 이제 LOG에 그 원본 경로의 ingest 절이 있을 때만 들인 것으로 본다. 링크만 걸린 것은 들인 것이 아니다(사용자 결정, 2026-12-16). 이 기준으로는 기능 문서 ingest 때 링크만 걸린 ADR 9개(0003, 0005, 0012, 0022, 0029, 0030, 0037, 0038, 0039)는 아직 하나씩 살펴보지 않은 원본이라 다음에 하나씩 ingest한다. 위의 ADR 6개와 문제 해결 기록 44개는 하나씩 읽었지만 폴더 절 하나로 적었다. 이 50개는 들인 것으로 보고 다시 ingest하지 않는다
+## [2026-12-16] ingest | docs/adr/0003-offline-recording-and-sync.md
+- 고친 페이지 없음. Room 저장, 재전송, 멱등 키의 선택은 patterns/오프라인-동기화의 버린 대안에 이미 있다
+## [2026-12-16] ingest | docs/adr/0005-sse-web-fcm-android.md
+- 고친 페이지 없음. 웹 SSE, 앱 FCM의 선택은 domains/채널에 이미 있다. ADR-0035의 SseEmitter 선택은 문제 해결 기록 29 뒤로 Servlet 비차단 쓰기로 바뀌었고 lessons/SSE-연결-격리에 있다
+## [2026-12-16] ingest | docs/adr/0012-recorded-and-received-time.md
+- 고친 페이지: lessons/시각-역행(단말 시각 오차가 설계 전제였다는 연결). 기록 시각과 수신 시각을 나누는 결정은 patterns/오프라인-동기화에 이미 있다
+## [2026-12-16] ingest | docs/adr/0022-terminal-incident-lifecycle.md
+- 고친 페이지 없음. 종료를 되돌리지 않는 결정과 이유는 domains/사건에 이미 있다
+## [2026-12-16] ingest | docs/adr/0029-operational-period-history.md
+- 고친 페이지 없음. 차수로 기록을 묶고 옮기지 않는 결정은 domains/수색-이력-요약에 이미 있다
+## [2026-12-16] ingest | docs/adr/0030-external-incident-source.md
+- 고친 페이지 없음. 사건과 배정을 외부에서 가져오는 결정은 domains/사건에 이미 있다
+## [2026-12-16] ingest | docs/adr/0037-police-phone-authentication-at-infrastructure.md
+- 고친 페이지: domains/업무폰(사건 권한은 계정으로 확인하고, MDM이 없는 동안의 한계를 받아들였다. 공통 사건 권한 확인이 계정에 배정이 있는지만 보는 결함을 코드에서 확인해 적었다)
+## [2026-12-16] ingest | docs/adr/0038-search-area-assigned-to-team.md
+- 새 페이지: domains/인수인계(팀 단위로 남기고 받는 이유, 받을 때 담당이 바뀌는 이유, 받기 요청의 전송 순서). 아직 코드에 없고 Issue #62가 열려 있다. 앱의 사건 접근을 참여 팀과 지휘관 지정으로 판단하는 것, 기록에 작성 시점의 관서와 팀을 저장하는 것은 원본에 둔다
+## [2026-12-16] ingest | docs/adr/0039-logged-out-records-sent-with-offline-token.md
+- 고친 페이지: domains/업무폰(offline token을 교체, 암호화, 기간 제한 없이 두는 이유, 최종 실패한 기록이 남으면 철회하지 않는 이유)
+- 다음에 볼 것: 링크만 걸렸던 ADR 9개를 하나씩 살펴봐 백로그를 마쳤다. 앞으로 ingest는 새로 만든 원본을 하나씩 다룬다
