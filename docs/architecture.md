@@ -33,7 +33,7 @@
 - 앱은 현장 입력, 웹은 지휘 상황판을 맡는다. 공통 기능과 채널별 권한은 실제 Controller·소비자를 함께 확인한다.
 - 마커·사진은 Backend의 `app`·`api` Controller/Service와 `domain`으로 정리돼 있다. `incident`, `board`, `eventhub`, `offlinepackage` 등 기존 최상위 패키지도 남아 있으므로 저장소 전체가 같은 구조로 정리됐다고 보지 않는다. 신규·리팩토링 기준은 [Backend 지침](../backend/AGENTS.md#패키지-설계-원칙)을 따른다.
 - Android의 Room Outbox는 미전송 HTTP 요청을, 서버의 SSE 이력은 재연결한 웹에 다시 보낼 이벤트를 저장한다. 저장 대상과 전송 방향이 다르다. 경로 기록 주체도 현재 코드는 계정이며, 옛 문서의 업무폰 중심 설명과의 차이는 [수색 경로 기록](features/search-path.md#경로의-주체와-생명주기)에 남긴다.
-- FCM은 마커·사건 관련 호출부에서 별도로 전송한다. 공통 SSE 작업이 FCM 재시도까지 담당하지 않는다. OpenAI 연동은 수색 이력 요약·차수 비교에 사용하도록 구현돼 있다. 둘 다 [환경 설정](../backend/src/main/resources/application.yml)에 따라 활성화되며, 기본값은 FCM mock·OpenAI 비활성이다. 실제 전달·요약 생성 완료 여부는 [이벤트 전달](features/event-delivery.md)·[인수인계 기록](features/handover.md)과 실행 결과를 대조한다.
+- FCM은 마커, 사건 배정, 사건 종료, 수색 구역 경계, 수색 차수 전환의 호출부에서 별도로 전송한다. 공통 SSE 작업이 FCM 재시도까지 담당하지 않는다. OpenAI 연동은 수색 이력 요약과 차수 비교에 사용하도록 구현돼 있다. 둘 다 [환경 설정](../backend/src/main/resources/application.yml)에 따라 활성화되며, 기본값은 FCM mock과 OpenAI 비활성이다. 실제 전달과 요약 생성 완료 여부는 [이벤트 전달](features/event-delivery.md), [인수인계 기록](features/handover.md)과 실행 결과를 대조한다.
 
 ## 배포와 관측
 
