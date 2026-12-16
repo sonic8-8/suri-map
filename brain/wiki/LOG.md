@@ -15,3 +15,8 @@
 - 고친 페이지: brain/wiki/domains/업무폰(새 페이지, ADR-0037과 ADR-0039를 함께 이음), brain/wiki/domains/채널(새 페이지, 앱과 웹의 역할 분담 이유는 사용자 확인). GLOSSARY.md에 "채널" 항목을 더함
 - 남긴 일: HTTPS 프록시 대목과 인증 서버 장애의 401, 503 구분은 문제 해결 기록 25, 32를 ingest할 때 교훈으로 쓴다. 로그아웃 순서, heartbeat 주기, ID token 검증, Keycloak 설정, 확인하지 않은 것은 구현과 검증 기록이라 원본에 둔다. ADR-0039의 "MDM 전제로 생략한 보안 조건"과 "결과" 절은 이번에 페이지로 옮기지 않았다
 - 다음에 볼 것: docs/features/incident-lifecycle.md
+## [2026-12-16] ingest | docs/features/event-delivery.md
+- 고친 페이지: brain/wiki/domains/채널(웹은 SSE, 앱은 FCM으로 받는 이유와 FCM 재시도의 열린 질문), brain/wiki/domains/사건(처리 중인 저장을 끝낸 뒤 종료를 확정하는 이유)
+- 남긴 일: FCM을 다시 보내지 않는 이유는 사용자도 모르고, 수리맵 개발 pane의 에이전트도 대화, 커밋, Issue, 문서에서 찾지 못해 열린 질문으로 남겼다. 알림 목록과 확인 상태 합의는 이유가 원본의 같은 줄에 있어 페이지를 만들지 않았다. SSE 재연결과 비차단 쓰기 이력은 구현과 검증 기록이라 원본에 둔다
+- 남긴 일(ingest 스킬): incident-lifecycle, handover, search-area, search-path, data-retention은 PRD ingest 때 규칙 하나씩만 링크됐다. 스킬은 링크가 있으면 들인 원본으로 보지만, LOG에 ingest 절이 없으므로 차례대로 다룬다
+- 다음에 볼 것: docs/features/incident-lifecycle.md
