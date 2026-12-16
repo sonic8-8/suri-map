@@ -1,6 +1,7 @@
 package com.surimap.offlinepackage.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.surimap.common.auth.AccountType;
 import com.surimap.common.auth.Channel;
@@ -9,6 +10,7 @@ import com.surimap.common.auth.SuriMapAuthentication;
 import com.surimap.maparea.support.PostGisIntegrationTestSupport;
 import com.surimap.offlinepackage.dto.OfflinePackageManifestResponse;
 import com.surimap.offlinepackage.dto.OfflinePackageManifestResponse.AssignedArea;
+import com.surimap.offlinepackage.exception.OfflinePackageApiException;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
@@ -106,8 +108,8 @@ class OfflinePackageServiceTest extends PostGisIntegrationTestSupport {
   }
 
   @Test
-  @DisplayName("manifest 행이 있는데 원천 조회가 비면 B의 manifest에 다른 구역이 담기지 않는다")
-  void manifest_sourceEmptyAfterManifestCreated_containsNoAssignedArea() {
+  @DisplayName("manifest 행이 있어도 원천 조회가 비면 package_manifest_not_ready로 거절된다")
+  void manifest_sourceEmptyAfterManifestCreated_isNotReady() {
     // given: A가 먼저 manifest를 받은 뒤 전체 수색 구역이 취소되어 원천 조회가 빈다.
     offlinePackageService.manifestWithIncidentAccess(
         INCIDENT_ID.toString(), POLICE_PHONE_ID.toString(), appAuthentication(ACCOUNT_A_ID));
@@ -115,13 +117,15 @@ class OfflinePackageServiceTest extends PostGisIntegrationTestSupport {
         "UPDATE search_area SET status = 'CANCELLED' WHERE id = ?::uuid",
         OVERALL_AREA_ID.toString());
 
-    // when: 같은 업무폰에 로그인한 B가 같은 업무폰 ID로 manifest를 요청한다.
-    OfflinePackageManifestResponse manifest =
-        offlinePackageService.manifestWithIncidentAccess(
-            INCIDENT_ID.toString(), POLICE_PHONE_ID.toString(), appAuthentication(ACCOUNT_B_ID));
-
-    // then: 배정 구역은 비어 있다.
-    assertThat(manifest.assignedAreas()).isEmpty();
+    // when & then: 같은 업무폰에 로그인한 B가 같은 업무폰 ID로 manifest를 요청하면 거절된다.
+    assertThatThrownBy(
+            () ->
+                offlinePackageService.manifestWithIncidentAccess(
+                    INCIDENT_ID.toString(),
+                    POLICE_PHONE_ID.toString(),
+                    appAuthentication(ACCOUNT_B_ID)))
+        .isInstanceOf(OfflinePackageApiException.class)
+        .hasMessageContaining("package_manifest_not_ready");
   }
 
   private void deleteSeededRows() {

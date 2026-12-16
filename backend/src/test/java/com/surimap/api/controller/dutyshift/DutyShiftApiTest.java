@@ -1,5 +1,6 @@
 package com.surimap.api.controller.dutyshift;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
@@ -141,6 +142,58 @@ class DutyShiftApiTest extends PostGisIntegrationTestSupport {
         .andExpect(jsonPath("$.accountDisplayName", is("광주경찰청 실종팀 현장1팀")))
         .andExpect(jsonPath("$.policePhoneId").doesNotExist())
         .andExpect(jsonPath("$.policePhoneLabel").doesNotExist());
+  }
+
+  @Test
+  @WithMockAccount(
+      accountId = FIELD_ACCOUNT_ID,
+      accountType = AccountType.TEAM,
+      organizationType = OrganizationType.MISSING_TEAM,
+      channel = Channel.APP,
+      policePhoneId = POLICE_PHONE_ID)
+  @DisplayName("계정의 진행 중인 근무가 있으면 근무 시작 요청에 새 근무가 만들어지지 않고 그 근무가 응답에 담긴다")
+  void start_duty_shift_with_active_duty_shift_returns_existing_one() throws Exception {
+    // given: 현장1팀의 근무가 진행 중이다.
+    UUID activeDutyShiftId = UUID.fromString("77000000-0000-0000-0000-000000005801");
+    jdbcTemplate.update(
+        """
+        INSERT INTO duty_shift (
+          id, operational_period_id, incident_assignment_id, status, started_by_account_id,
+          started_at, version, created_at, updated_at
+        )
+        VALUES (?, ?, ?, 'ACTIVE', ?::uuid, now(), 1, now(), now())
+        """,
+        activeDutyShiftId,
+        OP_ID,
+        FIELD_ASSIGNMENT_ID,
+        FIELD_ACCOUNT_ID);
+
+    // when & then: 현장1팀이 새 Idempotency-Key로 근무 시작 요청을 보낸다.
+    mockMvc
+        .perform(
+            post("/api/duty-shifts")
+                .header("X-Client-Channel", "APP")
+                .header("X-PolicePhone-Id", POLICE_PHONE_ID)
+                .header("Idempotency-Key", "idem-duty-start-5802")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    """
+                    {
+                      "incidentId": "%s",
+                      "opId": "%s",
+                      "clientTs": "2026-11-25T09:00:00+09:00"
+                    }
+                    """
+                        .formatted(INCIDENT_ID, OP_ID)))
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.id", is(activeDutyShiftId.toString())))
+        .andExpect(jsonPath("$.status", is("ACTIVE")));
+    Integer activeCount =
+        jdbcTemplate.queryForObject(
+            "SELECT count(*) FROM duty_shift WHERE incident_assignment_id = ? AND status = 'ACTIVE'",
+            Integer.class,
+            FIELD_ASSIGNMENT_ID);
+    assertThat(activeCount).isEqualTo(1);
   }
 
   @Test

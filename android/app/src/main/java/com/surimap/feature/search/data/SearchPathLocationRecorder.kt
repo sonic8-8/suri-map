@@ -47,6 +47,17 @@ class SearchPathLocationRecorder(
 
     suspend fun stop() = recordingMutex.withLock { stopRecording() }
 
+    // 수색 차수가 바뀐 사건에서 이전 수색 차수(opId)의 기록만 멈춘다. 다른 사건이나 새 수색 차수의 기록은 그대로 이어진다.
+    // opId가 null이면 수색 차수가 없던 사건의 기록만 멈춘다.
+    suspend fun stopRecordingOf(incidentId: String, opId: String?): Boolean = recordingMutex.withLock {
+        val context = activeRecording?.context
+        if (context?.incidentId != incidentId || context.opId != opId) {
+            return@withLock false
+        }
+        stopRecording()
+        true
+    }
+
     private suspend fun stopRecording() {
         val previousRecording = detach() ?: return
         val pendingRecordJob = lastRecordJob

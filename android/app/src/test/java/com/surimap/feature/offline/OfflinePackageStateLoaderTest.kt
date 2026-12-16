@@ -1,12 +1,16 @@
 package com.surimap.feature.offline
 
+import com.surimap.core.network.AccessTokenProvider
+import com.surimap.core.network.NoAccessTokenProvider
 import com.surimap.core.network.SuriMapApiClient
+import com.surimap.core.network.SuriMapNetworkException
 import com.surimap.core.offline.OfflinePackageDownloadPlan
 import com.surimap.core.offline.OfflinePackageInstallationStatus
 import com.surimap.core.offline.OfflinePackageItemStatus
 import com.surimap.core.offline.OfflinePackageRepository
 import com.surimap.feature.offline.data.OfflinePackageStateLoader
 import com.surimap.feature.offline.ui.OfflinePackageDownloadStatus
+import com.surimap.testing.StubCallFactory
 import com.surimap.testing.incidentIdFixture
 import com.surimap.testing.manifestIdFixture
 import com.surimap.testing.policePhoneIdFixture
@@ -98,13 +102,13 @@ class OfflinePackageStateLoaderTest {
         assertEquals(POLICE_PHONE_ID, request.header("X-PolicePhone-Id"))
         assertEquals("광주 북구 산악 실종", state.incidentTitle)
         assertEquals(18, state.manifestRevision)
-        assertEquals(OfflinePackageDownloadStatus.Partial, state.status)
+        // 서버 manifest의 항목 상태는 이 업무폰에 받은 결과가 아니므로 화면에 쓰지 않는다.
+        assertEquals(OfflinePackageDownloadStatus.ManifestChanged, state.status)
         assertFalse(state.readyForOfflineUse)
+        assertFalse(state.canOpenSearchMap)
         assertFalse(state.autoOpenSearchMap)
         assertTrue(state.shouldDownloadPackage)
-        assertEquals("완료", state.packageItems.single { it.label == "사건 정보" }.statusLabel)
-        assertEquals("대기", state.packageItems.single { it.label == "실종자 정보" }.statusLabel)
-        assertEquals("실패", state.packageItems.single { it.label == "타일" }.statusLabel)
+        assertTrue(state.packageItems.all { it.statusLabel == "대기" })
     }
 
     @Test
@@ -207,7 +211,8 @@ class OfflinePackageStateLoaderTest {
                         completedItems = 7,
                         failedItems = 0,
                         version = 3,
-                        readyForOfflineUse = true
+                        readyForOfflineUse = true,
+                        readyManifestVersion = 18
                     )
                 }
             )
@@ -226,7 +231,7 @@ class OfflinePackageStateLoaderTest {
     }
 
     @Test
-    fun completedLocalPackageItemsOpenMapWhenInstallationAggregateIsNotYetVisible() = runBlocking {
+    fun completedLocalPackageItemsDoNotOpenMapWithoutReadyInstallation() = runBlocking {
         val callFactory =
             CapturingCallFactory(
                 response =
@@ -305,11 +310,111 @@ class OfflinePackageStateLoaderTest {
 
         val state = loader.load()
 
-        assertEquals(OfflinePackageDownloadStatus.Ready, state.status)
-        assertTrue(state.readyForOfflineUse)
+        assertFalse(state.readyForOfflineUse)
+        assertFalse(state.canOpenSearchMap)
         assertFalse(state.autoOpenSearchMap)
-        assertFalse(state.shouldDownloadPackage)
     }
+
+    @Test
+    fun failedNewVersionDownloadDoesNotOpenMapButLostConnectionDoes() = runBlocking {
+        val installation =
+            OfflinePackageInstallationStatus(
+                incidentId = INCIDENT_ID,
+                policePhoneId = POLICE_PHONE_ID,
+                manifestId = UPDATED_MANIFEST_ID,
+                manifestVersion = 19,
+                status = "PARTIAL",
+                totalItems = 7,
+                completedItems = 6,
+                failedItems = 1,
+                version = 4,
+                readyForOfflineUse = false,
+                readyManifestVersion = 18
+            )
+        val newVersion =
+            """{"manifestId": "$UPDATED_MANIFEST_ID", "manifestVersion": 19, "packageItems": []}"""
+
+        val connected = loaderWith(StubCallFactory { 200 to newVersion }, installation).load()
+        val disconnected = loaderWith(FailingCallFactory(), installation).load()
+        val serverError = loaderWith(StubCallFactory { 503 to "{}" }, installation).load()
+        val loginExpired = loaderWith(StubCallFactory { 401 to "{}" }, installation).load()
+
+        assertFalse(connected.canOpenSearchMap)
+        assertTrue(connected.visibleText().any { it.contains("지도 데이터 버전 18 -> 19") })
+        assertTrue(disconnected.canOpenSearchMap)
+        assertTrue(serverError.canOpenSearchMap)
+        assertFalse(loginExpired.canOpenSearchMap)
+    }
+
+    @Test
+    fun readyVersionOpensMapWhenServerHasNoVersionToDownload() = runBlocking {
+        val installation =
+            OfflinePackageInstallationStatus(
+                incidentId = INCIDENT_ID,
+                policePhoneId = POLICE_PHONE_ID,
+                manifestId = MANIFEST_ID,
+                manifestVersion = 18,
+                status = "READY",
+                totalItems = 7,
+                completedItems = 7,
+                failedItems = 0,
+                version = 3,
+                readyForOfflineUse = true,
+                readyManifestVersion = 18
+            )
+
+        val state =
+            loaderWith(
+                StubCallFactory { 409 to """{"error":"package_manifest_not_ready"}""" },
+                installation
+            ).load()
+
+        assertEquals(OfflinePackageDownloadStatus.Ready, state.status)
+        assertTrue(state.canOpenSearchMap)
+    }
+
+    @Test
+    fun readyVersionOpensMapWhenTokenServerIsUnavailable() = runBlocking {
+        val installation =
+            OfflinePackageInstallationStatus(
+                incidentId = INCIDENT_ID,
+                policePhoneId = POLICE_PHONE_ID,
+                manifestId = MANIFEST_ID,
+                manifestVersion = 18,
+                status = "READY",
+                totalItems = 7,
+                completedItems = 7,
+                failedItems = 0,
+                version = 3,
+                readyForOfflineUse = true,
+                readyManifestVersion = 18
+            )
+
+        val state =
+            loaderWith(
+                StubCallFactory { 401 to "{}" },
+                installation,
+                accessTokenProvider = { throw SuriMapNetworkException(IOException("token_server_unavailable")) }
+            ).load()
+
+        assertTrue(state.canOpenSearchMap)
+    }
+
+    private fun loaderWith(
+        callFactory: Call.Factory,
+        installation: OfflinePackageInstallationStatus,
+        accessTokenProvider: AccessTokenProvider = NoAccessTokenProvider
+    ): OfflinePackageStateLoader =
+        OfflinePackageStateLoader(
+            repository =
+            OfflinePackageRepository(
+                apiClient = SuriMapApiClient(baseUrl = "https://suri-map.internal", callFactory = callFactory),
+                accessTokenProvider = accessTokenProvider
+            ),
+            incidentId = INCIDENT_ID,
+            policePhoneId = POLICE_PHONE_ID,
+            localInstallationStatus = { installation }
+        )
 
     @Test
     fun localPackageItemProgressOverridesManifestItemProgress() = runBlocking {

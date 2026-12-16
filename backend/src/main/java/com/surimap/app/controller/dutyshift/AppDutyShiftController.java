@@ -8,7 +8,6 @@ import com.surimap.app.service.dutyshift.AppDutyShiftCommandService;
 import com.surimap.common.auth.Channel;
 import com.surimap.common.auth.RequireChannel;
 import com.surimap.common.auth.RequireIncidentAccess;
-import com.surimap.common.auth.RequirePolicePhone;
 import com.surimap.common.auth.SuriMapAuthentication;
 import jakarta.validation.Valid;
 import java.util.UUID;
@@ -33,7 +32,6 @@ public class AppDutyShiftController {
 
   @PostMapping("/api/duty-shifts")
   @RequireChannel(Channel.APP)
-  @RequirePolicePhone
   @RequireIncidentAccess
   public ResponseEntity<DutyShiftResponse> start(
       @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
@@ -44,7 +42,6 @@ public class AppDutyShiftController {
 
   @PatchMapping("/api/duty-shifts/{dutyShiftId}")
   @RequireChannel(Channel.APP)
-  @RequirePolicePhone
   @RequireIncidentAccess
   public ResponseEntity<DutyShiftEndResponse> end(
       @PathVariable UUID dutyShiftId,

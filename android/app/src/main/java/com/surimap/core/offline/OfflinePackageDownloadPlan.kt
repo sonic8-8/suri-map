@@ -13,8 +13,8 @@ data class OfflinePackageDownloadPlan(
         incidentId: String,
         policePhoneId: String
     ): List<OfflinePackageItemStatus> {
+        // 서버 manifest의 항목 상태는 이 업무폰에 파일이 있는지와 관계가 없으므로 쓰지 않는다.
         return items.map { item ->
-            val completedBytes = if (item.status.isCompletePackageItemStatus()) item.bytesTotal else null
             OfflinePackageItemStatus(
                 incidentId = incidentId,
                 policePhoneId = policePhoneId,
@@ -22,11 +22,11 @@ data class OfflinePackageDownloadPlan(
                 manifestVersion = manifestVersion,
                 itemKey = item.itemKey,
                 itemType = item.itemType,
-                status = item.status,
+                status = "PENDING",
                 sourceVersion = item.sourceVersion,
                 sourceHash = item.sourceHash,
                 bytesTotal = item.bytesTotal,
-                bytesDownloaded = completedBytes
+                bytesDownloaded = null
             )
         }
     }
@@ -141,5 +141,3 @@ private fun JSONObject.optIntOrNull(name: String): Int? =
 
 private fun JSONObject.optLongOrNull(name: String): Long? =
     if (has(name) && !isNull(name)) optLong(name) else null
-
-private fun String.isCompletePackageItemStatus(): Boolean = this == "DOWNLOADED" || this == "SKIPPED"

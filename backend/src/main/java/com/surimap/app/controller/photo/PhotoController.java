@@ -10,7 +10,6 @@ import com.surimap.app.service.photo.PhotoService;
 import com.surimap.app.service.photo.response.PhotoUploadUrlServiceResponse;
 import com.surimap.common.auth.Channel;
 import com.surimap.common.auth.RequireChannel;
-import com.surimap.common.auth.RequirePolicePhone;
 import com.surimap.global.error.BusinessException;
 import com.surimap.global.error.ErrorCode;
 import jakarta.validation.Valid;
@@ -39,17 +38,15 @@ public class PhotoController {
 
   @PostMapping("/{markerId}/photos/upload-url")
   @RequireChannel(Channel.APP)
-  @RequirePolicePhone
   public ResponseEntity<PhotoUploadUrlResponse> createUploadUrl(
       @PathVariable UUID markerId,
       @RequestHeader(value = "Authorization", required = false) String authorization,
       @RequestHeader(value = "X-Client-Channel", required = false) String channel,
-      @RequestHeader(value = "X-PolicePhone-Id", required = false) String policePhoneId,
       @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
       @Valid @RequestBody PhotoUploadUrlRequest request,
       BindingResult validation) {
     PhotoRequestContext context =
-        contextResolver.resolve(authorization, channel, policePhoneId, idempotencyKey);
+        contextResolver.resolve(authorization, channel, idempotencyKey);
     validatePhotoRequest(validation);
     PhotoUploadUrlServiceResponse response =
         photoService.createUploadUrl(request.toServiceRequest(markerId, context));
@@ -58,16 +55,14 @@ public class PhotoController {
 
   @PostMapping("/photos/upload-url")
   @RequireChannel(Channel.APP)
-  @RequirePolicePhone
   public ResponseEntity<PhotoUploadUrlResponse> createUploadUrlBeforeMarkerCreation(
       @RequestHeader(value = "Authorization", required = false) String authorization,
       @RequestHeader(value = "X-Client-Channel", required = false) String channel,
-      @RequestHeader(value = "X-PolicePhone-Id", required = false) String policePhoneId,
       @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
       @Valid @RequestBody MarkerCreatePhotoUploadUrlRequest request,
       BindingResult validation) {
     PhotoRequestContext context =
-        contextResolver.resolve(authorization, channel, policePhoneId, idempotencyKey);
+        contextResolver.resolve(authorization, channel, idempotencyKey);
     validatePhotoRequest(validation);
     PhotoUploadUrlServiceResponse response =
         photoService.createUploadUrlBeforeMarkerCreation(request.toServiceRequest(context));
@@ -76,18 +71,16 @@ public class PhotoController {
 
   @PostMapping("/{markerId}/photos/{photoId}/attach")
   @RequireChannel(Channel.APP)
-  @RequirePolicePhone
   public ResponseEntity<PhotoAttachResponse> attach(
       @PathVariable UUID markerId,
       @PathVariable UUID photoId,
       @RequestHeader(value = "Authorization", required = false) String authorization,
       @RequestHeader(value = "X-Client-Channel", required = false) String channel,
-      @RequestHeader(value = "X-PolicePhone-Id", required = false) String policePhoneId,
       @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
       @Valid @RequestBody PhotoAttachRequest request,
       BindingResult validation) {
     PhotoRequestContext context =
-        contextResolver.resolve(authorization, channel, policePhoneId, idempotencyKey);
+        contextResolver.resolve(authorization, channel, idempotencyKey);
     validatePhotoRequest(validation);
     return ResponseEntity.ok(
         PhotoAttachResponse.from(

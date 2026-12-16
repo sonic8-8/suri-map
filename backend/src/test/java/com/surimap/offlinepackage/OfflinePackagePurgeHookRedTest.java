@@ -146,7 +146,11 @@ class OfflinePackagePurgeHookRedTest {
     assertThatThrownBy(
             () ->
                 offlinePackageService.reportInstallation(
-                    INCIDENT_ID.toString(), "idem-purged-package-ready", readyReport(), true))
+                    INCIDENT_ID.toString(),
+                    "idem-purged-package-ready",
+                    readyReport(),
+                    true,
+                    UUID.randomUUID()))
         .isInstanceOf(OfflinePackageApiException.class)
         .hasMessageContaining("incident_closed");
 
@@ -422,6 +426,8 @@ class OfflinePackagePurgeHookRedTest {
                 "osa-purge-l6-t09a-revised",
                 "incidentId",
                 INCIDENT_ID.toString(),
+                "areaLevel",
+                "OVERALL",
                 "version",
                 2,
                 "overallAreaHash",

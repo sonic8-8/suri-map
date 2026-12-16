@@ -64,11 +64,11 @@ enum class IncidentListStatus {
     Stale
 }
 
-enum class IncidentPackageStatus(val label: String) {
-    NotInstalled("미설치"),
+enum class IncidentPackageStatus(val label: String, val openLabel: String = "현장 기록 열기") {
+    NotInstalled("미설치", openLabel = "지도 데이터 받기"),
     UpdateRequired("확인 필요"),
     Ready("준비 완료"),
-    Failed("설치 실패")
+    Failed("설치 실패", openLabel = "지도 데이터 받기")
 }
 
 data class IncidentListUiState(
@@ -91,14 +91,8 @@ data class IncidentListUiState(
                 add(incident.progressLabel)
                 add(incident.summary)
                 add(incident.packageStatus.label)
+                add(incident.packageStatus.openLabel)
             }
-            add(primaryOpenLabel)
-        }
-
-    val primaryOpenLabel: String =
-        when {
-            incidents.isEmpty() -> "선택한 사건 열기"
-            else -> "현장 기록 열기"
         }
 
     companion object {
@@ -477,7 +471,7 @@ private fun IncidentCard(
             Modifier
                 .fillMaxWidth()
                 .clickable(
-                    onClickLabel = "현장 기록 열기",
+                    onClickLabel = incident.packageStatus.openLabel,
                     role = Role.Button,
                     onClick = onOpenIncident
                 ),
@@ -500,7 +494,7 @@ private fun IncidentCard(
                 modifier = Modifier.weight(1f)
             )
             IncidentPrimaryActionButton(
-                text = "현장 기록 열기",
+                text = incident.packageStatus.openLabel,
                 onClick = onOpenIncident,
                 modifier = Modifier.weight(3f)
             )

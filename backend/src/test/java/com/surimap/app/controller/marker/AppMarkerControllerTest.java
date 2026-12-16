@@ -484,10 +484,18 @@ class AppMarkerControllerTest {
   }
 
   @Test
-  @DisplayName("앱에서 업무폰 헤더 없이 마커 수정을 요청하면, police_phone_required 오류로 거부한다")
-  void updateMarker_missingAppPolicePhone_rejectsBeforeCallingService() throws Exception {
-    // given: 업무폰 헤더가 없는 앱 요청이다.
-    // when & then: 요청을 거부하고 수정 서비스를 호출하지 않는다.
+  @DisplayName("앱에서 업무폰 ID 헤더 없이 마커를 수정해도 HTTP 200과 수정 결과를 받는다")
+  void updateMarker_missingAppPolicePhone_returnsUpdatedMarker() throws Exception {
+    // given: 마커 수정 결과를 준비한다. 앱 요청에는 업무폰 ID 헤더를 넣지 않는다.
+    when(appMarkerService.update(any(MarkerUpdateServiceRequest.class)))
+        .thenReturn(
+            MarkerMutationServiceResponse.builder()
+                .id(MARKER_ID)
+                .status("UPDATED")
+                .version(2L)
+                .build());
+
+    // when & then: 수정 결과가 응답된다.
     mockMvc
         .perform(
             patch("/api/markers/{markerId}", MARKER_ID)
@@ -496,10 +504,8 @@ class AppMarkerControllerTest {
                 .header("Idempotency-Key", "idem-marker-update-001")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"version\":1,\"memo\":\"missing police phone\"}"))
-        .andExpect(status().isBadRequest())
-        .andExpect(jsonPath("$.error", is("police_phone_required")));
-
-    verifyNoInteractions(appMarkerService);
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status", is("UPDATED")));
   }
 
   @Test

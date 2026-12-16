@@ -9,7 +9,6 @@ import com.surimap.app.service.path.response.SearchPathStartServiceResponse;
 import com.surimap.app.service.path.response.SearchPathStatusUpdateServiceResponse;
 import com.surimap.common.auth.Channel;
 import com.surimap.common.auth.RequireChannel;
-import com.surimap.common.auth.RequirePolicePhone;
 import com.surimap.common.auth.SuriMapAuthentication;
 import com.surimap.domain.path.exception.SearchPathGuardException;
 import java.util.UUID;
@@ -36,14 +35,11 @@ public class AppSearchPathController {
 
   @PostMapping
   @RequireChannel(Channel.APP)
-  @RequirePolicePhone
   public ResponseEntity<SearchPathStartResponse> start(
-      @RequestHeader(value = "X-PolicePhone-Id", required = false) String policePhoneIdHeader,
       @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
       @RequestBody SearchPathStartRequest request) {
     requireIdempotencyKey(idempotencyKey);
-    UUID policePhoneId = parsePolicePhoneId(policePhoneIdHeader);
-    UUID accountId = currentAppAccountId(policePhoneId);
+    UUID accountId = currentAppAccountId();
     SearchPathStartServiceResponse response =
         appSearchPathService.start(request.toServiceRequest(accountId, idempotencyKey));
     return ResponseEntity.status(HttpStatus.CREATED).body(SearchPathStartResponse.from(response));
@@ -51,30 +47,16 @@ public class AppSearchPathController {
 
   @PatchMapping("/{searchPathId}")
   @RequireChannel(Channel.APP)
-  @RequirePolicePhone
   public ResponseEntity<SearchPathStatusUpdateResponse> updateStatus(
       @PathVariable UUID searchPathId,
-      @RequestHeader(value = "X-PolicePhone-Id", required = false) String policePhoneIdHeader,
       @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
       @RequestBody SearchPathStatusUpdateRequest request) {
     requireIdempotencyKey(idempotencyKey);
-    UUID policePhoneId = parsePolicePhoneId(policePhoneIdHeader);
-    UUID accountId = currentAppAccountId(policePhoneId);
+    UUID accountId = currentAppAccountId();
     SearchPathStatusUpdateServiceResponse response =
         appSearchPathService.updateStatus(
             request.toServiceRequest(searchPathId, accountId, idempotencyKey));
     return ResponseEntity.ok(SearchPathStatusUpdateResponse.from(response));
-  }
-
-  private UUID parsePolicePhoneId(String header) {
-    if (header == null || header.isBlank()) {
-      throw new SearchPathGuardException("police_phone_required");
-    }
-    try {
-      return UUID.fromString(header);
-    } catch (IllegalArgumentException exception) {
-      throw new SearchPathGuardException("police_phone_required");
-    }
   }
 
   private void requireIdempotencyKey(String idempotencyKey) {
@@ -83,27 +65,14 @@ public class AppSearchPathController {
     }
   }
 
-  private UUID currentAppAccountId(UUID policePhoneId) {
+  private UUID currentAppAccountId() {
     var current = SecurityContextHolder.getContext().getAuthentication();
     if (current instanceof SuriMapAuthentication authentication) {
       if (authentication.getChannel() == Channel.WEB) {
         throw new SearchPathGuardException("channel_not_allowed");
       }
-      validatePolicePhoneBinding(policePhoneId, authentication);
       return UUID.fromString(authentication.getAccountId());
     }
     throw new SearchPathGuardException("channel_not_allowed");
-  }
-
-  private void validatePolicePhoneBinding(
-      UUID policePhoneId, SuriMapAuthentication authentication) {
-    try {
-      if (policePhoneId.equals(UUID.fromString(authentication.getPolicePhoneId()))) {
-        return;
-      }
-    } catch (RuntimeException exception) {
-      throw new SearchPathGuardException("police_phone_required");
-    }
-    throw new SearchPathGuardException("police_phone_required");
   }
 }

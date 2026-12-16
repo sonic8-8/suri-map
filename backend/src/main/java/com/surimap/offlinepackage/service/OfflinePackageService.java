@@ -41,7 +41,6 @@ public class OfflinePackageService {
 
   // 사건 권한이 없는 계정이 응답 차이로 패키지 준비나 파기 상태를 알 수 없도록,
   // 사건 권한 확인과 업무폰 확인을 준비 전(409)과 파기(410) 확인보다 앞에 두었다.
-  @Transactional
   public OfflinePackageManifestResponse manifestWithIncidentAccess(
       String incidentId, String policePhoneId, SuriMapAuthentication authentication) {
     incidentAccessService.requireIncidentAccess(parseIncidentId(incidentId), authentication);
@@ -51,7 +50,7 @@ public class OfflinePackageService {
     return manifest(incidentId, policePhoneId, accountIdOf(authentication));
   }
 
-  @Transactional
+  // 첫 버전의 행이 타일을 조회하기 전에 커밋되도록 트랜잭션으로 묶지 않는다.
   public OfflinePackageManifestResponse manifest(
       String incidentId, String policePhoneId, UUID accountId) {
     return repository.manifest(incidentId, policePhoneId, accountId);
@@ -67,20 +66,23 @@ public class OfflinePackageService {
     boolean open =
         incidentAccessService.requireIncidentAccess(parseIncidentId(incidentId), authentication);
     requireUuidPolicePhoneId(request.policePhoneId());
-    return reportInstallation(incidentId, idempotencyKey, request, open);
+    return reportInstallation(
+        incidentId, idempotencyKey, request, open, accountIdOf(authentication));
   }
 
-  // 인수인계 메모처럼 종료 확인을 저장된 응답을 꺼낸 뒤에 두었다. 종료 전에 저장된 같은 Idempotency-Key의 응답은 종료 뒤에도 그대로 돌아온다.
+  // 인수인계 메모처럼 종료 확인을 저장된 응답을 꺼낸 뒤에 두었다. 종료 전에 저장된 같은 Idempotency-Key의 응답은 종료 뒤에도 처음 요청한 사람에게 그대로 돌아온다.
   // 종료된 사건의 새 보고는 패키지가 파기되기 전이어도 incident_closed로 거절된다.
   public OfflinePackageInstallationResponse reportInstallation(
       String incidentId,
       String idempotencyKey,
       OfflinePackageInstallationReportRequest request,
-      boolean incidentOpen) {
+      boolean incidentOpen,
+      UUID accountId) {
     String requestHash = requestHash(incidentId, request);
     return idempotentResponseCache.replayOrRun(
         "POST /api/incidents/" + incidentId + "/offline-package/installations",
         idempotencyKey,
+        accountId,
         requestHash,
         200,
         OfflinePackageInstallationResponse.class,
@@ -110,7 +112,8 @@ public class OfflinePackageService {
       return;
     }
     Map<String, Object> payload = event.getPayload();
-    if (payload.containsKey("opId")) {
+    // 관서 구역과 팀 구역의 변경, 도형이 그대로인 변경에서는 받을 타일이 달라지지 않는다.
+    if (!"OVERALL".equals(payload.get("areaLevel")) || !payload.containsKey("overallAreaHash")) {
       return;
     }
     if (!payload.containsKey("id")
@@ -122,9 +125,7 @@ public class OfflinePackageService {
     String incidentId = String.valueOf(payload.get("incidentId"));
     String overallSearchAreaId = String.valueOf(payload.get("id"));
     long overallSearchAreaVersion = Long.parseLong(String.valueOf(payload.get("version")));
-    String sourceHash =
-        String.valueOf(
-            payload.getOrDefault("overallAreaHash", payload.getOrDefault("geometry", "")));
+    String sourceHash = String.valueOf(payload.get("overallAreaHash"));
     repository.staleReadyAndPartialForOverallAreaChange(
         incidentId, overallSearchAreaId, overallSearchAreaVersion, sourceHash);
   }

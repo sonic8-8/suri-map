@@ -7,6 +7,7 @@ import com.surimap.testing.policePhoneIdFixture
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -221,7 +222,7 @@ class MapLibreRuntimeMapContractTest {
         assertTrue(source.contains("class MapLibreMapViewHandle"))
         assertTrue(source.contains("fun rememberMapLibreMapViewHandle"))
         assertTrue(source.contains("var appliedStyleUrl: String? = null"))
-        assertTrue(source.contains("var appliedOverlaySignature: String? = null"))
+        assertTrue(source.contains("var appliedOverlaySignature: List<MapLibreGeometryOverlay>? = null"))
         assertTrue(source.contains("var appliedOverlayStyleIds: Set<String> = emptySet()"))
         assertTrue(source.contains("var appliedCameraSignature: String? = null"))
         assertTrue(source.contains("mapViewHandle: MapLibreMapViewHandle? = null"))
@@ -263,6 +264,53 @@ class MapLibreRuntimeMapContractTest {
         assertTrue(searchMapSource.contains("mapViewHandle: MapLibreMapViewHandle? = null"))
         assertTrue(searchMapSource.contains("mapViewHandle = mapViewHandle"))
     }
+
+    @Test
+    fun overlaySignatureOfManyLongPathsDoesNotCopyTheirGeometry() {
+        val state = MapLibreRuntimeMapState(geometryOverlays = longPaths())
+
+        val signature: Any = state.geometryOverlaySignature()
+
+        // 비교값이 도형 목록 자체이면 geoJson을 복사한 새 문자열이 만들어지지 않는다.
+        assertSame(state.geometryOverlays, signature)
+    }
+
+    @Test
+    fun overlaySignatureChangesOnlyWhenDrawnOverlaysChange() {
+        val signature = MapLibreRuntimeMapState(geometryOverlays = longPaths()).geometryOverlaySignature()
+        val sameContent = MapLibreRuntimeMapState(geometryOverlays = longPaths()).geometryOverlaySignature()
+        val movedPath =
+            MapLibreRuntimeMapState(
+                geometryOverlays =
+                longPaths().mapIndexed { index, overlay ->
+                    if (index == 10) overlay.copy(geoJson = overlay.geoJson.replace("126.9", "127.0")) else overlay
+                }
+            ).geometryOverlaySignature()
+        val highlightedPath =
+            MapLibreRuntimeMapState(
+                geometryOverlays =
+                longPaths().mapIndexed { index, overlay ->
+                    if (index == 10) overlay.copy(highlighted = !overlay.highlighted) else overlay
+                }
+            ).geometryOverlaySignature()
+
+        assertEquals(signature, sameContent)
+        assertFalse(signature == movedPath)
+        assertFalse(signature == highlightedPath)
+    }
+
+    // 경로 수와 경로당 좌표 수는 2026-12-02 개발 서버의 광주 무등산 1차 수색(경로 482개, 좌표 339,119개)에 맞춘 값이다.
+    private fun longPaths(): List<MapLibreGeometryOverlay> =
+        List(482) { pathIndex ->
+            MapLibreGeometryOverlay(
+                id = "path-$pathIndex",
+                kind = MapLibreGeometryOverlayKind.Path,
+                geoJson =
+                (0 until 704).joinToString(",", """{"type":"LineString","coordinates":[""", "]}") { pointIndex ->
+                    "[126.9$pointIndex,35.1$pathIndex]"
+                }
+            )
+        }
 
     private companion object {
         val POLICE_PHONE_ID = policePhoneIdFixture("1")

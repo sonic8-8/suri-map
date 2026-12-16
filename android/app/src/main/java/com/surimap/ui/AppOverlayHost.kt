@@ -29,7 +29,8 @@ data class AppOverlayState(
     val blockedQueue: BlockedQueueToastState? = null,
     val handoverMemoSaved: HandoverMemoSavedToastState? = null,
     val searchPathEnded: SearchPathEndedToastState? = null,
-    val markerAlert: IncidentAlertUiState? = null
+    val markerAlert: IncidentAlertUiState? = null,
+    val operationalPeriodTransitioned: Boolean = false
 )
 
 data class IncidentClosedOverlayState(
@@ -57,6 +58,7 @@ fun AppOverlayHost(
     onDismissSearchPathEnded: () -> Unit,
     onDismissMarkerAlert: () -> Unit,
     onOpenMarkerAlert: (String) -> Unit,
+    onDismissOperationalPeriodTransitioned: () -> Unit = {},
     content: @Composable BoxScope.() -> Unit
 ) {
     Box(modifier = Modifier.fillMaxSize()) {
@@ -87,6 +89,16 @@ fun AppOverlayHost(
                 text = if (toast.pendingSync) "수색 경로 종료 요청 저장됨" else "수색 경로가 종료되었습니다",
                 actionText = "확인",
                 onAction = onDismissSearchPathEnded,
+                modifier = Modifier.align(Alignment.TopCenter).padding(PoliDimens.SectionPadding),
+                variant = PoliBannerVariant.Info
+            )
+        }
+
+        if (state.operationalPeriodTransitioned) {
+            PoliToast(
+                text = "수색 차수가 바뀌었습니다",
+                actionText = "확인",
+                onAction = onDismissOperationalPeriodTransitioned,
                 modifier = Modifier.align(Alignment.TopCenter).padding(PoliDimens.SectionPadding),
                 variant = PoliBannerVariant.Info
             )

@@ -118,11 +118,11 @@ Suri-Map Spring Boot API 전용 규칙이다. 저장소 공통 규칙은 `../AGE
 ```java
 @PostMapping("/api/search-paths")
 ResponseEntity<SearchPathStartResponse> start(
-        @RequestHeader("X-PolicePhone-Id") UUID policePhoneId,
+        @RequestHeader("Idempotency-Key") String idempotencyKey,
         @Valid @RequestBody SearchPathStartRequest request
 ) {
     SearchPathStartServiceResponse serviceResponse =
-            searchPathService.start(request.toServiceRequest(policePhoneId));
+            searchPathService.start(request.toServiceRequest(currentAppAccountId(), idempotencyKey));
     return ResponseEntity.status(HttpStatus.CREATED)
             .body(SearchPathStartResponse.from(serviceResponse));
 }
@@ -188,4 +188,4 @@ domain write에서 지켜야 할 순서다. 각 호출부가 실제로 지키는
 - `@RequireIncidentAccess`, `@RequireRole`, `@RequireChannel`, `@RequirePolicePhone`, `@RequireOpenIncident`, `@RequireCurrentOp`, `@IdempotentWrite`의 책임을 섞지 않는다.
 - 앱 전용 write를 웹에서 허용하지 않는다. 웹 전용 command를 앱에서 허용하지 않는다.
 - 위치 데이터 조회 API는 `@RecordLocationAccess` 적용 여부를 확인한다.
-- 기록 주체와 배정 기준은 개인 `accountId`다. 업무폰 인증은 MDM 같은 인프라 계층에서 맡는다(ADR-0037). 서버에서는 업무폰 ID의 형식과 인증 객체 값의 일치만 확인한다. 업무폰 ID는 전송 컨텍스트로만 저장한다.
+- 기록 주체와 배정 기준은 개인 `accountId`다. 업무폰 인증은 MDM 같은 인프라 계층에서 맡는다(ADR-0037). 마커, 사진, 수색 경로, 근무, 인수인계 메모 쓰기는 계정과 권한만으로 처리한다. 이 쓰기에서는 업무폰 ID 헤더를 확인하지 않는다. 업무폰 ID 헤더가 필요한 나머지 API에서는 업무폰 ID의 형식과 값의 일치만 확인한다. 업무폰 ID는 전송 컨텍스트로만 저장한다.

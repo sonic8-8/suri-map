@@ -62,6 +62,7 @@ class AppMapRevisionApiContractTest {
             new AppMapRevisionResponse(
                 INCIDENT_ID,
                 OP_ID,
+                OP_ID,
                 List.of(
                     new SourceRevision("incident_detail", "1:1:1000:incident"),
                     new SourceRevision("search_paths", "2:7:2000:paths"))));
@@ -75,6 +76,7 @@ class AppMapRevisionApiContractTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.incidentId").value(INCIDENT_ID.toString()))
         .andExpect(jsonPath("$.opId").value(OP_ID.toString()))
+        .andExpect(jsonPath("$.currentOpId").value(OP_ID.toString()))
         .andExpect(jsonPath("$.sources[0].source").value("incident_detail"))
         .andExpect(jsonPath("$.sources[0].revision").value("1:1:1000:incident"))
         .andExpect(jsonPath("$.sources[1].source").value("search_paths"));

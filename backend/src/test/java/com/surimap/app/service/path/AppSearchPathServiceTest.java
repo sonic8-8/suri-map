@@ -22,7 +22,9 @@ import com.surimap.domain.path.SearchPathMapper;
 import com.surimap.domain.path.SearchPathStatus;
 import com.surimap.domain.path.exception.SearchPathGuardException;
 import com.surimap.domain.path.fixture.SearchPathFixtures;
+import com.surimap.dutyshift.DutyShiftMapper;
 import com.surimap.global.event.SearchPathEventPublisher;
+import com.surimap.incident.lifecycle.IncidentLifecycleGuard;
 import com.surimap.maparea.fixture.BoundaryAreaFixtures;
 import com.surimap.maparea.support.PostGisIntegrationTestSupport;
 import com.surimap.operationalperiod.query.OperationalPeriodQuery;
@@ -69,7 +71,9 @@ class AppSearchPathServiceTest extends PostGisIntegrationTestSupport {
   @Autowired private OperationalPeriodQuery operationalPeriodQuery;
   @Autowired private SearchPathEventPublisher searchPathEventPublisher;
   @Autowired private SearchPathMapper searchPathMapper;
+  @Autowired private DutyShiftMapper dutyShiftMapper;
   @Autowired private IdempotentResponseCache idempotentResponseCache;
+  @Autowired private IncidentLifecycleGuard incidentLifecycleGuard;
   @Autowired private SearchPathService searchPathService;
   @Autowired private PlatformTransactionManager transactionManager;
 
@@ -581,7 +585,9 @@ class AppSearchPathServiceTest extends PostGisIntegrationTestSupport {
         operationalPeriodQuery,
         searchPathEventPublisher,
         searchPathMapper,
-        idempotentResponseCache);
+        dutyShiftMapper,
+        idempotentResponseCache,
+        incidentLifecycleGuard);
   }
 
   private int rowCount(String tableName) {

@@ -9,7 +9,6 @@ import com.surimap.api.service.path.SearchPathService;
 import com.surimap.api.service.path.request.SearchPathQueryServiceRequest;
 import com.surimap.common.auth.Channel;
 import com.surimap.common.auth.RequireChannel;
-import com.surimap.common.auth.RequirePolicePhone;
 import com.surimap.common.auth.RequireRole;
 import com.surimap.common.auth.SuriMapAuthentication;
 import com.surimap.domain.path.SearchPathApiException;
@@ -39,18 +38,14 @@ public class SearchPathController {
 
   @PostMapping("/api/search-paths/batch")
   @RequireChannel(Channel.APP)
-  @RequirePolicePhone
   public ResponseEntity<SearchPathPointsAppendResponse> appendPoints(
-      @RequestHeader(value = "X-PolicePhone-Id", required = false) String policePhoneIdHeader,
       @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
       @RequestBody SearchPathPointsAppendRequest request) {
     requireIdempotencyKey(idempotencyKey);
-    UUID policePhoneId = parsePolicePhoneId(policePhoneIdHeader);
     return ResponseEntity.ok(
         SearchPathPointsAppendResponse.from(
             searchPathService.appendPoints(
-                request.toServiceRequest(
-                    currentAppAccountId(policePhoneId), idempotencyKey))));
+                request.toServiceRequest(currentAppAccountId(), idempotencyKey))));
   }
 
   @GetMapping("/api/search-paths")
@@ -90,17 +85,6 @@ public class SearchPathController {
                     searchPathSegmentId, accountId, authentication, idempotencyKey))));
   }
 
-  private UUID parsePolicePhoneId(String header) {
-    if (header == null || header.isBlank()) {
-      throw new SearchPathApiException("police_phone_required");
-    }
-    try {
-      return UUID.fromString(header);
-    } catch (IllegalArgumentException exception) {
-      throw new SearchPathApiException("police_phone_required");
-    }
-  }
-
   private SuriMapAuthentication currentAuthentication() {
     if (SecurityContextHolder.getContext().getAuthentication()
         instanceof SuriMapAuthentication authentication) {
@@ -126,27 +110,14 @@ public class SearchPathController {
     }
   }
 
-  private UUID currentAppAccountId(UUID policePhoneId) {
+  private UUID currentAppAccountId() {
     var current = SecurityContextHolder.getContext().getAuthentication();
     if (current instanceof SuriMapAuthentication authentication) {
       if (authentication.getChannel() == Channel.WEB) {
         throw new SearchPathApiException("channel_not_allowed");
       }
-      validatePolicePhoneBinding(policePhoneId, authentication);
       return UUID.fromString(authentication.getAccountId());
     }
     throw new SearchPathApiException("channel_not_allowed");
-  }
-
-  private void validatePolicePhoneBinding(
-      UUID policePhoneId, SuriMapAuthentication authentication) {
-    try {
-      if (policePhoneId.equals(UUID.fromString(authentication.getPolicePhoneId()))) {
-        return;
-      }
-    } catch (RuntimeException exception) {
-      throw new SearchPathApiException("police_phone_required");
-    }
-    throw new SearchPathApiException("police_phone_required");
   }
 }

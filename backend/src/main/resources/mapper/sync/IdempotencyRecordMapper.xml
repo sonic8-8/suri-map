@@ -9,6 +9,7 @@
     <result property="clientOperationId" column="client_operation_id"/>
     <result property="idempotencyKey" column="idempotency_key"/>
     <result property="requestBodyHash" column="request_body_hash"/>
+    <result property="requesterAccountId" column="requester_account_id" javaType="java.util.UUID"/>
     <result property="requestPath" column="request_path"/>
     <result property="requestMethod" column="request_method"/>
     <result property="idempotencyStatus" column="idempotency_status"/>
@@ -31,6 +32,7 @@
       client_operation_id,
       idempotency_key,
       request_body_hash,
+      requester_account_id,
       request_path,
       request_method,
       idempotency_status,
@@ -57,6 +59,7 @@
       client_operation_id,
       idempotency_key,
       request_body_hash,
+      requester_account_id,
       request_path,
       request_method,
       idempotency_status,
@@ -77,6 +80,7 @@
       #{clientOperationId},
       #{idempotencyKey},
       #{requestBodyHash},
+      #{requesterAccountId},
       #{requestPath},
       #{requestMethod},
       #{idempotencyStatus},

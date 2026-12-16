@@ -1,6 +1,7 @@
 package com.surimap.sync.idempotency;
 
 import java.util.Objects;
+import java.util.UUID;
 
 public record IdempotencyRecord(
     String endpoint,
@@ -8,6 +9,7 @@ public record IdempotencyRecord(
     String entityId,
     String idempotencyKey,
     String bodyHash,
+    UUID requesterAccountId,
     IdempotencyRecordStatus status,
     int responseStatus,
     long entityVersion,
@@ -30,6 +32,7 @@ public record IdempotencyRecord(
         request.entityId(),
         request.idempotencyKey(),
         request.bodyHash(),
+        request.requesterAccountId(),
         IdempotencyRecordStatus.COMMITTED,
         statusCode,
         response.entityVersion(),
@@ -45,6 +48,7 @@ public record IdempotencyRecord(
         request.entityId(),
         request.idempotencyKey(),
         request.bodyHash(),
+        request.requesterAccountId(),
         IdempotencyRecordStatus.RESERVED,
         0,
         0L,
@@ -61,6 +65,7 @@ public record IdempotencyRecord(
         request.entityId(),
         request.idempotencyKey(),
         request.bodyHash(),
+        request.requesterAccountId(),
         IdempotencyRecordStatus.COMMITTED,
         statusCode,
         entityVersion,
@@ -76,6 +81,7 @@ public record IdempotencyRecord(
         entityId,
         idempotencyKey,
         bodyHash,
+        requesterAccountId,
         IdempotencyRecordStatus.COMMITTED,
         recoveredResponse.statusCode(),
         recoveredResponse.entityVersion(),

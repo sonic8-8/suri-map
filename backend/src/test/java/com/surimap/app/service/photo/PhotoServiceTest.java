@@ -1296,27 +1296,6 @@ class PhotoServiceTest extends PostGisIntegrationTestSupport {
   }
 
   @Test
-  @DisplayName("이전 수색 차수의 마커에 요청하면, op_mismatch 오류를 반환하고 사진을 저장하지 않는다")
-  void createUploadUrl_markerFromPreviousOp_rejectsWithoutSavingPhoto() {
-    // given: 마커가 속한 OP1은 종료되었고 현재 수색 차수는 OP2다.
-    jdbcTemplate.update(
-        "UPDATE operational_period SET status = 'ENDED', ended_at = NOW() WHERE id = ?", OP1_ID);
-    jdbcTemplate.update(
-        """
-        INSERT INTO operational_period (id, incident_id, sequence_number, status, reason,
-            started_by_account_id, started_at, version, created_at, updated_at)
-        VALUES (?, ?, 2, 'ACTIVE', 'INITIAL', ?, NOW(), 1, NOW(), NOW())
-        ON CONFLICT (id) DO UPDATE SET status = 'ACTIVE', ended_at = NULL
-        """,
-        OP2_ID,
-        INCIDENT_ID,
-        PRECINCT_TEAM_ID);
-
-    // when & then: 실제 마커와 현재 수색 차수를 비교해 요청을 거부한다.
-    assertUploadRejected("op_mismatch", HttpStatus.CONFLICT);
-  }
-
-  @Test
   @DisplayName("마커가 존재하지 않으면, write_conflict 오류를 반환하고 사진을 저장하지 않는다")
   void createUploadUrl_missingMarker_rejectsWithoutSavingPhoto() {
     // given: 업로드 주소를 요청할 마커가 DB에 없다.

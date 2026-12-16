@@ -2,6 +2,8 @@ package com.surimap.app.service.map;
 
 import com.surimap.app.controller.map.response.AppMapRevisionResponse;
 import com.surimap.app.controller.map.response.AppMapRevisionResponse.SourceRevision;
+import com.surimap.operationalperiod.OperationalPeriod;
+import com.surimap.operationalperiod.OperationalPeriodMapper;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Supplier;
@@ -21,9 +23,12 @@ public class AppMapRevisionQueryService {
   private static final String EMPTY_REVISION = "0:0:0:d41d8cd98f00b204e9800998ecf8427e";
 
   private final AppMapRevisionMapper mapper;
+  private final OperationalPeriodMapper operationalPeriodMapper;
 
-  public AppMapRevisionQueryService(AppMapRevisionMapper mapper) {
+  public AppMapRevisionQueryService(
+      AppMapRevisionMapper mapper, OperationalPeriodMapper operationalPeriodMapper) {
     this.mapper = mapper;
+    this.operationalPeriodMapper = operationalPeriodMapper;
   }
 
   @Transactional(readOnly = true)
@@ -31,6 +36,10 @@ public class AppMapRevisionQueryService {
     return new AppMapRevisionResponse(
         incidentId,
         opId,
+        operationalPeriodMapper
+            .findActiveByIncident(incidentId)
+            .map(OperationalPeriod::getId)
+            .orElse(null),
         List.of(
             source(SOURCE_INCIDENT_DETAIL, () -> mapper.incidentDetailRevision(incidentId)),
             source(SOURCE_OVERALL_SEARCH_AREA, () -> mapper.overallSearchAreaRevision(incidentId)),

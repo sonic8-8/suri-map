@@ -18,5 +18,7 @@ public class MarkerWriteAccessData {
   private UUID currentOpId;
   private int activeAssignmentCount;
   private int activeIncidentAssignmentCount;
-  private UUID activeDutyShiftId;
+  private boolean requestedOpInIncident;
+  // 기록을 붙일 근무다. 이전 수색 차수에서는 끝난 근무일 수 있다.
+  private UUID dutyShiftId;
 }

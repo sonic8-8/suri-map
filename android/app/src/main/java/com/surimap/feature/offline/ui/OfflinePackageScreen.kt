@@ -68,7 +68,6 @@ data class OfflinePackageUiState(
     val packageItems: List<OfflinePackageItemUiState>,
     val readyForOfflineUse: Boolean,
     val autoOpenSearchMap: Boolean,
-    val requiresLimitedOpenConfirmation: Boolean,
     val shouldDownloadPackage: Boolean,
     val canManualRetry: Boolean,
     val retryLabel: String?,
@@ -108,9 +107,6 @@ data class OfflinePackageUiState(
                 add(item.label)
                 add(item.statusLabel)
             }
-            if (requiresLimitedOpenConfirmation) {
-                add("지도 준비 전 현장 기록 열기")
-            }
             if (canOpenSearchMap) {
                 add("현장 기록 열기")
             }
@@ -140,7 +136,6 @@ data class OfflinePackageUiState(
                 packageItems = defaultPackageItems(),
                 readyForOfflineUse = false,
                 autoOpenSearchMap = false,
-                requiresLimitedOpenConfirmation = true,
                 shouldDownloadPackage = false,
                 canManualRetry = false,
                 retryLabel = null,
@@ -176,7 +171,6 @@ data class OfflinePackageUiState(
                 packageItems = items,
                 readyForOfflineUse = false,
                 autoOpenSearchMap = false,
-                requiresLimitedOpenConfirmation = true,
                 shouldDownloadPackage = !allItemsComplete || knownManifestRevision != manifestRevision,
                 canManualRetry = hasFailedItem,
                 retryLabel = null,
@@ -189,7 +183,10 @@ data class OfflinePackageUiState(
             )
         }
 
-        fun offline(incidentTitle: String = "선택한 사건"): OfflinePackageUiState =
+        fun offline(
+            incidentTitle: String = "선택한 사건",
+            canOpenSearchMap: Boolean = false
+        ): OfflinePackageUiState =
             OfflinePackageUiState(
                 incidentTitle = incidentTitle,
                 manifestRevision = 0,
@@ -198,12 +195,21 @@ data class OfflinePackageUiState(
                 packageItems = defaultPackageItems(),
                 readyForOfflineUse = false,
                 autoOpenSearchMap = false,
-                requiresLimitedOpenConfirmation = true,
                 shouldDownloadPackage = false,
                 canManualRetry = false,
                 retryLabel = null,
-                message = "내부망 연결이 없어 지도 데이터 목록을 확인하지 못했습니다. 현장 기록은 열 수 있지만 오프라인 지도는 준비되지 않았습니다."
+                message =
+                "내부망 연결이 없어 지도 데이터 목록을 확인하지 못했습니다. " +
+                    uncheckedManifestGuide(canOpenSearchMap),
+                canOpenSearchMap = canOpenSearchMap
             )
+
+        private fun uncheckedManifestGuide(canOpenSearchMap: Boolean): String =
+            if (canOpenSearchMap) {
+                "이미 받아 둔 지도 데이터로 사건에 들어갈 수 있습니다."
+            } else {
+                "지도 데이터를 모두 받아야 사건에 들어갈 수 있습니다."
+            }
 
         fun searchAreaPending(incidentTitle: String = "선택한 사건"): OfflinePackageUiState =
             OfflinePackageUiState(
@@ -214,12 +220,10 @@ data class OfflinePackageUiState(
                 packageItems = defaultPackageItems(),
                 readyForOfflineUse = false,
                 autoOpenSearchMap = false,
-                requiresLimitedOpenConfirmation = true,
                 shouldDownloadPackage = false,
                 canManualRetry = false,
                 retryLabel = null,
-                message = "전체 수색구역 지정 전입니다.\n사건 확인과 현장 기록은 가능하며, 지도 데이터는 수색구역 지정 후 받을 수 있습니다.",
-                canOpenSearchMap = true
+                message = "전체 수색구역 지정 전입니다.\n전체 수색 구역이 지정되고 지도 데이터를 모두 받아야 사건에 들어갈 수 있습니다."
             )
 
         fun permissionDenied(incidentTitle: String = "선택한 사건"): OfflinePackageUiState =
@@ -231,7 +235,6 @@ data class OfflinePackageUiState(
                 packageItems = defaultPackageItems(),
                 readyForOfflineUse = false,
                 autoOpenSearchMap = false,
-                requiresLimitedOpenConfirmation = false,
                 shouldDownloadPackage = false,
                 canManualRetry = false,
                 retryLabel = null,
@@ -240,7 +243,8 @@ data class OfflinePackageUiState(
 
         fun unavailable(
             incidentTitle: String = "선택한 사건",
-            manifestRevision: Int = 0
+            manifestRevision: Int = 0,
+            canOpenSearchMap: Boolean = false
         ): OfflinePackageUiState =
             OfflinePackageUiState(
                 incidentTitle = incidentTitle,
@@ -250,11 +254,12 @@ data class OfflinePackageUiState(
                 packageItems = defaultPackageItems(),
                 readyForOfflineUse = false,
                 autoOpenSearchMap = false,
-                requiresLimitedOpenConfirmation = true,
                 shouldDownloadPackage = false,
                 canManualRetry = true,
                 retryLabel = null,
-                message = "지도 데이터 목록을 불러오지 못했습니다. 현장 기록은 열 수 있지만 오프라인 지도는 준비되지 않았습니다."
+                message =
+                "지도 데이터 목록을 불러오지 못했습니다. " + uncheckedManifestGuide(canOpenSearchMap),
+                canOpenSearchMap = canOpenSearchMap
             )
 
         fun manifestCurrent(
@@ -270,7 +275,6 @@ data class OfflinePackageUiState(
                 packageItems = completeItems(),
                 readyForOfflineUse = true,
                 autoOpenSearchMap = false,
-                requiresLimitedOpenConfirmation = false,
                 shouldDownloadPackage = false,
                 canManualRetry = false,
                 retryLabel = null,
@@ -291,7 +295,6 @@ data class OfflinePackageUiState(
                 packageItems = defaultPackageItems(),
                 readyForOfflineUse = false,
                 autoOpenSearchMap = false,
-                requiresLimitedOpenConfirmation = true,
                 shouldDownloadPackage = true,
                 canManualRetry = false,
                 retryLabel = null,
@@ -318,7 +321,6 @@ data class OfflinePackageUiState(
                 packageItems = items,
                 readyForOfflineUse = false,
                 autoOpenSearchMap = false,
-                requiresLimitedOpenConfirmation = true,
                 shouldDownloadPackage = true,
                 canManualRetry = false,
                 retryLabel = null,
@@ -335,7 +337,6 @@ data class OfflinePackageUiState(
                 packageItems = completeItems(),
                 readyForOfflineUse = true,
                 autoOpenSearchMap = false,
-                requiresLimitedOpenConfirmation = false,
                 shouldDownloadPackage = false,
                 canManualRetry = false,
                 retryLabel = null,
@@ -356,7 +357,6 @@ data class OfflinePackageUiState(
                 packageItems = itemsWithFailure(failedItemLabel),
                 readyForOfflineUse = false,
                 autoOpenSearchMap = false,
-                requiresLimitedOpenConfirmation = true,
                 shouldDownloadPackage = false,
                 canManualRetry = false,
                 retryLabel = "자동 재시도 3/3",
@@ -376,7 +376,6 @@ data class OfflinePackageUiState(
                 packageItems = itemsWithFailure("타일"),
                 readyForOfflineUse = false,
                 autoOpenSearchMap = false,
-                requiresLimitedOpenConfirmation = true,
                 shouldDownloadPackage = true,
                 canManualRetry = false,
                 retryLabel = "자동 재시도 ${retryAttempt.coerceIn(1, MAX_AUTO_RETRY)}/$MAX_AUTO_RETRY",
@@ -392,11 +391,10 @@ data class OfflinePackageUiState(
                 packageItems = itemsWithFailure("타일"),
                 readyForOfflineUse = false,
                 autoOpenSearchMap = false,
-                requiresLimitedOpenConfirmation = true,
                 shouldDownloadPackage = true,
                 canManualRetry = true,
                 retryLabel = null,
-                message = "자동 재시도 3회가 모두 실패했습니다. 현장 기록은 열 수 있지만 오프라인 지도는 준비되지 않았습니다."
+                message = "자동 재시도 3회가 모두 실패했습니다. 실패 항목을 다시 받아야 사건에 들어갈 수 있습니다."
             )
 
         fun stale(incidentTitle: String, manifestRevision: Int): OfflinePackageUiState =
@@ -408,11 +406,10 @@ data class OfflinePackageUiState(
                 packageItems = defaultPackageItems(),
                 readyForOfflineUse = false,
                 autoOpenSearchMap = false,
-                requiresLimitedOpenConfirmation = true,
                 shouldDownloadPackage = true,
                 canManualRetry = true,
                 retryLabel = null,
-                message = "전체 수색 구역이 변경되었습니다. 현장 기록은 열 수 있지만 오프라인 지도는 다시 다운로드해야 합니다."
+                message = "전체 수색 구역이 변경되었습니다. 오프라인 지도를 다시 다운로드해야 합니다."
             )
 
         private fun completeItems(): List<OfflinePackageItemUiState> =
@@ -441,6 +438,7 @@ fun OfflinePackageScreen(
     refreshing: Boolean =
         state.status == OfflinePackageDownloadStatus.Downloading &&
             !state.shouldDownloadPackage,
+    incidentScreensOpen: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     PoliPullToRefresh(
@@ -473,6 +471,7 @@ fun OfflinePackageScreen(
 
             ActionBar(
                 state = state,
+                incidentScreensOpen = incidentScreensOpen,
                 onBack = onBack,
                 onOpenSearchMap = onOpenSearchMap,
                 onRetryFailedItems = onRetryFailedItems
@@ -558,6 +557,7 @@ private fun PackageItemProgressIndicator(item: OfflinePackageItemUiState) {
 @Composable
 private fun ActionBar(
     state: OfflinePackageUiState,
+    incidentScreensOpen: Boolean,
     onBack: () -> Unit,
     onOpenSearchMap: () -> Unit,
     onRetryFailedItems: () -> Unit
@@ -568,14 +568,12 @@ private fun ActionBar(
     ) {
         if (state.canOpenSearchMap) {
             PoliButton(text = "현장 기록 열기", onClick = onOpenSearchMap, modifier = Modifier.fillMaxWidth())
-        } else if (state.requiresLimitedOpenConfirmation) {
-            PoliButton(text = "지도 준비 전 현장 기록 열기", onClick = onOpenSearchMap, modifier = Modifier.fillMaxWidth())
         }
         if (state.canManualRetry) {
             PoliButton(text = "실패 항목 다시 받기", onClick = onRetryFailedItems, modifier = Modifier.fillMaxWidth())
         }
         PoliButton(
-            text = "사건 정보로 돌아가기",
+            text = if (incidentScreensOpen) "사건 정보로 돌아가기" else "사건 선택으로 돌아가기",
             onClick = onBack,
             modifier = Modifier.fillMaxWidth(),
             variant = PoliButtonVariant.Secondary

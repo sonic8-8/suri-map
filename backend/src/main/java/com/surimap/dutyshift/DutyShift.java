@@ -103,6 +103,10 @@ public class DutyShift {
     return status;
   }
 
+  public boolean isEnded() {
+    return "ENDED".equals(status);
+  }
+
   public void setStatus(String status) {
     this.status = status;
   }

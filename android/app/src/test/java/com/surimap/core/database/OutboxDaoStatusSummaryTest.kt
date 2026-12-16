@@ -46,7 +46,8 @@ class OutboxDaoStatusSummaryTest {
 
         val summary = dao.statusSummary(
             incidentId = INCIDENT_ID,
-            policePhoneId = POLICE_PHONE_ID
+            policePhoneId = POLICE_PHONE_ID,
+            accountId = null
         )
 
         assertEquals(1, summary.pendingCount)
@@ -59,7 +60,8 @@ class OutboxDaoStatusSummaryTest {
     fun emptyStatusSummaryReturnsZeroCounts() = runBlocking {
         val summary = database.outboxDao().statusSummary(
             incidentId = INCIDENT_ID,
-            policePhoneId = POLICE_PHONE_ID
+            policePhoneId = POLICE_PHONE_ID,
+            accountId = null
         )
 
         assertEquals(0, summary.pendingCount)

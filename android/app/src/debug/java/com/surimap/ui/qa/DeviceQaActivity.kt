@@ -457,11 +457,12 @@ private suspend fun loadLiveSearchMapQaState(
                     )
                 )
             },
-            outboxSummary = { incidentId, policePhoneId ->
-                outboxDao.statusSummary(incidentId = incidentId, policePhoneId = policePhoneId)
+            outboxSummary = { incidentId, policePhoneId, _ ->
+                outboxDao.statusSummary(incidentId, policePhoneId, policePhoneContext.accountId)
             },
-            pendingMarkers = { incidentId, policePhoneId ->
-                database.localMarkerDao().findPendingByIncidentAndPolicePhone(incidentId, policePhoneId)
+            pendingMarkers = { incidentId, policePhoneId, _ ->
+                database.localMarkerDao()
+                    .findPendingByIncidentAndPolicePhone(incidentId, policePhoneId, policePhoneContext.accountId)
             }
         )
     val searchMapState = loader.load(searchMapSessionContext)

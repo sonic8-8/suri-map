@@ -336,7 +336,7 @@ class MapLibreMapViewHandle {
     private var cachedMapView: MapView? = null
     private var cachedLifecycleBridge: MapViewLifecycleBridge? = null
     internal var appliedStyleUrl: String? = null
-    internal var appliedOverlaySignature: String? = null
+    internal var appliedOverlaySignature: List<MapLibreGeometryOverlay>? = null
     internal var appliedOverlayStyleIds: Set<String> = emptySet()
     internal var appliedCameraSignature: String? = null
     private var currentLocationGlowAnimator: ValueAnimator? = null
@@ -677,8 +677,8 @@ private val MapLibreGeometryOverlay.headingLayerId: String
 private val MapLibreGeometryOverlay.glowLayerId: String
     get() = "$styleId-glow"
 
-private fun MapLibreRuntimeMapState.geometryOverlaySignature(): String =
-    geometryOverlays.joinToString("|") { it.signature() }
+// 도형의 geoJson을 이어 붙이면 경로가 많을 때 메모리가 부족해진다. 그래서 도형 목록을 그대로 비교하도록 구현했다.
+internal fun MapLibreRuntimeMapState.geometryOverlaySignature(): List<MapLibreGeometryOverlay> = geometryOverlays
 
 private fun List<MapLibreGeometryOverlay>.currentLocationGlowLayerIds(): Set<String> =
     filter { overlay -> overlay.supportsGlowLayer }

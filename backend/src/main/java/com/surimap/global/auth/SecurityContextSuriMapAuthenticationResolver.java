@@ -20,10 +20,9 @@ public class SecurityContextSuriMapAuthenticationResolver implements SuriMapAuth
 
     try {
       UUID accountId = UUID.fromString(authentication.getAccountId());
+      // 업무폰 ID는 요청을 거절하는 근거가 아니다(ADR-0037). 형식이 틀린 값은 null로 둔다.
       UUID policePhoneId =
-          authentication.getPolicePhoneId() == null
-              ? null
-              : UUID.fromString(authentication.getPolicePhoneId());
+          PolicePhoneIdFormat.parse(authentication.getPolicePhoneId()).orElse(null);
       return new SuriMapAuthentication(
           accountId, authentication.getChannel().name(), policePhoneId);
     } catch (IllegalArgumentException exception) {

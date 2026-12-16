@@ -38,6 +38,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -47,6 +48,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 @WebMvcTest(PhotoController.class)
 @AutoConfigureMockMvc(addFilters = false)
@@ -61,8 +63,6 @@ class PhotoControllerTest {
   private static final UUID ACCOUNT_ID = UUID.fromString("00000000-0000-0000-0000-000000000501");
   private static final UUID POLICE_PHONE_ID =
       UUID.fromString("00000000-0000-0000-0000-000000000601");
-  private static final UUID OTHER_POLICE_PHONE_ID =
-      UUID.fromString("00000000-0000-0000-0000-000000000602");
   private static final Instant EXPIRES_AT = Instant.parse("2026-04-28T00:15:00Z");
   private static final String AUTHORIZATION = "Bearer app-token-photo";
 
@@ -250,64 +250,35 @@ class PhotoControllerTest {
     verifyNoInteractions(photoService);
   }
 
-  @Test
-  @DisplayName("업무폰 헤더 없이 사진 업로드 주소를 요청하면, 업무폰 필수 오류로 거부한다")
-  void createUploadUrl_missingPolicePhone_rejectsBeforeService() throws Exception {
-    // given: 업무폰 ID 헤더를 보내지 않는다.
-    // when & then: HTTP 오류를 응답하고 사진 서비스는 호출하지 않는다.
-    mockMvc
-        .perform(
-            post("/api/markers/{markerId}/photos/upload-url", MARKER_ID)
-                .header("Authorization", AUTHORIZATION)
-                .header("X-Client-Channel", "APP")
-                .header("Idempotency-Key", "idem-photo-upload-url-001")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"contentType\":\"image/jpeg\",\"sizeBytes\":1048576}"))
-        .andExpect(status().isBadRequest())
-        .andExpect(jsonPath("$.error", is("police_phone_required")));
+  @ParameterizedTest
+  @NullSource
+  @ValueSource(strings = {"dev-precinct-phone-01", "00000000-0000-0000-0000-000000000602"})
+  @DisplayName("업무폰 ID 헤더가 없거나 형식이 틀리거나 인증된 업무폰과 달라도 사진 업로드 주소를 받는다")
+  void createUploadUrl_anyPolicePhoneHeader_returnsUploadUrl(String policePhoneId)
+      throws Exception {
+    // given: 사진 업로드 주소를 준비한다.
+    when(photoService.createUploadUrl(any(PhotoUploadUrlServiceRequest.class)))
+        .thenReturn(
+            PhotoUploadUrlServiceResponse.builder()
+                .photoId(PHOTO_ID)
+                .uploadUrl("http://127.0.0.1:18080/mock-upload/" + PHOTO_ID)
+                .expiresAt(EXPIRES_AT)
+                .maxSizeBytes(10_485_760L)
+                .version(1L)
+                .build());
+    MockHttpServletRequestBuilder request =
+        post("/api/markers/{markerId}/photos/upload-url", MARKER_ID)
+            .header("Authorization", AUTHORIZATION)
+            .header("X-Client-Channel", "APP")
+            .header("Idempotency-Key", "idem-photo-upload-url-001")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"contentType\":\"image/jpeg\",\"sizeBytes\":1048576}");
+    if (policePhoneId != null) {
+      request.header("X-PolicePhone-Id", policePhoneId);
+    }
 
-    verifyNoInteractions(photoService);
-  }
-
-  @Test
-  @DisplayName("업무폰 ID가 UUID 형식이 아니면, 인증 해석 전에 거부한다")
-  void createUploadUrl_invalidPolicePhoneId_rejectsBeforeAuthentication() throws Exception {
-    // given: 업무폰 ID로 UUID가 아닌 문자열을 보낸다.
-    // when & then: HTTP 오류를 응답하고 사진 서비스는 호출하지 않는다.
-    mockMvc
-        .perform(
-            post("/api/markers/{markerId}/photos/upload-url", MARKER_ID)
-                .header("Authorization", AUTHORIZATION)
-                .header("X-Client-Channel", "APP")
-                .header("X-PolicePhone-Id", "dev-precinct-phone-01")
-                .header("Idempotency-Key", "idem-photo-upload-url-001")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"contentType\":\"image/jpeg\",\"sizeBytes\":1048576}"))
-        .andExpect(status().isBadRequest())
-        .andExpect(jsonPath("$.error", is("police_phone_required")));
-
-    verifyNoInteractions(authenticationResolver, photoService);
-  }
-
-  @Test
-  @DisplayName("헤더의 업무폰이 인증된 업무폰과 다르면, 사진 업로드 주소 발급을 거부한다")
-  void createUploadUrl_mismatchedPolicePhone_rejectsAfterAuthentication() throws Exception {
-    // given: 형식은 유효하지만 인증된 업무폰과 다른 ID를 보낸다.
-    // when & then: HTTP 오류를 응답하고 사진 서비스는 호출하지 않는다.
-    mockMvc
-        .perform(
-            post("/api/markers/{markerId}/photos/upload-url", MARKER_ID)
-                .header("Authorization", AUTHORIZATION)
-                .header("X-Client-Channel", "APP")
-                .header("X-PolicePhone-Id", OTHER_POLICE_PHONE_ID.toString())
-                .header("Idempotency-Key", "idem-photo-upload-url-001")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"contentType\":\"image/jpeg\",\"sizeBytes\":1048576}"))
-        .andExpect(status().isForbidden())
-        .andExpect(jsonPath("$.error", is("police_phone_not_registered")));
-
-    verify(authenticationResolver).resolve(AUTHORIZATION, "APP");
-    verifyNoInteractions(photoService);
+    // when & then: 업무폰 ID 헤더와 상관없이 업로드 주소가 응답된다.
+    mockMvc.perform(request).andExpect(status().isCreated());
   }
 
   @ParameterizedTest

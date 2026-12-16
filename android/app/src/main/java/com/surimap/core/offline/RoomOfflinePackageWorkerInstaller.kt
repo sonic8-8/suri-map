@@ -6,7 +6,6 @@ import com.surimap.core.database.SuriMapDatabaseProvider
 import com.surimap.core.map.OfflineTileCache
 import com.surimap.core.network.AccessTokenProvider
 import com.surimap.core.network.NoAccessTokenProvider
-import com.surimap.core.network.SuriMapApiClient
 import com.surimap.core.sync.RoomSyncClient
 import com.surimap.core.sync.toClockInstantOrNull
 import java.io.IOException
@@ -26,21 +25,28 @@ class RoomOfflinePackageWorkerInstaller(
     private val nowMillis: () -> Long = { System.currentTimeMillis() }
 ) : OfflinePackageWorkerInstaller {
 
-    override suspend fun install(request: OfflinePackageWorkerInstallRequest) {
+    override suspend fun install(request: OfflinePackageWorkerInstallRequest): OfflinePackageInstallResult {
         val manifest =
-            repository.manifest(
-                OfflinePackageManifestQuery(
-                    incidentId = request.incidentId,
-                    policePhoneId = request.policePhoneId
+            try {
+                repository.manifest(
+                    OfflinePackageManifestQuery(
+                        incidentId = request.incidentId,
+                        policePhoneId = request.policePhoneId
+                    )
                 )
-            )
+            } catch (_: IOException) {
+                return OfflinePackageInstallResult.Retry
+            }
         if (!manifest.isSuccessful) {
-            return
+            // 토큰 서버에 연결되지 않아 갱신하지 못하면 토큰 없이 요청하므로 401이 온다.
+            return if (manifest.couldNotCheckManifest() || manifest.statusCode == 401) {
+                OfflinePackageInstallResult.Retry
+            } else {
+                OfflinePackageInstallResult.Stopped
+            }
         }
-        val plan = OfflinePackageDownloadPlan.fromManifestJson(manifest.body) ?: return
-        if (plan.manifestId != request.manifestId) {
-            return
-        }
+        val plan = OfflinePackageDownloadPlan.fromManifestJson(manifest.body)
+            ?: return OfflinePackageInstallResult.Stopped
 
         val installer =
             OfflinePackageItemInstaller(
@@ -63,7 +69,16 @@ class RoomOfflinePackageWorkerInstaller(
         val progressCommand = progressCommand(request, plan, statuses, issuedAt)
         persistProgress(progressCommand, statuses, issuedAt)
         reportProgress(progressCommand)
+        return if (statuses.allTilesDownloaded()) {
+            OfflinePackageInstallResult.Installed
+        } else {
+            OfflinePackageInstallResult.Retry
+        }
     }
+
+    private fun List<OfflinePackageItemStatus>.allTilesDownloaded(): Boolean =
+        any { it.itemType == "TILE" && it.status == "DOWNLOADED" } &&
+            OfflinePackageInstallationProgressReporter.aggregate(this).readyForOfflineUse
 
     private suspend fun persistProgress(
         command: OfflinePackageInstallationProgressCommand,
@@ -73,10 +88,17 @@ class RoomOfflinePackageWorkerInstaller(
         database.offlinePackageItemStatusDao().upsertAll(
             statuses.map { status -> status.toOfflinePackageItemStatusEntity(updatedAt) }
         )
-        database.offlinePackageInstallationDao().upsert(
+        val installationDao = database.offlinePackageInstallationDao()
+        installationDao.upsert(
             command.toOfflinePackageInstallationEntity(
                 aggregate = OfflinePackageInstallationProgressReporter.aggregate(statuses),
-                updatedAt = updatedAt
+                updatedAt = updatedAt,
+                readyManifestVersion =
+                if (statuses.allTilesDownloaded()) {
+                    command.manifestVersion
+                } else {
+                    installationDao.find(command.incidentId, command.policePhoneId)?.readyManifestVersion
+                }
             )
         )
     }
@@ -127,7 +149,7 @@ class RoomOfflinePackageWorkerInstaller(
                 repository =
                 OfflinePackageRepository(
                     syncClient = RoomSyncClient(database),
-                    apiClient = SuriMapApiClient(baseUrl = apiBaseUrl),
+                    apiClient = slowManifestApiClient(apiBaseUrl),
                     accessTokenProvider = accessTokenProvider
                 ),
                 fetchBytes = fetcher::fetch,

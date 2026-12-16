@@ -57,10 +57,8 @@ import java.util.zip.GZIPInputStream;
 import org.locationtech.jts.geom.Point;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Repository;
-import org.springframework.transaction.annotation.Transactional;
 
 @Repository
 public class OfflinePackageRepository {
@@ -69,14 +67,10 @@ public class OfflinePackageRepository {
   public static final String INCIDENT_ID = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaa0001";
   public static final String MANIFEST_ALIAS = "tile-manifest-inc-precinct-001";
   public static final String MANIFEST_ID = "77777777-0000-4000-8000-000000000701";
-  public static final int MANIFEST_VERSION = 1;
   public static final String POLICE_PHONE_CODE = "dev-precinct-phone-01";
   public static final String POLICE_PHONE_ID = "00000000-0000-0000-0000-000000000101";
   public static final String INSTALLATION_ALIAS = "pkg-status-precinct-001";
   public static final String INSTALLATION_ID = "77777777-0000-4000-8000-000000000901";
-  public static final int INSTALLATION_VERSION = 3;
-  public static final int SEQUENCE = 901;
-  public static final OffsetDateTime SERVER_TS = OffsetDateTime.parse("2026-04-28T09:00:41+09:00");
   private static final long GENERATED_MANIFEST_TTL_HOURS = 6L;
   private static final String TILE_STYLE_ID = "osm-local";
   private static final int TILE_MIN_Z = 15;
@@ -92,8 +86,6 @@ public class OfflinePackageRepository {
   private static final String INSTALLATION_DB_ID = INSTALLATION_ID;
   private static final String PURGED_MANIFEST_HASH =
       "0000000000000000000000000000000000000000000000000000000000000000";
-  private static final OffsetDateTime EXPIRES_AT =
-      OffsetDateTime.parse("2026-04-28T12:00:00+09:00");
   private static final Map<String, String> KNOWN_DB_IDS_BY_ALIAS =
       Map.ofEntries(
           Map.entry(INCIDENT_ALIAS, INCIDENT_DB_ID),
@@ -111,20 +103,6 @@ public class OfflinePackageRepository {
           Map.entry("dev-support-cmd-phone-01", "00000000-0000-0000-0000-000000000206"),
           Map.entry("dev-support-car-01", "00000000-0000-0000-0000-000000000207"),
           Map.entry("dev-support-phone-01", "00000000-0000-0000-0000-000000000208"));
-  private static final List<String> SEED_INSTALLATION_ALIASES =
-      List.of(
-          "pkg-status-precinct-ready-001",
-          "pkg-status-precinct-partial-001",
-          "pkg-status-precinct-downloading-001",
-          "pkg-status-precinct-stale-001",
-          "pkg-status-precinct-failed-001");
-  private static final List<String> SEED_POLICE_PHONE_ALIASES =
-      List.of(
-          POLICE_PHONE_CODE,
-          "dev-precinct-phone-02",
-          "dev-precinct-phone-03",
-          "dev-precinct-phone-04",
-          "dev-precinct-phone-05");
 
   private final OfflinePackageMapper mapper;
   private final IncidentMapper incidentMapper;
@@ -133,21 +111,6 @@ public class OfflinePackageRepository {
   private final SearchAreaAssignmentQuery assignmentQuery;
   private final MarkerService markerService;
   private final TileService tileService;
-
-  public OfflinePackageRepository(OfflinePackageMapper mapper) {
-    this(mapper, new LocalTileService());
-  }
-
-  public OfflinePackageRepository(OfflinePackageMapper mapper, TileService tileService) {
-    this(
-        mapper,
-        (IncidentMapper) null,
-        (OperationalPeriodQuery) null,
-        (SearchAreaQuery) null,
-        (SearchAreaAssignmentQuery) null,
-        (MarkerService) null,
-        tileService);
-  }
 
   @Autowired
   public OfflinePackageRepository(
@@ -186,7 +149,9 @@ public class OfflinePackageRepository {
   }
 
   // 배정 구역에는 요청한 계정에 배정된 구역만 담긴다. 업무폰 ID는 패키지 항목의 설치 상태를 찾을 때만 쓰인다.
-  @Transactional
+  // 첫 버전의 행은 타일을 조회하기 전에 커밋되어야 하므로 이 메서드를 트랜잭션으로 묶지 않는다.
+  // 커밋하지 않은 채 타일을 조회하면, 그동안 지휘관이 사건 전체 구역을 고쳐도 올릴 버전이 없다.
+  // shortcut: 고친 도형이 커밋되기 직전에 첫 버전의 행이 커밋되고 도형까지 다시 읽히면 버전이 오르지 않는다. 실제로 생기면 두 요청에서 사건 행을 잠근다.
   public synchronized OfflinePackageManifestResponse manifest(
       String incidentId, String policePhoneId, UUID accountId) {
     String incidentDbId = incidentDbId(incidentId);
@@ -194,38 +159,25 @@ public class OfflinePackageRepository {
         policePhoneDbId(policePhoneId == null ? POLICE_PHONE_ID : policePhoneId);
     OfflinePackageManifestRecord current = mapper.findCurrentManifestByIncident(incidentDbId);
     if (current == null) {
-      Optional<OfflinePackageManifestResponse> generated =
-          generateManifestFromSources(incidentDbId, policePhoneDbId, accountId);
-      if (generated.isPresent()) {
-        return generated.get();
-      }
-      ensureFixtureManifest();
-      current = mapper.findCurrentManifestByIncident(incidentDbId);
-    }
-    if (current == null) {
-      throw new OfflinePackageApiException("package_manifest_not_ready", HttpStatus.CONFLICT);
+      current = insertFirstManifest(incidentDbId, accountId);
     }
     if (PURGED_MANIFEST_HASH.equals(current.manifestHash())
         || (mapper.countActiveInstallationsByManifest(current.id().toString()) == 0
             && mapper.countPurgedInstallationsByManifest(current.id().toString()) > 0)) {
       throw new OfflinePackageApiException("package_purged", HttpStatus.GONE);
     }
-    Optional<SourceSnapshot> sourceSnapshot =
-        sourceSnapshot(UUID.fromString(incidentDbId), accountId);
-    if (sourceSnapshot.isPresent()) {
-      return manifestFromSource(current, policePhoneDbId, sourceSnapshot.get());
-    }
-    return fixtureManifest(current, policePhoneDbId);
+    // 첫 버전의 행을 넣기 전에 읽은 도형은 그사이 바뀌었을 수 있으므로 다시 읽는다.
+    SourceSnapshot sourceSnapshot =
+        sourceSnapshot(UUID.fromString(incidentDbId), accountId)
+            .orElseThrow(OfflinePackageRepository::manifestNotReady);
+    return manifestFromSource(current, policePhoneDbId, sourceSnapshot);
   }
 
-  private Optional<OfflinePackageManifestResponse> generateManifestFromSources(
-      String incidentDbId, String policePhoneDbId, UUID accountId) {
+  private OfflinePackageManifestRecord insertFirstManifest(String incidentDbId, UUID accountId) {
     UUID incidentUuid = UUID.fromString(incidentDbId);
-    Optional<SourceSnapshot> sourceSnapshot = sourceSnapshot(incidentUuid, accountId);
-    if (sourceSnapshot.isEmpty()) {
-      return Optional.empty();
-    }
-    SourceSnapshot snapshot = sourceSnapshot.get();
+    SourceSnapshot snapshot =
+        sourceSnapshot(incidentUuid, accountId)
+            .orElseThrow(OfflinePackageRepository::manifestNotReady);
     int manifestVersion = 1;
     String manifestId = manifestDbId("generated:" + incidentDbId + ":" + manifestVersion);
     String manifestHash = sourceHash(snapshot.manifestHashSource());
@@ -241,57 +193,14 @@ public class OfflinePackageRepository {
         manifestHash,
         expiresAt,
         serverTs);
-    OfflinePackageManifestRecord record =
-        new OfflinePackageManifestRecord(
-            UUID.fromString(manifestId),
-            incidentUuid,
-            manifestVersion,
-            snapshot.overallSearchArea().id(),
-            snapshot.overallSearchArea().version(),
-            manifestHash,
-            expiresAt);
-    return Optional.of(manifestFromSource(record, policePhoneDbId, snapshot));
-  }
-
-  private OfflinePackageManifestResponse fixtureManifest(
-      OfflinePackageManifestRecord current, String policePhoneDbId) {
-    String publicIncidentId = incidentPublicId(current.incidentId().toString());
-    String publicManifestId = manifestPublicId(current);
-    String publicOverallSearchAreaId = searchAreaPublicId(current.overallSearchAreaId().toString());
-    PackageItemState itemState = itemStateFor(current.id().toString(), policePhoneDbId);
-    return new OfflinePackageManifestResponse(
-        publicManifestId,
-        publicIncidentId,
-        current.manifestVersion(),
-        current.expiresAt(),
-        "sha256:" + current.manifestHash(),
-        new IncidentMetadata(publicIncidentId, "OPEN", "CURRENT", "mock-112-incident-001"),
-        new MissingPerson(
-            publicIncidentId,
-            "가상 실종자 001",
-            null,
-            "남색 점퍼, 회색 등산화",
-            "무등산 서측 탐방로 입구",
-            OffsetDateTime.parse("2026-04-28T08:30:00+09:00")),
-        List.of(new OperationalPeriod(OP_DB_ID, publicIncidentId, 1, "ACTIVE", 1L)),
-        // 원천 조회가 비면 요청한 계정의 배정을 알 수 없으므로 배정 구역을 비운다.
-        List.of(),
-        List.of(
-            new InitialMarker(
-                "mk-precinct-clue-001",
-                publicIncidentId,
-                OP_DB_ID,
-                point("126.913400", "35.163100"),
-                "ACTIVE")),
-        new OverallSearchArea(
-            publicOverallSearchAreaId,
-            publicIncidentId,
-            "OVERALL",
-            "ACTIVE",
-            "overall-area-hash-precinct-current",
-            overallSearchAreaPolygon()),
-        fixtureTileItems(),
-        fixturePackageItems(itemState, publicManifestId, publicOverallSearchAreaId));
+    return new OfflinePackageManifestRecord(
+        UUID.fromString(manifestId),
+        incidentUuid,
+        manifestVersion,
+        snapshot.overallSearchArea().id(),
+        snapshot.overallSearchArea().version(),
+        manifestHash,
+        expiresAt);
   }
 
   private Optional<SourceSnapshot> sourceSnapshot(UUID incidentId, UUID accountId) {
@@ -302,14 +211,6 @@ public class OfflinePackageRepository {
         || markerService == null) {
       return Optional.empty();
     }
-    try {
-      return readSourceSnapshot(incidentId, accountId);
-    } catch (DataAccessException ignored) {
-      return Optional.empty();
-    }
-  }
-
-  private Optional<SourceSnapshot> readSourceSnapshot(UUID incidentId, UUID accountId) {
     Optional<IncidentRecord> incident = incidentMapper.findByIncidentId(incidentId);
     if (incident.isEmpty()) {
       return Optional.empty();
@@ -377,6 +278,10 @@ public class OfflinePackageRepository {
   private static boolean isInitialReferenceMarker(MarkerServiceResponse marker) {
     return marker.getSource() == MarkerSource.MOCK_SEED
         || marker.getSource() == MarkerSource.SYSTEM;
+  }
+
+  private static OfflinePackageApiException manifestNotReady() {
+    return new OfflinePackageApiException("package_manifest_not_ready", HttpStatus.CONFLICT);
   }
 
   private OfflinePackageManifestResponse manifestFromSource(
@@ -458,7 +363,6 @@ public class OfflinePackageRepository {
 
   public synchronized OfflinePackageInstallationStatus saveStatus(
       String incidentId, OfflinePackageInstallationReportRequest request, OffsetDateTime serverTs) {
-    ensureFixtureManifest();
     String incidentDbId = incidentDbId(incidentId);
     String requestManifestDbId = manifestDbId(request.manifestId());
     String requestPolicePhoneDbId = policePhoneDbId(request.policePhoneId());
@@ -495,9 +399,9 @@ public class OfflinePackageRepository {
   }
 
   // 반환값은 STALE로 바뀐 설치 상태 수다.
-  public synchronized int staleReadyAndPartialForOverallAreaChange(
+  // 수색 구역 lock을 잡은 채 호출되므로, manifest()와 교착되지 않도록 이 객체의 lock은 잡지 않는다.
+  public int staleReadyAndPartialForOverallAreaChange(
       String incidentId, String overallSearchAreaId, long overallSearchAreaVersion, String sourceHash) {
-    ensureFixtureManifest();
     String incidentDbId = incidentDbId(incidentId);
     String overallSearchAreaDbId = searchAreaDbId(overallSearchAreaId);
     OfflinePackageManifestRecord current = mapper.findCurrentManifestByIncident(incidentDbId);
@@ -505,6 +409,13 @@ public class OfflinePackageRepository {
       return 0;
     }
     if (PURGED_MANIFEST_HASH.equals(current.manifestHash())) {
+      return 0;
+    }
+    if (incidentMapper != null
+        && incidentMapper
+            .findByIncidentId(UUID.fromString(incidentDbId))
+            .filter(incident -> !"OPEN".equals(incident.getStatus()))
+            .isPresent()) {
       return 0;
     }
     if (current.overallSearchAreaId().toString().equals(overallSearchAreaDbId)
@@ -539,75 +450,6 @@ public class OfflinePackageRepository {
     return targetManifestCount + targetInstallationCount;
   }
 
-  private void ensureFixtureManifest() {
-    OfflinePackageManifestRecord current = mapper.findCurrentManifestByIncident(INCIDENT_DB_ID);
-    if (current != null && !current.id().toString().equals(MANIFEST_DB_ID)) {
-      return;
-    }
-    if (current != null || mapper.countManifest(MANIFEST_DB_ID) > 0) {
-      ensureSeedStatus("pkg-status-precinct-ready-001", POLICE_PHONE_ID, "READY", 3, true);
-      ensureSeedStatus(
-          "pkg-status-precinct-partial-001", "dev-precinct-phone-02", "PARTIAL", 2, false);
-      ensureSeedStatus(
-          "pkg-status-precinct-downloading-001", "dev-precinct-phone-05", "DOWNLOADING", 1, false);
-      ensureSeedStatus("pkg-status-precinct-stale-001", "dev-precinct-phone-03", "STALE", 4, false);
-      ensureSeedStatus(
-          "pkg-status-precinct-failed-001", "dev-precinct-phone-04", "FAILED", 5, false);
-      return;
-    }
-    mapper.insertManifest(
-        MANIFEST_DB_ID,
-        INCIDENT_DB_ID,
-        MANIFEST_VERSION,
-        OP_DB_ID,
-        OVERALL_SEARCH_AREA_DB_ID,
-        1L,
-        "1111111111111111111111111111111111111111111111111111111111111111",
-        EXPIRES_AT,
-        SERVER_TS);
-    seedStatus("pkg-status-precinct-ready-001", POLICE_PHONE_ID, "READY", 3, true);
-    seedStatus("pkg-status-precinct-partial-001", "dev-precinct-phone-02", "PARTIAL", 2, false);
-    seedStatus(
-        "pkg-status-precinct-downloading-001", "dev-precinct-phone-05", "DOWNLOADING", 1, false);
-    seedStatus("pkg-status-precinct-stale-001", "dev-precinct-phone-03", "STALE", 4, false);
-    seedStatus("pkg-status-precinct-failed-001", "dev-precinct-phone-04", "FAILED", 5, false);
-  }
-
-  private void seedStatus(
-      String id, String policePhoneId, String status, long version, boolean readyForOfflineUse) {
-    mapper.insertInstallation(
-        new OfflinePackageInstallationRecord(
-            UUID.fromString(installationDbId(id)),
-            UUID.fromString(MANIFEST_DB_ID),
-            UUID.fromString(INCIDENT_DB_ID),
-            UUID.fromString(policePhoneDbId(policePhoneId)),
-            null,
-            status,
-            7,
-            readyForOfflineUse ? 7 : 5,
-            readyForOfflineUse ? 0 : 2,
-            List.of(),
-            null,
-            SERVER_TS,
-            version,
-            SEQUENCE,
-            readyForOfflineUse,
-            SERVER_TS,
-            SERVER_TS));
-  }
-
-  private void ensureSeedStatus(
-      String id, String policePhoneId, String status, long version, boolean readyForOfflineUse) {
-    if (mapper.countInstallation(installationDbId(id)) > 0) {
-      return;
-    }
-    String seedPolicePhoneId = policePhoneId;
-    if (mapper.findInstallationForPhone(MANIFEST_DB_ID, policePhoneDbId(policePhoneId)) != null) {
-      seedPolicePhoneId = policePhoneId + "-seed";
-    }
-    seedStatus(id, seedPolicePhoneId, status, version, readyForOfflineUse);
-  }
-
   private PackageItemState itemStateFor(String manifestId, String policePhoneId) {
     if (policePhoneId == null || policePhoneId.isBlank()) {
       return PackageItemState.pending();
@@ -624,46 +466,6 @@ public class OfflinePackageRepository {
       return PackageItemState.pending();
     }
     return PackageItemState.partial(new LinkedHashSet<>(record.failedItemKeys()));
-  }
-
-  private static List<PackageItem> fixturePackageItems(
-      PackageItemState itemState, String manifestId, String overallSearchAreaId) {
-    return List.of(
-        item(
-            "incident:" + INCIDENT_ALIAS,
-            "INCIDENT_META",
-            itemState,
-            "sha256:2222222222222222222222222222222222222222222222222222222222222222"),
-        item(
-            "missing-person:" + INCIDENT_ALIAS,
-            "MISSING_PERSON_CACHE",
-            itemState,
-            "sha256:3333333333333333333333333333333333333333333333333333333333333333"),
-        item(
-            "op-list:" + INCIDENT_ALIAS,
-            "OP_LIST",
-            itemState,
-            "sha256:4444444444444444444444444444444444444444444444444444444444444444"),
-        item(
-            "assigned-area:" + ASSIGNED_AREA_ALIAS,
-            "ASSIGNED_AREA",
-            itemState,
-            "sha256:5555555555555555555555555555555555555555555555555555555555555555"),
-        item(
-            "initial-marker:mk-precinct-clue-001",
-            "INITIAL_MARKER",
-            itemState,
-            "sha256:6666666666666666666666666666666666666666666666666666666666666666"),
-        item(
-            "overall-search-area:overall-area-hash-precinct-current",
-            "OVERALL_SEARCH_AREA",
-            itemState,
-            "sha256:7777777777777777777777777777777777777777777777777777777777777777"),
-        item(
-            "tile-manifest:" + MANIFEST_ALIAS,
-            "TILE",
-            itemState,
-            "sha256:8888888888888888888888888888888888888888888888888888888888888888"));
   }
 
   private static List<PackageItem> sourcePackageItems(
@@ -735,11 +537,6 @@ public class OfflinePackageRepository {
   }
 
   private static PackageItem item(
-      String itemKey, String itemType, PackageItemState itemState, String sourceHash) {
-    return item(itemKey, itemType, itemState, 1L, sourceHash);
-  }
-
-  private static PackageItem item(
       String itemKey,
       String itemType,
       PackageItemState itemState,
@@ -790,19 +587,6 @@ public class OfflinePackageRepository {
     } catch (IOException exception) {
       throw new TileUnavailableException();
     }
-  }
-
-  private static List<List<BigDecimal>> overallSearchAreaPolygon() {
-    return List.of(
-        point("126.904000", "35.158000"),
-        point("126.923000", "35.158000"),
-        point("126.923000", "35.173000"),
-        point("126.904000", "35.173000"),
-        point("126.904000", "35.158000"));
-  }
-
-  private static List<BigDecimal> point(String lon, String lat) {
-    return List.of(new BigDecimal(lon), new BigDecimal(lat));
   }
 
   private static List<BigDecimal> coordinate(Point point) {
@@ -922,10 +706,6 @@ public class OfflinePackageRepository {
 
   private static String incidentPublicId(String value) {
     return incidentDbId(value);
-  }
-
-  private static String searchAreaPublicId(String value) {
-    return searchAreaDbId(value);
   }
 
   private static String installationPublicId(String value) {

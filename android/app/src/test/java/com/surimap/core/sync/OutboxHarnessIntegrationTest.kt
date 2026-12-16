@@ -25,6 +25,7 @@ import okio.Timeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -117,7 +118,7 @@ class OutboxHarnessIntegrationTest {
         assertEquals("POST", request.method)
         assertEquals("APP", request.header("X-Client-Channel"))
         assertEquals("Bearer token-1", request.header("Authorization"))
-        assertEquals(policePhoneIdFixture("precinct-car-01"), request.header("X-PolicePhone-Id"))
+        assertNull(request.header("X-PolicePhone-Id"))
         assertEquals("idem-path-001", request.header("Idempotency-Key"))
         assertEquals("https://suri-map.example.com/api/search-paths/batch", request.url.toString())
     }
@@ -168,7 +169,7 @@ class OutboxHarnessIntegrationTest {
 
         val request = callFactory.lastRequest!!
         assertEquals("APP", request.header("X-Client-Channel"))
-        assertEquals(persistedRow.policePhoneId, request.header("X-PolicePhone-Id"))
+        assertNull(request.header("X-PolicePhone-Id"))
         assertEquals(persistedRow.idempotencyKey, request.header("Idempotency-Key"))
         assertEquals("https://suri-map.example.com/api/handover-memos", request.url.toString())
     }

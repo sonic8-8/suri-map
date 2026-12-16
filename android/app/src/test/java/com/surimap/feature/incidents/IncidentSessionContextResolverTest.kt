@@ -9,9 +9,12 @@ import com.surimap.testing.dutyShiftIdFixture
 import com.surimap.testing.incidentIdFixture
 import com.surimap.testing.opIdFixture
 import com.surimap.testing.policePhoneIdFixture
+import com.surimap.ui.navigation.IncidentContext
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -104,6 +107,56 @@ class IncidentSessionContextResolverTest {
         assertEquals(false, dutyShiftQueried)
     }
 
+    @Test
+    fun storedOpDifferentFromServerCurrentOpMovesToServerCurrentOp() = runBlocking {
+        val resolver =
+            IncidentSessionContextResolver(
+                operationalPeriods = {
+                    SuriMapApiResponse(
+                        statusCode = 200,
+                        body =
+                        """{"currentOpId":"$NEXT_OP_ID","items":[""" +
+                            """{"id":"$OP_ID","sequenceNumber":1},{"id":"$NEXT_OP_ID","sequenceNumber":2}]}""",
+                        errorCode = null
+                    )
+                },
+                dutyShifts = { error("수색 차수가 바뀌면 이전 수색 차수의 근무를 확인하지 않는다") }
+            )
+
+        val resolved = resolver.resolve(
+            currentContext =
+            IncidentContext(
+                incidentId = INCIDENT_ID,
+                currentOpId = OP_ID,
+                currentOpLabel = "OP 1차",
+                currentDutyShiftId = DUTY_SHIFT_ID
+            ),
+            policePhoneId = POLICE_PHONE_ID,
+            accountId = ACCOUNT_ID
+        )
+
+        assertTrue(resolved.operationalPeriodChanged)
+        assertEquals(
+            IncidentContext(incidentId = INCIDENT_ID, currentOpId = NEXT_OP_ID, currentOpLabel = "OP 2차"),
+            resolved.context
+        )
+    }
+
+    @Test
+    fun storedOpIsKeptWhenServerCurrentOpIsUnknown() = runBlocking {
+        val stored =
+            IncidentContext(incidentId = INCIDENT_ID, currentOpId = OP_ID, currentDutyShiftId = DUTY_SHIFT_ID)
+        val resolver =
+            IncidentSessionContextResolver(
+                operationalPeriods = { SuriMapApiResponse(statusCode = 503, body = null, errorCode = null) }
+            )
+
+        val resolved = resolver.resolve(currentContext = stored, policePhoneId = POLICE_PHONE_ID, accountId = ACCOUNT_ID)
+
+        assertFalse(resolved.operationalPeriodChanged)
+        assertEquals(stored, resolved.context)
+    }
+
     private fun incident(currentOpId: String?): AssignedIncidentUiModel =
         AssignedIncidentUiModel(
             incidentId = INCIDENT_ID,
@@ -117,6 +170,7 @@ class IncidentSessionContextResolverTest {
     private companion object {
         val INCIDENT_ID = incidentIdFixture("precinct-first-001")
         val OP_ID = opIdFixture("precinct-001-op1")
+        val NEXT_OP_ID = opIdFixture("precinct-001-op2")
         val POLICE_PHONE_ID = policePhoneIdFixture("precinct-car-01")
         const val ACCOUNT_ID = "11111111-1111-1111-1111-111111110005"
         val DUTY_SHIFT_ID = dutyShiftIdFixture("precinct-op1-001")

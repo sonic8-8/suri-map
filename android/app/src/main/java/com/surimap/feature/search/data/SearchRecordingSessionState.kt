@@ -17,9 +17,7 @@ data class SearchRecordingSessionState(
         serverActiveSearchPathId: String?
     ): SearchLifecycleStatus {
         lifecycleOverride?.let { return it }
-        if (baseLifecycleStatus == SearchLifecycleStatus.OpRequired ||
-            baseLifecycleStatus == SearchLifecycleStatus.OpTransition
-        ) {
+        if (baseLifecycleStatus == SearchLifecycleStatus.OpRequired) {
             return baseLifecycleStatus
         }
         return if (effectiveSearchPathId(serverActiveSearchPathId) == null) {

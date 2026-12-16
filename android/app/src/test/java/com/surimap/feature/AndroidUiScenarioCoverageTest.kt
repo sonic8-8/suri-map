@@ -31,9 +31,9 @@ class AndroidUiScenarioCoverageTest {
             completedItems = 4
         )
         assertFalse(packageState.readyForOfflineUse)
-        assertTrue(packageState.requiresLimitedOpenConfirmation)
+        assertFalse(packageState.canOpenSearchMap)
         assertTrue(packageState.visibleText().containsAll(listOf("사건 정보", "실종자 정보", "수색 차수", "전체 수색 구역", "타일")))
-        assertTrue(packageState.visibleText().contains("지도 준비 전 현장 기록 열기"))
+        assertFalse(packageState.visibleText().any { it.contains("현장 기록 열기") })
 
         val activeMap = SearchMapUiState.active()
         assertTrue(activeMap.canWritePath)

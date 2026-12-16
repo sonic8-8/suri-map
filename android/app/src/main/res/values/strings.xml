@@ -6,6 +6,8 @@
     <string name="notification_incident_closed_channel">사건 종료</string>
     <string name="notification_incident_closed_title">사건이 종료되었습니다</string>
     <string name="notification_incident_closed_text">종료된 사건에는 더 이상 입력할 수 없습니다.</string>
+    <string name="notification_operational_period_transitioned_channel">수색 차수 전환</string>
+    <string name="notification_operational_period_transitioned_title">수색 차수가 바뀌었습니다</string>
     <string name="notification_search_area_boundary_channel">담당 구역 경계 안내</string>
     <string name="notification_search_area_boundary_title">담당 구역 경계 확인</string>
     <string name="notification_search_area_boundary_text">GPS 기준 현재 위치가 %1$s 경계 밖으로 표시됩니다. 담당 구역을 확인하세요.</string>
@@ -18,6 +20,9 @@
     <string name="notification_search_path_recording_channel">수색 경로 기록</string>
     <string name="notification_search_path_recording_title">수색 경로 기록 중</string>
     <string name="notification_search_path_recording_text">GPS 좌표를 저장하고 있습니다.</string>
+    <string name="notification_offline_package_download_channel">지도 데이터 받기</string>
+    <string name="notification_offline_package_download_title">지도 데이터 받는 중</string>
+    <string name="notification_offline_package_download_text">사건 지도에 필요한 타일을 받고 있습니다.</string>
     <string name="restriction_police_phone_id_title">폴리폰 ID</string>
     <string name="restriction_police_phone_id_description">관리 콘솔에서 배정한 폴리폰 식별값</string>
     <string name="restriction_api_base_url_title">내부망 API URL</string>

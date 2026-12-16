@@ -23,7 +23,9 @@ object SuriMapDatabaseProvider {
                     MIGRATION_4_5,
                     MIGRATION_5_6,
                     MIGRATION_6_7,
-                    MIGRATION_7_8
+                    MIGRATION_7_8,
+                    MIGRATION_8_9,
+                    MIGRATION_9_10
                 )
                 .build().also { database ->
                 instance = database
@@ -212,6 +214,87 @@ object SuriMapDatabaseProvider {
         object : Migration(7, 8) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE `android_outbox_row` ADD COLUMN `author_account_id` TEXT")
+            }
+        }
+
+    // 이전 캐시에는 CursorWindow보다 큰 행이 있을 수 있다. 그래서 행을 읽어 옮기지 않고 테이블을 지운 뒤 다시 만들게 했다.
+    internal val MIGRATION_8_9 =
+        object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("DROP TABLE IF EXISTS `search_map_response_cache`")
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `search_map_response_cache` (
+                        `incident_id` TEXT NOT NULL,
+                        `op_id` TEXT NOT NULL,
+                        `account_id` TEXT NOT NULL,
+                        `source` TEXT NOT NULL,
+                        `body_hash` TEXT NOT NULL,
+                        `source_revision` TEXT NOT NULL,
+                        `body_json` TEXT NOT NULL,
+                        `updated_at` INTEGER NOT NULL,
+                        PRIMARY KEY(`incident_id`, `op_id`, `account_id`, `source`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE INDEX IF NOT EXISTS `idx_search_map_response_cache_context`
+                    ON `search_map_response_cache` (`incident_id`, `op_id`, `account_id`)
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `search_map_path_cache` (
+                        `incident_id` TEXT NOT NULL,
+                        `op_id` TEXT NOT NULL,
+                        `path_id` TEXT NOT NULL,
+                        `position` INTEGER NOT NULL,
+                        `body_hash` TEXT NOT NULL,
+                        `body_json` TEXT NOT NULL,
+                        PRIMARY KEY(`incident_id`, `op_id`, `path_id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `search_map_path_cache_revision` (
+                        `incident_id` TEXT NOT NULL,
+                        `op_id` TEXT NOT NULL,
+                        `source_revision` TEXT NOT NULL,
+                        PRIMARY KEY(`incident_id`, `op_id`)
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
+    internal val MIGRATION_9_10 =
+        object : Migration(9, 10) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE `offline_package_installation_status` ADD COLUMN `ready_manifest_version` INTEGER"
+                )
+                // 앱을 업데이트하기 전에 타일을 다 받은 사람은 다시 받지 않고 들어간다.
+                db.execSQL(
+                    """
+                    UPDATE `offline_package_installation_status`
+                    SET `ready_manifest_version` = `manifest_version`
+                    WHERE `status` = 'READY'
+                      AND `ready_for_offline_use` = 1
+                      AND `total_items` > 0
+                      AND `completed_items` = `total_items`
+                      AND EXISTS (
+                          SELECT 1
+                          FROM `offline_package_item_status` AS item
+                          WHERE item.`incident_id` = `offline_package_installation_status`.`incident_id`
+                            AND item.`police_phone_id` = `offline_package_installation_status`.`police_phone_id`
+                            AND item.`manifest_id` = `offline_package_installation_status`.`manifest_id`
+                            AND item.`item_type` = 'TILE'
+                            AND item.`status` = 'DOWNLOADED'
+                      )
+                    """.trimIndent()
+                )
             }
         }
 

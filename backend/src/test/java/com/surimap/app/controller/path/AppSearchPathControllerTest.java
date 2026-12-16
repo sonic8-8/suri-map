@@ -204,8 +204,12 @@ class AppSearchPathControllerTest {
   }
 
   @Test
-  @DisplayName("missing X-PolicePhone-Id returns police_phone_required")
-  void missing_police_phone_header() throws Exception {
+  @DisplayName("업무폰 ID 헤더 없이도 수색 경로를 시작할 수 있다")
+  void start_path_without_police_phone_header() throws Exception {
+    when(appSearchPathService.start(
+            org.mockito.ArgumentMatchers.any(SearchPathStartServiceRequest.class)))
+        .thenReturn(startResponse(SearchPathStatus.RECORDING, 1L));
+
     mockMvc
         .perform(
             post("/api/search-paths")
@@ -219,8 +223,7 @@ class AppSearchPathControllerTest {
                       "clientTs": "2026-04-28T09:00:00+09:00"
                     }
                     """))
-        .andExpect(status().isBadRequest())
-        .andExpect(jsonPath("$.error", is("police_phone_required")));
+        .andExpect(status().isCreated());
   }
 
   @Test
@@ -244,8 +247,11 @@ class AppSearchPathControllerTest {
   }
 
   @Test
-  @DisplayName("PATCH missing X-PolicePhone-Id returns police_phone_required")
-  void missing_police_phone_header_on_patch() throws Exception {
+  @DisplayName("업무폰 ID 헤더 없이도 수색 경로 상태를 바꿀 수 있다")
+  void update_path_without_police_phone_header() throws Exception {
+    when(appSearchPathService.updateStatus(org.mockito.ArgumentMatchers.any()))
+        .thenReturn(statusUpdateResponse(SearchPathStatus.ENDED, 2L));
+
     mockMvc
         .perform(
             patch("/api/search-paths/{searchPathId}", SEARCH_PATH_ID)
@@ -258,8 +264,7 @@ class AppSearchPathControllerTest {
                       "clientTs": "2026-04-28T09:10:00+09:00"
                     }
                     """))
-        .andExpect(status().isBadRequest())
-        .andExpect(jsonPath("$.error", is("police_phone_required")));
+        .andExpect(status().isOk());
   }
 
   @Test

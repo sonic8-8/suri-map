@@ -10,5 +10,6 @@ data class OfflinePackageInstallationStatus(
     val completedItems: Int,
     val failedItems: Int,
     val version: Long,
-    val readyForOfflineUse: Boolean
+    val readyForOfflineUse: Boolean,
+    val readyManifestVersion: Int? = null
 )

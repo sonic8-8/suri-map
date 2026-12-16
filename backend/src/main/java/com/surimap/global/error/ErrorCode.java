@@ -17,7 +17,6 @@ public enum ErrorCode {
   OP_REQUIRED(HttpStatus.CONFLICT, "op_required"),
   OP_MISMATCH(HttpStatus.CONFLICT, "op_mismatch"),
   POLICE_PHONE_REQUIRED(HttpStatus.BAD_REQUEST, "police_phone_required"),
-  POLICE_PHONE_NOT_REGISTERED(HttpStatus.FORBIDDEN, "police_phone_not_registered"),
   POLICE_PHONE_NOT_ASSIGNED(HttpStatus.FORBIDDEN, "police_phone_not_assigned"),
   INVALID_PHOTO_CONTENT_TYPE(HttpStatus.BAD_REQUEST, "invalid_photo_content_type"),
   INVALID_GEOMETRY(HttpStatus.BAD_REQUEST, "invalid_geometry"),

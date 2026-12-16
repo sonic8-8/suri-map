@@ -69,6 +69,38 @@ class AppMapRevisionQueryServiceTest extends PostGisIntegrationTestSupport {
     assertThat(initialMarkersRevision(ACCOUNT_B_ID)).isNotEqualTo(before);
   }
 
+  @Test
+  @DisplayName("업무폰이 보낸 수색 차수가 끝났으면 응답의 현재 수색 차수는 새 수색 차수다")
+  void revisions_requestedOpEnded_returnsCurrentOpOfIncident() {
+    // given: 새 수색 차수가 열려 업무폰에 저장한 수색 차수가 끝났다.
+    UUID nextOpId = UUID.fromString("65000000-0000-4000-8000-000000006112");
+    jdbcTemplate.update(
+        "UPDATE operational_period SET status = 'ENDED', ended_at = ? WHERE id = ?::uuid",
+        Timestamp.from(BASE_TS.plusSeconds(60)),
+        OP_ID.toString());
+    jdbcTemplate.update(
+        """
+        INSERT INTO operational_period (
+          id, incident_id, sequence_number, status, reason, started_by_account_id,
+          started_at, version, created_at, updated_at
+        )
+        VALUES (?::uuid, ?::uuid, 2, 'ACTIVE', 'RE_SEARCH', ?::uuid, ?, 1, ?, ?)
+        """,
+        nextOpId.toString(),
+        INCIDENT_ID.toString(),
+        COMMANDER_ID.toString(),
+        Timestamp.from(BASE_TS.plusSeconds(60)),
+        Timestamp.from(BASE_TS.plusSeconds(60)),
+        Timestamp.from(BASE_TS.plusSeconds(60)));
+
+    // when: 업무폰에서 이전 수색 차수로 지도 revision을 조회한다.
+    AppMapRevisionResponse response =
+        appMapRevisionQueryService.revisions(INCIDENT_ID, OP_ID, ACCOUNT_A_ID);
+
+    // then: 응답에서 새 수색 차수를 알 수 있다.
+    assertThat(response.currentOpId()).isEqualTo(nextOpId);
+  }
+
   private void deleteSeededRows() {
     jdbcTemplate.update(
         "DELETE FROM operational_period WHERE incident_id = ?::uuid", INCIDENT_ID.toString());

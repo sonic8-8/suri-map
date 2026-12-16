@@ -10,7 +10,6 @@ import com.surimap.app.service.marker.response.MarkerCreateServiceResponse;
 import com.surimap.app.service.marker.response.MarkerMutationServiceResponse;
 import com.surimap.common.auth.Channel;
 import com.surimap.common.auth.RequireChannel;
-import com.surimap.common.auth.RequirePolicePhone;
 import com.surimap.global.auth.MarkerAuthenticationResolver;
 import com.surimap.global.auth.SuriMapAuthentication;
 import com.surimap.global.error.BusinessException;
@@ -45,17 +44,15 @@ public class AppMarkerController {
 
   @PostMapping
   @RequireChannel(Channel.APP)
-  @RequirePolicePhone
   public ResponseEntity<MarkerCreateResponse> create(
       @RequestHeader(value = "Authorization", required = false) String authorization,
       @RequestHeader(value = "X-Client-Channel", required = false) String channel,
-      @RequestHeader(value = "X-PolicePhone-Id", required = false) String policePhoneId,
       @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
       @Valid @RequestBody MarkerCreateRequest request,
       BindingResult validation) {
     SuriMapAuthentication authentication =
         markerAuthenticationResolver.resolveForAppWrite(
-            authorization, channel, policePhoneId, idempotencyKey);
+            authorization, channel, idempotencyKey);
     if (validation.hasErrors()) {
       throw new BusinessException(ErrorCode.WRITE_CONFLICT);
     }
@@ -64,21 +61,19 @@ public class AppMarkerController {
     return ResponseEntity.status(HttpStatus.CREATED).body(MarkerCreateResponse.from(response));
   }
 
-  // 헤더는 라우팅에만 사용한다. 기존 guard와 resolver가 인증 채널·업무폰을 검사한다.
+  // 채널 헤더는 라우팅에만 쓴다. 인증 채널은 기존 guard와 resolver에서 검사된다.
   @PatchMapping(value = "/{markerId}", headers = "X-Client-Channel=APP")
   @RequireChannel({Channel.APP, Channel.WEB})
-  @RequirePolicePhone
   public ResponseEntity<MarkerMutationResponse> update(
       @PathVariable UUID markerId,
       @RequestHeader(value = "Authorization", required = false) String authorization,
       @RequestHeader(value = "X-Client-Channel", required = false) String channel,
-      @RequestHeader(value = "X-PolicePhone-Id", required = false) String policePhoneId,
       @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
       @Valid @RequestBody(required = false) MarkerUpdateRequest request,
       BindingResult validation) {
     SuriMapAuthentication authentication =
         markerAuthenticationResolver.resolveForAppOrWebWrite(
-            authorization, channel, policePhoneId, idempotencyKey);
+            authorization, channel, idempotencyKey);
     if (request == null || validation.hasErrors()) {
       throw new BusinessException(ErrorCode.WRITE_CONFLICT);
     }
@@ -89,18 +84,16 @@ public class AppMarkerController {
 
   @DeleteMapping(value = "/{markerId}", headers = "X-Client-Channel=APP")
   @RequireChannel({Channel.APP, Channel.WEB})
-  @RequirePolicePhone
   public ResponseEntity<MarkerMutationResponse> delete(
       @PathVariable UUID markerId,
       @RequestHeader(value = "Authorization", required = false) String authorization,
       @RequestHeader(value = "X-Client-Channel", required = false) String channel,
-      @RequestHeader(value = "X-PolicePhone-Id", required = false) String policePhoneId,
       @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
       @Valid @RequestBody(required = false) MarkerDeleteRequest request,
       BindingResult validation) {
     SuriMapAuthentication authentication =
         markerAuthenticationResolver.resolveForAppOrWebWrite(
-            authorization, channel, policePhoneId, idempotencyKey);
+            authorization, channel, idempotencyKey);
     if (request == null || validation.hasErrors()) {
       throw new BusinessException(ErrorCode.WRITE_CONFLICT);
     }

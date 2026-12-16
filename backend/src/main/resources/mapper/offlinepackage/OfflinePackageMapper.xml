@@ -41,12 +41,6 @@
         </constructor>
     </resultMap>
 
-    <select id="countManifest" resultType="int">
-        SELECT COUNT(*)
-        FROM offline_package_manifest
-        WHERE id = CAST(#{manifestId} AS UUID)
-    </select>
-
     <select id="countPurgeTargetManifestsByIncident" resultType="int">
         SELECT COUNT(*)
         FROM offline_package_manifest
@@ -126,12 +120,6 @@
             #{record.updatedAt}
         )
     </insert>
-
-    <select id="countInstallation" resultType="int">
-        SELECT COUNT(*)
-        FROM offline_package_installation
-        WHERE id = CAST(#{id} AS UUID)
-    </select>
 
     <select id="countActiveInstallationsByManifest" resultType="int">
         SELECT COUNT(*)

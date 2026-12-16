@@ -218,7 +218,7 @@ class SearchMapStateLoaderTest {
                 incidentDetail = { SuriMapApiResponse(statusCode = 404, body = null, errorCode = null) },
                 overallSearchArea = { notFoundResponse() },
                 opSearchAreas = { _, _ -> notFoundResponse() },
-                outboxSummary = { incidentId, policePhoneId ->
+                outboxSummary = { incidentId, policePhoneId, _ ->
                     assertEquals(INCIDENT_ID, incidentId)
                     assertEquals(POLICE_PHONE_ID, policePhoneId)
                     OutboxStatusSummary(
@@ -1247,7 +1247,7 @@ class SearchMapStateLoaderTest {
                 opSearchAreas = { _, _ -> notFoundResponse() },
                 searchPaths = { notFoundResponse() },
                 initialMarkers = { _, _ -> notFoundResponse() },
-                pendingMarkers = { incidentId, policePhoneId ->
+                pendingMarkers = { incidentId, policePhoneId, _ ->
                     assertEquals(INCIDENT_ID, incidentId)
                     assertEquals(POLICE_PHONE_ID, policePhoneId)
                     listOf(
@@ -1426,7 +1426,16 @@ class SearchMapStateLoaderTest {
         assertTrue(source.contains("clockSyncedAt = clockSyncState::clockSyncedAt"))
         assertTrue(source.contains("RoomSyncClient(database)"))
         assertTrue(source.contains("outboxSummaryForWarnings?.normalUnsentCount"))
-        assertTrue(source.contains("outboxReplayScheduler.schedule"))
+        // 재전송 예약에는 작성 계정으로 거르지 않은 건수를 쓴다.
+        val replayEffect = source.substringAfter("private fun UnsentOutboxReplayEffect(").substringBefore("\n}\n")
+        assertTrue(replayEffect.contains("outboxDao.observeReplayRowCount(readyIncidentId, readyPolicePhoneId)"))
+        assertTrue(replayEffect.contains("outboxReplayRowCount > 0"))
+        assertFalse(replayEffect.contains("observeStatusSummary"))
+        assertFalse(replayEffect.contains("normalUnsentCount"))
+        val searchMapRoute = source.substringAfter("private fun SearchMapRoute(").substringBefore("\nprivate fun ")
+        assertTrue(searchMapRoute.contains("UnsentOutboxReplayEffect("))
+        assertTrue(searchMapRoute.contains("outboxDao = outboxDao,"))
+        assertTrue(searchMapRoute.contains("scheduleReplay = outboxReplayScheduler::schedule\n    )"))
         assertTrue(source.contains("SearchLifecycleStatus.Stopped"))
         assertFalse(source.contains("onPrimaryLifecycleAction = {}"))
         assertFalse(source.contains("onStopSearch = {}"))
@@ -1469,6 +1478,20 @@ class SearchMapStateLoaderTest {
         assertTrue(stateRememberKeys.contains("sessionContext.currentOpId"))
         assertTrue(stateRememberKeys.contains("sessionContext.policePhoneId"))
         assertTrue(stateRememberKeys.contains("sessionContext.accountId"))
+
+        // 앱에 남겨 둔 지도 상태에는 앞사람의 미전송 마커가 있을 수 있어서 계정이 바뀌면 비운다.
+        assertTrue(
+            source.contains(
+                "var searchMapStateByIncident by remember(incidentSessionState.policePhoneContext?.accountId) {"
+            )
+        )
+        // 앞사람이 "확인"을 누르지 않은 미전송 알림도 계정이 바뀌면 비운다.
+        assertTrue(
+            source.contains("var handoverMemoSaved by remember(incidentSessionState.policePhoneContext?.accountId) {")
+        )
+        assertTrue(
+            source.contains("var searchPathEnded by remember(incidentSessionState.policePhoneContext?.accountId) {")
+        )
 
         val boundaryMonitorKeys = source.substring(boundaryMonitorIndex, boundaryMonitorEnd)
         assertTrue(boundaryMonitorKeys.contains("sessionContext.incidentId"))

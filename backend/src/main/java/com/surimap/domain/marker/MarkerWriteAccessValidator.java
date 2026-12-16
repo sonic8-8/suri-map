@@ -11,18 +11,18 @@ public class MarkerWriteAccessValidator {
 
   public void validateCreateAccess(MarkerWriteAccessData accessData, UUID requestedOpId) {
     validateOpenIncident(accessData.getIncidentStatus());
-    validateCurrentOp(accessData.getCurrentOpId(), requestedOpId);
+    validateOpOfIncident(accessData, requestedOpId);
     validateAccountAssignment(accessData);
-    validateActiveDutyShift(accessData.getActiveDutyShiftId());
+    validateDutyShift(accessData.getDutyShiftId());
   }
 
   public void validateUploadBeforeMarkerCreationAccess(
       MarkerWriteAccessData accessData, UUID requestedOpId) {
-    // 생성 전 사진 업로드는 마커 생성과 달리, 현재 수색 차수를 사건 상태보다 먼저 검사한다.
-    validateCurrentOp(accessData.getCurrentOpId(), requestedOpId);
+    // 생성 전 사진 업로드는 마커 생성과 달리, 수색 차수를 사건 상태보다 먼저 검사한다.
+    validateOpOfIncident(accessData, requestedOpId);
     validateOpenIncident(accessData.getIncidentStatus());
     validateAccountAssignment(accessData);
-    validateActiveDutyShift(accessData.getActiveDutyShiftId());
+    validateDutyShift(accessData.getDutyShiftId());
   }
 
   public void validateIncidentAccess(MarkerWriteAccessData accessData) {
@@ -31,10 +31,10 @@ public class MarkerWriteAccessValidator {
   }
 
   public void validatePhotoAccess(MarkerWriteAccessData accessData, UUID markerOpId) {
-    // 기존 마커의 사진은 생성과 달리, 배정 여부를 현재 수색 차수보다 먼저 검사한다.
+    // 기존 마커의 사진은 생성과 달리, 배정 여부를 수색 차수보다 먼저 검사한다.
     validateIncidentAccess(accessData);
-    validateCurrentOp(accessData.getCurrentOpId(), markerOpId);
-    validateActiveDutyShift(accessData.getActiveDutyShiftId());
+    validateOpOfIncident(accessData, markerOpId);
+    validateDutyShift(accessData.getDutyShiftId());
   }
 
   private void validateOpenIncident(String status) {
@@ -47,11 +47,12 @@ public class MarkerWriteAccessValidator {
     throw new BusinessException(ErrorCode.INCIDENT_ACCESS_DENIED);
   }
 
-  private void validateCurrentOp(UUID currentOpId, UUID requestedOpId) {
-    if (requestedOpId == null || currentOpId == null) {
+  // 수색 차수가 바뀐 줄 모르고 남긴 기록도 받도록, 사건의 이전 수색 차수도 허용한다.
+  private void validateOpOfIncident(MarkerWriteAccessData accessData, UUID requestedOpId) {
+    if (requestedOpId == null || accessData.getCurrentOpId() == null) {
       throw new BusinessException(ErrorCode.OP_REQUIRED);
     }
-    if (!currentOpId.equals(requestedOpId)) {
+    if (!accessData.isRequestedOpInIncident()) {
       throw new BusinessException(ErrorCode.OP_MISMATCH);
     }
   }
@@ -65,7 +66,7 @@ public class MarkerWriteAccessValidator {
     }
   }
 
-  private void validateActiveDutyShift(UUID dutyShiftId) {
+  private void validateDutyShift(UUID dutyShiftId) {
     if (dutyShiftId == null) {
       throw new BusinessException(ErrorCode.POLICE_PHONE_NOT_ASSIGNED);
     }

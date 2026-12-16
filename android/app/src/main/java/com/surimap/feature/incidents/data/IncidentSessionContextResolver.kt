@@ -9,6 +9,19 @@ import com.surimap.ui.navigation.IncidentContext
 import org.json.JSONArray
 import org.json.JSONObject
 
+enum class ActiveDutyShift {
+    Found,
+    None,
+    Unknown
+}
+
+data class ResolvedIncidentContext(
+    val context: IncidentContext,
+    val activeDutyShift: ActiveDutyShift,
+    // 저장한 수색 차수가 서버의 현재 수색 차수와 다르면 true다. context에는 서버의 현재 수색 차수가 담긴다.
+    val operationalPeriodChanged: Boolean = false
+)
+
 class IncidentSessionContextResolver(
     private val operationalPeriods: suspend (String) -> SuriMapApiResponse = { incidentId ->
         OperationalPeriodReadRepository().list(incidentId)
@@ -21,9 +34,33 @@ class IncidentSessionContextResolver(
         incident: AssignedIncidentUiModel,
         policePhoneId: String? = null,
         accountId: String? = null
-    ): IncidentContext {
-        val currentContext = incident.toIncidentContext()
-        val resolvedCurrentOp = loadCurrentOp(incident.incidentId)
+    ): IncidentContext =
+        resolve(
+            currentContext = incident.toIncidentContext(),
+            policePhoneId = policePhoneId,
+            accountId = accountId
+        ).context
+
+    suspend fun resolve(
+        currentContext: IncidentContext,
+        policePhoneId: String?,
+        accountId: String?
+    ): ResolvedIncidentContext {
+        val resolvedCurrentOp = loadCurrentOp(currentContext.incidentId)
+        val storedOpId = currentContext.currentOpId?.takeIf(String::isNotBlank)
+        // FCM을 받지 못해도 들어갈 때 서버에서 수색 차수가 바뀐 것을 알면 새 수색 차수로 넘어간다.
+        if (resolvedCurrentOp != null && storedOpId != null && storedOpId != resolvedCurrentOp.id) {
+            return ResolvedIncidentContext(
+                context =
+                IncidentContext(
+                    incidentId = currentContext.incidentId,
+                    currentOpId = resolvedCurrentOp.id,
+                    currentOpLabel = resolvedCurrentOp.label
+                ),
+                activeDutyShift = ActiveDutyShift.Unknown,
+                operationalPeriodChanged = true
+            )
+        }
         val currentOpId = currentContext.currentOpId?.takeIf(String::isNotBlank) ?: resolvedCurrentOp?.id
         val currentOpLabel = currentContext.currentOpLabel?.takeIf(String::isNotBlank) ?: resolvedCurrentOp?.label
         val opContext =
@@ -36,16 +73,21 @@ class IncidentSessionContextResolver(
                 currentContext
             }
         if (!opContext.currentDutyShiftId.isNullOrBlank()) {
-            return opContext
+            return ResolvedIncidentContext(opContext, ActiveDutyShift.Found)
         }
 
-        val dutyShiftId = loadActiveDutyShiftId(
-            incidentId = incident.incidentId,
+        val dutyShifts = loadActiveDutyShifts(
+            incidentId = currentContext.incidentId,
             opId = currentOpId,
             policePhoneId = policePhoneId,
             accountId = accountId
-        ) ?: return opContext
-        return opContext.copy(currentDutyShiftId = dutyShiftId)
+        ) ?: return ResolvedIncidentContext(opContext, ActiveDutyShift.Unknown)
+        val dutyShiftId = activeDutyShiftId(dutyShifts)
+            ?: return ResolvedIncidentContext(opContext, ActiveDutyShift.None)
+        return ResolvedIncidentContext(
+            opContext.copy(currentDutyShiftId = dutyShiftId),
+            ActiveDutyShift.Found
+        )
     }
 
     private suspend fun loadCurrentOp(incidentId: String): ResolvedCurrentOp? {
@@ -63,12 +105,12 @@ class IncidentSessionContextResolver(
         }.getOrNull()
     }
 
-    private suspend fun loadActiveDutyShiftId(
+    private suspend fun loadActiveDutyShifts(
         incidentId: String,
         opId: String?,
         policePhoneId: String?,
         accountId: String?
-    ): String? {
+    ): JSONArray? {
         val normalizedOpId = opId?.takeIf(String::isNotBlank) ?: return null
         if (policePhoneId.isNullOrBlank()) return null
         val normalizedAccountId = accountId?.takeIf(String::isNotBlank) ?: return null
@@ -86,10 +128,7 @@ class IncidentSessionContextResolver(
         if (!response.isSuccessful || response.body.isNullOrBlank()) {
             return null
         }
-        return runCatching {
-            val items = JSONObject(response.body).optJSONArray("items") ?: JSONArray()
-            activeDutyShiftId(items)
-        }.getOrNull()
+        return runCatching { JSONObject(response.body).optJSONArray("items") ?: JSONArray() }.getOrNull()
     }
 
     private fun activeDutyShiftId(items: JSONArray): String? {

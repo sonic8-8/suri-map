@@ -45,12 +45,14 @@ fun OfflinePackageInstallationEntity.toOfflinePackageInstallationStatus(): Offli
         completedItems = completedItems,
         failedItems = failedItems,
         version = version,
-        readyForOfflineUse = readyForOfflineUse
+        readyForOfflineUse = readyForOfflineUse,
+        readyManifestVersion = readyManifestVersion
     )
 
 fun OfflinePackageInstallationProgressCommand.toOfflinePackageInstallationEntity(
     aggregate: OfflinePackageInstallationAggregate,
-    updatedAt: Long
+    updatedAt: Long,
+    readyManifestVersion: Int?
 ): OfflinePackageInstallationEntity =
     OfflinePackageInstallationEntity(
         incidentId = incidentId,
@@ -63,5 +65,6 @@ fun OfflinePackageInstallationProgressCommand.toOfflinePackageInstallationEntity
         failedItems = aggregate.failedItems,
         version = version,
         readyForOfflineUse = aggregate.readyForOfflineUse,
-        updatedAt = updatedAt
+        updatedAt = updatedAt,
+        readyManifestVersion = readyManifestVersion
     )
