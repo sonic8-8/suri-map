@@ -56,3 +56,7 @@
 - 고친 페이지: brain/wiki/domains/수색-경로(누가 봤는지 기록하지 못하면 위치를 보여 주지 않는 이유, 에이전트 가설을 사용자가 채택)
 - 남긴 일: 파기 Handler와 조율자의 운영 연결 누락, 보관 기한, 데이터별 수명, 운영 로그 미연결은 원본이 확인하거나 정할 항목으로 남긴 것이라 원본에 둔다
 - 다음에 볼 것: docs/adr/ (기능 문서 11개를 마쳤다)
+## [2026-12-16] ingest | docs/adr/ (아직 연결되지 않은 6개)
+- 고친 페이지: brain/wiki/patterns/오프라인-동기화(ADR-0036, 앱이 UUID를 먼저 발급하는 이유), brain/wiki/domains/수색-구역(ADR-0027, 미확인 구역 자동 표시를 버린 이유), brain/wiki/domains/오프라인-패키지(ADR-0004, 타일을 자체 서버에서 받는 이유)
+- 남긴 일: ADR-0002(PostGIS), ADR-0014(React SPA), ADR-0033(MyBatis)은 기술 선택 하나와 그 이유가 ADR 안에 다 있어 페이지를 만들지 않았다. 나머지 ADR 9개는 기능 문서를 ingest할 때 페이지에 이었다
+- 다음에 볼 것: docs/problem-solving-records/ (44개)
