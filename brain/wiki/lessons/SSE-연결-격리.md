@@ -3,8 +3,8 @@ title: SSE 연결 격리
 description: 상황판 SSE 연결 하나가 실패하거나 느려도 다른 연결과 공용 스레드를 막지 않게 한다. 연결 오류는 그 연결만 닫고 서버 내부 오류는 올린다.
 type: lesson
 created: 2026-12-16
-updated: 2026-12-16
-checked: 63bb21b5474e63268a6f8bac8e4b9cbff19dabd6
+updated: 2026-12-17
+checked: 81b0bcac408f71d08d5a0dfd92dad61a04848330
 ---
 상황판 SSE 전송 코드를 바꿀 때 지킬 교훈이다.
 
