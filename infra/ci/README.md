@@ -4,7 +4,7 @@ Hetzner Jenkins의 `수리맵` 작업은 다음 순서로 실행한다.
 
 `Checkout → Format Check CI → Backend Test CI → Frontend Test CI → Path Display Timing Checks CI → Sync → Build Images → Deploy Backend → Verify Backend → Deploy Web`
 
-`Format Check CI`는 Issue #80에서 추가한 단계다. Backend 포맷은 [Backend Dockerfile](../../backend/Dockerfile)의 `source` 이미지에서 `spotlessCheck`로 확인한다. Frontend 포맷은 [Frontend Dockerfile](../../frontend/Dockerfile)의 `tester` 이미지에서 `npm run format:check`로 확인한다. ESLint는 #85에서 기존 위반을 고친 뒤 넣는다. Android ktlint는 Jenkins에서 실행하지 않고 커밋 훅에서만 확인한다.
+`Format Check CI`는 Issue #80에서 추가한 단계다. 2026-12-18에 이 파일(`develop` 병합 커밋 `9b65f9cb`)과 같은 스크립트를 작업 설정에 저장했다. 포맷 커밋이 `develop`에 들어간 뒤에 저장했다. 먼저 저장하면 포맷되지 않은 `develop` 빌드가 모두 이 단계에서 멈추기 때문이다. 저장한 뒤 다시 조회해 스크립트가 일치하는지 확인했다. 스크립트 밖 설정이 그대로인 것도 확인했다. 이어서 [#154](https://jenkins.sonic8-8.com/job/%EC%88%98%EB%A6%AC%EB%A7%B5/154/)에서 Backend `spotlessCheck`(20초)와 Frontend `format:check`가 통과했다. 같은 빌드에서 웹 배포까지 끝났다. Backend 포맷은 [Backend Dockerfile](../../backend/Dockerfile)의 `source` 이미지에서 `spotlessCheck`로 확인한다. Frontend 포맷은 [Frontend Dockerfile](../../frontend/Dockerfile)의 `tester` 이미지에서 `npm run format:check`로 확인한다. ESLint는 #85에서 기존 위반을 고친 뒤 넣는다. Android ktlint는 Jenkins에서 실행하지 않고 커밋 훅에서만 확인한다.
 
 `Path Display Timing Checks CI`는 Issue #27에서 추가한 단계다. 2026-10-31 반복문 대신 `run-checks.sh`를 부르도록 바꾼 이 파일을 작업 설정에 저장하고, 다시 읽어 이 파일과 같은지 확인했다. 이어서 [#105](https://jenkins.sonic8-8.com/job/%EC%88%98%EB%A6%AC%EB%A7%B5/105/)에서 컨테이너가 `run-checks.sh`를 실행해 측정 스크립트 테스트 9개를 모두 통과했다. 단계 설명은 [경로 표시 시간 측정 스크립트 자기 점검](#경로-표시-시간-측정-스크립트-자기-점검)에 있다.
 
