@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.surimap.eventhub.fixture.EventFixtures;
 import com.surimap.global.event.EventPublishRequest;
 import com.surimap.global.event.EventPublisher;
+import com.surimap.maparea.support.SharedPostGisTestSupport;
 import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
@@ -21,10 +22,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.TransactionStatus;
 import org.springframework.transaction.support.DefaultTransactionDefinition;
-import org.testcontainers.containers.PostgreSQLContainer;
-import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
-import org.testcontainers.utility.DockerImageName;
 
 /**
  * L2-T06 RED 통합 테스트 — event_dispatch_job 트랜잭션 원자성 (EventDispatchJobTransactionRedTest).
@@ -50,28 +48,15 @@ import org.testcontainers.utility.DockerImageName;
 @DisplayName("L2-T06 RED: event_dispatch_job 트랜잭션 원자성")
 class EventDispatchJobTransactionRedTest {
 
-    private static final DockerImageName POSTGIS_IMAGE =
-            DockerImageName.parse("postgis/postgis:16-3.5").asCompatibleSubstituteFor("postgres");
-
     // S4.json harness_fixtures에 없는 테스트-로컬 픽스처 (dispatch_status PENDING 검증용)
     private static final UUID MARKER_EVENT_ID =
             UUID.fromString("40000000-0000-4000-8000-000000000401");
     private static final UUID MARKER_SOURCE_ENTITY_ID =
             UUID.fromString("60000000-0000-4000-8000-000000000401");
 
-    @Container
-    static final PostgreSQLContainer<?> POSTGRES =
-            new PostgreSQLContainer<>(POSTGIS_IMAGE)
-                    .withDatabaseName("surimap")
-                    .withUsername("surimap")
-                    .withPassword("surimap");
-
     @DynamicPropertySource
     static void registerDataSourceProperties(DynamicPropertyRegistry registry) {
-        registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
-        registry.add("spring.datasource.driver-class-name", () -> "org.postgresql.Driver");
-        registry.add("spring.datasource.username", POSTGRES::getUsername);
-        registry.add("spring.datasource.password", POSTGRES::getPassword);
+        SharedPostGisTestSupport.registerDataSourceProperties(registry);
         registry.add("spring.flyway.locations", () -> "classpath:db/migration");
     }
 
