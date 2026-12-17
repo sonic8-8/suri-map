@@ -120,6 +120,7 @@ S4·S3-2 문서 정리에서 수정한 `BoardApiSseConvergenceHarnessRedTest`도
 
 | 현재 이름 | 변경 후보·확인할 점 |
 |---|---|
+| [PostGisIntegrationTestSupport.cleanS2Tables](../../backend/src/test/java/com/surimap/maparea/support/PostGisIntegrationTestSupport.java) | 2026-12-18 컨테이너 공유 작업에서 확인했다. `S2`는 옛 작업 번호다. 실제로 지우는 수색 구역 테이블이 드러나도록 메서드 이름을 검토한다. 후보 등록이며 이름은 바꾸지 않았다. |
 | [GeometrySpatialMapperIntegrationTest](../../backend/src/test/java/com/surimap/maparea/geometry/validation/GeometrySpatialMapperIntegrationTest.java) | `GeometrySpatialMapperTest` |
 | [CoreRuntimeSchemaMigrationIntegrationTest](../../backend/src/test/java/com/surimap/database/CoreRuntimeSchemaMigrationIntegrationTest.java) | 실제 PostgreSQL의 Flyway schema와 옛 ID 전환을 검사한다. `Integration` 분류를 덜고 migration 검증 대상으로 이름을 정리할 후보이며, 이번 SSE 순번 구현에서는 기존 파일을 변경하지 않았다. |
 | [OpComparisonAnalysisMapperIntegrationTest](../../backend/src/test/java/com/surimap/opcomparison/OpComparisonAnalysisMapperIntegrationTest.java) | `OpComparisonAnalysisMapperTest` |

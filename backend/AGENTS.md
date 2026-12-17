@@ -147,7 +147,7 @@ ResponseEntity<SearchPathStartResponse> start(
 - 테스트에서 이벤트를 기록만 하는 구현은 `Capturing...Publisher`처럼 실제 역할을 드러낸다.
 - 테스트는 기존 JUnit 5·AssertJ·Spring Security Test·MyBatis 테스트 구성을 사용한다. Controller는 channel/role guard·validation·오류 응답도 확인한다.
 - Event/SSE는 envelope·Last-Event-ID 재전송·`gone_refetch_required`를 검증한다. Parser·변환·정책처럼 순수 로직은 Spring 없이 검증한다.
-- PostGIS 통합 테스트는 기존 `PostGisIntegrationTestSupport`를 재사용한다. 도메인마다 별도 컨테이너 기반 클래스를 만들지 않는다.
+- PostGIS가 필요한 Spring 통합 테스트에서는 `PostGisIntegrationTestSupport`를 상속해 컨텍스트마다 새 DB를 받는다. `PostGisIntegrationTestSupport`를 상속하지 않는 Spring 테스트에서는 `@DynamicPropertySource`에서 `SharedPostGisTestSupport.registerDataSourceProperties(registry)`를 호출한다. Spring 없이 실행하는 테스트에서는 `SharedPostGisTestSupport.createIsolatedDatabase()`를 호출해 새 DB를 받는다. 테스트 시간이 늘어나므로 공용 PostGIS 컨테이너 외에 별도 컨테이너를 띄우지 않는다.
 - Spring REST Docs와 `ValidationMessages.properties`는 현재 의존성 기준 강제하지 않는다.
 
 ## Service 분리 기준
