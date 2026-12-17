@@ -17,7 +17,8 @@ export function useAreaEditOpState(incidentId: string): UseAreaEditOpStateResult
     setCurrentOpId(null);
     setCurrentOpLoadState('loading');
 
-    void operationalPeriodApi.list(incidentId)
+    void operationalPeriodApi
+      .list(incidentId)
       .then((response) => {
         if (!isActive) return;
         setCurrentOpId(response.currentOpId);

@@ -252,16 +252,15 @@ class IncidentSessionStateTest {
         assertNull(authenticated.copy(accessToken = null).offlineStartupAccountId())
     }
 
-    private fun phoneContext(accountId: String): PolicePhoneContext =
-        PolicePhoneContext(
-            policePhoneId = POLICE_PHONE_ID,
-            apiBaseUrl = "https://suri-map.internal/api",
-            tileBaseUrl = "https://suri-map.internal/tiles",
-            objectStorageBaseUrl = "https://suri-map.internal/objects",
-            accessToken = "access-token",
-            accessTokenExpiresAtEpochMs = 1_000L,
-            accountId = accountId
-        )
+    private fun phoneContext(accountId: String): PolicePhoneContext = PolicePhoneContext(
+        policePhoneId = POLICE_PHONE_ID,
+        apiBaseUrl = "https://suri-map.internal/api",
+        tileBaseUrl = "https://suri-map.internal/tiles",
+        objectStorageBaseUrl = "https://suri-map.internal/objects",
+        accessToken = "access-token",
+        accessTokenExpiresAtEpochMs = 1_000L,
+        accountId = accountId
+    )
 
     private companion object {
         val INCIDENT_ID = incidentIdFixture("precinct-first-001")

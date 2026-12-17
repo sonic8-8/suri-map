@@ -143,7 +143,12 @@ class FakeKeycloak(private val nowMillis: () -> Long) : Call.Factory {
         if (networkDown) {
             throw IOException("network unavailable")
         }
-        val form = (request.body as FormBody).let { body -> (0 until body.size).associate { body.name(it) to body.value(it) } }
+        val form = (request.body as FormBody).let { body ->
+            (0 until body.size).associate {
+                body.name(it) to
+                    body.value(it)
+            }
+        }
         calls += KeycloakCall(request.url.encodedPath, form)
         return if (request.url.encodedPath.endsWith("/revoke")) revoke(request, form) else refresh(request, form)
     }
@@ -157,7 +162,11 @@ class FakeKeycloak(private val nowMillis: () -> Long) : Call.Factory {
         val refreshToken = form.getValue("refresh_token")
         val accountId =
             accountByRefreshToken[refreshToken]
-                ?: return response(request, 400, """{"error":"invalid_grant","error_description":"Offline user session not found"}""")
+                ?: return response(
+                    request,
+                    400,
+                    """{"error":"invalid_grant","error_description":"Offline user session not found"}"""
+                )
         issuedCount += 1
         val body =
             JSONObject()
@@ -181,34 +190,29 @@ class FakeKeycloak(private val nowMillis: () -> Long) : Call.Factory {
         return response(request, 200, "")
     }
 
-    private fun response(request: Request, code: Int, body: String): Response =
-        Response.Builder()
-            .request(request)
-            .protocol(Protocol.HTTP_1_1)
-            .code(code)
-            .message("fake")
-            .body(body.toResponseBody())
-            .build()
+    private fun response(request: Request, code: Int, body: String): Response = Response.Builder()
+        .request(request)
+        .protocol(Protocol.HTTP_1_1)
+        .code(code)
+        .message("fake")
+        .body(body.toResponseBody())
+        .build()
 
     private object BodyReadFailure : ResponseBody() {
         override fun contentType(): MediaType? = null
 
         override fun contentLength(): Long = -1L
 
-        override fun source(): BufferedSource =
-            object : Source {
-                override fun read(sink: Buffer, byteCount: Long): Long = throw IOException("connection reset")
+        override fun source(): BufferedSource = object : Source {
+            override fun read(sink: Buffer, byteCount: Long): Long = throw IOException("connection reset")
 
-                override fun timeout(): Timeout = Timeout.NONE
+            override fun timeout(): Timeout = Timeout.NONE
 
-                override fun close() = Unit
-            }.buffer()
+            override fun close() = Unit
+        }.buffer()
     }
 
-    private class FakeCall(
-        private val request: Request,
-        private val handler: () -> Response
-    ) : Call {
+    private class FakeCall(private val request: Request, private val handler: () -> Response) : Call {
         override fun request(): Request = request
         override fun execute(): Response = handler()
         override fun enqueue(responseCallback: Callback) = error("async calls are not used")

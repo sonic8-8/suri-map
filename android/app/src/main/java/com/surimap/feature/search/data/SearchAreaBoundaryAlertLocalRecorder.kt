@@ -66,9 +66,5 @@ class SearchAreaBoundaryAlertLocalRecorder(
         )
     }
 
-    private data class RequiredSearchPathContext(
-        val incidentId: String,
-        val opId: String,
-        val policePhoneId: String
-    )
+    private data class RequiredSearchPathContext(val incidentId: String, val opId: String, val policePhoneId: String)
 }

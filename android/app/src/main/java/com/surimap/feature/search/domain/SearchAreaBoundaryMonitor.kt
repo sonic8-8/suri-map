@@ -1,24 +1,15 @@
 package com.surimap.feature.search.domain
 
-data class AssignedSearchAreaBoundary(
-    val searchAreaId: String,
-    val label: String,
-    val geoJson: String
-)
+data class AssignedSearchAreaBoundary(val searchAreaId: String, val label: String, val geoJson: String)
 
-data class SearchAreaBoundaryFix(
-    val lon: Double,
-    val lat: Double
-)
+data class SearchAreaBoundaryFix(val lon: Double, val lat: Double)
 
 sealed interface SearchAreaBoundarySignal {
     data class Exited(val boundary: AssignedSearchAreaBoundary) : SearchAreaBoundarySignal
     data class Reentered(val boundary: AssignedSearchAreaBoundary?) : SearchAreaBoundarySignal
 }
 
-class SearchAreaBoundaryMonitor(
-    private val repeatCooldownMs: Long = DEFAULT_REPEAT_COOLDOWN_MS
-) {
+class SearchAreaBoundaryMonitor(private val repeatCooldownMs: Long = DEFAULT_REPEAT_COOLDOWN_MS) {
     private var exitedBoundaryId: String? = null
     private var lastExitAlertAtMs: Long = Long.MIN_VALUE
 

@@ -1,8 +1,8 @@
 package com.surimap.feature.incidents.ui
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,8 +18,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -29,8 +29,8 @@ import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -81,34 +81,29 @@ data class IncidentListUiState(
     val canRefresh: Boolean = true,
     val shouldClearIncidentContext: Boolean = false
 ) {
-    fun visibleText(): List<String> =
-        buildList {
-            add(syncLabel)
-            add(status.name)
-            message?.let(::add)
-            incidents.forEach { incident ->
-                add(incident.title)
-                add(incident.progressLabel)
-                add(incident.summary)
-                add(incident.packageStatus.label)
-                add(incident.packageStatus.openLabel)
-            }
+    fun visibleText(): List<String> = buildList {
+        add(syncLabel)
+        add(status.name)
+        message?.let(::add)
+        incidents.forEach { incident ->
+            add(incident.title)
+            add(incident.progressLabel)
+            add(incident.summary)
+            add(incident.packageStatus.label)
+            add(incident.packageStatus.openLabel)
         }
+    }
 
     companion object {
-        fun loading(policePhoneLabel: String): IncidentListUiState =
-            IncidentListUiState(
-                policePhoneLabel = policePhoneLabel,
-                syncLabel = "갱신 중",
-                status = IncidentListStatus.Loading,
-                incidents = emptyList(),
-                canRefresh = false
-            )
+        fun loading(policePhoneLabel: String): IncidentListUiState = IncidentListUiState(
+            policePhoneLabel = policePhoneLabel,
+            syncLabel = "갱신 중",
+            status = IncidentListStatus.Loading,
+            incidents = emptyList(),
+            canRefresh = false
+        )
 
-        fun ready(
-            policePhoneLabel: String,
-            incidents: List<AssignedIncidentUiModel>
-        ): IncidentListUiState =
+        fun ready(policePhoneLabel: String, incidents: List<AssignedIncidentUiModel>): IncidentListUiState =
             IncidentListUiState(
                 policePhoneLabel = policePhoneLabel,
                 syncLabel = "최신 상태",
@@ -120,39 +115,33 @@ data class IncidentListUiState(
             policePhoneLabel: String,
             showClosedDialog: Boolean = false,
             shouldClearIncidentContext: Boolean = false
-        ): IncidentListUiState =
-            IncidentListUiState(
-                policePhoneLabel = policePhoneLabel,
-                syncLabel = "배정 없음",
-                status = IncidentListStatus.Empty,
-                incidents = emptyList(),
-                showClosedDialog = showClosedDialog,
-                message = "현재 배정된 사건이 없습니다",
-                shouldClearIncidentContext = shouldClearIncidentContext
-            )
+        ): IncidentListUiState = IncidentListUiState(
+            policePhoneLabel = policePhoneLabel,
+            syncLabel = "배정 없음",
+            status = IncidentListStatus.Empty,
+            incidents = emptyList(),
+            showClosedDialog = showClosedDialog,
+            message = "현재 배정된 사건이 없습니다",
+            shouldClearIncidentContext = shouldClearIncidentContext
+        )
 
-        fun error(policePhoneLabel: String, message: String): IncidentListUiState =
-            IncidentListUiState(
-                policePhoneLabel = policePhoneLabel,
-                syncLabel = "오류",
-                status = IncidentListStatus.Error,
-                incidents = emptyList(),
-                message = message
-            )
+        fun error(policePhoneLabel: String, message: String): IncidentListUiState = IncidentListUiState(
+            policePhoneLabel = policePhoneLabel,
+            syncLabel = "오류",
+            status = IncidentListStatus.Error,
+            incidents = emptyList(),
+            message = message
+        )
 
-        fun offline(policePhoneLabel: String): IncidentListUiState =
-            IncidentListUiState(
-                policePhoneLabel = policePhoneLabel,
-                syncLabel = "오프라인",
-                status = IncidentListStatus.Offline,
-                incidents = emptyList(),
-                message = "오프라인입니다. 내부망 연결 후 아래로 당겨 다시 확인하세요."
-            )
+        fun offline(policePhoneLabel: String): IncidentListUiState = IncidentListUiState(
+            policePhoneLabel = policePhoneLabel,
+            syncLabel = "오프라인",
+            status = IncidentListStatus.Offline,
+            incidents = emptyList(),
+            message = "오프라인입니다. 내부망 연결 후 아래로 당겨 다시 확인하세요."
+        )
 
-        fun stale(
-            policePhoneLabel: String,
-            incidents: List<AssignedIncidentUiModel>
-        ): IncidentListUiState =
+        fun stale(policePhoneLabel: String, incidents: List<AssignedIncidentUiModel>): IncidentListUiState =
             IncidentListUiState(
                 policePhoneLabel = policePhoneLabel,
                 syncLabel = "이전 정보",
@@ -177,17 +166,15 @@ data class AssignedIncidentUiModel(
             .filterNotNull()
             .joinToString(" · ")
 
-    fun toIncidentContext(): IncidentContext =
-        IncidentContext(
-            incidentId = incidentId,
-            currentOpId = currentOpId,
-            currentOpLabel = currentOpLabel,
-            currentDutyShiftId = currentDutyShiftId
-        )
+    fun toIncidentContext(): IncidentContext = IncidentContext(
+        incidentId = incidentId,
+        currentOpId = currentOpId,
+        currentOpLabel = currentOpLabel,
+        currentDutyShiftId = currentDutyShiftId
+    )
 }
 
-private fun String.toSearchRoundLabel(): String =
-    replace(Regex("""OP\s*(\d+)차"""), "$1차 수색")
+private fun String.toSearchRoundLabel(): String = replace(Regex("""OP\s*(\d+)차"""), "$1차 수색")
 
 @Composable
 fun IncidentListScreen(
@@ -292,9 +279,9 @@ private fun IncidentSyncStatus(state: IncidentListUiState, modifier: Modifier = 
     ) {
         Box(
             modifier =
-                Modifier
-                    .size(8.dp)
-                    .background(color = color, shape = CircleShape)
+            Modifier
+                .size(8.dp)
+                .background(color = color, shape = CircleShape)
         )
         Text(
             text = label,
@@ -439,9 +426,9 @@ private fun AssignedIncidentList(
 ) {
     Column(
         modifier =
-            modifier
-                .padding(horizontal = PoliDimens.SectionPadding)
-                .verticalScroll(rememberScrollState()),
+        modifier
+            .padding(horizontal = PoliDimens.SectionPadding)
+            .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(PoliDimens.Space4)
     ) {
         if (state.status == IncidentListStatus.Stale) {
@@ -468,13 +455,13 @@ private fun IncidentCard(
 
     PoliCard(
         modifier =
-            Modifier
-                .fillMaxWidth()
-                .clickable(
-                    onClickLabel = incident.packageStatus.openLabel,
-                    role = Role.Button,
-                    onClick = onOpenIncident
-                ),
+        Modifier
+            .fillMaxWidth()
+            .clickable(
+                onClickLabel = incident.packageStatus.openLabel,
+                role = Role.Button,
+                onClick = onOpenIncident
+            ),
         strong = true,
         containerColor = Color.White
     ) {
@@ -503,23 +490,19 @@ private fun IncidentCard(
 }
 
 @Composable
-private fun IncidentPrimaryActionButton(
-    text: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
+private fun IncidentPrimaryActionButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Surface(
         onClick = onClick,
         shape = MaterialTheme.shapes.medium,
         color = PoliPrimary,
         contentColor = Color.White,
         modifier =
-            modifier
-                .height(58.dp)
-                .semantics {
-                    contentDescription = text
-                    role = Role.Button
-                }
+        modifier
+            .height(58.dp)
+            .semantics {
+                contentDescription = text
+                role = Role.Button
+            }
     ) {
         Box(
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
@@ -550,12 +533,12 @@ private fun OfflinePackageIconButton(
         contentColor = colors.content,
         border = BorderStroke(1.dp, colors.border),
         modifier =
-            modifier
-                .height(58.dp)
-                .semantics {
-                    contentDescription = "지도 데이터 ${status.label}"
-                    role = Role.Button
-                }
+        modifier
+            .height(58.dp)
+            .semantics {
+                contentDescription = "지도 데이터 ${status.label}"
+                role = Role.Button
+            }
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -579,11 +562,7 @@ private fun OfflinePackageIconButton(
     }
 }
 
-private data class PackageButtonColors(
-    val container: Color,
-    val border: Color,
-    val content: Color
-)
+private data class PackageButtonColors(val container: Color, val border: Color, val content: Color)
 
 private val IncidentPackageStatus.buttonColors: PackageButtonColors
     get() =
@@ -619,11 +598,7 @@ private val IncidentPackageStatus.icon: ImageVector
         }
 
 @Composable
-private fun IncidentCardRow(
-    text: String,
-    textColor: Color,
-    content: @Composable RowScope.() -> Unit = {}
-) {
+private fun IncidentCardRow(text: String, textColor: Color, content: @Composable RowScope.() -> Unit = {}) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(PoliDimens.Space3),
@@ -660,13 +635,16 @@ private fun MessageIncidentList(
 ) {
     Box(
         modifier =
-            modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(PoliDimens.SectionPadding),
+        modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(PoliDimens.SectionPadding),
         contentAlignment = Alignment.Center
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(PoliDimens.Space4)) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(PoliDimens.Space4)
+        ) {
             Text(text = title, style = MaterialTheme.typography.titleMedium)
             Text(text = body, style = MaterialTheme.typography.bodyMedium, color = PoliFgMuted)
             if (actionText != null) {
@@ -676,22 +654,21 @@ private fun MessageIncidentList(
     }
 }
 
-fun sampleIncidentListState(showClosedDialog: Boolean = false) =
-    IncidentListUiState.ready(
-        policePhoneLabel = "POL-1A-0023 · 기동대 1부대 A팀",
-        incidents =
-        listOf(
-            AssignedIncidentUiModel(
-                incidentId = "inc-precinct-first-001",
-                currentOpId = "op-003",
-                currentOpLabel = "OP 3차",
-                currentDutyShiftId = "duty-shift-014",
-                title = "무등산 증심사 계곡 실종자 수색",
-                summary = "광주 북구 ○○산 · 60대 여성",
-                packageStatus = IncidentPackageStatus.Ready
-            )
+fun sampleIncidentListState(showClosedDialog: Boolean = false) = IncidentListUiState.ready(
+    policePhoneLabel = "POL-1A-0023 · 기동대 1부대 A팀",
+    incidents =
+    listOf(
+        AssignedIncidentUiModel(
+            incidentId = "inc-precinct-first-001",
+            currentOpId = "op-003",
+            currentOpLabel = "OP 3차",
+            currentDutyShiftId = "duty-shift-014",
+            title = "무등산 증심사 계곡 실종자 수색",
+            summary = "광주 북구 ○○산 · 60대 여성",
+            packageStatus = IncidentPackageStatus.Ready
         )
-    ).copy(showClosedDialog = showClosedDialog)
+    )
+).copy(showClosedDialog = showClosedDialog)
 
 @Preview(widthDp = 412, heightDp = 892)
 @Composable

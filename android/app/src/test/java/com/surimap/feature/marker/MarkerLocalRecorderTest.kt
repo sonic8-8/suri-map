@@ -6,13 +6,13 @@ import com.surimap.core.sync.HarnessSyncStatus
 import com.surimap.core.sync.LocalWriteOperation
 import com.surimap.core.sync.OutboxStatus
 import com.surimap.core.sync.SyncClient
+import com.surimap.feature.marker.data.MarkerLocalRecorder
 import com.surimap.feature.marker.data.MarkerLocation
 import com.surimap.feature.marker.data.MarkerPhotoAttachInput
 import com.surimap.feature.marker.data.MarkerPhotoUploadUrlInput
+import com.surimap.feature.marker.data.MarkerUpsertInput
 import com.surimap.feature.marker.data.MarkerWriteContext
 import com.surimap.feature.marker.data.MarkerWriteResult
-import com.surimap.feature.marker.data.MarkerLocalRecorder
-import com.surimap.feature.marker.data.MarkerUpsertInput
 import java.time.Instant
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -106,7 +106,13 @@ class MarkerLocalRecorderTest {
             syncClient.operations.map { it.endpoint }
         )
         assertEquals(
-            listOf(DependencyGroup.MARKER, DependencyGroup.MARKER, DependencyGroup.MARKER, DependencyGroup.PHOTO, DependencyGroup.PHOTO),
+            listOf(
+                DependencyGroup.MARKER,
+                DependencyGroup.MARKER,
+                DependencyGroup.MARKER,
+                DependencyGroup.PHOTO,
+                DependencyGroup.PHOTO
+            ),
             syncClient.operations.map { it.dependencyGroup }
         )
         assertTrue(syncClient.operations.all { it.idempotencyKey == "idem-${it.operationId}" })
@@ -196,7 +202,10 @@ class MarkerLocalRecorderTest {
         val markerResult =
             recorder.createMarker(
                 context = CONTEXT,
-                input = MarkerUpsertInput(type = "CLUE", location = MarkerLocation(lon = Double.NaN, lat = LOCATION.lat))
+                input = MarkerUpsertInput(
+                    type = "CLUE",
+                    location = MarkerLocation(lon = Double.NaN, lat = LOCATION.lat)
+                )
             )
         val photoResult =
             recorder.requestPhotoUploadUrl(

@@ -19,20 +19,19 @@ fun OfflinePackageItemStatus.toOfflinePackageItemStatusEntity(updatedAt: Long): 
         updatedAt = updatedAt
     )
 
-fun OfflinePackageItemStatusEntity.toOfflinePackageItemStatus(): OfflinePackageItemStatus =
-    OfflinePackageItemStatus(
-        incidentId = incidentId,
-        policePhoneId = policePhoneId,
-        manifestId = manifestId,
-        manifestVersion = manifestVersion,
-        itemKey = itemKey,
-        itemType = itemType,
-        status = status,
-        sourceVersion = sourceVersion,
-        sourceHash = sourceHash,
-        bytesTotal = bytesTotal,
-        bytesDownloaded = bytesDownloaded
-    )
+fun OfflinePackageItemStatusEntity.toOfflinePackageItemStatus(): OfflinePackageItemStatus = OfflinePackageItemStatus(
+    incidentId = incidentId,
+    policePhoneId = policePhoneId,
+    manifestId = manifestId,
+    manifestVersion = manifestVersion,
+    itemKey = itemKey,
+    itemType = itemType,
+    status = status,
+    sourceVersion = sourceVersion,
+    sourceHash = sourceHash,
+    bytesTotal = bytesTotal,
+    bytesDownloaded = bytesDownloaded
+)
 
 fun OfflinePackageInstallationEntity.toOfflinePackageInstallationStatus(): OfflinePackageInstallationStatus =
     OfflinePackageInstallationStatus(
@@ -53,18 +52,17 @@ fun OfflinePackageInstallationProgressCommand.toOfflinePackageInstallationEntity
     aggregate: OfflinePackageInstallationAggregate,
     updatedAt: Long,
     readyManifestVersion: Int?
-): OfflinePackageInstallationEntity =
-    OfflinePackageInstallationEntity(
-        incidentId = incidentId,
-        policePhoneId = policePhoneId,
-        manifestId = manifestId,
-        manifestVersion = manifestVersion,
-        status = aggregate.status,
-        totalItems = aggregate.totalItems,
-        completedItems = aggregate.completedItems,
-        failedItems = aggregate.failedItems,
-        version = version,
-        readyForOfflineUse = aggregate.readyForOfflineUse,
-        updatedAt = updatedAt,
-        readyManifestVersion = readyManifestVersion
-    )
+): OfflinePackageInstallationEntity = OfflinePackageInstallationEntity(
+    incidentId = incidentId,
+    policePhoneId = policePhoneId,
+    manifestId = manifestId,
+    manifestVersion = manifestVersion,
+    status = aggregate.status,
+    totalItems = aggregate.totalItems,
+    completedItems = aggregate.completedItems,
+    failedItems = aggregate.failedItems,
+    version = version,
+    readyForOfflineUse = aggregate.readyForOfflineUse,
+    updatedAt = updatedAt,
+    readyManifestVersion = readyManifestVersion
+)

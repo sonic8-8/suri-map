@@ -6,13 +6,13 @@ import org.junit.jupiter.api.Test;
 
 class HealthControllerTest {
 
-  @Test
-  void healthReturnsUpStatus() {
-    var response = new HealthController().health();
+    @Test
+    void healthReturnsUpStatus() {
+        var response = new HealthController().health();
 
-    assertThat(response.getStatusCode().is2xxSuccessful()).isTrue();
-    assertThat(response.getBody()).isNotNull();
-    assertThat(response.getBody().status()).isEqualTo("UP");
-    assertThat(response.getBody().service()).isEqualTo("suri-map-api");
-  }
+        assertThat(response.getStatusCode().is2xxSuccessful()).isTrue();
+        assertThat(response.getBody()).isNotNull();
+        assertThat(response.getBody().status()).isEqualTo("UP");
+        assertThat(response.getBody().service()).isEqualTo("suri-map-api");
+    }
 }

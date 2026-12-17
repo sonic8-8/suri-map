@@ -11,39 +11,41 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 public class SearchPathPointsAppendRequest {
 
-  private UUID incidentId;
-  private UUID opId;
-  private UUID pathId;
-  private List<SearchPathPointRequest> points;
-  private Long clockOffsetMs;
+    private UUID incidentId;
+    private UUID opId;
+    private UUID pathId;
+    private List<SearchPathPointRequest> points;
+    private Long clockOffsetMs;
 
-  @Builder
-  private SearchPathPointsAppendRequest(
-      UUID incidentId,
-      UUID opId,
-      UUID pathId,
-      List<SearchPathPointRequest> points,
-      Long clockOffsetMs) {
-    this.incidentId = incidentId;
-    this.opId = opId;
-    this.pathId = pathId;
-    this.points = points;
-    this.clockOffsetMs = clockOffsetMs;
-  }
+    @Builder
+    private SearchPathPointsAppendRequest(
+            UUID incidentId,
+            UUID opId,
+            UUID pathId,
+            List<SearchPathPointRequest> points,
+            Long clockOffsetMs) {
+        this.incidentId = incidentId;
+        this.opId = opId;
+        this.pathId = pathId;
+        this.points = points;
+        this.clockOffsetMs = clockOffsetMs;
+    }
 
-  public SearchPathPointsAppendServiceRequest toServiceRequest(
-      UUID accountId, String idempotencyKey) {
-    return SearchPathPointsAppendServiceRequest.builder()
-        .incidentId(incidentId)
-        .opId(opId)
-        .pathId(pathId)
-        .points(
-            points == null
-                ? null
-                : points.stream().map(SearchPathPointRequest::toServiceRequest).toList())
-        .clockOffsetMs(clockOffsetMs)
-        .accountId(accountId)
-        .idempotencyKey(idempotencyKey)
-        .build();
-  }
+    public SearchPathPointsAppendServiceRequest toServiceRequest(
+            UUID accountId, String idempotencyKey) {
+        return SearchPathPointsAppendServiceRequest.builder()
+                .incidentId(incidentId)
+                .opId(opId)
+                .pathId(pathId)
+                .points(
+                        points == null
+                                ? null
+                                : points.stream()
+                                        .map(SearchPathPointRequest::toServiceRequest)
+                                        .toList())
+                .clockOffsetMs(clockOffsetMs)
+                .accountId(accountId)
+                .idempotencyKey(idempotencyKey)
+                .build();
+    }
 }

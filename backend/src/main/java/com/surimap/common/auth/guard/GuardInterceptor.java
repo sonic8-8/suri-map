@@ -34,107 +34,110 @@ import org.springframework.web.servlet.HandlerInterceptor;
  */
 public class GuardInterceptor implements HandlerInterceptor {
 
-  private final IncidentAccessPort incidentAccessPort;
+    private final IncidentAccessPort incidentAccessPort;
 
-  public GuardInterceptor(IncidentAccessPort incidentAccessPort) {
-    this.incidentAccessPort = incidentAccessPort;
-  }
-
-  @Override
-  public boolean preHandle(
-      HttpServletRequest request, HttpServletResponse response, Object handler) {
-    if (!(handler instanceof HandlerMethod method)) {
-      return true;
+    public GuardInterceptor(IncidentAccessPort incidentAccessPort) {
+        this.incidentAccessPort = incidentAccessPort;
     }
 
-    var requireChannel = method.getMethodAnnotation(RequireChannel.class);
-    var requireRole = method.getMethodAnnotation(RequireRole.class);
-    var requireIncidentAccess = method.getMethodAnnotation(RequireIncidentAccess.class);
-    var requirePolicePhone = method.getMethodAnnotation(RequirePolicePhone.class);
-    var requireDevice = method.getMethodAnnotation(RequireDevice.class);
+    @Override
+    public boolean preHandle(
+            HttpServletRequest request, HttpServletResponse response, Object handler) {
+        if (!(handler instanceof HandlerMethod method)) {
+            return true;
+        }
 
-    boolean hasAnyGuard =
-        requireChannel != null
-            || requireRole != null
-            || requireIncidentAccess != null
-            || requirePolicePhone != null
-            || requireDevice != null;
+        var requireChannel = method.getMethodAnnotation(RequireChannel.class);
+        var requireRole = method.getMethodAnnotation(RequireRole.class);
+        var requireIncidentAccess = method.getMethodAnnotation(RequireIncidentAccess.class);
+        var requirePolicePhone = method.getMethodAnnotation(RequirePolicePhone.class);
+        var requireDevice = method.getMethodAnnotation(RequireDevice.class);
 
-    if (!hasAnyGuard) {
-      return true;
+        boolean hasAnyGuard =
+                requireChannel != null
+                        || requireRole != null
+                        || requireIncidentAccess != null
+                        || requirePolicePhone != null
+                        || requireDevice != null;
+
+        if (!hasAnyGuard) {
+            return true;
+        }
+
+        var auth = resolveAuthentication();
+
+        // 1. @RequireChannel — checked first so channel errors take precedence
+        if (requireChannel != null) {
+            enforceChannel(auth, requireChannel.value());
+        }
+
+        // 2. @RequireRole — checked after channel
+        if (requireRole != null) {
+            enforceRole(auth);
+        }
+
+        // 3. @RequireIncidentAccess
+        if (requireIncidentAccess != null) {
+            incidentAccessPort.checkAccess(auth);
+        }
+
+        // 4. Police-phone guards — skip entirely for WEB channel
+        if (auth.getChannel() != Channel.WEB) {
+            // 업무폰 인증은 MDM 같은 인프라 계층이 맡는다(ADR-0037). 여기서는 헤더가 있고 UUID 형식인지만 확인한다.
+            if (requirePolicePhone != null || requireDevice != null) {
+                enforcePolicePhonePresent(auth, requireDevice != null);
+                parsePolicePhoneId(auth, requireDevice != null);
+            }
+        }
+
+        return true;
     }
 
-    var auth = resolveAuthentication();
+    // ---------------------------------------------------------------------------
+    // Private helpers
+    // ---------------------------------------------------------------------------
 
-    // 1. @RequireChannel — checked first so channel errors take precedence
-    if (requireChannel != null) {
-      enforceChannel(auth, requireChannel.value());
+    private SuriMapAuthentication resolveAuthentication() {
+        var principal = SecurityContextHolder.getContext().getAuthentication();
+        if (principal instanceof SuriMapAuthentication auth) {
+            return auth;
+        }
+        throw new ChannelNotAllowedException();
     }
 
-    // 2. @RequireRole — checked after channel
-    if (requireRole != null) {
-      enforceRole(auth);
+    private void enforceChannel(SuriMapAuthentication auth, Channel[] allowed) {
+        boolean channelAllowed = Arrays.asList(allowed).contains(auth.getChannel());
+        if (!channelAllowed) {
+            throw new ChannelNotAllowedException();
+        }
     }
 
-    // 3. @RequireIncidentAccess
-    if (requireIncidentAccess != null) {
-      incidentAccessPort.checkAccess(auth);
+    private void enforceRole(SuriMapAuthentication auth) {
+        Collection<? extends GrantedAuthority> authorities = auth.getAuthorities();
+        boolean hasMemberOnly =
+                authorities.stream()
+                        .map(GrantedAuthority::getAuthority)
+                        .allMatch(a -> a.equals(Role.MEMBER.name()));
+        if (hasMemberOnly) {
+            throw new RoleDeniedException();
+        }
     }
 
-    // 4. Police-phone guards — skip entirely for WEB channel
-    if (auth.getChannel() != Channel.WEB) {
-      // 업무폰 인증은 MDM 같은 인프라 계층이 맡는다(ADR-0037). 여기서는 헤더가 있고 UUID 형식인지만 확인한다.
-      if (requirePolicePhone != null || requireDevice != null) {
-        enforcePolicePhonePresent(auth, requireDevice != null);
-        parsePolicePhoneId(auth, requireDevice != null);
-      }
+    private void enforcePolicePhonePresent(SuriMapAuthentication auth, boolean deviceAlias) {
+        if (auth.getPolicePhoneId() == null) {
+            if (deviceAlias) {
+                throw new DeviceRequiredException();
+            }
+            throw new PolicePhoneRequiredException();
+        }
     }
 
-    return true;
-  }
-
-  // ---------------------------------------------------------------------------
-  // Private helpers
-  // ---------------------------------------------------------------------------
-
-  private SuriMapAuthentication resolveAuthentication() {
-    var principal = SecurityContextHolder.getContext().getAuthentication();
-    if (principal instanceof SuriMapAuthentication auth) {
-      return auth;
+    private UUID parsePolicePhoneId(SuriMapAuthentication auth, boolean deviceAlias) {
+        return PolicePhoneIdFormat.parse(auth.getPolicePhoneId())
+                .orElseThrow(
+                        () ->
+                                deviceAlias
+                                        ? new DeviceRequiredException()
+                                        : new PolicePhoneRequiredException());
     }
-    throw new ChannelNotAllowedException();
-  }
-
-  private void enforceChannel(SuriMapAuthentication auth, Channel[] allowed) {
-    boolean channelAllowed = Arrays.asList(allowed).contains(auth.getChannel());
-    if (!channelAllowed) {
-      throw new ChannelNotAllowedException();
-    }
-  }
-
-  private void enforceRole(SuriMapAuthentication auth) {
-    Collection<? extends GrantedAuthority> authorities = auth.getAuthorities();
-    boolean hasMemberOnly =
-        authorities.stream()
-            .map(GrantedAuthority::getAuthority)
-            .allMatch(a -> a.equals(Role.MEMBER.name()));
-    if (hasMemberOnly) {
-      throw new RoleDeniedException();
-    }
-  }
-
-  private void enforcePolicePhonePresent(SuriMapAuthentication auth, boolean deviceAlias) {
-    if (auth.getPolicePhoneId() == null) {
-      if (deviceAlias) {
-        throw new DeviceRequiredException();
-      }
-      throw new PolicePhoneRequiredException();
-    }
-  }
-
-  private UUID parsePolicePhoneId(SuriMapAuthentication auth, boolean deviceAlias) {
-    return PolicePhoneIdFormat.parse(auth.getPolicePhoneId())
-        .orElseThrow(
-            () -> deviceAlias ? new DeviceRequiredException() : new PolicePhoneRequiredException());
-  }
 }

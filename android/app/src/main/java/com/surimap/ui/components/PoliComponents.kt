@@ -1,7 +1,7 @@
 package com.surimap.ui.components
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -52,7 +51,6 @@ import com.surimap.ui.theme.PoliPrimary
 import com.surimap.ui.theme.PoliPrimaryBorder
 import com.surimap.ui.theme.PoliPrimaryFg
 import com.surimap.ui.theme.PoliPrimaryFillSoft
-import com.surimap.ui.theme.PoliPrimaryMid
 import com.surimap.ui.theme.PoliSuccess
 import com.surimap.ui.theme.PoliWarning
 
@@ -100,7 +98,10 @@ fun PoliButton(
         }
     val textStyle =
         when (size) {
-            PoliButtonSize.Large -> MaterialTheme.typography.labelLarge.copy(fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            PoliButtonSize.Large -> MaterialTheme.typography.labelLarge.copy(
+                fontSize = 17.sp,
+                fontWeight = FontWeight.Bold
+            )
             else -> MaterialTheme.typography.labelLarge
         }
 
@@ -167,11 +168,7 @@ fun PoliButton(
 }
 
 @Composable
-fun PoliChip(
-    text: String,
-    modifier: Modifier = Modifier,
-    variant: PoliChipVariant = PoliChipVariant.Neutral
-) {
+fun PoliChip(text: String, modifier: Modifier = Modifier, variant: PoliChipVariant = PoliChipVariant.Neutral) {
     val (container, border, content) =
         when (variant) {
             PoliChipVariant.Neutral -> Triple(PoliBgInput, PoliBorder, PoliFgSecondary)
@@ -400,10 +397,7 @@ fun PoliDialog(
 }
 
 @Composable
-fun PoliBottomSheet(
-    modifier: Modifier = Modifier,
-    content: @Composable ColumnScope.() -> Unit
-) {
+fun PoliBottomSheet(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.extraLarge,

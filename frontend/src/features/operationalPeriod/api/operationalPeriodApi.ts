@@ -41,10 +41,7 @@ export interface CreateOperationalPeriodResponse {
 
 export interface OperationalPeriodApi {
   list(incidentId: string): Promise<OperationalPeriodListResponse>;
-  create(
-    request: CreateOperationalPeriodRequest,
-    idempotencyKey: string,
-  ): Promise<CreateOperationalPeriodResponse>;
+  create(request: CreateOperationalPeriodRequest, idempotencyKey: string): Promise<CreateOperationalPeriodResponse>;
 }
 
 export interface CreateOperationalPeriodMutationVariables {

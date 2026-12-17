@@ -63,24 +63,24 @@ export function createComparisonFeatureCollections(
   const areaVisualStylesByAreaId = createAreaVisualStylesByAreaId(areaRows);
   const areaColorCandidates = createRouteAreaColorCandidates(areaRows, areaVisualStylesByAreaId);
   const routeColorsByAssignee = createRouteColorsByAssignee(areaRows, areaVisualStylesByAreaId);
-  const paths = applyRouteColorsByAssignee(
-    createBoardMovementPaths(board),
-    routeColorsByAssignee.accountId,
-    {
-      accountId: routeColorsByAssignee.accountOpId,
-    },
-  )
+  const paths = applyRouteColorsByAssignee(createBoardMovementPaths(board), routeColorsByAssignee.accountId, {
+    accountId: routeColorsByAssignee.accountOpId,
+  })
     .map((path) => ({
       ...path,
       routeColor: resolveRouteColorByGeometry(path.coordinates, areaColorCandidates, path.opId) ?? path.routeColor,
     }))
     .filter((path) => rowBelongsToSelectedOpId(path.opId, selectedOpIdSet));
-  const markers = createBoardMapMarkers(board).filter((marker) => rowBelongsToSelectedOpId(marker.opId, selectedOpIdSet));
+  const markers = createBoardMapMarkers(board).filter((marker) =>
+    rowBelongsToSelectedOpId(marker.opId, selectedOpIdSet),
+  );
 
   return {
     areas: {
       type: 'FeatureCollection' as const,
-      features: areaRows.flatMap((row, index) => createAreaFeature(row, index, incidentId, 'UNIT', areaVisualStylesByAreaId)),
+      features: areaRows.flatMap((row, index) =>
+        createAreaFeature(row, index, incidentId, 'UNIT', areaVisualStylesByAreaId),
+      ),
     },
     paths: {
       type: 'FeatureCollection' as const,
@@ -88,7 +88,9 @@ export function createComparisonFeatureCollections(
     },
     markers: {
       type: 'FeatureCollection' as const,
-      features: markers.map((marker) => createMarkerFeatureFromBoardMarker(marker, incidentId, focusedOpId, selectedOpIds)),
+      features: markers.map((marker) =>
+        createMarkerFeatureFromBoardMarker(marker, incidentId, focusedOpId, selectedOpIds),
+      ),
     },
   };
 }
@@ -106,7 +108,9 @@ export function createOverallAreaFeatureCollection(
 
   return {
     type: 'FeatureCollection' as const,
-    features: overallRows.flatMap((row, index) => createAreaFeature(row, index, incidentId, 'OVERALL', areaVisualStylesByAreaId)),
+    features: overallRows.flatMap((row, index) =>
+      createAreaFeature(row, index, incidentId, 'OVERALL', areaVisualStylesByAreaId),
+    ),
   };
 }
 

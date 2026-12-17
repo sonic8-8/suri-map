@@ -28,7 +28,10 @@ vi.mock('../../../board/api/incidentBoardApi', () => ({
 
 // 화면 선택·메모 동작 검사는 합성된 조회 결과를 입력으로 사용한다.
 vi.mock('../../../../app/board/usePagedIncidentBoardQuery', () => ({
-  usePagedIncidentBoardQuery: (query: Parameters<typeof useIncidentBoardQuery>[0], snapshot?: IncidentBoardResponse | null) => {
+  usePagedIncidentBoardQuery: (
+    query: Parameters<typeof useIncidentBoardQuery>[0],
+    snapshot?: IncidentBoardResponse | null,
+  ) => {
     const result = useIncidentBoardQuery({ ...query, incidentId: snapshot ? null : query.incidentId });
     return { ...result, data: snapshot ?? result.data, pathLoading: false, pathSyncStatus: null };
   },

@@ -19,51 +19,52 @@ import org.locationtech.jts.geom.PrecisionModel;
 @JsonPropertyOrder({"type", "coordinates"})
 public class GeoJsonPoint {
 
-  private static final int SRID = 4326;
-  private static final int SCALE = 6;
-  private static final GeometryFactory GEOMETRY_FACTORY =
-      new GeometryFactory(new PrecisionModel(PrecisionModel.FLOATING), SRID);
+    private static final int SRID = 4326;
+    private static final int SCALE = 6;
+    private static final GeometryFactory GEOMETRY_FACTORY =
+            new GeometryFactory(new PrecisionModel(PrecisionModel.FLOATING), SRID);
 
-  private String type;
-  private List<BigDecimal> coordinates;
+    private String type;
+    private List<BigDecimal> coordinates;
 
-  @Builder
-  public GeoJsonPoint(String type, List<BigDecimal> coordinates) {
-    this.type = type;
-    this.coordinates = coordinates;
-  }
-
-  public Point toPoint() {
-    if (!"Point".equals(type) || coordinates == null || coordinates.size() != 2) {
-      throw new BusinessException(
-          ErrorCode.INVALID_GEOMETRY, "marker.location must be GeoJSON Point");
+    @Builder
+    public GeoJsonPoint(String type, List<BigDecimal> coordinates) {
+        this.type = type;
+        this.coordinates = coordinates;
     }
-    BigDecimal lon = coordinates.get(0);
-    BigDecimal lat = coordinates.get(1);
-    if (lon == null || lat == null) {
-      throw new BusinessException(
-          ErrorCode.INVALID_GEOMETRY, "marker.location coordinates are required");
+
+    public Point toPoint() {
+        if (!"Point".equals(type) || coordinates == null || coordinates.size() != 2) {
+            throw new BusinessException(
+                    ErrorCode.INVALID_GEOMETRY, "marker.location must be GeoJSON Point");
+        }
+        BigDecimal lon = coordinates.get(0);
+        BigDecimal lat = coordinates.get(1);
+        if (lon == null || lat == null) {
+            throw new BusinessException(
+                    ErrorCode.INVALID_GEOMETRY, "marker.location coordinates are required");
+        }
+        Point point =
+                GEOMETRY_FACTORY.createPoint(new Coordinate(lon.doubleValue(), lat.doubleValue()));
+        point.setSRID(SRID);
+        return point;
     }
-    Point point =
-        GEOMETRY_FACTORY.createPoint(new Coordinate(lon.doubleValue(), lat.doubleValue()));
-    point.setSRID(SRID);
-    return point;
-  }
 
-  public GeoJsonPoint roundToSixDecimals() {
-    Point point = toPoint();
-    return from(point);
-  }
-
-  public static GeoJsonPoint from(Point point) {
-    if (point == null || point.isEmpty()) {
-      throw new BusinessException(ErrorCode.INVALID_GEOMETRY, "marker.location point is empty");
+    public GeoJsonPoint roundToSixDecimals() {
+        Point point = toPoint();
+        return from(point);
     }
-    return new GeoJsonPoint(
-        "Point", List.of(roundCoordinate(point.getX()), roundCoordinate(point.getY())));
-  }
 
-  private static BigDecimal roundCoordinate(double value) {
-    return BigDecimal.valueOf(value).setScale(SCALE, RoundingMode.HALF_UP);
-  }
+    public static GeoJsonPoint from(Point point) {
+        if (point == null || point.isEmpty()) {
+            throw new BusinessException(
+                    ErrorCode.INVALID_GEOMETRY, "marker.location point is empty");
+        }
+        return new GeoJsonPoint(
+                "Point", List.of(roundCoordinate(point.getX()), roundCoordinate(point.getY())));
+    }
+
+    private static BigDecimal roundCoordinate(double value) {
+        return BigDecimal.valueOf(value).setScale(SCALE, RoundingMode.HALF_UP);
+    }
 }

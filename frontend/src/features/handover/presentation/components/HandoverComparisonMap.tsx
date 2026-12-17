@@ -449,7 +449,9 @@ export function HandoverComparisonMap({
         />
       )}
       {!isSharedSituationBoardMap && pathNotice ? (
-        <aside className={styles.emptyOverlay} role="status"><span>{pathNotice}</span></aside>
+        <aside className={styles.emptyOverlay} role="status">
+          <span>{pathNotice}</span>
+        </aside>
       ) : null}
       {!isSharedSituationBoardMap && !hasVisibleEvidence && !pathLoading && !pathNotice ? (
         <aside className={styles.emptyOverlay} aria-live="polite">

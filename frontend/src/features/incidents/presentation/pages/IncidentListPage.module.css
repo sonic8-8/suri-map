@@ -155,9 +155,7 @@
   gap: 16px;
   padding: 0 20px;
   border-bottom: 1px solid #c1d6ec;
-  background:
-    linear-gradient(180deg, #b4c3d3 0%, #dae3ee 100%),
-    #c3cfdd;
+  background: linear-gradient(180deg, #b4c3d3 0%, #dae3ee 100%), #c3cfdd;
 }
 
 /* 컨텍스트 바 좌측의 제목 그룹을 정렬한다. */

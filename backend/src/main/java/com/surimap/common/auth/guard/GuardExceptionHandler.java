@@ -11,11 +11,12 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 @RestControllerAdvice
 public class GuardExceptionHandler {
 
-  @ExceptionHandler(GuardException.class)
-  ResponseEntity<byte[]> handleGuardException(GuardException ex) {
-    byte[] body = ("{\"error\":\"" + ex.getErrorCode() + "\"}").getBytes(StandardCharsets.UTF_8);
-    return ResponseEntity.status(ex.getHttpStatus())
-        .header(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
-        .body(body);
-  }
+    @ExceptionHandler(GuardException.class)
+    ResponseEntity<byte[]> handleGuardException(GuardException ex) {
+        byte[] body =
+                ("{\"error\":\"" + ex.getErrorCode() + "\"}").getBytes(StandardCharsets.UTF_8);
+        return ResponseEntity.status(ex.getHttpStatus())
+                .header(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
+                .body(body);
+    }
 }

@@ -9,6 +9,7 @@ import com.surimap.feature.incidents.ui.IncidentListStatus
 import com.surimap.feature.incidents.ui.IncidentPackageStatus
 import com.surimap.testing.incidentIdFixture
 import java.io.IOException
+import kotlin.reflect.KClass
 import kotlinx.coroutines.runBlocking
 import okhttp3.Call
 import okhttp3.Callback
@@ -24,7 +25,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import kotlin.reflect.KClass
 
 @RunWith(RobolectricTestRunner::class)
 class IncidentListStateLoaderTest {
@@ -311,23 +311,19 @@ class IncidentListStateLoaderTest {
         assertFalse(incidentList.contains("dutyShiftRecorder"))
     }
 
-    private fun loaderFor(response: Response): IncidentListStateLoader {
-        return IncidentListStateLoader(
-            repository =
-            IncidentReadRepository(
-                apiClient =
-                SuriMapApiClient(
-                    baseUrl = "https://suri-map.internal",
-                    callFactory = CapturingCallFactory(response)
-                )
-            ),
-            policePhoneLabel = "지구대 순찰차 폴리폰"
-        )
-    }
+    private fun loaderFor(response: Response): IncidentListStateLoader = IncidentListStateLoader(
+        repository =
+        IncidentReadRepository(
+            apiClient =
+            SuriMapApiClient(
+                baseUrl = "https://suri-map.internal",
+                callFactory = CapturingCallFactory(response)
+            )
+        ),
+        policePhoneLabel = "지구대 순찰차 폴리폰"
+    )
 
-    private class CapturingCallFactory(
-        private val response: Response
-    ) : Call.Factory {
+    private class CapturingCallFactory(private val response: Response) : Call.Factory {
         override fun newCall(request: Request): Call = CapturingCall(request, response)
     }
 
@@ -335,10 +331,7 @@ class IncidentListStateLoaderTest {
         override fun newCall(request: Request): Call = FailingCall(request)
     }
 
-    private class CapturingCall(
-        private val request: Request,
-        private val response: Response
-    ) : Call {
+    private class CapturingCall(private val request: Request, private val response: Response) : Call {
         override fun request(): Request = request
         override fun execute(): Response = response.newBuilder().request(request).build()
         override fun enqueue(responseCallback: Callback) = error("async calls are not used")
@@ -353,9 +346,7 @@ class IncidentListStateLoaderTest {
         override fun clone(): Call = CapturingCall(request, response)
     }
 
-    private class FailingCall(
-        private val request: Request
-    ) : Call {
+    private class FailingCall(private val request: Request) : Call {
         override fun request(): Request = request
         override fun execute(): Response = throw IOException("network unavailable")
         override fun enqueue(responseCallback: Callback) = error("async calls are not used")
@@ -376,12 +367,10 @@ class IncidentListStateLoaderTest {
     }
 }
 
-private fun response(statusCode: Int, body: String): Response {
-    return Response.Builder()
-        .request(Request.Builder().url("https://suri-map.internal/placeholder").build())
-        .protocol(Protocol.HTTP_1_1)
-        .code(statusCode)
-        .message("test")
-        .body(body.toResponseBody())
-        .build()
-}
+private fun response(statusCode: Int, body: String): Response = Response.Builder()
+    .request(Request.Builder().url("https://suri-map.internal/placeholder").build())
+    .protocol(Protocol.HTTP_1_1)
+    .code(statusCode)
+    .message("test")
+    .body(body.toResponseBody())
+    .build()

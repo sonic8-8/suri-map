@@ -1,7 +1,7 @@
 package com.surimap.core.offline
 
-import org.json.JSONException
 import org.json.JSONArray
+import org.json.JSONException
 import org.json.JSONObject
 
 data class OfflinePackageDownloadPlan(
@@ -9,10 +9,7 @@ data class OfflinePackageDownloadPlan(
     val manifestVersion: Int,
     val items: List<OfflinePackageDownloadItem>
 ) {
-    fun initialItemStatuses(
-        incidentId: String,
-        policePhoneId: String
-    ): List<OfflinePackageItemStatus> {
+    fun initialItemStatuses(incidentId: String, policePhoneId: String): List<OfflinePackageItemStatus> {
         // 서버 manifest의 항목 상태는 이 업무폰에 파일이 있는지와 관계가 없으므로 쓰지 않는다.
         return items.map { item ->
             OfflinePackageItemStatus(
@@ -31,10 +28,7 @@ data class OfflinePackageDownloadPlan(
         }
     }
 
-    fun installCommand(
-        incidentId: String,
-        policePhoneId: String
-    ): OfflinePackageItemInstallCommand =
+    fun installCommand(incidentId: String, policePhoneId: String): OfflinePackageItemInstallCommand =
         OfflinePackageItemInstallCommand(
             incidentId = incidentId,
             policePhoneId = policePhoneId,
@@ -136,8 +130,6 @@ private fun manifestTileItems(tileItems: JSONArray?): List<ManifestTileDownload>
     }
 }
 
-private fun JSONObject.optIntOrNull(name: String): Int? =
-    if (has(name) && !isNull(name)) optInt(name) else null
+private fun JSONObject.optIntOrNull(name: String): Int? = if (has(name) && !isNull(name)) optInt(name) else null
 
-private fun JSONObject.optLongOrNull(name: String): Long? =
-    if (has(name) && !isNull(name)) optLong(name) else null
+private fun JSONObject.optLongOrNull(name: String): Long? = if (has(name) && !isNull(name)) optLong(name) else null

@@ -30,10 +30,7 @@ export interface CloseIncidentResponse {
 }
 
 export interface IncidentCommandApi {
-  importIncident(
-    request: ImportIncidentRequest,
-    idempotencyKey: string,
-  ): Promise<ImportIncidentResponse>;
+  importIncident(request: ImportIncidentRequest, idempotencyKey: string): Promise<ImportIncidentResponse>;
   closeIncident(
     incidentId: string,
     request: CloseIncidentRequest,

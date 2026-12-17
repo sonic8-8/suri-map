@@ -19,41 +19,41 @@ import org.springframework.stereotype.Component;
 @Component
 public class RequireCurrentOpAspect {
 
-  private final OperationalPeriodQuery opQuery;
+    private final OperationalPeriodQuery opQuery;
 
-  public RequireCurrentOpAspect(OperationalPeriodQuery opQuery) {
-    this.opQuery = opQuery;
-  }
-
-  @Around("@annotation(com.surimap.operationalperiod.guard.RequireCurrentOp)")
-  public Object guard(ProceedingJoinPoint pjp) throws Throwable {
-    MethodSignature sig = (MethodSignature) pjp.getSignature();
-    String[] paramNames = sig.getParameterNames();
-    Object[] args = pjp.getArgs();
-
-    UUID incidentId = extractParam(paramNames, args, "incidentId");
-    UUID requestedOpId = extractParam(paramNames, args, "opId");
-
-    Optional<CurrentOpResult> currentOp = opQuery.current(incidentId);
-    if (currentOp.isEmpty()) {
-      throw new OpRequiredException();
+    public RequireCurrentOpAspect(OperationalPeriodQuery opQuery) {
+        this.opQuery = opQuery;
     }
 
-    if (!currentOp.get().opId().equals(requestedOpId)) {
-      throw new OpMismatchException();
+    @Around("@annotation(com.surimap.operationalperiod.guard.RequireCurrentOp)")
+    public Object guard(ProceedingJoinPoint pjp) throws Throwable {
+        MethodSignature sig = (MethodSignature) pjp.getSignature();
+        String[] paramNames = sig.getParameterNames();
+        Object[] args = pjp.getArgs();
+
+        UUID incidentId = extractParam(paramNames, args, "incidentId");
+        UUID requestedOpId = extractParam(paramNames, args, "opId");
+
+        Optional<CurrentOpResult> currentOp = opQuery.current(incidentId);
+        if (currentOp.isEmpty()) {
+            throw new OpRequiredException();
+        }
+
+        if (!currentOp.get().opId().equals(requestedOpId)) {
+            throw new OpMismatchException();
+        }
+
+        return pjp.proceed();
     }
 
-    return pjp.proceed();
-  }
-
-  @SuppressWarnings("unchecked")
-  private <T> T extractParam(String[] paramNames, Object[] args, String name) {
-    for (int i = 0; i < paramNames.length; i++) {
-      if (name.equals(paramNames[i])) {
-        return (T) args[i];
-      }
+    @SuppressWarnings("unchecked")
+    private <T> T extractParam(String[] paramNames, Object[] args, String name) {
+        for (int i = 0; i < paramNames.length; i++) {
+            if (name.equals(paramNames[i])) {
+                return (T) args[i];
+            }
+        }
+        throw new IllegalStateException(
+                "@RequireCurrentOp: parameter '" + name + "' not found in method signature");
     }
-    throw new IllegalStateException(
-        "@RequireCurrentOp: parameter '" + name + "' not found in method signature");
-  }
 }

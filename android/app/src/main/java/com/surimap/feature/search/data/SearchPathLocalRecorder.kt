@@ -1,8 +1,8 @@
 package com.surimap.feature.search.data
 
 import com.surimap.core.path.AppendPathBatchCommand
-import com.surimap.core.path.PathPoint
 import com.surimap.core.path.PatchSearchPathCommand
+import com.surimap.core.path.PathPoint
 import com.surimap.core.path.SearchPathLifecycleAction
 import com.surimap.core.path.SearchPathRepository
 import com.surimap.core.path.StartSearchPathCommand
@@ -20,11 +20,8 @@ data class SearchPathWriteContext(
 sealed interface SearchPathWriteResult {
     data object Blocked : SearchPathWriteResult
 
-    data class Enqueued(
-        val operationId: String,
-        val outboxId: String,
-        val entityId: String? = null
-    ) : SearchPathWriteResult
+    data class Enqueued(val operationId: String, val outboxId: String, val entityId: String? = null) :
+        SearchPathWriteResult
 }
 
 class SearchPathLocalRecorder(
@@ -37,14 +34,10 @@ class SearchPathLocalRecorder(
 ) {
     private val repository = SearchPathRepository(syncClient = syncClient)
 
-    suspend fun start(context: SearchPathWriteContext): SearchPathWriteResult {
-        return startAt(context = context, clientTs = now())
-    }
+    suspend fun start(context: SearchPathWriteContext): SearchPathWriteResult =
+        startAt(context = context, clientTs = now())
 
-    private suspend fun startAt(
-        context: SearchPathWriteContext,
-        clientTs: Instant
-    ): SearchPathWriteResult {
+    private suspend fun startAt(context: SearchPathWriteContext, clientTs: Instant): SearchPathWriteResult {
         val valid = context.valid() ?: return SearchPathWriteResult.Blocked
         val operationId = idFactory("op-path-start")
         val searchPathId = idFactory("path")
@@ -105,53 +98,39 @@ class SearchPathLocalRecorder(
         )
     }
 
-    suspend fun end(
-        context: SearchPathWriteContext,
-        searchPathId: String?
-    ): SearchPathWriteResult =
-        patchLifecycle(
-            context = context,
-            searchPathId = searchPathId,
-            action = SearchPathLifecycleAction.END,
-            operationPrefix = "op-path-end"
-        )
+    suspend fun end(context: SearchPathWriteContext, searchPathId: String?): SearchPathWriteResult = patchLifecycle(
+        context = context,
+        searchPathId = searchPathId,
+        action = SearchPathLifecycleAction.END,
+        operationPrefix = "op-path-end"
+    )
 
-    suspend fun pause(
-        context: SearchPathWriteContext,
-        searchPathId: String?
-    ): SearchPathWriteResult =
-        patchLifecycle(
-            context = context,
-            searchPathId = searchPathId,
-            action = SearchPathLifecycleAction.PAUSE,
-            operationPrefix = "op-path-pause"
-        )
+    suspend fun pause(context: SearchPathWriteContext, searchPathId: String?): SearchPathWriteResult = patchLifecycle(
+        context = context,
+        searchPathId = searchPathId,
+        action = SearchPathLifecycleAction.PAUSE,
+        operationPrefix = "op-path-pause"
+    )
 
-    suspend fun resume(
-        context: SearchPathWriteContext,
-        searchPathId: String?
-    ): SearchPathWriteResult =
-        patchLifecycle(
-            context = context,
-            searchPathId = searchPathId,
-            action = SearchPathLifecycleAction.RESUME,
-            operationPrefix = "op-path-resume"
-        )
+    suspend fun resume(context: SearchPathWriteContext, searchPathId: String?): SearchPathWriteResult = patchLifecycle(
+        context = context,
+        searchPathId = searchPathId,
+        action = SearchPathLifecycleAction.RESUME,
+        operationPrefix = "op-path-resume"
+    )
 
     private suspend fun patchLifecycle(
         context: SearchPathWriteContext,
         searchPathId: String?,
         action: SearchPathLifecycleAction,
         operationPrefix: String
-    ): SearchPathWriteResult {
-        return patchLifecycleAt(
-            context = context,
-            searchPathId = searchPathId,
-            action = action,
-            operationPrefix = operationPrefix,
-            clientTs = now()
-        )
-    }
+    ): SearchPathWriteResult = patchLifecycleAt(
+        context = context,
+        searchPathId = searchPathId,
+        action = action,
+        operationPrefix = operationPrefix,
+        clientTs = now()
+    )
 
     private suspend fun patchLifecycleAt(
         context: SearchPathWriteContext,

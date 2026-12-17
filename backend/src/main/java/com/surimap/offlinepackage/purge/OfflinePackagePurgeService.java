@@ -10,16 +10,16 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class OfflinePackagePurgeService implements PackagePurgeHook {
 
-  private final OfflinePackageRepository repository;
+    private final OfflinePackageRepository repository;
 
-  public OfflinePackagePurgeService(OfflinePackageRepository repository) {
-    this.repository = repository;
-  }
+    public OfflinePackagePurgeService(OfflinePackageRepository repository) {
+        this.repository = repository;
+    }
 
-  @Override
-  @Transactional
-  public PurgeHookResult purgeIncidentPackage(
-      UUID incidentId, UUID purgeRunId, Instant closedAt, Instant purgeDeadlineTs) {
-    return PurgeHookResult.succeeded(repository.purgeIncidentPackage(incidentId), 0);
-  }
+    @Override
+    @Transactional
+    public PurgeHookResult purgeIncidentPackage(
+            UUID incidentId, UUID purgeRunId, Instant closedAt, Instant purgeDeadlineTs) {
+        return PurgeHookResult.succeeded(repository.purgeIncidentPackage(incidentId), 0);
+    }
 }

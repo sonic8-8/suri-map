@@ -6,9 +6,15 @@ import com.surimap.core.map.OfflineTileCache
 import com.surimap.core.network.AccessTokenProvider
 import com.surimap.core.network.SuriMapApiClient
 import com.surimap.core.sync.RoomSyncClient
+import java.io.File
+import java.nio.charset.StandardCharsets
+import java.time.Instant
+import java.util.UUID
+import kotlin.reflect.KClass
 import kotlinx.coroutines.runBlocking
 import okhttp3.Call
 import okhttp3.Callback
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.Response
@@ -23,12 +29,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
-import java.io.File
-import java.nio.charset.StandardCharsets
-import java.time.Instant
-import java.util.UUID
-import kotlin.reflect.KClass
-import okhttp3.HttpUrl.Companion.toHttpUrl
 
 @RunWith(RobolectricTestRunner::class)
 class RoomOfflinePackageWorkerInstallerTest {
@@ -325,10 +325,7 @@ class RoomOfflinePackageWorkerInstallerTest {
         }
     }
 
-    private class CapturingCall(
-        private val request: Request,
-        private val response: Response
-    ) : Call {
+    private class CapturingCall(private val request: Request, private val response: Response) : Call {
         override fun request(): Request = request
         override fun execute(): Response = response.newBuilder().request(request).build()
         override fun enqueue(responseCallback: Callback) = error("async calls are not used")
@@ -343,14 +340,13 @@ class RoomOfflinePackageWorkerInstallerTest {
         override fun clone(): Call = CapturingCall(request, response)
     }
 
-    private fun response(code: Int, body: String): Response =
-        Response.Builder()
-            .request(Request.Builder().url("https://suri-map.internal/api").build())
-            .protocol(Protocol.HTTP_1_1)
-            .code(code)
-            .message("OK")
-            .body(body.toResponseBody())
-            .build()
+    private fun response(code: Int, body: String): Response = Response.Builder()
+        .request(Request.Builder().url("https://suri-map.internal/api").build())
+        .protocol(Protocol.HTTP_1_1)
+        .code(code)
+        .message("OK")
+        .body(body.toResponseBody())
+        .build()
 
     private companion object {
         const val INCIDENT_ID = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaa0001"
@@ -358,10 +354,9 @@ class RoomOfflinePackageWorkerInstallerTest {
         const val MANIFEST_ID = "77777777-0000-4000-8000-000000000701"
         val CLOCK_SYNCED_AT: Instant = Instant.parse("2026-05-11T06:00:00.125Z")
 
-        fun expectedInstallationEntityId(): String =
-            UUID.nameUUIDFromBytes(
-                "offline-package-installation:$INCIDENT_ID:$POLICE_PHONE_ID:$MANIFEST_ID"
-                    .toByteArray(StandardCharsets.UTF_8)
-            ).toString()
+        fun expectedInstallationEntityId(): String = UUID.nameUUIDFromBytes(
+            "offline-package-installation:$INCIDENT_ID:$POLICE_PHONE_ID:$MANIFEST_ID"
+                .toByteArray(StandardCharsets.UTF_8)
+        ).toString()
     }
 }

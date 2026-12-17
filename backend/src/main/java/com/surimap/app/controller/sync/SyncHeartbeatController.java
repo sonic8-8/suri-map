@@ -21,31 +21,33 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 public class SyncHeartbeatController {
 
-  private final AppSyncHeartbeatService service;
+    private final AppSyncHeartbeatService service;
 
-  public SyncHeartbeatController(AppSyncHeartbeatService service) {
-    this.service = service;
-  }
-
-  @PostMapping("/api/sync/heartbeat")
-  @RequireChannel(Channel.APP)
-  @RequirePolicePhone
-  public ResponseEntity<SyncHeartbeatResponse> heartbeat(
-      @Valid @RequestBody SyncHeartbeatRequest request) {
-    SuriMapAuthentication auth = currentAuthentication();
-    UUID policePhoneId =
-        PolicePhoneIdFormat.parse(auth.getPolicePhoneId())
-            .orElseThrow(PolicePhoneRequiredException::new);
-    return ResponseEntity.ok(
-        SyncHeartbeatResponse.from(
-            service.heartbeat(
-                request.toServiceRequest(UUID.fromString(auth.getAccountId()), policePhoneId))));
-  }
-
-  private SuriMapAuthentication currentAuthentication() {
-    if (SecurityContextHolder.getContext().getAuthentication() instanceof SuriMapAuthentication auth) {
-      return auth;
+    public SyncHeartbeatController(AppSyncHeartbeatService service) {
+        this.service = service;
     }
-    throw new ChannelNotAllowedException();
-  }
+
+    @PostMapping("/api/sync/heartbeat")
+    @RequireChannel(Channel.APP)
+    @RequirePolicePhone
+    public ResponseEntity<SyncHeartbeatResponse> heartbeat(
+            @Valid @RequestBody SyncHeartbeatRequest request) {
+        SuriMapAuthentication auth = currentAuthentication();
+        UUID policePhoneId =
+                PolicePhoneIdFormat.parse(auth.getPolicePhoneId())
+                        .orElseThrow(PolicePhoneRequiredException::new);
+        return ResponseEntity.ok(
+                SyncHeartbeatResponse.from(
+                        service.heartbeat(
+                                request.toServiceRequest(
+                                        UUID.fromString(auth.getAccountId()), policePhoneId))));
+    }
+
+    private SuriMapAuthentication currentAuthentication() {
+        if (SecurityContextHolder.getContext().getAuthentication()
+                instanceof SuriMapAuthentication auth) {
+            return auth;
+        }
+        throw new ChannelNotAllowedException();
+    }
 }

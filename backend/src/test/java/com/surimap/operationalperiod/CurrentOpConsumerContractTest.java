@@ -16,37 +16,37 @@ import org.junit.jupiter.api.Test;
 @DisplayName("L3-T05A current OP consumer contract")
 class CurrentOpConsumerContractTest {
 
-  @Test
-  @DisplayName("S7/S3-1/S5 소비자는 같은 OP1 opId/sequenceNo/version fixture를 사용한다")
-  void current_op_소비자는_같은_op1_fixture를_사용한다() {
-    var probes = CurrentOpConsumerFixtures.currentOpConsumerProbes();
-    var completion = new Op1BootstrapMock().handle(OpBootstrapFixtures.incidentCreatedEvent());
+    @Test
+    @DisplayName("S7/S3-1/S5 소비자는 같은 OP1 opId/sequenceNo/version fixture를 사용한다")
+    void current_op_소비자는_같은_op1_fixture를_사용한다() {
+        var probes = CurrentOpConsumerFixtures.currentOpConsumerProbes();
+        var completion = new Op1BootstrapMock().handle(OpBootstrapFixtures.incidentCreatedEvent());
 
-    assertThat(probes).hasSize(3);
-    assertThat(probes)
-        .extracting(CurrentOpConsumerFixtures.CurrentOpConsumerProbe::consumer)
-        .containsExactlyElementsOf(CurrentOpConsumerFixtures.CURRENT_OP_CONSUMERS);
-    assertThat(probes)
-        .allSatisfy(
-            probe -> {
-              assertThat(probe.opId()).isEqualTo(completion.opId());
-              assertThat(probe.sequenceNo()).isEqualTo(completion.sequenceNo());
-              assertThat(probe.version()).isEqualTo(completion.version());
-            });
-  }
+        assertThat(probes).hasSize(3);
+        assertThat(probes)
+                .extracting(CurrentOpConsumerFixtures.CurrentOpConsumerProbe::consumer)
+                .containsExactlyElementsOf(CurrentOpConsumerFixtures.CURRENT_OP_CONSUMERS);
+        assertThat(probes)
+                .allSatisfy(
+                        probe -> {
+                            assertThat(probe.opId()).isEqualTo(completion.opId());
+                            assertThat(probe.sequenceNo()).isEqualTo(completion.sequenceNo());
+                            assertThat(probe.version()).isEqualTo(completion.version());
+                        });
+    }
 
-  @Test
-  @DisplayName("S8 current OP mock은 S7/S3-1/S5 owner domain write를 만들지 않는다")
-  void current_op_mock은_다른_lane_owner_write를_만들지_않는다() {
-    assertThat(CurrentOpConsumerFixtures.FORBIDDEN_S8_OWNER_WRITES)
-        .containsExactly(
-            "offline_package_manifest",
-            "offline_package_status",
-            "search_session",
-            "search_path",
-            "path_segment",
-            "marker",
-            "photo",
-            "notification_delivery");
-  }
+    @Test
+    @DisplayName("S8 current OP mock은 S7/S3-1/S5 owner domain write를 만들지 않는다")
+    void current_op_mock은_다른_lane_owner_write를_만들지_않는다() {
+        assertThat(CurrentOpConsumerFixtures.FORBIDDEN_S8_OWNER_WRITES)
+                .containsExactly(
+                        "offline_package_manifest",
+                        "offline_package_status",
+                        "search_session",
+                        "search_path",
+                        "path_segment",
+                        "marker",
+                        "photo",
+                        "notification_delivery");
+    }
 }

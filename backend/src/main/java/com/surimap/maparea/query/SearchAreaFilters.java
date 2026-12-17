@@ -11,14 +11,14 @@ import java.util.UUID;
  * <p>opId는 byIncident 전용. byOp 호출 시에는 무시된다. includeCancelled 기본값은 false.
  */
 public record SearchAreaFilters(
-    List<String> status,
-    UUID opId,
-    List<BigDecimal> bbox,
-    Long minVersion,
-    Instant updatedAfter,
-    boolean includeCancelled) {
+        List<String> status,
+        UUID opId,
+        List<BigDecimal> bbox,
+        Long minVersion,
+        Instant updatedAfter,
+        boolean includeCancelled) {
 
-  public static SearchAreaFilters empty() {
-    return new SearchAreaFilters(null, null, null, null, null, false);
-  }
+    public static SearchAreaFilters empty() {
+        return new SearchAreaFilters(null, null, null, null, null, false);
+    }
 }

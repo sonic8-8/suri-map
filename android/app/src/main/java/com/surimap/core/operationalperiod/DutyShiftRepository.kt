@@ -116,15 +116,13 @@ class DutyShiftRepository(
         )
     }
 
-    suspend fun listDutyShifts(query: DutyShiftQuery): SuriMapApiResponse {
-        return apiClient.execute(
-            SuriMapApiRequest(
-                method = "GET",
-                path = dutyShiftQueryPath(query),
-                accessToken = accessTokenProvider.accessToken()
-            )
+    suspend fun listDutyShifts(query: DutyShiftQuery): SuriMapApiResponse = apiClient.execute(
+        SuriMapApiRequest(
+            method = "GET",
+            path = dutyShiftQueryPath(query),
+            accessToken = accessTokenProvider.accessToken()
         )
-    }
+    )
 
     private suspend fun enqueue(operation: LocalWriteOperation): EnqueueResult {
         val client = requireNotNull(syncClient) { "SyncClient is required for duty shift writes" }
@@ -146,6 +144,4 @@ class DutyShiftRepository(
 
 private fun encodePathSegment(value: String): String = encodeQueryValue(value).replace("+", "%20")
 
-private fun encodeQueryValue(value: String): String {
-    return URLEncoder.encode(value, StandardCharsets.UTF_8.toString())
-}
+private fun encodeQueryValue(value: String): String = URLEncoder.encode(value, StandardCharsets.UTF_8.toString())

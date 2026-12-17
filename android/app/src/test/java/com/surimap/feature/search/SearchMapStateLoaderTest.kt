@@ -5,11 +5,11 @@ import com.surimap.core.database.OutboxStatusSummary
 import com.surimap.core.marker.MarkerReadQuery
 import com.surimap.core.network.SuriMapApiResponse
 import com.surimap.core.path.SearchPathQuery
-import com.surimap.feature.search.data.SearchMapSessionContext
 import com.surimap.feature.search.data.SearchMapResponseCache
+import com.surimap.feature.search.data.SearchMapSessionContext
 import com.surimap.feature.search.data.SearchMapStateLoader
-import com.surimap.feature.search.ui.SearchLifecycleStatus
 import com.surimap.feature.search.ui.SearchLayerKind
+import com.surimap.feature.search.ui.SearchLifecycleStatus
 import com.surimap.feature.search.ui.SearchMapSyncStatus
 import com.surimap.feature.search.ui.SearchMapViewportBounds
 import com.surimap.testing.areaIdFixture
@@ -22,7 +22,6 @@ import com.surimap.testing.policePhoneIdFixture
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -191,7 +190,11 @@ class SearchMapStateLoaderTest {
         val loader =
             SearchMapStateLoader(
                 incidentDetail = {
-                    SuriMapApiResponse(statusCode = 403, body = """{"error":"team_not_assigned"}""", errorCode = "team_not_assigned")
+                    SuriMapApiResponse(
+                        statusCode = 403,
+                        body = """{"error":"team_not_assigned"}""",
+                        errorCode = "team_not_assigned"
+                    )
                 },
                 overallSearchArea = { notFoundResponse() },
                 opSearchAreas = { _, _ -> notFoundResponse() }
@@ -833,7 +836,9 @@ class SearchMapStateLoaderTest {
                 overallSearchArea = {
                     SuriMapApiResponse(
                         statusCode = 200,
-                        body = """{"id":"$OVERALL_AREA_ID","geometry":{"type":"Polygon","coordinates":[[[126.91,37.51],[126.92,37.51],[126.92,37.52],[126.91,37.52],[126.91,37.51]]]}}""",
+                        body =
+                        """{"id":"$OVERALL_AREA_ID","geometry":{"type":"Polygon","coordinates":""" +
+                            """[[[126.91,37.51],[126.92,37.51],[126.92,37.52],[126.91,37.52],[126.91,37.51]]]}}""",
                         errorCode = null
                     )
                 },
@@ -869,13 +874,17 @@ class SearchMapStateLoaderTest {
         val cache =
             InMemorySearchMapResponseCache(
                 initialResponses =
-                    mapOf(
-                        "incident_detail" to """{"id":"$INCIDENT_ID","title":"캐시 사건","missingPerson":{"displayName":"홍길동"}}""",
-                        "overall_search_area" to """{"id":"$OVERALL_AREA_ID","geometry":$areaGeometry}""",
-                        "op_search_areas" to """{"areas":[{"id":"$TEAM_AREA_ID","areaLevel":"TEAM","name":"A팀","geometry":$areaGeometry}]}""",
-                        "search_paths" to """{"paths":[{"id":"$PATH_ID","status":"RECORDING","accountId":"$ACCOUNT_ID","startedAt":"2026-05-18T04:53:12.331Z","geometry":$pathGeometry}]}""",
-                        "live_markers" to """{"markers":[{"id":"$MARKER_ID","type":"CLUE","status":"ACTIVE","location":{"type":"Point","coordinates":[126.919,37.519]}}]}"""
-                    ),
+                mapOf(
+                    "incident_detail" to
+                        """{"id":"$INCIDENT_ID","title":"캐시 사건","missingPerson":{"displayName":"홍길동"}}""",
+                    "overall_search_area" to """{"id":"$OVERALL_AREA_ID","geometry":$areaGeometry}""",
+                    "op_search_areas" to
+                        """{"areas":[{"id":"$TEAM_AREA_ID","areaLevel":"TEAM","name":"A팀","geometry":$areaGeometry}]}""",
+                    "search_paths" to
+                        """{"paths":[{"id":"$PATH_ID","status":"RECORDING","accountId":"$ACCOUNT_ID","startedAt":"2026-05-18T04:53:12.331Z","geometry":$pathGeometry}]}""",
+                    "live_markers" to
+                        """{"markers":[{"id":"$MARKER_ID","type":"CLUE","status":"ACTIVE","location":{"type":"Point","coordinates":[126.919,37.519]}}]}"""
+                ),
                 initialRevisions = revisions
             )
         val loader =
@@ -889,7 +898,7 @@ class SearchMapStateLoaderTest {
                     SuriMapApiResponse(
                         statusCode = 200,
                         body =
-                            """
+                        """
                             {
                               "sources": [
                                 {"source":"incident_detail","revision":"incident-rev"},
@@ -899,7 +908,7 @@ class SearchMapStateLoaderTest {
                                 {"source":"live_markers","revision":"markers-rev"}
                               ]
                             }
-                            """.trimIndent(),
+                        """.trimIndent(),
                         errorCode = null
                     )
                 },
@@ -930,17 +939,17 @@ class SearchMapStateLoaderTest {
         val cache =
             InMemorySearchMapResponseCache(
                 initialResponses =
-                    mapOf(
-                        "op_search_areas" to
-                            """{"areas":[{"id":"$TEAM_AREA_ID","opId":"$OP_ID","areaLevel":"TEAM","name":"A팀","status":"ACTIVE","colorToken":"AREA_GREEN_01","geometry":$areaGeometry}]}""",
-                        "search_paths" to
-                            """{"paths":[{"id":"$PATH_ID","status":"RECORDING","incidentId":"$INCIDENT_ID","opId":"$OP_ID","accountId":"$ACCOUNT_ID","startedAt":"2026-05-18T04:53:12.331Z","geometry":$pathGeometry}]}"""
-                    ),
+                mapOf(
+                    "op_search_areas" to
+                        """{"areas":[{"id":"$TEAM_AREA_ID","opId":"$OP_ID","areaLevel":"TEAM","name":"A팀","status":"ACTIVE","colorToken":"AREA_GREEN_01","geometry":$areaGeometry}]}""",
+                    "search_paths" to
+                        """{"paths":[{"id":"$PATH_ID","status":"RECORDING","incidentId":"$INCIDENT_ID","opId":"$OP_ID","accountId":"$ACCOUNT_ID","startedAt":"2026-05-18T04:53:12.331Z","geometry":$pathGeometry}]}"""
+                ),
                 initialRevisions =
-                    mapOf(
-                        "op_search_areas" to "areas-old",
-                        "search_paths" to "paths-rev"
-                    )
+                mapOf(
+                    "op_search_areas" to "areas-old",
+                    "search_paths" to "paths-rev"
+                )
             )
         val loader =
             SearchMapStateLoader(
@@ -950,7 +959,7 @@ class SearchMapStateLoaderTest {
                     SuriMapApiResponse(
                         statusCode = 200,
                         body =
-                            """{"areas":[{"id":"$TEAM_AREA_ID","opId":"$OP_ID","areaLevel":"TEAM","name":"A팀","status":"ACTIVE","colorToken":"AREA_ROSE_01","geometry":$areaGeometry}]}""",
+                        """{"areas":[{"id":"$TEAM_AREA_ID","opId":"$OP_ID","areaLevel":"TEAM","name":"A팀","status":"ACTIVE","colorToken":"AREA_ROSE_01","geometry":$areaGeometry}]}""",
                         errorCode = null
                     )
                 },
@@ -959,14 +968,14 @@ class SearchMapStateLoaderTest {
                     SuriMapApiResponse(
                         statusCode = 200,
                         body =
-                            """
+                        """
                             {
                               "sources": [
                                 {"source":"op_search_areas","revision":"areas-new"},
                                 {"source":"search_paths","revision":"paths-rev"}
                               ]
                             }
-                            """.trimIndent(),
+                        """.trimIndent(),
                         errorCode = null
                     )
                 },
@@ -1449,7 +1458,9 @@ class SearchMapStateLoaderTest {
         assertTrue(source.contains("MarkerUpsertInput"))
         assertTrue(source.contains("markerCreationLocation"))
         assertTrue(source.contains(".withCurrentLocation(currentGpsLocation.toMarkerLocation())"))
-        assertTrue(source.contains("markerSheetState.withManualLocation(displayedSearchMapState.markerCreationLocation())"))
+        assertTrue(
+            source.contains("markerSheetState.withManualLocation(displayedSearchMapState.markerCreationLocation())")
+        )
         assertTrue(source.contains("localMarkerDao"))
         assertTrue(source.contains("toMarkerUpsertInput()"))
         assertFalse(source.contains("toMarkerUpsertInput(searchMapState.markerCreationLocation())"))
@@ -1526,12 +1537,11 @@ class SearchMapStateLoaderTest {
         assertTrue(refreshEffect.contains("refreshServerState()"))
     }
 
-    private fun fallbackOnlyLoader(): SearchMapStateLoader =
-        SearchMapStateLoader(
-            incidentDetail = { notFoundResponse() },
-            overallSearchArea = { notFoundResponse() },
-            opSearchAreas = { _, _ -> notFoundResponse() }
-        )
+    private fun fallbackOnlyLoader(): SearchMapStateLoader = SearchMapStateLoader(
+        incidentDetail = { notFoundResponse() },
+        overallSearchArea = { notFoundResponse() },
+        opSearchAreas = { _, _ -> notFoundResponse() }
+    )
 
     private fun notFoundResponse(): SuriMapApiResponse =
         SuriMapApiResponse(statusCode = 404, body = null, errorCode = null)
@@ -1557,13 +1567,9 @@ class SearchMapStateLoaderTest {
         val responses = initialResponses.toMutableMap()
         private val sourceRevisions = initialRevisions.toMutableMap()
 
-        override suspend fun read(
-            context: SearchMapSessionContext,
-            source: String
-        ): String? = responses[source]
+        override suspend fun read(context: SearchMapSessionContext, source: String): String? = responses[source]
 
-        override suspend fun revisions(context: SearchMapSessionContext): Map<String, String> =
-            sourceRevisions.toMap()
+        override suspend fun revisions(context: SearchMapSessionContext): Map<String, String> = sourceRevisions.toMap()
 
         override suspend fun upsertIfChanged(
             context: SearchMapSessionContext,

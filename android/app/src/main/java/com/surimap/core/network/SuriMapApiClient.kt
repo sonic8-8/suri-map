@@ -33,9 +33,7 @@ data class SuriMapApiResponse(
     val isSuccessful: Boolean = statusCode in 200..299
 }
 
-class SuriMapNetworkException(
-    cause: Throwable
-) : IOException("network_error", cause)
+class SuriMapNetworkException(cause: Throwable) : IOException("network_error", cause)
 
 fun interface AccessTokenProvider {
     fun accessToken(): String?

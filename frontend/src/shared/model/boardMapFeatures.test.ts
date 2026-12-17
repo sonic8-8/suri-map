@@ -22,14 +22,18 @@ describe('boardMapFeatures', () => {
     const current = mapFeatures(paths, OP_ID);
 
     // then: worker의 삽입 순서가 바뀌어도 정렬 값으로 원래 순서를 복원할 수 있다.
-    const reordered = [...current.features].reverse().sort((a, b) => Number(a.properties.drawOrder) - Number(b.properties.drawOrder));
-    expect(reordered.map(item => item.properties.entityId)).toEqual(['a-1', 'a-2', 'a-3', 'b-1']);
+    const reordered = [...current.features]
+      .reverse()
+      .sort((a, b) => Number(a.properties.drawOrder) - Number(b.properties.drawOrder));
+    expect(reordered.map((item) => item.properties.entityId)).toEqual(['a-1', 'a-2', 'a-3', 'b-1']);
     expect(current.features[3]).toBe(previous.features[2]);
-    expect(current.features.map(item => {
-      const properties = { ...item.properties };
-      delete properties.drawOrder;
-      return { ...item, properties };
-    })).toEqual(createMovementPathFeatureCollection(paths, OP_ID, { includeLabel: true }).features);
+    expect(
+      current.features.map((item) => {
+        const properties = { ...item.properties };
+        delete properties.drawOrder;
+        return { ...item, properties };
+      }),
+    ).toEqual(createMovementPathFeatureCollection(paths, OP_ID, { includeLabel: true }).features);
   });
 
   test('차수·빈 결과가 바뀌면, 도형 속성과 재사용 자료를 초기화한다', () => {
@@ -58,7 +62,9 @@ describe('boardMapFeatures', () => {
 
     // then: 원본 경로의 버전을 구간 버전이나 렌더링 ID로 바꾸지 않는다.
     expect(collection.features[0].properties).toMatchObject({
-      entityId: 'segment-1', searchPathId: 'path-1', searchPathVersion: '7',
+      entityId: 'segment-1',
+      searchPathId: 'path-1',
+      searchPathVersion: '7',
     });
     expect(collection.features[0].geometry.coordinates).toBe(path.coordinates);
     const unknown = createMovementPathFeatureCollection([createMovementPath()], OP_ID);
@@ -69,9 +75,34 @@ describe('boardMapFeatures', () => {
     // given: 한 경로의 세 구간이 앞 구간의 끝점에서 다음 구간이 시작한다.
     const mapFeatures = createMovementPathFeatureMapper({ includeLabel: true });
     const segments = [
-      createMovementPath({ id: 'a-1', searchPathId: 'path-a', searchPathVersion: 3, coordinates: [[126.91, 35.16], [126.92, 35.17]] }),
-      createMovementPath({ id: 'a-2', searchPathId: 'path-a', searchPathVersion: 3, coordinates: [[126.92, 35.17], [126.93, 35.18], [126.94, 35.19]] }),
-      createMovementPath({ id: 'a-3', searchPathId: 'path-a', searchPathVersion: 3, coordinates: [[126.94, 35.19], [126.95, 35.2]] }),
+      createMovementPath({
+        id: 'a-1',
+        searchPathId: 'path-a',
+        searchPathVersion: 3,
+        coordinates: [
+          [126.91, 35.16],
+          [126.92, 35.17],
+        ],
+      }),
+      createMovementPath({
+        id: 'a-2',
+        searchPathId: 'path-a',
+        searchPathVersion: 3,
+        coordinates: [
+          [126.92, 35.17],
+          [126.93, 35.18],
+          [126.94, 35.19],
+        ],
+      }),
+      createMovementPath({
+        id: 'a-3',
+        searchPathId: 'path-a',
+        searchPathVersion: 3,
+        coordinates: [
+          [126.94, 35.19],
+          [126.95, 35.2],
+        ],
+      }),
     ];
 
     // when: 지도 도형으로 변환한다.
@@ -80,10 +111,17 @@ describe('boardMapFeatures', () => {
     // then: 공유 끝점을 한 번만 담은 선 하나가 되고, 첫 구간의 ID와 그리기 순서를 쓴다.
     expect(collection.features).toHaveLength(1);
     expect(collection.features[0].geometry.coordinates).toEqual([
-      [126.91, 35.16], [126.92, 35.17], [126.93, 35.18], [126.94, 35.19], [126.95, 35.2],
+      [126.91, 35.16],
+      [126.92, 35.17],
+      [126.93, 35.18],
+      [126.94, 35.19],
+      [126.95, 35.2],
     ]);
     expect(collection.features[0].properties).toMatchObject({
-      entityId: 'a-1', searchPathId: 'path-a', searchPathVersion: '3', drawOrder: '0',
+      entityId: 'a-1',
+      searchPathId: 'path-a',
+      searchPathVersion: '3',
+      drawOrder: '0',
     });
   });
 
@@ -91,34 +129,90 @@ describe('boardMapFeatures', () => {
     // given: 이동 유형이 바뀌는 구간, 끝점이 끊긴 구간, 다른 경로의 구간이 이어진다.
     const mapFeatures = createMovementPathFeatureMapper();
     const segments = [
-      createMovementPath({ id: 'a-1', searchPathId: 'path-a', coordinates: [[126.91, 35.16], [126.92, 35.17]] }),
-      createMovementPath({ id: 'a-2', searchPathId: 'path-a', movementType: 'FOOT', coordinates: [[126.92, 35.17], [126.93, 35.18]] }),
-      createMovementPath({ id: 'a-3', searchPathId: 'path-a', movementType: 'FOOT', coordinates: [[126.94, 35.19], [126.95, 35.2]] }),
-      createMovementPath({ id: 'b-1', searchPathId: 'path-b', movementType: 'FOOT', coordinates: [[126.95, 35.2], [126.96, 35.21]] }),
+      createMovementPath({
+        id: 'a-1',
+        searchPathId: 'path-a',
+        coordinates: [
+          [126.91, 35.16],
+          [126.92, 35.17],
+        ],
+      }),
+      createMovementPath({
+        id: 'a-2',
+        searchPathId: 'path-a',
+        movementType: 'FOOT',
+        coordinates: [
+          [126.92, 35.17],
+          [126.93, 35.18],
+        ],
+      }),
+      createMovementPath({
+        id: 'a-3',
+        searchPathId: 'path-a',
+        movementType: 'FOOT',
+        coordinates: [
+          [126.94, 35.19],
+          [126.95, 35.2],
+        ],
+      }),
+      createMovementPath({
+        id: 'b-1',
+        searchPathId: 'path-b',
+        movementType: 'FOOT',
+        coordinates: [
+          [126.95, 35.2],
+          [126.96, 35.21],
+        ],
+      }),
     ];
 
     // when: 지도 도형으로 변환한다.
     const collection = mapFeatures(segments, OP_ID);
 
     // then: 넷 모두 따로 그린다.
-    expect(collection.features.map(item => item.properties.entityId)).toEqual(['a-1', 'a-2', 'a-3', 'b-1']);
+    expect(collection.features.map((item) => item.properties.entityId)).toEqual(['a-1', 'a-2', 'a-3', 'b-1']);
   });
 
   test('경로 끝에 이어지는 구간이 추가되면, 그 묶음 도형만 새로 만든다', () => {
     // given: 두 경로를 변환했다.
     const mapFeatures = createMovementPathFeatureMapper();
-    const first = createMovementPath({ id: 'a-1', searchPathId: 'path-a', coordinates: [[126.91, 35.16], [126.92, 35.17]] });
-    const other = createMovementPath({ id: 'b-1', searchPathId: 'path-b', coordinates: [[127.01, 35.16], [127.02, 35.17]] });
+    const first = createMovementPath({
+      id: 'a-1',
+      searchPathId: 'path-a',
+      coordinates: [
+        [126.91, 35.16],
+        [126.92, 35.17],
+      ],
+    });
+    const other = createMovementPath({
+      id: 'b-1',
+      searchPathId: 'path-b',
+      coordinates: [
+        [127.01, 35.16],
+        [127.02, 35.17],
+      ],
+    });
     const previous = mapFeatures([first, other], OP_ID);
 
     // when: 첫 경로 끝에 같은 유형의 구간이 이어진다.
-    const appended = createMovementPath({ id: 'a-2', searchPathId: 'path-a', coordinates: [[126.92, 35.17], [126.93, 35.18]] });
+    const appended = createMovementPath({
+      id: 'a-2',
+      searchPathId: 'path-a',
+      coordinates: [
+        [126.92, 35.17],
+        [126.93, 35.18],
+      ],
+    });
     const current = mapFeatures([first, appended, other], OP_ID);
 
     // then: 같은 ID의 묶음 도형이 새 좌표로 바뀌고, 다른 경로 도형은 재사용한다.
     expect(current.features[0]).not.toBe(previous.features[0]);
     expect(current.features[0].properties.entityId).toBe('a-1');
-    expect(current.features[0].geometry.coordinates).toEqual([[126.91, 35.16], [126.92, 35.17], [126.93, 35.18]]);
+    expect(current.features[0].geometry.coordinates).toEqual([
+      [126.91, 35.16],
+      [126.92, 35.17],
+      [126.93, 35.18],
+    ]);
     expect(current.features[1]).toBe(previous.features[1]);
   });
 
@@ -131,8 +225,15 @@ describe('boardMapFeatures', () => {
 
     // then: 구간 시각 등 원본 값은 경로 데이터에만 남기고 도형에는 복사하지 않는다.
     expect(Object.keys(collection.features[0].properties).sort()).toEqual([
-      'deviceColor', 'drawOrder', 'entityId', 'freshnessStatus', 'isActiveOp', 'movementType', 'routeCoreColor',
-      'searchPathId', 'searchPathVersion',
+      'deviceColor',
+      'drawOrder',
+      'entityId',
+      'freshnessStatus',
+      'isActiveOp',
+      'movementType',
+      'routeCoreColor',
+      'searchPathId',
+      'searchPathVersion',
     ]);
   });
 
@@ -180,10 +281,7 @@ describe('boardMapFeatures', () => {
   });
 
   test('emits non-empty device colors for movement path features using fallback color', () => {
-    const [path] = applyRouteColorsByAssignee(
-      [createMovementPath({ id: 'path-a', accountId: ACCOUNT_ID })],
-      new Map(),
-    );
+    const [path] = applyRouteColorsByAssignee([createMovementPath({ id: 'path-a', accountId: ACCOUNT_ID })], new Map());
 
     const collection = createMovementPathFeatureCollection([path], OP_ID);
 
@@ -193,20 +291,14 @@ describe('boardMapFeatures', () => {
   });
 
   test('keeps rendered route core color identical to the assigned area color', () => {
-    const collection = createMovementPathFeatureCollection(
-      [createMovementPath({ routeColor: '#12abef' })],
-      OP_ID,
-    );
+    const collection = createMovementPathFeatureCollection([createMovementPath({ routeColor: '#12abef' })], OP_ID);
 
     expect(collection.features[0].properties.deviceColor).toBe('#12abef');
     expect(collection.features[0].properties.routeCoreColor).toBe('#12abef');
   });
 
   test('emits police phone freshness status on movement path features', () => {
-    const collection = createMovementPathFeatureCollection(
-      [createMovementPath({ freshnessStatus: 'LOST' })],
-      OP_ID,
-    );
+    const collection = createMovementPathFeatureCollection([createMovementPath({ freshnessStatus: 'LOST' })], OP_ID);
 
     expect(collection.features[0].properties.freshnessStatus).toBe('LOST');
     expect(collection.features[0].properties).not.toHaveProperty('policePhoneId');

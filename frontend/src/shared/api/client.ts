@@ -236,7 +236,12 @@ async function parseResponse<TResponse>(response: Response): Promise<TResponse> 
     return undefined;
   });
   if (!response.ok) {
-    throw new ApiHttpError(response.status, errorCode(body, response.status), body, response.headers.get('Retry-After'));
+    throw new ApiHttpError(
+      response.status,
+      errorCode(body, response.status),
+      body,
+      response.headers.get('Retry-After'),
+    );
   }
   return body as TResponse;
 }
@@ -267,10 +272,10 @@ function isErrorBody(body: unknown): body is { error: string } {
 
 export function getStoredAccessToken() {
   return (
-    readStoredAccessTokenFromStorage(window.localStorage, false)
-    ?? readStoredAccessTokenFromStorage(window.sessionStorage, true)
-    ?? import.meta.env.VITE_API_ACCESS_TOKEN
-    ?? null
+    readStoredAccessTokenFromStorage(window.localStorage, false) ??
+    readStoredAccessTokenFromStorage(window.sessionStorage, true) ??
+    import.meta.env.VITE_API_ACCESS_TOKEN ??
+    null
   );
 }
 

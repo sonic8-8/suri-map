@@ -6,14 +6,9 @@ import java.time.Instant
 import java.time.OffsetDateTime
 import org.json.JSONObject
 
-data class ClockSyncSnapshot(
-    val clockOffsetMs: Long?,
-    val clockSyncedAt: Instant?
-)
+data class ClockSyncSnapshot(val clockOffsetMs: Long?, val clockSyncedAt: Instant?)
 
-class ClockSyncState(
-    private val now: () -> Instant = { Instant.now() }
-) {
+class ClockSyncState(private val now: () -> Instant = { Instant.now() }) {
     @Volatile
     private var snapshot: ClockSyncSnapshot? = null
 
@@ -29,17 +24,12 @@ class ClockSyncState(
         }
     }
 
-    fun snapshot(): ClockSyncSnapshot =
-        ClockSyncSnapshot(
-            clockOffsetMs = clockOffsetMs(),
-            clockSyncedAt = clockSyncedAt()
-        )
+    fun snapshot(): ClockSyncSnapshot = ClockSyncSnapshot(
+        clockOffsetMs = clockOffsetMs(),
+        clockSyncedAt = clockSyncedAt()
+    )
 
-    suspend fun sync(
-        client: SyncApiClient,
-        incidentId: String?,
-        policePhoneId: String?
-    ): Boolean {
+    suspend fun sync(client: SyncApiClient, incidentId: String?, policePhoneId: String?): Boolean {
         val incident = incidentId?.takeIf(String::isNotBlank) ?: return false
         val phone = policePhoneId?.takeIf(String::isNotBlank) ?: return false
         val response =

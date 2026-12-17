@@ -14,8 +14,8 @@ import com.surimap.feature.search.ui.SearchLifecycleStatus
 import com.surimap.testing.incidentIdFixture
 import com.surimap.testing.opIdFixture
 import com.surimap.testing.pathIdFixture
-import kotlinx.coroutines.runBlocking
 import java.time.Instant
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -116,10 +116,10 @@ class OfflineStartupStateLoaderTest {
             context = context,
             searchPathId = PATH_ID,
             points =
-                listOf(
-                    PathPoint("point-1", 126.9, 37.5, clientTs = CLIENT_TS),
-                    PathPoint("point-2", 126.91, 37.51, clientTs = CLIENT_TS.plusSeconds(5))
-                )
+            listOf(
+                PathPoint("point-1", 126.9, 37.5, clientTs = CLIENT_TS),
+                PathPoint("point-2", 126.91, 37.51, clientTs = CLIENT_TS.plusSeconds(5))
+            )
         )
 
         loader.clearRecoveredSearch(ACCOUNT_ID, INCIDENT_ID)
@@ -151,11 +151,7 @@ class OfflineStartupStateLoaderTest {
         )
     }
 
-    private suspend fun saveSearchState(
-        status: String,
-        activeStartedAt: Long?,
-        accumulatedElapsed: Long
-    ) {
+    private suspend fun saveSearchState(status: String, activeStartedAt: Long?, accumulatedElapsed: Long) {
         database.searchRecordingStateDao().upsert(
             SearchRecordingStateEntity(
                 accountId = ACCOUNT_ID,
@@ -175,13 +171,12 @@ class OfflineStartupStateLoaderTest {
         return { next++ }
     }
 
-    private fun tableRowCount(tableName: String): Int =
-        database.openHelper.readableDatabase
-            .query("SELECT COUNT(*) FROM $tableName")
-            .use { cursor ->
-                cursor.moveToFirst()
-                cursor.getInt(0)
-            }
+    private fun tableRowCount(tableName: String): Int = database.openHelper.readableDatabase
+        .query("SELECT COUNT(*) FROM $tableName")
+        .use { cursor ->
+            cursor.moveToFirst()
+            cursor.getInt(0)
+        }
 
     private companion object {
         const val ACCOUNT_ID = "account-offline-001"

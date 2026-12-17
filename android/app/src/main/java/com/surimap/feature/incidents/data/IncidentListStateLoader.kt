@@ -5,9 +5,8 @@ import com.surimap.core.network.SuriMapApiResponse
 import com.surimap.core.network.SuriMapNetworkException
 import com.surimap.core.operationalperiod.OperationalPeriodReadRepository
 import com.surimap.feature.incidents.ui.AssignedIncidentUiModel
-import com.surimap.feature.incidents.ui.IncidentPackageStatus
-import com.surimap.feature.incidents.ui.IncidentListStatus
 import com.surimap.feature.incidents.ui.IncidentListUiState
+import com.surimap.feature.incidents.ui.IncidentPackageStatus
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -22,43 +21,39 @@ class IncidentListStateLoader(
     },
     private val packageStatus: suspend (String) -> IncidentPackageStatus = { IncidentPackageStatus.NotInstalled }
 ) {
-    suspend fun load(): IncidentListUiState {
-        return try {
-            val response = repository.list(status = "OPEN")
-            when {
-                response.isSuccessful -> successState(response.body)
-                response.errorCode == "police_phone_not_assigned" ->
-                    IncidentListUiState.empty(
-                        policePhoneLabel = policePhoneLabel,
-                        shouldClearIncidentContext = true
-                    )
-                response.errorCode == "incident_closed" ->
-                    IncidentListUiState.empty(
-                        policePhoneLabel = policePhoneLabel,
-                        showClosedDialog = true,
-                        shouldClearIncidentContext = true
-                    )
-                // 서버 오류가 나도 다 받아 둔 버전으로 들어갈 수 있도록, 통신이 끊겼을 때처럼 저장한 목록을 보여 준다.
-                response.statusCode >= 500 -> savedState() ?: errorState()
-                else -> errorState()
-            }
-        } catch (_: SuriMapNetworkException) {
-            savedState() ?: IncidentListUiState.offline(policePhoneLabel = policePhoneLabel)
+    suspend fun load(): IncidentListUiState = try {
+        val response = repository.list(status = "OPEN")
+        when {
+            response.isSuccessful -> successState(response.body)
+            response.errorCode == "police_phone_not_assigned" ->
+                IncidentListUiState.empty(
+                    policePhoneLabel = policePhoneLabel,
+                    shouldClearIncidentContext = true
+                )
+            response.errorCode == "incident_closed" ->
+                IncidentListUiState.empty(
+                    policePhoneLabel = policePhoneLabel,
+                    showClosedDialog = true,
+                    shouldClearIncidentContext = true
+                )
+            // 서버 오류가 나도 다 받아 둔 버전으로 들어갈 수 있도록, 통신이 끊겼을 때처럼 저장한 목록을 보여 준다.
+            response.statusCode >= 500 -> savedState() ?: errorState()
+            else -> errorState()
         }
+    } catch (_: SuriMapNetworkException) {
+        savedState() ?: IncidentListUiState.offline(policePhoneLabel = policePhoneLabel)
     }
 
-    private suspend fun savedState(): IncidentListUiState? =
-        accountId
-            ?.takeIf(String::isNotBlank)
-            ?.let { cachedIncidents(it) }
-            ?.takeIf { it.isNotEmpty() }
-            ?.let { IncidentListUiState.stale(policePhoneLabel = policePhoneLabel, incidents = it) }
+    private suspend fun savedState(): IncidentListUiState? = accountId
+        ?.takeIf(String::isNotBlank)
+        ?.let { cachedIncidents(it) }
+        ?.takeIf { it.isNotEmpty() }
+        ?.let { IncidentListUiState.stale(policePhoneLabel = policePhoneLabel, incidents = it) }
 
-    private fun errorState(): IncidentListUiState =
-        IncidentListUiState.error(
-            policePhoneLabel = policePhoneLabel,
-            message = "사건 목록을 불러오지 못했습니다"
-        )
+    private fun errorState(): IncidentListUiState = IncidentListUiState.error(
+        policePhoneLabel = policePhoneLabel,
+        message = "사건 목록을 불러오지 못했습니다"
+    )
 
     private suspend fun successState(body: String?): IncidentListUiState {
         val incidents = parseIncidents(body)
@@ -184,10 +179,9 @@ class IncidentListStateLoader(
         return cleaned
     }
 
-    private fun String.withoutMissingPersonCode(): String =
-        replace(MISSING_PERSON_CODE_TEXT, "")
-            .replace(Regex("""\s{2,}"""), " ")
-            .trim(' ', '·', '-', '_')
+    private fun String.withoutMissingPersonCode(): String = replace(MISSING_PERSON_CODE_TEXT, "")
+        .replace(Regex("""\s{2,}"""), " ")
+        .trim(' ', '·', '-', '_')
 
     private fun parseItems(body: String): JSONArray {
         val trimmed = body.trim()
@@ -203,8 +197,5 @@ class IncidentListStateLoader(
         val MISSING_PERSON_CODE_TEXT = Regex("""\b[A-Z]\d+-[가-힣A-Za-z0-9]+-\d+\b""")
     }
 
-    private data class ResolvedCurrentOp(
-        val id: String,
-        val label: String?
-    )
+    private data class ResolvedCurrentOp(val id: String, val label: String?)
 }

@@ -41,19 +41,14 @@ data class SearchRecordingSessionState(
 
     fun elapsedLabel(nowMs: Long): String = formatSearchElapsed(elapsedMs(nowMs))
 
-    fun start(searchPathId: String?, nowMs: Long): SearchRecordingSessionState =
-        copy(
-            lifecycleOverride = SearchLifecycleStatus.Active,
-            activeLocalSearchPathId = searchPathId?.takeIf(String::isNotBlank),
-            activeStartedAtMs = nowMs,
-            accumulatedElapsedMs = 0L
-        )
+    fun start(searchPathId: String?, nowMs: Long): SearchRecordingSessionState = copy(
+        lifecycleOverride = SearchLifecycleStatus.Active,
+        activeLocalSearchPathId = searchPathId?.takeIf(String::isNotBlank),
+        activeStartedAtMs = nowMs,
+        accumulatedElapsedMs = 0L
+    )
 
-    fun ensureActiveStarted(
-        searchPathId: String?,
-        nowMs: Long,
-        serverStartedAtMs: Long?
-    ): SearchRecordingSessionState {
+    fun ensureActiveStarted(searchPathId: String?, nowMs: Long, serverStartedAtMs: Long?): SearchRecordingSessionState {
         val normalizedPathId = searchPathId?.takeIf(String::isNotBlank)
         val nextStartedAt = serverStartedAtMs ?: nowMs
         return if (
@@ -70,26 +65,23 @@ data class SearchRecordingSessionState(
         }
     }
 
-    fun pause(nowMs: Long): SearchRecordingSessionState =
-        copy(
-            lifecycleOverride = SearchLifecycleStatus.Paused,
-            activeStartedAtMs = null,
-            accumulatedElapsedMs = elapsedMs(nowMs)
-        )
+    fun pause(nowMs: Long): SearchRecordingSessionState = copy(
+        lifecycleOverride = SearchLifecycleStatus.Paused,
+        activeStartedAtMs = null,
+        accumulatedElapsedMs = elapsedMs(nowMs)
+    )
 
-    fun resume(nowMs: Long): SearchRecordingSessionState =
-        copy(
-            lifecycleOverride = SearchLifecycleStatus.Active,
-            activeStartedAtMs = nowMs
-        )
+    fun resume(nowMs: Long): SearchRecordingSessionState = copy(
+        lifecycleOverride = SearchLifecycleStatus.Active,
+        activeStartedAtMs = nowMs
+    )
 
-    fun stop(nowMs: Long): SearchRecordingSessionState =
-        copy(
-            lifecycleOverride = SearchLifecycleStatus.Stopped,
-            activeLocalSearchPathId = null,
-            activeStartedAtMs = null,
-            accumulatedElapsedMs = elapsedMs(nowMs)
-        )
+    fun stop(nowMs: Long): SearchRecordingSessionState = copy(
+        lifecycleOverride = SearchLifecycleStatus.Stopped,
+        activeLocalSearchPathId = null,
+        activeStartedAtMs = null,
+        accumulatedElapsedMs = elapsedMs(nowMs)
+    )
 }
 
 fun formatSearchElapsed(elapsedMs: Long): String {

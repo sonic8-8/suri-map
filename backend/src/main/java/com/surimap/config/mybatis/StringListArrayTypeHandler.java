@@ -17,43 +17,44 @@ import org.apache.ibatis.type.MappedTypes;
 @MappedJdbcTypes(JdbcType.ARRAY)
 public class StringListArrayTypeHandler extends BaseTypeHandler<List<String>> {
 
-  @Override
-  public void setNonNullParameter(
-      PreparedStatement ps, int i, List<String> parameter, JdbcType jdbcType)
-      throws SQLException {
-    Array array = ps.getConnection().createArrayOf("text", parameter.toArray(String[]::new));
-    ps.setArray(i, array);
-  }
-
-  @Override
-  public List<String> getNullableResult(ResultSet rs, String columnName) throws SQLException {
-    return toList(rs.getArray(columnName));
-  }
-
-  @Override
-  public List<String> getNullableResult(ResultSet rs, int columnIndex) throws SQLException {
-    return toList(rs.getArray(columnIndex));
-  }
-
-  @Override
-  public List<String> getNullableResult(CallableStatement cs, int columnIndex) throws SQLException {
-    return toList(cs.getArray(columnIndex));
-  }
-
-  private static List<String> toList(Array array) throws SQLException {
-    if (array == null) {
-      return List.of();
+    @Override
+    public void setNonNullParameter(
+            PreparedStatement ps, int i, List<String> parameter, JdbcType jdbcType)
+            throws SQLException {
+        Array array = ps.getConnection().createArrayOf("text", parameter.toArray(String[]::new));
+        ps.setArray(i, array);
     }
-    Object raw = array.getArray();
-    if (!(raw instanceof Object[] values)) {
-      return List.of();
+
+    @Override
+    public List<String> getNullableResult(ResultSet rs, String columnName) throws SQLException {
+        return toList(rs.getArray(columnName));
     }
-    List<String> result = new ArrayList<>(values.length);
-    for (Object value : values) {
-      if (value != null) {
-        result.add(value.toString());
-      }
+
+    @Override
+    public List<String> getNullableResult(ResultSet rs, int columnIndex) throws SQLException {
+        return toList(rs.getArray(columnIndex));
     }
-    return List.copyOf(result);
-  }
+
+    @Override
+    public List<String> getNullableResult(CallableStatement cs, int columnIndex)
+            throws SQLException {
+        return toList(cs.getArray(columnIndex));
+    }
+
+    private static List<String> toList(Array array) throws SQLException {
+        if (array == null) {
+            return List.of();
+        }
+        Object raw = array.getArray();
+        if (!(raw instanceof Object[] values)) {
+            return List.of();
+        }
+        List<String> result = new ArrayList<>(values.length);
+        for (Object value : values) {
+            if (value != null) {
+                result.add(value.toString());
+            }
+        }
+        return List.copyOf(result);
+    }
 }

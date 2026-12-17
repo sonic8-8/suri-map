@@ -38,9 +38,9 @@ fun PoliPullToRefresh(
                 state = state,
                 isRefreshing = refreshing,
                 modifier =
-                    Modifier
-                        .align(Alignment.TopCenter)
-                        .windowInsetsPadding(WindowInsets.statusBars)
+                Modifier
+                    .align(Alignment.TopCenter)
+                    .windowInsetsPadding(WindowInsets.statusBars)
             )
         },
         content = content

@@ -65,9 +65,7 @@ export function MarkerTypeFilter({
           aria-label="지원 요청 유형"
         >
           {supportMarkerTypes.map(({ supportRequestType, label, icon }) => {
-            const isSelected = Boolean(
-              supportRequestType && selectedSupportRequestTypes.includes(supportRequestType),
-            );
+            const isSelected = Boolean(supportRequestType && selectedSupportRequestTypes.includes(supportRequestType));
             const markerStyle = {
               '--marker-identity-color': getMarkerLegendColor('SUPPORT_REQUEST', supportRequestType),
             } as CSSProperties;

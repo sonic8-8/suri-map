@@ -10,19 +10,19 @@ import lombok.Getter;
 @Builder
 public class SyncHeartbeatResponse {
 
-  private final String status;
-  private final long version;
-  private final UUID accountId;
-  private final Instant lastHeartbeatAt;
-  private final Instant lastSyncAt;
+    private final String status;
+    private final long version;
+    private final UUID accountId;
+    private final Instant lastHeartbeatAt;
+    private final Instant lastSyncAt;
 
-  public static SyncHeartbeatResponse from(SyncHeartbeatServiceResponse response) {
-    return SyncHeartbeatResponse.builder()
-        .status(response.getStatus().name())
-        .version(response.getVersion())
-        .accountId(response.getAccountId())
-        .lastHeartbeatAt(response.getLastHeartbeatAt())
-        .lastSyncAt(response.getLastSyncAt())
-        .build();
-  }
+    public static SyncHeartbeatResponse from(SyncHeartbeatServiceResponse response) {
+        return SyncHeartbeatResponse.builder()
+                .status(response.getStatus().name())
+                .version(response.getVersion())
+                .accountId(response.getAccountId())
+                .lastHeartbeatAt(response.getLastHeartbeatAt())
+                .lastSyncAt(response.getLastSyncAt())
+                .build();
+    }
 }

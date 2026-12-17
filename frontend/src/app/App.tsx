@@ -12,12 +12,7 @@ import { SituationBoardRoute } from './routeAdapters/SituationBoardRoute';
 import { useAppSession } from './useAppSession';
 import { useIncidentWorkspaceState } from './useIncidentWorkspaceState';
 import { useMarkerNotificationQueue } from './useMarkerNotificationQueue';
-import {
-  BOOTSTRAP_INCIDENT_ID,
-  getAreaEditPath,
-  getIncidentClosePath,
-  ROUTES,
-} from './routes';
+import { BOOTSTRAP_INCIDENT_ID, getAreaEditPath, getIncidentClosePath, ROUTES } from './routes';
 
 export function App() {
   const navigate = useNavigate();

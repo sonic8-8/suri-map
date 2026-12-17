@@ -52,9 +52,9 @@ import com.surimap.feature.search.ui.SearchMapUiState
 import com.surimap.ui.components.PoliAppBar
 import com.surimap.ui.components.PoliBanner
 import com.surimap.ui.components.PoliBannerVariant
+import com.surimap.ui.components.PoliCard
 import com.surimap.ui.components.PoliChip
 import com.surimap.ui.components.PoliChipVariant
-import com.surimap.ui.components.PoliCard
 import com.surimap.ui.components.PoliRow
 import com.surimap.ui.theme.PoliBgBase
 import com.surimap.ui.theme.PoliBgSurface
@@ -66,8 +66,8 @@ import com.surimap.ui.theme.PoliFgMuted
 import com.surimap.ui.theme.PoliFgPrimary
 import com.surimap.ui.theme.PoliFgSecondary
 import com.surimap.ui.theme.PoliPrimaryBorder
-import com.surimap.ui.theme.PoliPrimaryFillSoft
 import com.surimap.ui.theme.PoliPrimaryFg
+import com.surimap.ui.theme.PoliPrimaryFillSoft
 import com.surimap.ui.theme.PoliSuccess
 import com.surimap.ui.theme.PoliWarning
 import com.surimap.ui.theme.SuriMapTheme
@@ -171,12 +171,7 @@ fun ShowcaseScreen(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun ShowcaseHeroPanel(
-    state: SearchMapUiState,
-    pulse: Float,
-    glow: Float,
-    modifier: Modifier = Modifier
-) {
+private fun ShowcaseHeroPanel(state: SearchMapUiState, pulse: Float, glow: Float, modifier: Modifier = Modifier) {
     Surface(
         modifier = modifier.fillMaxWidth().heightIn(min = 520.dp),
         shape = MaterialTheme.shapes.extraLarge,
@@ -300,11 +295,7 @@ private fun ShowcaseHeroPanel(
 }
 
 @Composable
-private fun ShowcaseSceneCanvas(
-    pulse: Float,
-    glow: Float,
-    modifier: Modifier = Modifier
-) {
+private fun ShowcaseSceneCanvas(pulse: Float, glow: Float, modifier: Modifier = Modifier) {
     Canvas(modifier = modifier) {
         val width = size.width
         val height = size.height
@@ -453,10 +444,7 @@ private fun ShowcaseSceneCanvas(
 }
 
 @Composable
-private fun ShowcaseMetrics(
-    state: SearchMapUiState,
-    modifier: Modifier = Modifier
-) {
+private fun ShowcaseMetrics(state: SearchMapUiState, modifier: Modifier = Modifier) {
     val metrics =
         listOf(
             ShowcaseMetricCardModel("동기화", state.syncStatus.showcaseLabel(), "실시간 데이터는 사용하지 않습니다."),
@@ -481,10 +469,7 @@ private fun ShowcaseMetrics(
 }
 
 @Composable
-private fun ShowcaseMetricCard(
-    model: ShowcaseMetricCardModel,
-    modifier: Modifier = Modifier
-) {
+private fun ShowcaseMetricCard(model: ShowcaseMetricCardModel, modifier: Modifier = Modifier) {
     PoliCard(modifier = modifier, strong = true) {
         Text(
             text = model.label,
@@ -509,80 +494,71 @@ private fun ShowcaseMetricCard(
     }
 }
 
-private data class ShowcaseMetricCardModel(
-    val label: String,
-    val value: String,
-    val detail: String
+private data class ShowcaseMetricCardModel(val label: String, val value: String, val detail: String)
+
+private fun showcaseState(): SearchMapUiState = SearchMapUiState.active(
+    syncStatus = SearchMapSyncStatus.Offline,
+    unsentCount = 1,
+    oldestPendingMinutes = 2,
+    hasUnreadHandover = true,
+    incidentAlert = IncidentAlertUiState.personFound(markerId = "mk-showcase-person-found-001")
+).copy(
+    incidentTitle = "종로구 묘동",
+    missingPersonSummary = "실종자 정보 확인 중",
+    opLabel = "OP 03 · 재수색",
+    dutyShiftLabel = "근무조 · 14:00-18:00",
+    assignmentLabel = "담당: 기동대 1부대 A팀",
+    elapsedLabel = "04:21",
+    movementSummary = "도보 1.2 km",
+    layers =
+    listOf(
+        SearchMapLayerUiState("전체 수색 구역", SearchLayerKind.Overall, overlayId = "overall"),
+        SearchMapLayerUiState("부대 수색 구역", SearchLayerKind.Unit, overlayId = "unit"),
+        SearchMapLayerUiState("A팀 수색 경로", SearchLayerKind.Team, highlighted = true, overlayId = "team"),
+        SearchMapLayerUiState("현재 수색 경로", SearchLayerKind.Path, highlighted = true, overlayId = "path"),
+        SearchMapLayerUiState(
+            "실종자 마커",
+            SearchLayerKind.Marker,
+            highlighted = true,
+            overlayId = "mk-showcase-person-found-001",
+            geoJson = """{"type":"Point","coordinates":[126.9164,35.1631]}"""
+        )
+    ),
+    focusedMarkerId = "mk-showcase-person-found-001",
+    blockedOutboxCount = 0,
+    bottomPanelExpanded = true,
+    mapOverlaysVisible = true
 )
 
-private fun showcaseState(): SearchMapUiState =
-    SearchMapUiState.active(
-        syncStatus = SearchMapSyncStatus.Offline,
-        unsentCount = 1,
-        oldestPendingMinutes = 2,
-        hasUnreadHandover = true,
-        incidentAlert = IncidentAlertUiState.personFound(markerId = "mk-showcase-person-found-001")
-    ).copy(
-        incidentTitle = "종로구 묘동",
-        missingPersonSummary = "실종자 정보 확인 중",
-        opLabel = "OP 03 · 재수색",
-        dutyShiftLabel = "근무조 · 14:00-18:00",
-        assignmentLabel = "담당: 기동대 1부대 A팀",
-        elapsedLabel = "04:21",
-        movementSummary = "도보 1.2 km",
-        layers =
-        listOf(
-            SearchMapLayerUiState("전체 수색 구역", SearchLayerKind.Overall, overlayId = "overall"),
-            SearchMapLayerUiState("부대 수색 구역", SearchLayerKind.Unit, overlayId = "unit"),
-            SearchMapLayerUiState("A팀 수색 경로", SearchLayerKind.Team, highlighted = true, overlayId = "team"),
-            SearchMapLayerUiState("현재 수색 경로", SearchLayerKind.Path, highlighted = true, overlayId = "path"),
-            SearchMapLayerUiState(
-                "실종자 마커",
-                SearchLayerKind.Marker,
-                highlighted = true,
-                overlayId = "mk-showcase-person-found-001",
-                geoJson = """{"type":"Point","coordinates":[126.9164,35.1631]}"""
-            )
-        ),
-        focusedMarkerId = "mk-showcase-person-found-001",
-        blockedOutboxCount = 0,
-        bottomPanelExpanded = true,
-        mapOverlaysVisible = true
+private fun SearchMapSyncStatus.showcaseLabel(): String = when (this) {
+    SearchMapSyncStatus.Idle -> "대기"
+    SearchMapSyncStatus.Offline -> "미전송 ${1}건 · ${2}분"
+    SearchMapSyncStatus.Sending -> "전송 중"
+    SearchMapSyncStatus.Synced -> "동기화"
+}
+
+private fun SearchMapSyncStatus.toChipVariant(): PoliChipVariant = when (this) {
+    SearchMapSyncStatus.Idle -> PoliChipVariant.Neutral
+    SearchMapSyncStatus.Offline -> PoliChipVariant.Warn
+    SearchMapSyncStatus.Sending -> PoliChipVariant.Outbox
+    SearchMapSyncStatus.Synced -> PoliChipVariant.Good
+}
+
+private fun SearchLifecycleStatus.showcaseLabel(): String = when (this) {
+    SearchLifecycleStatus.Active -> "현장 기록"
+    SearchLifecycleStatus.Paused -> "수색 일시정지"
+    SearchLifecycleStatus.Stopped -> "수색 종료"
+    SearchLifecycleStatus.OpRequired -> "OP 확인 필요"
+}
+
+private fun showcaseBackdrop(): Brush = Brush.verticalGradient(
+    colors =
+    listOf(
+        PoliBgBase,
+        Color(0xFF081524),
+        Color(0xFF07101D)
     )
-
-private fun SearchMapSyncStatus.showcaseLabel(): String =
-    when (this) {
-        SearchMapSyncStatus.Idle -> "대기"
-        SearchMapSyncStatus.Offline -> "미전송 ${1}건 · ${2}분"
-        SearchMapSyncStatus.Sending -> "전송 중"
-        SearchMapSyncStatus.Synced -> "동기화"
-    }
-
-private fun SearchMapSyncStatus.toChipVariant(): PoliChipVariant =
-    when (this) {
-        SearchMapSyncStatus.Idle -> PoliChipVariant.Neutral
-        SearchMapSyncStatus.Offline -> PoliChipVariant.Warn
-        SearchMapSyncStatus.Sending -> PoliChipVariant.Outbox
-        SearchMapSyncStatus.Synced -> PoliChipVariant.Good
-    }
-
-private fun SearchLifecycleStatus.showcaseLabel(): String =
-    when (this) {
-        SearchLifecycleStatus.Active -> "현장 기록"
-        SearchLifecycleStatus.Paused -> "수색 일시정지"
-        SearchLifecycleStatus.Stopped -> "수색 종료"
-        SearchLifecycleStatus.OpRequired -> "OP 확인 필요"
-    }
-
-private fun showcaseBackdrop(): Brush =
-    Brush.verticalGradient(
-        colors =
-        listOf(
-            PoliBgBase,
-            Color(0xFF081524),
-            Color(0xFF07101D)
-        )
-    )
+)
 
 private fun contourPath(width: Float, height: Float, band: Int): Path {
     val path = Path()

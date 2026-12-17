@@ -11,10 +11,8 @@ sealed interface OfflineStartupState {
 
     data object IncidentList : OfflineStartupState
 
-    data class SearchMap(
-        val incidentContext: IncidentContext,
-        val recordingSession: SearchRecordingSessionState
-    ) : OfflineStartupState
+    data class SearchMap(val incidentContext: IncidentContext, val recordingSession: SearchRecordingSessionState) :
+        OfflineStartupState
 }
 
 class OfflineStartupStateLoader(
@@ -41,19 +39,19 @@ class OfflineStartupStateLoader(
                 }
             return OfflineStartupState.SearchMap(
                 incidentContext =
-                    IncidentContext(
-                        incidentId = recording.incidentId,
-                        currentOpId = recording.opId,
-                        currentOpLabel = incident?.currentOpLabel,
-                        currentDutyShiftId = incident?.currentDutyShiftId
-                    ),
+                IncidentContext(
+                    incidentId = recording.incidentId,
+                    currentOpId = recording.opId,
+                    currentOpLabel = incident?.currentOpLabel,
+                    currentDutyShiftId = incident?.currentDutyShiftId
+                ),
                 recordingSession =
-                    SearchRecordingSessionState(
-                        lifecycleOverride = lifecycle,
-                        activeLocalSearchPathId = recording.searchPathId,
-                        activeStartedAtMs = recording.activeStartedAt,
-                        accumulatedElapsedMs = recording.accumulatedElapsed
-                    )
+                SearchRecordingSessionState(
+                    lifecycleOverride = lifecycle,
+                    activeLocalSearchPathId = recording.searchPathId,
+                    activeStartedAtMs = recording.activeStartedAt,
+                    accumulatedElapsedMs = recording.accumulatedElapsed
+                )
             )
         }
 

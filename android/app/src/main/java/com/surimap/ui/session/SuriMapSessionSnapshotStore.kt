@@ -67,28 +67,25 @@ data class SuriMapSessionSnapshot(
         )
     }
 
-    fun isEmpty(): Boolean {
-        return incidentId.isNullOrBlank() &&
-            currentOpId.isNullOrBlank() &&
-            currentDutyShiftId.isNullOrBlank() &&
-            policePhoneId.isNullOrBlank() &&
-            accountId.isNullOrBlank() &&
-            apiBaseUrl.isNullOrBlank() &&
-            tileBaseUrl.isNullOrBlank() &&
-            objectStorageBaseUrl.isNullOrBlank()
-    }
+    fun isEmpty(): Boolean = incidentId.isNullOrBlank() &&
+        currentOpId.isNullOrBlank() &&
+        currentDutyShiftId.isNullOrBlank() &&
+        policePhoneId.isNullOrBlank() &&
+        accountId.isNullOrBlank() &&
+        apiBaseUrl.isNullOrBlank() &&
+        tileBaseUrl.isNullOrBlank() &&
+        objectStorageBaseUrl.isNullOrBlank()
 
-    fun toJson(): String =
-        JSONObject()
-            .put("incidentId", incidentId)
-            .put("currentOpId", currentOpId)
-            .put("currentDutyShiftId", currentDutyShiftId)
-            .put("policePhoneId", policePhoneId)
-            .put("accountId", accountId)
-            .put("apiBaseUrl", apiBaseUrl)
-            .put("tileBaseUrl", tileBaseUrl)
-            .put("objectStorageBaseUrl", objectStorageBaseUrl)
-            .toString()
+    fun toJson(): String = JSONObject()
+        .put("incidentId", incidentId)
+        .put("currentOpId", currentOpId)
+        .put("currentDutyShiftId", currentDutyShiftId)
+        .put("policePhoneId", policePhoneId)
+        .put("accountId", accountId)
+        .put("apiBaseUrl", apiBaseUrl)
+        .put("tileBaseUrl", tileBaseUrl)
+        .put("objectStorageBaseUrl", objectStorageBaseUrl)
+        .toString()
 
     companion object {
         fun from(incidentContext: IncidentContext?, policePhoneContext: PolicePhoneContext?): SuriMapSessionSnapshot? {

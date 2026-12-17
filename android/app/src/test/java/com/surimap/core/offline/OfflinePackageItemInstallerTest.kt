@@ -132,14 +132,13 @@ class OfflinePackageItemInstallerTest {
         itemType: String = "TILE",
         sourceHash: String = "sha256:placeholder",
         downloadUrl: String? = "https://suri-map.example.com/tiles/osm-local/15/1/1.pbf"
-    ): OfflinePackageDownloadItem =
-        OfflinePackageDownloadItem(
-            itemKey = itemKey,
-            itemType = itemType,
-            sourceVersion = 18,
-            sourceHash = sourceHash,
-            downloadUrl = downloadUrl
-        )
+    ): OfflinePackageDownloadItem = OfflinePackageDownloadItem(
+        itemKey = itemKey,
+        itemType = itemType,
+        sourceVersion = 18,
+        sourceHash = sourceHash,
+        downloadUrl = downloadUrl
+    )
 
     private companion object {
         val INCIDENT_ID = incidentIdFixture("precinct-first-001")

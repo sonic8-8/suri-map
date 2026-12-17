@@ -2,7 +2,10 @@ import { useEffect, useRef } from 'react';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { ApiHttpError, getStoredAccessToken } from '../../shared/api/client';
 import { incidentBoardQueryKeys, type IncidentBoardResponse } from '../../features/board/api/incidentBoardApi';
-import { openIncidentBoardEventStream, type BoardEventEnvelope } from '../../features/board/api/incidentBoardEventStream';
+import {
+  openIncidentBoardEventStream,
+  type BoardEventEnvelope,
+} from '../../features/board/api/incidentBoardEventStream';
 import { isConnectionStatusEvent } from '../../features/board/model/connectionStatusSlot';
 import { refreshSearchPathPages, restrictSearchPathPages } from '../../features/path/api/searchPathPagesApi';
 import { recordBoardMeasurement } from '../../features/board/model/boardMeasurement';

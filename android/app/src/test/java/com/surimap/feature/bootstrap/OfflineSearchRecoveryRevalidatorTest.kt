@@ -19,7 +19,7 @@ class OfflineSearchRecoveryRevalidatorTest {
         val revalidator =
             revalidator(
                 incidentsBody =
-                    """{"items":[{"incidentId":"$INCIDENT_ID","currentOpId":"$OP_ID"}]}"""
+                """{"items":[{"incidentId":"$INCIDENT_ID","currentOpId":"$OP_ID"}]}"""
             )
 
         assertEquals(
@@ -45,7 +45,7 @@ class OfflineSearchRecoveryRevalidatorTest {
         val revalidator =
             revalidator(
                 incidentsBody =
-                    """{"items":[{"incidentId":"$INCIDENT_ID","currentOpId":"$OTHER_OP_ID"}]}"""
+                """{"items":[{"incidentId":"$INCIDENT_ID","currentOpId":"$OTHER_OP_ID"}]}"""
             )
 
         assertEquals(
@@ -115,11 +115,10 @@ class OfflineSearchRecoveryRevalidatorTest {
     private fun revalidator(
         incidentsBody: String,
         operationalPeriodsBody: String = """{"currentOpId":"$OP_ID","items":[]}"""
-    ): OfflineSearchRecoveryRevalidator =
-        OfflineSearchRecoveryRevalidator(
-            assignedIncidents = { SuriMapApiResponse(200, incidentsBody, null) },
-            operationalPeriods = { SuriMapApiResponse(200, operationalPeriodsBody, null) }
-        )
+    ): OfflineSearchRecoveryRevalidator = OfflineSearchRecoveryRevalidator(
+        assignedIncidents = { SuriMapApiResponse(200, incidentsBody, null) },
+        operationalPeriods = { SuriMapApiResponse(200, operationalPeriodsBody, null) }
+    )
 
     private companion object {
         const val INCIDENT_ID = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaa0001"

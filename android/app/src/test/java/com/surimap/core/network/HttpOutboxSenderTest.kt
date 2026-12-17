@@ -3,10 +3,11 @@ package com.surimap.core.network
 import com.surimap.core.database.OutboxEntity
 import com.surimap.core.sync.SendResult
 import com.surimap.testing.incidentIdFixture
-import com.surimap.testing.operationIdFixture
 import com.surimap.testing.opIdFixture
+import com.surimap.testing.operationIdFixture
 import com.surimap.testing.policePhoneIdFixture
 import java.time.Instant
+import kotlin.reflect.KClass
 import kotlinx.coroutines.runBlocking
 import okhttp3.Call
 import okhttp3.Callback
@@ -19,7 +20,6 @@ import okio.Timeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
-import kotlin.reflect.KClass
 
 class HttpOutboxSenderTest {
 
@@ -243,14 +243,12 @@ class HttpOutboxSenderTest {
     }
 }
 
-private fun senderForStatus(statusCode: Int): HttpOutboxSender {
-    return HttpOutboxSender(
-        apiClient = SuriMapApiClient(
-            baseUrl = "https://suri-map.example.com",
-            callFactory = StaticCallFactory(response = response(statusCode))
-        )
+private fun senderForStatus(statusCode: Int): HttpOutboxSender = HttpOutboxSender(
+    apiClient = SuriMapApiClient(
+        baseUrl = "https://suri-map.example.com",
+        callFactory = StaticCallFactory(response = response(statusCode))
     )
-}
+)
 
 private suspend fun sentRequest(method: String, path: String): Request {
     val callFactory = StaticCallFactory(response = response(200))
@@ -264,34 +262,32 @@ private suspend fun sentRequest(method: String, path: String): Request {
     return callFactory.lastRequest!!
 }
 
-private fun outboxRow(): OutboxEntity {
-    return OutboxEntity(
-        outboxId = "outbox-001",
-        operationId = operationIdFixture("outbox-001"),
-        incidentId = incidentIdFixture("precinct-first-001"),
-        opId = opIdFixture("1"),
-        policePhoneId = policePhoneIdFixture("precinct-car-01"),
-        dependencyGroup = "PATH",
-        parentOperationId = null,
-        sequence = 1L,
-        requestMethod = "POST",
-        requestPath = "/api/search-paths/batch",
-        payloadJson = """{"points":[]}""",
-        requestBodyHash = "sha256:body",
-        idempotencyKey = "idem-outbox-001",
-        idempotencyStatus = "PENDING",
-        localMirrorStatus = "PENDING_SEND",
-        attemptCount = 0,
-        firstAttemptAt = null,
-        nextAttemptAt = null,
-        clientRequestedAt = Instant.parse("2026-04-28T00:00:40Z").toEpochMilli(),
-        clockOffsetMs = 0L,
-        clockSyncedAt = Instant.parse("2026-04-28T00:00:35Z").toEpochMilli(),
-        serverAckTs = null,
-        incidentClosedAt = null,
-        lastError = null
-    )
-}
+private fun outboxRow(): OutboxEntity = OutboxEntity(
+    outboxId = "outbox-001",
+    operationId = operationIdFixture("outbox-001"),
+    incidentId = incidentIdFixture("precinct-first-001"),
+    opId = opIdFixture("1"),
+    policePhoneId = policePhoneIdFixture("precinct-car-01"),
+    dependencyGroup = "PATH",
+    parentOperationId = null,
+    sequence = 1L,
+    requestMethod = "POST",
+    requestPath = "/api/search-paths/batch",
+    payloadJson = """{"points":[]}""",
+    requestBodyHash = "sha256:body",
+    idempotencyKey = "idem-outbox-001",
+    idempotencyStatus = "PENDING",
+    localMirrorStatus = "PENDING_SEND",
+    attemptCount = 0,
+    firstAttemptAt = null,
+    nextAttemptAt = null,
+    clientRequestedAt = Instant.parse("2026-04-28T00:00:40Z").toEpochMilli(),
+    clockOffsetMs = 0L,
+    clockSyncedAt = Instant.parse("2026-04-28T00:00:35Z").toEpochMilli(),
+    serverAckTs = null,
+    incidentClosedAt = null,
+    lastError = null
+)
 
 private class StaticCallFactory(
     private val response: Response? = null,
@@ -332,12 +328,10 @@ private class StaticCall(
     override fun clone(): Call = StaticCall(request, response, exception, onExecute)
 }
 
-private fun response(statusCode: Int, body: String = """{"status":"ok"}"""): Response {
-    return Response.Builder()
-        .request(Request.Builder().url("https://suri-map.example.com/placeholder").build())
-        .protocol(Protocol.HTTP_1_1)
-        .code(statusCode)
-        .message("test")
-        .body(body.toResponseBody())
-        .build()
-}
+private fun response(statusCode: Int, body: String = """{"status":"ok"}"""): Response = Response.Builder()
+    .request(Request.Builder().url("https://suri-map.example.com/placeholder").build())
+    .protocol(Protocol.HTTP_1_1)
+    .code(statusCode)
+    .message("test")
+    .body(body.toResponseBody())
+    .build()

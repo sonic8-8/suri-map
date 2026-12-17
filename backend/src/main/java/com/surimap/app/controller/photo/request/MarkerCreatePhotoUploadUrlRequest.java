@@ -17,45 +17,45 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 public class MarkerCreatePhotoUploadUrlRequest {
 
-  @NotNull private UUID markerId;
-  @NotNull private UUID incidentId;
-  @NotNull private UUID opId;
+    @NotNull private UUID markerId;
+    @NotNull private UUID incidentId;
+    @NotNull private UUID opId;
 
-  @NotNull
-  @Pattern(regexp = "image/(jpeg|png|webp)")
-  private String contentType;
+    @NotNull
+    @Pattern(regexp = "image/(jpeg|png|webp)")
+    private String contentType;
 
-  @Positive
-  @Max(MAX_SIZE_BYTES)
-  private long sizeBytes;
+    @Positive
+    @Max(MAX_SIZE_BYTES)
+    private long sizeBytes;
 
-  private String checksumSha256;
+    private String checksumSha256;
 
-  @Builder(toBuilder = true)
-  private MarkerCreatePhotoUploadUrlRequest(
-      UUID markerId,
-      UUID incidentId,
-      UUID opId,
-      String contentType,
-      long sizeBytes,
-      String checksumSha256) {
-    this.markerId = markerId;
-    this.incidentId = incidentId;
-    this.opId = opId;
-    this.contentType = contentType;
-    this.sizeBytes = sizeBytes;
-    this.checksumSha256 = checksumSha256;
-  }
+    @Builder(toBuilder = true)
+    private MarkerCreatePhotoUploadUrlRequest(
+            UUID markerId,
+            UUID incidentId,
+            UUID opId,
+            String contentType,
+            long sizeBytes,
+            String checksumSha256) {
+        this.markerId = markerId;
+        this.incidentId = incidentId;
+        this.opId = opId;
+        this.contentType = contentType;
+        this.sizeBytes = sizeBytes;
+        this.checksumSha256 = checksumSha256;
+    }
 
-  public MarkerCreatePhotoUploadUrlServiceRequest toServiceRequest(PhotoRequestContext context) {
-    return MarkerCreatePhotoUploadUrlServiceRequest.builder()
-        .markerId(markerId)
-        .incidentId(incidentId)
-        .opId(opId)
-        .contentType(contentType)
-        .sizeBytes(sizeBytes)
-        .checksumSha256(checksumSha256)
-        .context(context)
-        .build();
-  }
+    public MarkerCreatePhotoUploadUrlServiceRequest toServiceRequest(PhotoRequestContext context) {
+        return MarkerCreatePhotoUploadUrlServiceRequest.builder()
+                .markerId(markerId)
+                .incidentId(incidentId)
+                .opId(opId)
+                .contentType(contentType)
+                .sizeBytes(sizeBytes)
+                .checksumSha256(checksumSha256)
+                .context(context)
+                .build();
+    }
 }

@@ -11,16 +11,16 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class MissingPersonQueryService {
 
-  private final IncidentMapper incidentMapper;
+    private final IncidentMapper incidentMapper;
 
-  public MissingPersonQueryService(IncidentMapper incidentMapper) {
-    this.incidentMapper = incidentMapper;
-  }
+    public MissingPersonQueryService(IncidentMapper incidentMapper) {
+        this.incidentMapper = incidentMapper;
+    }
 
-  @Transactional(readOnly = true)
-  public Optional<MissingPersonConsumerView> findActiveConsumerView(UUID incidentId) {
-    return incidentMapper
-        .findMissingPersonByIncidentId(incidentId)
-        .map(MissingPersonConsumerView::from);
-  }
+    @Transactional(readOnly = true)
+    public Optional<MissingPersonConsumerView> findActiveConsumerView(UUID incidentId) {
+        return incidentMapper
+                .findMissingPersonByIncidentId(incidentId)
+                .map(MissingPersonConsumerView::from);
+    }
 }

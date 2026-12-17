@@ -10,19 +10,19 @@ import lombok.NoArgsConstructor;
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class SearchPathBoardSegmentQuery {
-  private UUID pathId;
-  private Integer before;
-  private Long lowerVersion;
-  private Long upperVersion;
-  private int limit;
+    private UUID pathId;
+    private Integer before;
+    private Long lowerVersion;
+    private Long upperVersion;
+    private int limit;
 
-  @Builder
-  private SearchPathBoardSegmentQuery(
-      UUID pathId, Integer before, Long lowerVersion, Long upperVersion, int limit) {
-    this.pathId = pathId;
-    this.before = before;
-    this.lowerVersion = lowerVersion;
-    this.upperVersion = upperVersion;
-    this.limit = limit;
-  }
+    @Builder
+    private SearchPathBoardSegmentQuery(
+            UUID pathId, Integer before, Long lowerVersion, Long upperVersion, int limit) {
+        this.pathId = pathId;
+        this.before = before;
+        this.lowerVersion = lowerVersion;
+        this.upperVersion = upperVersion;
+        this.limit = limit;
+    }
 }

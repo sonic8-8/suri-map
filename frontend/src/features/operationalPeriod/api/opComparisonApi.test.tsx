@@ -33,11 +33,7 @@ describe('op comparison API', () => {
   });
 
   test('mutation hook uses stable keys and invalidates comparison state', async () => {
-    expect(opComparisonQueryKeys.byIncident(INCIDENT_ID)).toEqual([
-      'opComparisonAnalysis',
-      'incident',
-      INCIDENT_ID,
-    ]);
+    expect(opComparisonQueryKeys.byIncident(INCIDENT_ID)).toEqual(['opComparisonAnalysis', 'incident', INCIDENT_ID]);
 
     const api = {
       create: vi.fn(async () => comparisonResponse()),

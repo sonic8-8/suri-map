@@ -5,8 +5,8 @@ import java.time.OffsetDateTime;
 import java.util.UUID;
 
 public record EndDutyShiftRequest(
-    @NotNull UUID incidentId,
-    @NotNull UUID opId,
-    @NotNull String action,
-    String memo,
-    @NotNull OffsetDateTime clientTs) {}
+        @NotNull UUID incidentId,
+        @NotNull UUID opId,
+        @NotNull String action,
+        String memo,
+        @NotNull OffsetDateTime clientTs) {}

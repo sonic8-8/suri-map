@@ -13,52 +13,52 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 public class SearchPathQuerySegmentResponse {
 
-  private String id;
-  private long version;
-  private MovementType movementType;
-  private MovementTypeSource movementTypeSource;
+    private String id;
+    private long version;
+    private MovementType movementType;
+    private MovementTypeSource movementTypeSource;
 
-  private LineStringGeometryJson geometry;
+    private LineStringGeometryJson geometry;
 
-  private OffsetDateTime startedAt;
-  private OffsetDateTime endedAt;
-  private UUID correctedByAccountId;
-  private OffsetDateTime correctedAt;
+    private OffsetDateTime startedAt;
+    private OffsetDateTime endedAt;
+    private UUID correctedByAccountId;
+    private OffsetDateTime correctedAt;
 
-  @Builder
-  private SearchPathQuerySegmentResponse(
-      String id,
-      long version,
-      MovementType movementType,
-      MovementTypeSource movementTypeSource,
-      LineStringGeometryJson geometry,
-      OffsetDateTime startedAt,
-      OffsetDateTime endedAt,
-      UUID correctedByAccountId,
-      OffsetDateTime correctedAt) {
-    this.id = id;
-    this.version = version;
-    this.movementType = movementType;
-    this.movementTypeSource = movementTypeSource;
-    this.geometry = geometry;
-    this.startedAt = startedAt;
-    this.endedAt = endedAt;
-    this.correctedByAccountId = correctedByAccountId;
-    this.correctedAt = correctedAt;
-  }
+    @Builder
+    private SearchPathQuerySegmentResponse(
+            String id,
+            long version,
+            MovementType movementType,
+            MovementTypeSource movementTypeSource,
+            LineStringGeometryJson geometry,
+            OffsetDateTime startedAt,
+            OffsetDateTime endedAt,
+            UUID correctedByAccountId,
+            OffsetDateTime correctedAt) {
+        this.id = id;
+        this.version = version;
+        this.movementType = movementType;
+        this.movementTypeSource = movementTypeSource;
+        this.geometry = geometry;
+        this.startedAt = startedAt;
+        this.endedAt = endedAt;
+        this.correctedByAccountId = correctedByAccountId;
+        this.correctedAt = correctedAt;
+    }
 
-  public static SearchPathQuerySegmentResponse from(
-      SearchPathQuerySegmentServiceResponse response) {
-    return SearchPathQuerySegmentResponse.builder()
-        .id(response.getId())
-        .version(response.getVersion())
-        .movementType(response.getMovementType())
-        .movementTypeSource(response.getMovementTypeSource())
-        .geometry(LineStringGeometryJson.from(response.getGeometry()))
-        .startedAt(response.getStartedAt())
-        .endedAt(response.getEndedAt())
-        .correctedByAccountId(response.getCorrectedByAccountId())
-        .correctedAt(response.getCorrectedAt())
-        .build();
-  }
+    public static SearchPathQuerySegmentResponse from(
+            SearchPathQuerySegmentServiceResponse response) {
+        return SearchPathQuerySegmentResponse.builder()
+                .id(response.getId())
+                .version(response.getVersion())
+                .movementType(response.getMovementType())
+                .movementTypeSource(response.getMovementTypeSource())
+                .geometry(LineStringGeometryJson.from(response.getGeometry()))
+                .startedAt(response.getStartedAt())
+                .endedAt(response.getEndedAt())
+                .correctedByAccountId(response.getCorrectedByAccountId())
+                .correctedAt(response.getCorrectedAt())
+                .build();
+    }
 }

@@ -31,7 +31,11 @@ class SearchMapRevisionResponseTest {
     fun nullCurrentOpIsNotChanged() {
         // 사건에 현재 수색 차수가 없으면 응답의 currentOpId는 JSON null이다.
         val response =
-            SuriMapApiResponse(200, """{"incidentId":"incident-1","opId":"op-1","currentOpId":null,"sources":[]}""", null)
+            SuriMapApiResponse(
+                200,
+                """{"incidentId":"incident-1","opId":"op-1","currentOpId":null,"sources":[]}""",
+                null
+            )
 
         assertNull(response.changedCurrentOpIdOrNull(knownOpId = "op-1"))
     }

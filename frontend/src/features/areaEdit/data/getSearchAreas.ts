@@ -12,10 +12,7 @@ export async function getActiveOverallSearchArea(incidentId: string) {
   try {
     return await searchAreaApi.fetchActiveOverall(incidentId);
   } catch (error) {
-    if (
-      error instanceof ApiHttpError &&
-      (error.code === 'overall_search_area_required' || error.status === 404)
-    ) {
+    if (error instanceof ApiHttpError && (error.code === 'overall_search_area_required' || error.status === 404)) {
       return null;
     }
 

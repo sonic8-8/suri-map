@@ -9,9 +9,9 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 @RestControllerAdvice(assignableTypes = OperationalPeriodController.class)
 public class OperationalPeriodExceptionHandler {
 
-  @ExceptionHandler(OperationalPeriodApiException.class)
-  ResponseEntity<Map<String, String>> handleOperationalPeriodApiException(
-      OperationalPeriodApiException ex) {
-    return ResponseEntity.status(ex.status()).body(Map.of("error", ex.errorCode()));
-  }
+    @ExceptionHandler(OperationalPeriodApiException.class)
+    ResponseEntity<Map<String, String>> handleOperationalPeriodApiException(
+            OperationalPeriodApiException ex) {
+        return ResponseEntity.status(ex.status()).body(Map.of("error", ex.errorCode()));
+    }
 }

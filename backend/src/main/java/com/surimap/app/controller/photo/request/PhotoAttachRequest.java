@@ -17,39 +17,43 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 public class PhotoAttachRequest {
 
-  @Positive
-  @Max(MAX_SIZE_BYTES)
-  private long sizeBytes;
+    @Positive
+    @Max(MAX_SIZE_BYTES)
+    private long sizeBytes;
 
-  @NotNull
-  @Pattern(regexp = "image/(jpeg|png|webp)")
-  private String contentType;
+    @NotNull
+    @Pattern(regexp = "image/(jpeg|png|webp)")
+    private String contentType;
 
-  private Integer width;
-  private Integer height;
-  private String checksumSha256;
+    private Integer width;
+    private Integer height;
+    private String checksumSha256;
 
-  @Builder(toBuilder = true)
-  private PhotoAttachRequest(
-      long sizeBytes, String contentType, Integer width, Integer height, String checksumSha256) {
-    this.sizeBytes = sizeBytes;
-    this.contentType = contentType;
-    this.width = width;
-    this.height = height;
-    this.checksumSha256 = checksumSha256;
-  }
+    @Builder(toBuilder = true)
+    private PhotoAttachRequest(
+            long sizeBytes,
+            String contentType,
+            Integer width,
+            Integer height,
+            String checksumSha256) {
+        this.sizeBytes = sizeBytes;
+        this.contentType = contentType;
+        this.width = width;
+        this.height = height;
+        this.checksumSha256 = checksumSha256;
+    }
 
-  public PhotoAttachServiceRequest toServiceRequest(
-      UUID markerId, UUID photoId, PhotoRequestContext context) {
-    return PhotoAttachServiceRequest.builder()
-        .sizeBytes(sizeBytes)
-        .contentType(contentType)
-        .width(width)
-        .height(height)
-        .checksumSha256(checksumSha256)
-        .markerId(markerId)
-        .photoId(photoId)
-        .context(context)
-        .build();
-  }
+    public PhotoAttachServiceRequest toServiceRequest(
+            UUID markerId, UUID photoId, PhotoRequestContext context) {
+        return PhotoAttachServiceRequest.builder()
+                .sizeBytes(sizeBytes)
+                .contentType(contentType)
+                .width(width)
+                .height(height)
+                .checksumSha256(checksumSha256)
+                .markerId(markerId)
+                .photoId(photoId)
+                .context(context)
+                .build();
+    }
 }

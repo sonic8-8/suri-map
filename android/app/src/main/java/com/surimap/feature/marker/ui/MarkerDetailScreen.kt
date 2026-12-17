@@ -60,10 +60,9 @@ import com.surimap.ui.theme.PoliFgMuted
 import com.surimap.ui.theme.PoliFgPrimary
 import com.surimap.ui.theme.PoliFgSecondary
 import com.surimap.ui.theme.PoliOverlayDim
-import com.surimap.ui.theme.PoliWarning
 import com.surimap.ui.theme.SuriMapTheme
-import java.util.Locale
 import java.net.URL
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -148,116 +147,110 @@ data class MarkerDetailUiState(
             }
         }
 
-    fun visibleText(): List<String> =
-        buildList {
-            add("마커 상세")
-            if (loading) {
-                add("마커 정보 불러오는 중")
-            }
-            add(markerType.label)
-            add(title)
-            add(memo)
-            add(permissionLabel)
-            add(accountLabel)
-            add(locationLabel)
-            add(occurredAtLabel)
-            add(versionLabel)
-            add(syncLabel)
-            add(statusLabel)
-            photos.forEach { photo ->
-                add(photo.label)
-                add(photo.detailLabel)
-                if (photo.canOpen) {
-                    add("사진 열기")
-                }
-            }
-            if (canEdit) {
-                add("저장")
-                add("촬영")
-                add("앨범")
-            }
-            if (canDelete) {
-                add("삭제")
-            }
-            if (showDeleteConfirm) {
-                add("삭제 확인")
-                add("마커를 삭제합니다")
+    fun visibleText(): List<String> = buildList {
+        add("마커 상세")
+        if (loading) {
+            add("마커 정보 불러오는 중")
+        }
+        add(markerType.label)
+        add(title)
+        add(memo)
+        add(permissionLabel)
+        add(accountLabel)
+        add(locationLabel)
+        add(occurredAtLabel)
+        add(versionLabel)
+        add(syncLabel)
+        add(statusLabel)
+        photos.forEach { photo ->
+            add(photo.label)
+            add(photo.detailLabel)
+            if (photo.canOpen) {
+                add("사진 열기")
             }
         }
+        if (canEdit) {
+            add("저장")
+            add("촬영")
+            add("앨범")
+        }
+        if (canDelete) {
+            add("삭제")
+        }
+        if (showDeleteConfirm) {
+            add("삭제 확인")
+            add("마커를 삭제합니다")
+        }
+    }
 
     companion object {
-        fun ownMarker(showDeleteConfirm: Boolean = false): MarkerDetailUiState =
-            base(
-                createdByAccountId = "acct-team-alpha",
-                securityContextAccountId = "acct-team-alpha",
-                canManageAllMarkers = false,
-                showDeleteConfirm = showDeleteConfirm
-            )
+        fun ownMarker(showDeleteConfirm: Boolean = false): MarkerDetailUiState = base(
+            createdByAccountId = "acct-team-alpha",
+            securityContextAccountId = "acct-team-alpha",
+            canManageAllMarkers = false,
+            showDeleteConfirm = showDeleteConfirm
+        )
 
-        fun readonlyOtherAccount(): MarkerDetailUiState =
-            base(
-                markerType = MarkerType.PERSON_FOUND,
-                title = "발견 보고",
-                memo = "북측 능선 50m 지점 발견. 보호자 확인 중.",
-                createdByAccountId = "acct-person-beta",
-                securityContextAccountId = "acct-person-alpha",
-                canManageAllMarkers = false,
-                accountLabel = "실종팀 경감 이지휘"
-            )
+        fun readonlyOtherAccount(): MarkerDetailUiState = base(
+            markerType = MarkerType.PERSON_FOUND,
+            title = "발견 보고",
+            memo = "북측 능선 50m 지점 발견. 보호자 확인 중.",
+            createdByAccountId = "acct-person-beta",
+            securityContextAccountId = "acct-person-alpha",
+            canManageAllMarkers = false,
+            accountLabel = "실종팀 경감 이지휘"
+        )
 
         fun loading(
             markerId: String,
             markerType: MarkerType = MarkerType.NOTE,
             title: String = "마커 정보"
-        ): MarkerDetailUiState =
-            base(
-                markerId = markerId,
-                markerType = markerType,
-                title = title,
-                memo = "",
-                createdByAccountId = "",
-                securityContextAccountId = "",
-                canManageAllMarkers = false,
-                canEditByContext = false,
-                accountLabel = "확인 중",
-                locationLabel = "확인 중",
-                occurredAtLabel = "확인 중",
-                version = 0,
-                versionLabel = "확인 중",
-                syncLabel = "불러오는 중",
-                mutationStatus = MarkerSaveStatus.Saving,
-                photos = emptyList(),
-                loading = true
-            )
+        ): MarkerDetailUiState = base(
+            markerId = markerId,
+            markerType = markerType,
+            title = title,
+            memo = "",
+            createdByAccountId = "",
+            securityContextAccountId = "",
+            canManageAllMarkers = false,
+            canEditByContext = false,
+            accountLabel = "확인 중",
+            locationLabel = "확인 중",
+            occurredAtLabel = "확인 중",
+            version = 0,
+            versionLabel = "확인 중",
+            syncLabel = "불러오는 중",
+            mutationStatus = MarkerSaveStatus.Saving,
+            photos = emptyList(),
+            loading = true
+        )
 
-        fun unavailable(markerId: String): MarkerDetailUiState =
-            base(
-                markerId = markerId,
-                markerType = MarkerType.NOTE,
-                title = "마커를 찾을 수 없음",
-                memo = "",
-                createdByAccountId = "",
-                securityContextAccountId = "",
-                canManageAllMarkers = false,
-                canEditByContext = false,
-                accountLabel = "계정 미확인",
-                locationLabel = "위치 미확인",
-                occurredAtLabel = "시각 미확인",
-                version = 0,
-                versionLabel = "수정 이력 미확인",
-                syncLabel = "조회 실패",
-                mutationStatus = MarkerSaveStatus.Failed,
-                photos = emptyList()
-            )
+        fun unavailable(markerId: String): MarkerDetailUiState = base(
+            markerId = markerId,
+            markerType = MarkerType.NOTE,
+            title = "마커를 찾을 수 없음",
+            memo = "",
+            createdByAccountId = "",
+            securityContextAccountId = "",
+            canManageAllMarkers = false,
+            canEditByContext = false,
+            accountLabel = "계정 미확인",
+            locationLabel = "위치 미확인",
+            occurredAtLabel = "시각 미확인",
+            version = 0,
+            versionLabel = "수정 이력 미확인",
+            syncLabel = "조회 실패",
+            mutationStatus = MarkerSaveStatus.Failed,
+            photos = emptyList()
+        )
 
-        fun withPhotoProgress(): MarkerDetailUiState =
-            ownMarker().copy(
-                photos =
-                listOf(
-                    MarkerDetailPhotoUiState("photo-attaching-001", "사진 1", MarkerDetailPhotoStatus.Attaching, 0.56f),
-                    MarkerDetailPhotoUiState("photo-deleting-001", "사진 2", MarkerDetailPhotoStatus.Deleting, 0.42f)
-                )
+        fun withPhotoProgress(): MarkerDetailUiState = ownMarker().copy(
+            photos =
+            listOf(
+                MarkerDetailPhotoUiState("photo-attaching-001", "사진 1", MarkerDetailPhotoStatus.Attaching, 0.56f),
+                MarkerDetailPhotoUiState("photo-deleting-001", "사진 2", MarkerDetailPhotoStatus.Deleting, 0.42f)
             )
+        )
 
         private fun base(
             markerId: String = "mk-precinct-clue-001",
@@ -285,29 +278,28 @@ data class MarkerDetailUiState(
                 ),
             showDeleteConfirm: Boolean = false,
             loading: Boolean = false
-        ): MarkerDetailUiState =
-            MarkerDetailUiState(
-                markerId = markerId,
-                markerType = markerType,
-                title = title,
-                memo = memo,
-                version = version,
-                lon = lon,
-                lat = lat,
-                createdByAccountId = createdByAccountId,
-                securityContextAccountId = securityContextAccountId,
-                canManageAllMarkers = canManageAllMarkers,
-                canEditByContext = canEditByContext,
-                accountLabel = accountLabel,
-                locationLabel = locationLabel,
-                occurredAtLabel = occurredAtLabel,
-                versionLabel = versionLabel,
-                syncLabel = syncLabel,
-                mutationStatus = mutationStatus,
-                photos = photos,
-                showDeleteConfirm = showDeleteConfirm,
-                loading = loading
-            )
+        ): MarkerDetailUiState = MarkerDetailUiState(
+            markerId = markerId,
+            markerType = markerType,
+            title = title,
+            memo = memo,
+            version = version,
+            lon = lon,
+            lat = lat,
+            createdByAccountId = createdByAccountId,
+            securityContextAccountId = securityContextAccountId,
+            canManageAllMarkers = canManageAllMarkers,
+            canEditByContext = canEditByContext,
+            accountLabel = accountLabel,
+            locationLabel = locationLabel,
+            occurredAtLabel = occurredAtLabel,
+            versionLabel = versionLabel,
+            syncLabel = syncLabel,
+            mutationStatus = mutationStatus,
+            photos = photos,
+            showDeleteConfirm = showDeleteConfirm,
+            loading = loading
+        )
     }
 }
 
@@ -359,7 +351,13 @@ fun MarkerDetailScreen(
                     state.statusNoticeLabel?.let { notice ->
                         PoliBanner(
                             text = notice,
-                            variant = if (state.mutationStatus == MarkerSaveStatus.Failed) PoliBannerVariant.Bad else PoliBannerVariant.Info
+                            variant = if (state.mutationStatus ==
+                                MarkerSaveStatus.Failed
+                            ) {
+                                PoliBannerVariant.Bad
+                            } else {
+                                PoliBannerVariant.Info
+                            }
                         )
                     }
                     if (!modalPresentation && !state.canEdit) {
@@ -483,12 +481,24 @@ private fun MarkerDetailSkeletonCard(
 @Composable
 private fun MarkerSummaryCard(state: MarkerDetailUiState, showPermission: Boolean) {
     PoliCard(strong = true) {
-        Row(horizontalArrangement = Arrangement.spacedBy(PoliDimens.Space4), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(PoliDimens.Space4),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Surface(
                 shape = MaterialTheme.shapes.extraLarge,
                 color = PoliBgInput,
                 contentColor = if (state.markerType == MarkerType.PERSON_FOUND) PoliEmphasis else PoliFgSecondary,
-                border = BorderStroke(2.dp, if (state.markerType == MarkerType.PERSON_FOUND) PoliEmphasis else PoliBorder)
+                border = BorderStroke(
+                    2.dp,
+                    if (state.markerType ==
+                        MarkerType.PERSON_FOUND
+                    ) {
+                        PoliEmphasis
+                    } else {
+                        PoliBorder
+                    }
+                )
             ) {
                 Box(modifier = Modifier.padding(18.dp), contentAlignment = Alignment.Center) {
                     Text(text = state.markerType.label.take(2), style = MaterialTheme.typography.titleMedium)
@@ -496,9 +506,18 @@ private fun MarkerSummaryCard(state: MarkerDetailUiState, showPermission: Boolea
             }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(PoliDimens.Space1)) {
                 Text(text = state.markerType.label, style = MaterialTheme.typography.labelMedium, color = PoliFgMuted)
-                Text(text = state.title, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    text = state.title,
+                    style = MaterialTheme.typography.titleLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
                 if (showPermission) {
-                    Text(text = state.permissionLabel, style = MaterialTheme.typography.bodyMedium, color = PoliFgSecondary)
+                    Text(
+                        text = state.permissionLabel,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = PoliFgSecondary
+                    )
                 }
             }
         }
@@ -553,11 +572,28 @@ private fun MarkerPhotosCard(
     onOpenPhoto: (MarkerDetailPhotoUiState) -> Unit
 ) {
     PoliCard {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PoliDimens.Space2)) {
-            Text(text = "사진 ${state.photos.size}장", modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(PoliDimens.Space2)
+        ) {
+            Text(
+                text = "사진 ${state.photos.size}장",
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.titleMedium
+            )
             if (state.canEdit) {
-                PoliButton(text = "촬영", onClick = onCapturePhoto, size = PoliButtonSize.Small, variant = PoliButtonVariant.Secondary)
-                PoliButton(text = "앨범", onClick = onPickPhoto, size = PoliButtonSize.Small, variant = PoliButtonVariant.Secondary)
+                PoliButton(
+                    text = "촬영",
+                    onClick = onCapturePhoto,
+                    size = PoliButtonSize.Small,
+                    variant = PoliButtonVariant.Secondary
+                )
+                PoliButton(
+                    text = "앨범",
+                    onClick = onPickPhoto,
+                    size = PoliButtonSize.Small,
+                    variant = PoliButtonVariant.Secondary
+                )
             }
         }
         state.photos.forEach { photo ->
@@ -644,21 +680,19 @@ private fun MarkerPhotoPreview(photo: MarkerDetailPhotoUiState) {
     )
 }
 
-private fun Long.toFileSizeLabel(): String =
-    when {
-        this >= 1_048_576L -> String.format(Locale.US, "%.1fMB", this / 1_048_576.0)
-        this >= 1_024L -> String.format(Locale.US, "%.1fKB", this / 1_024.0)
-        else -> "${this}B"
-    }
+private fun Long.toFileSizeLabel(): String = when {
+    this >= 1_048_576L -> String.format(Locale.US, "%.1fMB", this / 1_048_576.0)
+    this >= 1_024L -> String.format(Locale.US, "%.1fKB", this / 1_024.0)
+    else -> "${this}B"
+}
 
-private suspend fun loadMarkerPhotoBitmap(url: String): Bitmap? =
-    withContext(Dispatchers.IO) {
-        runCatching {
-            URL(url).openStream().use { input ->
-                BitmapFactory.decodeStream(input)
-            }
-        }.getOrNull()
-    }
+private suspend fun loadMarkerPhotoBitmap(url: String): Bitmap? = withContext(Dispatchers.IO) {
+    runCatching {
+        URL(url).openStream().use { input ->
+            BitmapFactory.decodeStream(input)
+        }
+    }.getOrNull()
+}
 
 @Composable
 private fun MarkerMetaCard(state: MarkerDetailUiState) {
@@ -724,14 +758,15 @@ private fun MarkerDetailActions(
 }
 
 @Composable
-private fun DeleteConfirmDialog(
-    onDismissDelete: () -> Unit,
-    onConfirmDelete: () -> Unit
-) {
+private fun DeleteConfirmDialog(onDismissDelete: () -> Unit, onConfirmDelete: () -> Unit) {
     Box(modifier = Modifier.fillMaxSize().background(PoliOverlayDim).padding(PoliDimens.SectionPadding)) {
         PoliCard(modifier = Modifier.align(Alignment.Center), strong = true) {
             Text(text = "삭제 확인", style = MaterialTheme.typography.titleMedium, color = PoliEmphasis)
-            Text(text = "마커를 삭제합니다. 삭제 후에는 목록에서 숨겨집니다.", style = MaterialTheme.typography.bodyMedium, color = PoliFgSecondary)
+            Text(
+                text = "마커를 삭제합니다. 삭제 후에는 목록에서 숨겨집니다.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = PoliFgSecondary
+            )
             Row(horizontalArrangement = Arrangement.spacedBy(PoliDimens.Space3)) {
                 PoliButton(
                     text = "취소",

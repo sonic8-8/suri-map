@@ -21,7 +21,8 @@ export function useActiveOverallSearchArea(incidentId: string): ActiveOverallSea
 
     setState({ status: 'loading', area: null, error: null });
 
-    void searchAreaApi.fetchActiveOverall(incidentId)
+    void searchAreaApi
+      .fetchActiveOverall(incidentId)
       .then((area) => {
         if (!isActive) return;
         setState({ status: 'loaded', area, error: null });
@@ -32,7 +33,11 @@ export function useActiveOverallSearchArea(incidentId: string): ActiveOverallSea
           setState({ status: 'missing', area: null, error: null });
           return;
         }
-        setState({ status: 'error', area: null, error: error instanceof Error ? error : new Error('search_area_error') });
+        setState({
+          status: 'error',
+          area: null,
+          error: error instanceof Error ? error : new Error('search_area_error'),
+        });
       });
 
     return () => {

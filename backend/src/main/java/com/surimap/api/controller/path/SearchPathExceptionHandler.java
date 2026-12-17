@@ -11,22 +11,22 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 @RestControllerAdvice
 public class SearchPathExceptionHandler {
 
-  @ExceptionHandler(SearchPathApiException.class)
-  ResponseEntity<Map<String, String>> handleApi(SearchPathApiException exception) {
-    return ResponseEntity.status(status(exception.errorCode()))
-        .body(Map.of("error", exception.errorCode()));
-  }
+    @ExceptionHandler(SearchPathApiException.class)
+    ResponseEntity<Map<String, String>> handleApi(SearchPathApiException exception) {
+        return ResponseEntity.status(status(exception.errorCode()))
+                .body(Map.of("error", exception.errorCode()));
+    }
 
-  @ExceptionHandler(InvalidGpsPathBatchException.class)
-  ResponseEntity<Map<String, String>> handleInvalidBatch(InvalidGpsPathBatchException exception) {
-    return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-        .body(Map.of("error", exception.errorCode()));
-  }
+    @ExceptionHandler(InvalidGpsPathBatchException.class)
+    ResponseEntity<Map<String, String>> handleInvalidBatch(InvalidGpsPathBatchException exception) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(Map.of("error", exception.errorCode()));
+    }
 
-  private HttpStatus status(String code) {
-    return switch (code) {
-      case "channel_not_allowed", "incident_access_denied" -> HttpStatus.FORBIDDEN;
-      default -> HttpStatus.CONFLICT;
-    };
-  }
+    private HttpStatus status(String code) {
+        return switch (code) {
+            case "channel_not_allowed", "incident_access_denied" -> HttpStatus.FORBIDDEN;
+            default -> HttpStatus.CONFLICT;
+        };
+    }
 }

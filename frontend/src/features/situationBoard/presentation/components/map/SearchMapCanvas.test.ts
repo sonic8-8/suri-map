@@ -35,76 +35,83 @@ test('관찰 도구가 없으면 지도에 접근하지 않고, 나중에 등록
   }
 });
 
-test.each([false, true])('계측 OFF에서 지도를 연결하고 제거하며, 관찰 오류가 있어도 정리를 마친다 (오류: %s)', (throws) => {
-  // given: WebGL 대신 지도 생성·해제만 대역으로 두고 실제 컴포넌트를 렌더링한다.
-  const maps = [0, 1].map(() => ({
-    on: vi.fn(),
-    once: vi.fn(),
-    off: vi.fn(),
-    loaded: () => false,
-    getSource: vi.fn(),
-    getLayer: vi.fn(),
-    remove: vi.fn(),
-  }));
-  let nextMap = 0;
-  vi.spyOn(maplibregl, 'Map').mockImplementation(function () {
-    return maps[nextMap++] as unknown as maplibregl.Map;
-  });
-  vi.spyOn(config, 'getVWorldApiKey').mockReturnValue('');
-  const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-  const events: Array<{ phase: string; map: maplibregl.Map }> = [];
-  const observer = {
-    connect: vi.fn((map: maplibregl.Map) => {
-      events.push({ phase: 'connect', map });
-      if (throws) throw new Error('synthetic observer connect failure');
-    }),
-    disconnect: vi.fn((map: maplibregl.Map) => {
-      events.push({ phase: 'disconnect', map });
-      if (throws) throw new Error('synthetic observer disconnect failure');
-    }),
-  };
-  window.__SURI_MAP_MEASUREMENT_ENABLED__ = false;
-  window.__SURI_MAP_OBSERVER__ = observer;
-  try {
-    // when: 화면을 열고 닫은 뒤 다시 열고, 등록을 삭제한 상태에서도 화면을 닫는다.
-    renderTestMap().unmount();
-    const second = renderTestMap();
-    delete window.__SURI_MAP_OBSERVER__;
-    second.unmount();
-
-    // then: 각 지도는 연결했던 도구에 해제되며, 오류가 있어도 실제 remove까지 진행한다.
-    expect(events).toEqual([
-      { phase: 'connect', map: maps[0] },
-      { phase: 'disconnect', map: maps[0] },
-      { phase: 'connect', map: maps[1] },
-      { phase: 'disconnect', map: maps[1] },
-    ]);
-    maps.forEach((map, index) => {
-      expect(map.remove).toHaveBeenCalledOnce();
-      expect(observer.disconnect.mock.invocationCallOrder[index]).toBeLessThan(map.remove.mock.invocationCallOrder[0]);
+test.each([false, true])(
+  '계측 OFF에서 지도를 연결하고 제거하며, 관찰 오류가 있어도 정리를 마친다 (오류: %s)',
+  (throws) => {
+    // given: WebGL 대신 지도 생성과 해제만 대역으로 두고 실제 컴포넌트를 렌더링한다.
+    const maps = [0, 1].map(() => ({
+      on: vi.fn(),
+      once: vi.fn(),
+      off: vi.fn(),
+      loaded: () => false,
+      getSource: vi.fn(),
+      getLayer: vi.fn(),
+      remove: vi.fn(),
+    }));
+    let nextMap = 0;
+    vi.spyOn(maplibregl, 'Map').mockImplementation(function () {
+      return maps[nextMap++] as unknown as maplibregl.Map;
     });
-    expect(window.__SURI_MAP_MEASUREMENT_ENABLED__).toBe(false);
-    expect(warn).toHaveBeenCalledTimes(throws ? 4 : 0);
-  } finally {
-    cleanup();
-    delete window.__SURI_MAP_OBSERVER__;
-    delete window.__SURI_MAP_MEASUREMENT_ENABLED__;
-    vi.restoreAllMocks();
-  }
-});
+    vi.spyOn(config, 'getVWorldApiKey').mockReturnValue('');
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const events: Array<{ phase: string; map: maplibregl.Map }> = [];
+    const observer = {
+      connect: vi.fn((map: maplibregl.Map) => {
+        events.push({ phase: 'connect', map });
+        if (throws) throw new Error('synthetic observer connect failure');
+      }),
+      disconnect: vi.fn((map: maplibregl.Map) => {
+        events.push({ phase: 'disconnect', map });
+        if (throws) throw new Error('synthetic observer disconnect failure');
+      }),
+    };
+    window.__SURI_MAP_MEASUREMENT_ENABLED__ = false;
+    window.__SURI_MAP_OBSERVER__ = observer;
+    try {
+      // when: 화면을 열고 닫은 뒤 다시 열고, 등록을 삭제한 상태에서도 화면을 닫는다.
+      renderTestMap().unmount();
+      const second = renderTestMap();
+      delete window.__SURI_MAP_OBSERVER__;
+      second.unmount();
+
+      // then: 각 지도는 연결했던 도구에 해제되며, 오류가 있어도 실제 remove까지 진행한다.
+      expect(events).toEqual([
+        { phase: 'connect', map: maps[0] },
+        { phase: 'disconnect', map: maps[0] },
+        { phase: 'connect', map: maps[1] },
+        { phase: 'disconnect', map: maps[1] },
+      ]);
+      maps.forEach((map, index) => {
+        expect(map.remove).toHaveBeenCalledOnce();
+        expect(observer.disconnect.mock.invocationCallOrder[index]).toBeLessThan(
+          map.remove.mock.invocationCallOrder[0],
+        );
+      });
+      expect(window.__SURI_MAP_MEASUREMENT_ENABLED__).toBe(false);
+      expect(warn).toHaveBeenCalledTimes(throws ? 4 : 0);
+    } finally {
+      cleanup();
+      delete window.__SURI_MAP_OBSERVER__;
+      delete window.__SURI_MAP_MEASUREMENT_ENABLED__;
+      vi.restoreAllMocks();
+    }
+  },
+);
 
 test('지도를 축소해도 짧은 수색 구간은 표시용 타일에 남고 다른 도형의 단순화 설정은 유지한다', () => {
   // given: 실제 source 생성 함수와 MapLibre의 타일 변환기를 짧은 GPS 구간에 연결한다.
   const data: BoardMapFeatureCollection = {
     type: 'FeatureCollection',
-    features: [{
-      type: 'Feature',
-      properties: { entityId: 'short-segment' },
-      geometry: {
-        type: 'LineString',
-        coordinates: Array.from({ length: 6 }, (_, i) => [126.918 + i * 0.000025, 35.16 + i * 0.000005]),
+    features: [
+      {
+        type: 'Feature',
+        properties: { entityId: 'short-segment' },
+        geometry: {
+          type: 'LineString',
+          coordinates: Array.from({ length: 6 }, (_, i) => [126.918 + i * 0.000025, 35.16 + i * 0.000005]),
+        },
       },
-    }],
+    ],
   };
   const original = JSON.stringify(data);
   const addSource = vi.fn();
@@ -114,7 +121,8 @@ test('지도를 축소해도 짧은 수색 구간은 표시용 타일에 남고 
   addGeoJsonSource(map, 'operational-movement-path', data);
   const options: maplibregl.GeoJSONSourceSpecification = addSource.mock.calls[0][1];
   const source = new maplibregl.GeoJSONSource(
-    'path', options,
+    'path',
+    options,
     { getActor: vi.fn() } as unknown as ConstructorParameters<typeof maplibregl.GeoJSONSource>[2],
     new maplibregl.Evented(),
   );
@@ -123,11 +131,13 @@ test('지도를 축소해도 짧은 수색 구간은 표시용 타일에 남고 
   // then: 기본 축척과 확대 축척 모두 같은 구간을 보존하고 원본 좌표는 바꾸지 않는다.
   for (const zoom of [10, 11, 15]) {
     const scale = 2 ** zoom;
-    const latitude = 35.16 * Math.PI / 180;
-    const x = Math.floor((126.918 + 180) / 360 * scale);
-    const y = Math.floor((1 - Math.asinh(Math.tan(latitude)) / Math.PI) / 2 * scale);
-    expect(index.getTile(zoom, x, y)?.features.map(feature => feature.tags?.entityId), `zoom ${zoom}`)
-      .toEqual(['short-segment']);
+    const latitude = (35.16 * Math.PI) / 180;
+    const x = Math.floor(((126.918 + 180) / 360) * scale);
+    const y = Math.floor(((1 - Math.asinh(Math.tan(latitude)) / Math.PI) / 2) * scale);
+    expect(
+      index.getTile(zoom, x, y)?.features.map((feature) => feature.tags?.entityId),
+      `zoom ${zoom}`,
+    ).toEqual(['short-segment']);
   }
   expect(JSON.stringify(data)).toBe(original);
   addGeoJsonSource(map, 'operational-overall_search_area', emptyFeatureCollection());
@@ -142,14 +152,31 @@ test('부분 갱신이 연속으로 오면, 아직 표시되지 않은 이전 �
   const map = {
     on: (name: string, listener: () => void) => listeners.set(name, listener),
     once: (name: string, listener: () => void) => listeners.set(name, listener),
-    off: vi.fn(), getLayer: () => ({}), queryRenderedFeatures: query,
+    off: vi.fn(),
+    getLayer: () => ({}),
+    queryRenderedFeatures: query,
   } as unknown as maplibregl.Map;
   const sourceId = 'operational-movement-path';
-  const data = (id: string): BoardMapFeatureCollection => ({ type: 'FeatureCollection', features: [{
-    type: 'Feature', properties: { entityId: id }, geometry: { type: 'LineString', coordinates: [[127, 37], [127.001, 37]] },
-  }] });
+  const data = (id: string): BoardMapFeatureCollection => ({
+    type: 'FeatureCollection',
+    features: [
+      {
+        type: 'Feature',
+        properties: { entityId: id },
+        geometry: {
+          type: 'LineString',
+          coordinates: [
+            [127, 37],
+            [127.001, 37],
+          ],
+        },
+      },
+    ],
+  });
   const records: Array<Record<string, unknown>> = [];
-  const collect = (event: Event) => { if (event instanceof CustomEvent) records.push(event.detail); };
+  const collect = (event: Event) => {
+    if (event instanceof CustomEvent) records.push(event.detail);
+  };
   window.__SURI_MAP_MEASUREMENT_ENABLED__ = true;
   window.addEventListener('suri-map:board-measurement', collect);
   try {
@@ -157,20 +184,25 @@ test('부분 갱신이 연속으로 오면, 아직 표시되지 않은 이전 �
 
     // when: 다른 도형의 변경분을 전송한 뒤 두 도형이 한 화면에 나타난다.
     const second = measureBoardMapUpdate(map, sourceId, ['layer'], data('b'), { removedIds: [] });
-    rendered = [...first.features, ...second.features].map(item => ({ source: sourceId, properties: item.properties }));
+    rendered = [...first.features, ...second.features].map((item) => ({
+      source: sourceId,
+      properties: item.properties,
+    }));
     listeners.get('render')?.();
 
     // then: source 조회는 한 번이고, 두 변경의 표시를 각 전송 ID로 기록한다.
     expect(query).toHaveBeenCalledTimes(1);
-    expect(records.filter(record => record.stage === 'map_features_rendered').map(record => record.entityIds)).toEqual([['a'], ['b']]);
-    expect(records.some(record => record.stage === 'map_update_replaced')).toBe(false);
+    expect(
+      records.filter((record) => record.stage === 'map_features_rendered').map((record) => record.entityIds),
+    ).toEqual([['a'], ['b']]);
+    expect(records.some((record) => record.stage === 'map_update_replaced')).toBe(false);
 
     const third = measureBoardMapUpdate(map, sourceId, ['layer'], data('c'), { removedIds: [] });
     measureBoardMapUpdate(map, sourceId, ['layer'], { type: 'FeatureCollection', features: [] }, { removedIds: ['c'] });
-    rendered = third.features.map(item => ({ source: sourceId, properties: item.properties }));
+    rendered = third.features.map((item) => ({ source: sourceId, properties: item.properties }));
     listeners.get('render')?.();
-    expect(records.filter(record => record.stage === 'map_features_rendered')).toHaveLength(2);
-    expect(records.filter(record => record.stage === 'map_update_replaced').at(-1)?.entityIds).toEqual(['c']);
+    expect(records.filter((record) => record.stage === 'map_features_rendered')).toHaveLength(2);
+    expect(records.filter((record) => record.stage === 'map_update_replaced').at(-1)?.entityIds).toEqual(['c']);
   } finally {
     listeners.get('remove')?.();
     window.removeEventListener('suri-map:board-measurement', collect);

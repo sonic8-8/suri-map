@@ -13,10 +13,7 @@ import {
   type SituationBoardFallbackData,
 } from '../constants/mockSituationBoard';
 import { toBoardRecentMarkers } from '../../../board/model/markerSlot';
-import {
-  createMovementPathMapper,
-  createLegendItems,
-} from '../slots/path/movementPathBoardMapper';
+import { createMovementPathMapper, createLegendItems } from '../slots/path/movementPathBoardMapper';
 import {
   filterSituationBoardMarkersForMap,
   filterSituationBoardSearchAreaRowsForMap,
@@ -73,7 +70,9 @@ export function useSituationBoardData(
   }, [incidentId, rawApiBoard]);
   const stableApiBoardRef = useRef<SituationBoardResponseDto | null>(null);
   const { apiBoard, hasBackfilledCriticalSlots } = useMemo(() => {
-    const merged = boardQuery.isLocationRestricted ? currentApiBoard : mergeWithPreviousCriticalSlots(currentApiBoard, stableApiBoardRef.current, ['path']);
+    const merged = boardQuery.isLocationRestricted
+      ? currentApiBoard
+      : mergeWithPreviousCriticalSlots(currentApiBoard, stableApiBoardRef.current, ['path']);
     if (merged) {
       stableApiBoardRef.current = merged;
     }
@@ -83,13 +82,15 @@ export function useSituationBoardData(
     };
   }, [currentApiBoard, boardQuery.isLocationRestricted]);
   const hasApiBoard = apiBoard !== null;
-  const syncStatus = boardQuery.pathSyncStatus ?? createBoardSyncStatus({
-    hasApiBoard,
-    hasBackfilledCriticalSlots,
-    isError: boardQuery.isError,
-    isFetching: boardQuery.isFetching,
-    lastSuccessAt: boardQuery.dataUpdatedAt,
-  });
+  const syncStatus =
+    boardQuery.pathSyncStatus ??
+    createBoardSyncStatus({
+      hasApiBoard,
+      hasBackfilledCriticalSlots,
+      isError: boardQuery.isError,
+      isFetching: boardQuery.isFetching,
+      lastSuccessAt: boardQuery.dataUpdatedAt,
+    });
   const shouldSubscribeEvents = !boardQuery.isLocationRestricted && shouldSubscribeIncidentBoardEvents(apiBoard);
 
   // 외부 refreshVersion 변경 시 board 재조회 (구역 저장 등)
@@ -101,7 +102,8 @@ export function useSituationBoardData(
 
   // 통신 상태는 SSE로 받은 시각과 서버 시각으로 화면에서 계산한다. 사건이 바뀌면 이전 사건의 값을 쓰지 않는다.
   const [connectionStore, setConnectionStore] = useState(() => emptyConnectionState(incidentId));
-  const connectionState = connectionStore.incidentId === incidentId ? connectionStore : emptyConnectionState(incidentId);
+  const connectionState =
+    connectionStore.incidentId === incidentId ? connectionStore : emptyConnectionState(incidentId);
   const [statusClockTick, setStatusClockTick] = useState(0);
   const responseServerTs = currentApiBoard?.serverTs ?? null;
   const responseReceivedAt = boardQuery.dataUpdatedAt;
@@ -258,7 +260,10 @@ function createBoardSyncStatus({
   }
 
   if (isError) {
-    return { label: `동기화 실패 · 최신 상태 미확인 · 마지막 조회 성공 ${new Date(lastSuccessAt).toLocaleTimeString('ko-KR')}`, tone: 'error' };
+    return {
+      label: `동기화 실패 · 최신 상태 미확인 · 마지막 조회 성공 ${new Date(lastSuccessAt).toLocaleTimeString('ko-KR')}`,
+      tone: 'error',
+    };
   }
 
   if (hasBackfilledCriticalSlots) {

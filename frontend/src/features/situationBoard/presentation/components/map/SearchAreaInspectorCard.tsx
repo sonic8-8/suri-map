@@ -183,25 +183,34 @@ function buildSearchAreaInspectionSummary(
   const selectedOpId = searchArea.opId ?? null;
 
   const matchingPaths = movementPaths.filter(
-    (path) => matchesSearchAreaContext(path.opId, selectedOpId) && matchesSearchAreaPath(path.coordinates, areaPredicate),
+    (path) =>
+      matchesSearchAreaContext(path.opId, selectedOpId) && matchesSearchAreaPath(path.coordinates, areaPredicate),
   );
   const matchingMarkers = recentMarkers.filter((marker) => {
     if (!marker.coordinates) {
       return false;
     }
 
-    return matchesSearchAreaContext(marker.opId ?? null, selectedOpId) && matchesSearchAreaPoint(marker.coordinates, areaPredicate);
+    return (
+      matchesSearchAreaContext(marker.opId ?? null, selectedOpId) &&
+      matchesSearchAreaPoint(marker.coordinates, areaPredicate)
+    );
   });
 
-  const sortedPaths = [...matchingPaths].sort((left, right) => Date.parse(left.startedAt) - Date.parse(right.startedAt));
-  const sortedMarkers = [...matchingMarkers].sort((left, right) => Date.parse(right.occurredAt) - Date.parse(left.occurredAt));
+  const sortedPaths = [...matchingPaths].sort(
+    (left, right) => Date.parse(left.startedAt) - Date.parse(right.startedAt),
+  );
+  const sortedMarkers = [...matchingMarkers].sort(
+    (left, right) => Date.parse(right.occurredAt) - Date.parse(left.occurredAt),
+  );
 
   const searchStartedAt = sortedPaths[0]?.startedAt ?? sortedMarkers[sortedMarkers.length - 1]?.occurredAt ?? null;
   const endedAtCandidates = matchingPaths
     .map((path) => path.endedAt)
     .filter((value): value is string => Boolean(value))
     .sort();
-  const searchEndedAt = searchArea.status === 'ACTIVE' ? null : endedAtCandidates[endedAtCandidates.length - 1] ?? null;
+  const searchEndedAt =
+    searchArea.status === 'ACTIVE' ? null : (endedAtCandidates[endedAtCandidates.length - 1] ?? null);
   const latestActivityAt =
     sortedMarkers[0]?.occurredAt ??
     [...matchingPaths]
@@ -222,10 +231,7 @@ function buildSearchAreaInspectionSummary(
     markerCount: matchingMarkers.length,
     pathCount: matchingPaths.length,
     startedAtLabel: formatKstDateTimeFromString(searchStartedAt) ?? '-',
-    endedAtLabel:
-      searchEndedAt !== null
-        ? formatKstDateTimeFromString(searchEndedAt) ?? '-'
-        : '-',
+    endedAtLabel: searchEndedAt !== null ? (formatKstDateTimeFromString(searchEndedAt) ?? '-') : '-',
     elapsedLabel: formatElapsedLabel(searchStartedAt, searchEndedAt),
     latestActivityLabel: formatKstDateTimeFromString(latestActivityAt) ?? '-',
     recentActivities,
@@ -333,10 +339,7 @@ function matchesSearchAreaContext(entityOpId: string | null, selectedOpId: strin
   return entityOpId === selectedOpId;
 }
 
-function matchesSearchAreaPoint(
-  point: [number, number],
-  areaPredicate: ((point: [number, number]) => boolean) | null,
-) {
+function matchesSearchAreaPoint(point: [number, number], areaPredicate: ((point: [number, number]) => boolean) | null) {
   if (!areaPredicate) {
     return true;
   }
@@ -590,15 +593,13 @@ export function SearchAreaInspectorCard({
   const isAssigned = assignedAccounts.length > 0;
   const isMaxSplitDepth = trail.length >= 3;
   const shouldShowStatusChip = !(selectedSearchArea.status === 'CANCELLED' && hasChildAreas);
-  const isAssignableLeafArea = selectedSearchArea.kind !== 'overall' && selectedSearchArea.status === 'ACTIVE' && !hasChildAreas;
+  const isAssignableLeafArea =
+    selectedSearchArea.kind !== 'overall' && selectedSearchArea.status === 'ACTIVE' && !hasChildAreas;
   const isSplitDisabled = isAssigned || hasChildAreas || isMaxSplitDepth;
   const isAssignmentDisabled = isAssigned || !isAssignableLeafArea;
   const isMapPopup = variant === 'mapPopup';
   const isOverallMapPopup = isMapPopup && selectedSearchArea.kind === 'overall';
-  const rootClassName = [
-    isMapPopup ? styles.mapPopup : styles.layer,
-    isOverallMapPopup ? styles.overallMapPopup : null,
-  ]
+  const rootClassName = [isMapPopup ? styles.mapPopup : styles.layer, isOverallMapPopup ? styles.overallMapPopup : null]
     .filter(Boolean)
     .join(' ');
   const rootStyle: CSSProperties & { '--area-identity-color': string } = {

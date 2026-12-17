@@ -106,12 +106,7 @@ interface OutboxDao {
           )
         """
     )
-    suspend fun requeueStaleSendingRows(
-        incidentId: String,
-        policePhoneId: String,
-        now: Long,
-        staleBefore: Long
-    ): Int
+    suspend fun requeueStaleSendingRows(incidentId: String, policePhoneId: String, now: Long, staleBefore: Long): Int
 
     @Query(
         """
@@ -180,11 +175,7 @@ interface OutboxDao {
         WHERE outbox_id = :outboxId
         """
     )
-    suspend fun markLocalMarkerSyncStatusByOutboxId(
-        outboxId: String,
-        syncStatus: String,
-        updatedAtMillis: Long
-    ): Int
+    suspend fun markLocalMarkerSyncStatusByOutboxId(outboxId: String, syncStatus: String, updatedAtMillis: Long): Int
 
     @Query("DELETE FROM local_write_draft WHERE draftId = :outboxId")
     suspend fun deleteLocalWriteDraftByOutboxId(outboxId: String): Int
@@ -212,11 +203,7 @@ interface OutboxDao {
           AND $OUTBOX_ROW_VISIBLE_TO_ACCOUNT
         """
     )
-    suspend fun statusSummary(
-        incidentId: String,
-        policePhoneId: String,
-        accountId: String?
-    ): OutboxStatusSummary
+    suspend fun statusSummary(incidentId: String, policePhoneId: String, accountId: String?): OutboxStatusSummary
 
     @Query(
         """
@@ -241,11 +228,7 @@ interface OutboxDao {
           AND $OUTBOX_ROW_VISIBLE_TO_ACCOUNT
         """
     )
-    fun observeStatusSummary(
-        incidentId: String,
-        policePhoneId: String,
-        accountId: String?
-    ): Flow<OutboxStatusSummary>
+    fun observeStatusSummary(incidentId: String, policePhoneId: String, accountId: String?): Flow<OutboxStatusSummary>
 
     // 재전송 예약에 쓰는 건수다. 작성 계정과 관계없이 센다.
     @Query(
@@ -256,10 +239,7 @@ interface OutboxDao {
           AND idempotency_status IN ('PENDING', 'SENDING', 'FAILED_RETRYABLE')
         """
     )
-    fun observeReplayRowCount(
-        incidentId: String,
-        policePhoneId: String
-    ): Flow<Int>
+    fun observeReplayRowCount(incidentId: String, policePhoneId: String): Flow<Int>
 
     @Query(
         """
@@ -299,10 +279,7 @@ interface OutboxDao {
           AND incident_closed_at IS NOT NULL
         """
     )
-    suspend fun findIncidentClosedAt(
-        incidentId: String,
-        policePhoneId: String
-    ): Long?
+    suspend fun findIncidentClosedAt(incidentId: String, policePhoneId: String): Long?
 
     @Query(
         """
@@ -324,11 +301,7 @@ interface OutboxDao {
           AND idempotency_status != 'PURGED'
         """
     )
-    suspend fun markIncidentClosed(
-        incidentId: String,
-        policePhoneId: String,
-        closedAt: Long
-    ): Int
+    suspend fun markIncidentClosed(incidentId: String, policePhoneId: String, closedAt: Long): Int
 
     @Query(
         """
@@ -344,8 +317,5 @@ interface OutboxDao {
           AND idempotency_status IN ('PENDING', 'SENDING', 'FAILED_RETRYABLE')
         """
     )
-    suspend fun rejectPostCloseRows(
-        incidentId: String,
-        policePhoneId: String
-    ): Int
+    suspend fun rejectPostCloseRows(incidentId: String, policePhoneId: String): Int
 }

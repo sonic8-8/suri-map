@@ -11,33 +11,34 @@ import org.springframework.stereotype.Component;
 @Component
 public class InitialOperationalPeriodCreationAdapter implements InitialOperationalPeriodCreator {
 
-  private static final int OP1_SEQUENCE = 1;
+    private static final int OP1_SEQUENCE = 1;
 
-  private final InitialOperationalPeriodCreationService creationService;
-  private final OperationalPeriodMapper mapper;
+    private final InitialOperationalPeriodCreationService creationService;
+    private final OperationalPeriodMapper mapper;
 
-  public InitialOperationalPeriodCreationAdapter(
-      InitialOperationalPeriodCreationService creationService, OperationalPeriodMapper mapper) {
-    this.creationService = creationService;
-    this.mapper = mapper;
-  }
+    public InitialOperationalPeriodCreationAdapter(
+            InitialOperationalPeriodCreationService creationService,
+            OperationalPeriodMapper mapper) {
+        this.creationService = creationService;
+        this.mapper = mapper;
+    }
 
-  @Override
-  public InitialOperationalPeriodResult createOp1(UUID incidentId) {
-    creationService.createOp1(incidentId);
-    OperationalPeriod op =
-        mapper
-            .findByIncidentAndSequence(incidentId, OP1_SEQUENCE)
-            .orElseThrow(() -> new IllegalStateException("op1_not_found_after_creation"));
-    return new InitialOperationalPeriodResult(
-        new OperationalPeriodRow(
-            op.getId(),
-            op.getIncidentId(),
-            op.getStatus(),
-            op.getSequenceNumber(),
-            op.getStartedAt(),
-            op.getEndedAt(),
-            op.getReason(),
-            op.getVersion()));
-  }
+    @Override
+    public InitialOperationalPeriodResult createOp1(UUID incidentId) {
+        creationService.createOp1(incidentId);
+        OperationalPeriod op =
+                mapper.findByIncidentAndSequence(incidentId, OP1_SEQUENCE)
+                        .orElseThrow(
+                                () -> new IllegalStateException("op1_not_found_after_creation"));
+        return new InitialOperationalPeriodResult(
+                new OperationalPeriodRow(
+                        op.getId(),
+                        op.getIncidentId(),
+                        op.getStatus(),
+                        op.getSequenceNumber(),
+                        op.getStartedAt(),
+                        op.getEndedAt(),
+                        op.getReason(),
+                        op.getVersion()));
+    }
 }

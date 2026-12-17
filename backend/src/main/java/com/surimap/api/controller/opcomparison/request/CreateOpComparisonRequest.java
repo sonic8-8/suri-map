@@ -8,25 +8,25 @@ import java.util.UUID;
 
 public class CreateOpComparisonRequest {
 
-  @NotNull private UUID incidentId;
+    @NotNull private UUID incidentId;
 
-  @NotEmpty
-  @Size(min = 2)
-  private List<@NotNull UUID> operationalPeriodIds;
+    @NotEmpty
+    @Size(min = 2)
+    private List<@NotNull UUID> operationalPeriodIds;
 
-  public UUID incidentId() {
-    return incidentId;
-  }
+    public UUID incidentId() {
+        return incidentId;
+    }
 
-  public List<UUID> operationalPeriodIds() {
-    return operationalPeriodIds;
-  }
+    public List<UUID> operationalPeriodIds() {
+        return operationalPeriodIds;
+    }
 
-  public void setIncidentId(UUID incidentId) {
-    this.incidentId = incidentId;
-  }
+    public void setIncidentId(UUID incidentId) {
+        this.incidentId = incidentId;
+    }
 
-  public void setOperationalPeriodIds(List<UUID> operationalPeriodIds) {
-    this.operationalPeriodIds = operationalPeriodIds;
-  }
+    public void setOperationalPeriodIds(List<UUID> operationalPeriodIds) {
+        this.operationalPeriodIds = operationalPeriodIds;
+    }
 }

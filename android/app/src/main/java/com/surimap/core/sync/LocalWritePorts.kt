@@ -59,6 +59,4 @@ data class LocalSyncRetainedRow(
     val retentionAccountingState: String
 )
 
-data class LocalSyncCleanupStep(
-    val code: String
-)
+data class LocalSyncCleanupStep(val code: String)

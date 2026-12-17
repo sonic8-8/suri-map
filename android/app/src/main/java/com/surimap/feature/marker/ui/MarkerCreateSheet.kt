@@ -34,7 +34,6 @@ import com.surimap.ui.components.PoliChip
 import com.surimap.ui.components.PoliChipVariant
 import com.surimap.ui.components.PoliProgress
 import com.surimap.ui.components.PoliRow
-import com.surimap.ui.theme.PoliBgBase
 import com.surimap.ui.theme.PoliBgInput
 import com.surimap.ui.theme.PoliBgSurface
 import com.surimap.ui.theme.PoliBorder
@@ -99,10 +98,7 @@ enum class MarkerLocationSource {
     Manual
 }
 
-data class MarkerLocationUiState(
-    val lon: Double,
-    val lat: Double
-) {
+data class MarkerLocationUiState(val lon: Double, val lat: Double) {
     val isValid: Boolean =
         lon.isFinite() && lat.isFinite() && lon in -180.0..180.0 && lat in -90.0..90.0
 }
@@ -167,101 +163,95 @@ data class MarkerCreateSheetUiState(
             MarkerSaveStatus.Failed -> "저장 실패"
         }
 
-    fun visibleText(): List<String> =
-        buildList {
-            add("마커 생성")
-            add(statusLabel)
-            add(locationSourceLabel)
-            add(locationLabel)
-            add(locationActionLabel)
-            add(createdAtLabel)
-            add(authorLabel)
-            MarkerType.entries.forEach { type ->
+    fun visibleText(): List<String> = buildList {
+        add("마커 생성")
+        add(statusLabel)
+        add(locationSourceLabel)
+        add(locationLabel)
+        add(locationActionLabel)
+        add(createdAtLabel)
+        add(authorLabel)
+        MarkerType.entries.forEach { type ->
+            add(type.label)
+        }
+        if (selectedType == MarkerType.SUPPORT_REQUEST) {
+            add("지원 요청 유형")
+            SupportRequestType.entries.forEach { type ->
                 add(type.label)
             }
-            if (selectedType == MarkerType.SUPPORT_REQUEST) {
-                add("지원 요청 유형")
-                SupportRequestType.entries.forEach { type ->
-                    add(type.label)
-                }
-            }
-            if (requiresSupportRequestType) {
-                add("지원 요청 유형을 선택해야 저장할 수 있습니다.")
-            }
-            if (memo.isBlank()) {
-                add("메모 선택")
-            } else {
-                add(memo)
-            }
-            add(photoLimitLabel)
-            add(photoAttachAfterSaveLabel)
-            add("촬영")
-            add("앨범")
-            photoLimitWarning?.let(::add)
-            photos.forEach { photo ->
-                add(photo.fileName)
-                add(photo.stage.label)
-            }
         }
+        if (requiresSupportRequestType) {
+            add("지원 요청 유형을 선택해야 저장할 수 있습니다.")
+        }
+        if (memo.isBlank()) {
+            add("메모 선택")
+        } else {
+            add(memo)
+        }
+        add(photoLimitLabel)
+        add(photoAttachAfterSaveLabel)
+        add("촬영")
+        add("앨범")
+        photoLimitWarning?.let(::add)
+        photos.forEach { photo ->
+            add(photo.fileName)
+            add(photo.stage.label)
+        }
+    }
 
     companion object {
         fun default(
             selectedType: MarkerType = MarkerType.CLUE,
             supportRequestType: SupportRequestType? = null,
             memo: String = ""
-        ): MarkerCreateSheetUiState =
-            MarkerCreateSheetUiState(
-                draftMarkerId = UUID.randomUUID().toString(),
-                selectedType = selectedType,
-                supportRequestType = supportRequestType,
-                memo = memo,
-                photoCount = 0,
-                photos = emptyList(),
-                saveStatus = MarkerSaveStatus.Editing,
-                selectedLocation = MarkerLocationUiState(lon = 126.913400, lat = 35.163100),
-                locationSource = MarkerLocationSource.Current,
-                locationLabel = "위도 35.163100 · 경도 126.913400",
-                createdAtLabel = "기록 시각 · 14:24 자동 입력",
-                authorLabel = "작성 · 기동대 1부대 A팀 단말"
-            )
+        ): MarkerCreateSheetUiState = MarkerCreateSheetUiState(
+            draftMarkerId = UUID.randomUUID().toString(),
+            selectedType = selectedType,
+            supportRequestType = supportRequestType,
+            memo = memo,
+            photoCount = 0,
+            photos = emptyList(),
+            saveStatus = MarkerSaveStatus.Editing,
+            selectedLocation = MarkerLocationUiState(lon = 126.913400, lat = 35.163100),
+            locationSource = MarkerLocationSource.Current,
+            locationLabel = "위도 35.163100 · 경도 126.913400",
+            createdAtLabel = "기록 시각 · 14:24 자동 입력",
+            authorLabel = "작성 · 기동대 1부대 A팀 단말"
+        )
 
-        fun offlinePending(): MarkerCreateSheetUiState =
-            default(selectedType = MarkerType.NOTE, memo = "북측 능선 재확인 필요")
-                .copy(saveStatus = MarkerSaveStatus.PendingOutbox)
+        fun offlinePending(): MarkerCreateSheetUiState = default(selectedType = MarkerType.NOTE, memo = "북측 능선 재확인 필요")
+            .copy(saveStatus = MarkerSaveStatus.PendingOutbox)
 
-        fun photoUploading(): MarkerCreateSheetUiState =
-            default(
-                selectedType = MarkerType.SUPPORT_REQUEST,
-                supportRequestType = SupportRequestType.DRONE,
-                memo = "북측 능선 상공 확인 필요"
-            ).copy(
-                photoCount = 1,
-                photos =
-                listOf(
-                    MarkerPhotoUiState("north-ridge.jpg", MarkerPhotoStage.UploadUrl, progress = 0.2f),
-                    MarkerPhotoUiState("north-ridge.jpg", MarkerPhotoStage.ObjectStorageUpload, progress = 0.58f),
-                    MarkerPhotoUiState("north-ridge.jpg", MarkerPhotoStage.Attach, progress = 0.82f)
-                )
+        fun photoUploading(): MarkerCreateSheetUiState = default(
+            selectedType = MarkerType.SUPPORT_REQUEST,
+            supportRequestType = SupportRequestType.DRONE,
+            memo = "북측 능선 상공 확인 필요"
+        ).copy(
+            photoCount = 1,
+            photos =
+            listOf(
+                MarkerPhotoUiState("north-ridge.jpg", MarkerPhotoStage.UploadUrl, progress = 0.2f),
+                MarkerPhotoUiState("north-ridge.jpg", MarkerPhotoStage.ObjectStorageUpload, progress = 0.58f),
+                MarkerPhotoUiState("north-ridge.jpg", MarkerPhotoStage.Attach, progress = 0.82f)
             )
+        )
 
         private const val MAX_PHOTO_COUNT = 10
         private const val MAX_PHOTO_BYTES = 10_485_760L
     }
 }
 
-fun MarkerCreateSheetUiState.withCurrentLocation(lon: Double, lat: Double): MarkerCreateSheetUiState =
-    copy(
-        selectedLocation = MarkerLocationUiState(lon = lon, lat = lat),
-        locationSource = MarkerLocationSource.Current,
-        locationLabel = markerLocationLabel(lon = lon, lat = lat)
-    )
+fun MarkerCreateSheetUiState.withCurrentLocation(lon: Double, lat: Double): MarkerCreateSheetUiState = copy(
+    selectedLocation = MarkerLocationUiState(lon = lon, lat = lat),
+    locationSource = MarkerLocationSource.Current,
+    locationLabel = markerLocationLabel(lon = lon, lat = lat)
+)
 
-fun MarkerCreateSheetUiState.withManualLocation(lon: Double, lat: Double): MarkerCreateSheetUiState =
-    copy(
-        selectedLocation = MarkerLocationUiState(lon = lon, lat = lat),
-        locationSource = MarkerLocationSource.Manual,
-        locationLabel = markerLocationLabel(lon = lon, lat = lat)
-    )
+fun MarkerCreateSheetUiState.withManualLocation(lon: Double, lat: Double): MarkerCreateSheetUiState = copy(
+    selectedLocation = MarkerLocationUiState(lon = lon, lat = lat),
+    locationSource = MarkerLocationSource.Manual,
+    locationLabel = markerLocationLabel(lon = lon, lat = lat)
+)
 
 private fun markerLocationLabel(lon: Double, lat: Double): String =
     String.format(Locale.US, "위도 %.6f · 경도 %.6f", lat, lon)
@@ -334,7 +324,10 @@ private fun GrabHandle() {
 
 @Composable
 private fun SheetHeader(state: MarkerCreateSheetUiState, onDismiss: () -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(PoliDimens.Space3), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(PoliDimens.Space3),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(PoliDimens.Space1)) {
             Text(text = "마커 생성", style = MaterialTheme.typography.titleLarge)
             Text(
@@ -368,12 +361,7 @@ private fun AutoInfoCard(state: MarkerCreateSheetUiState, onAdjustLocation: () -
 }
 
 @Composable
-private fun MarkerInfoRow(
-    title: String,
-    primary: String,
-    modifier: Modifier = Modifier,
-    secondary: String? = null
-) {
+private fun MarkerInfoRow(title: String, primary: String, modifier: Modifier = Modifier, secondary: String? = null) {
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
@@ -410,10 +398,7 @@ private fun MarkerInfoRow(
 }
 
 @Composable
-private fun MarkerTypeGrid(
-    selectedType: MarkerType,
-    onSelectMarkerType: (MarkerType) -> Unit
-) {
+private fun MarkerTypeGrid(selectedType: MarkerType, onSelectMarkerType: (MarkerType) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(PoliDimens.Space2)) {
         Text(text = "마커 유형", style = MaterialTheme.typography.titleMedium)
         Row(horizontalArrangement = Arrangement.spacedBy(PoliDimens.Space2)) {
@@ -549,8 +534,15 @@ private fun PhotoSection(
     onRetryPhoto: (MarkerPhotoUiState) -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(PoliDimens.Space2)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PoliDimens.Space2)) {
-            Text(text = state.photoLimitLabel, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(PoliDimens.Space2)
+        ) {
+            Text(
+                text = state.photoLimitLabel,
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.titleMedium
+            )
         }
         Text(text = state.photoAttachAfterSaveLabel, style = MaterialTheme.typography.bodyMedium, color = PoliFgMuted)
         Row(horizontalArrangement = Arrangement.spacedBy(PoliDimens.Space2)) {
@@ -641,12 +633,11 @@ private val MarkerCreateSheetUiState.saveStatusVariant: PoliChipVariant
             MarkerSaveStatus.Failed -> PoliChipVariant.Bad
         }
 
-fun sampleMarkerCreateSheetState(): MarkerCreateSheetUiState =
-    MarkerCreateSheetUiState.default(
-        selectedType = MarkerType.SUPPORT_REQUEST,
-        supportRequestType = SupportRequestType.DRONE,
-        memo = "북측 능선 상공 확인 필요"
-    )
+fun sampleMarkerCreateSheetState(): MarkerCreateSheetUiState = MarkerCreateSheetUiState.default(
+    selectedType = MarkerType.SUPPORT_REQUEST,
+    supportRequestType = SupportRequestType.DRONE,
+    memo = "북측 능선 상공 확인 필요"
+)
 
 @Preview(widthDp = 412, heightDp = 892)
 @Composable

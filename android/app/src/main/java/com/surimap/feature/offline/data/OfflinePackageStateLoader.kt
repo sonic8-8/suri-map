@@ -60,11 +60,7 @@ class OfflinePackageStateLoader(
         }
     }
 
-    private suspend fun manifestState(
-        body: String?,
-        readyVersion: Int?,
-        knownRevision: Long?
-    ): OfflinePackageUiState {
+    private suspend fun manifestState(body: String?, readyVersion: Int?, knownRevision: Long?): OfflinePackageUiState {
         if (body.isNullOrBlank()) {
             return OfflinePackageUiState.unavailable(
                 incidentTitle = incidentId,
@@ -100,9 +96,7 @@ class OfflinePackageStateLoader(
         )
     }
 
-    private fun packageItemStates(
-        items: List<OfflinePackageItemStatus>
-    ): List<OfflinePackageItemUiState> {
+    private fun packageItemStates(items: List<OfflinePackageItemStatus>): List<OfflinePackageItemUiState> {
         val progressesByLabel = linkedMapOf<String, MutableList<ItemProgress>>()
         items.forEach { item ->
             val label = labelForItemType(item.itemType) ?: return@forEach
@@ -117,10 +111,8 @@ class OfflinePackageStateLoader(
         return packageItemStates(progressesByLabel)
     }
 
-    private fun packageItemStates(
-        progressesByLabel: Map<String, List<ItemProgress>>
-    ): List<OfflinePackageItemUiState> {
-        return OfflinePackageUiState.defaultPackageItems().map { defaultItem ->
+    private fun packageItemStates(progressesByLabel: Map<String, List<ItemProgress>>): List<OfflinePackageItemUiState> =
+        OfflinePackageUiState.defaultPackageItems().map { defaultItem ->
             val progresses = progressesByLabel[defaultItem.label].orEmpty()
             if (progresses.isEmpty()) {
                 defaultItem
@@ -132,19 +124,17 @@ class OfflinePackageStateLoader(
                 )
             }
         }
-    }
 
-    private fun labelForItemType(itemType: String): String? =
-        when (itemType) {
-            "INCIDENT_META" -> "사건 정보"
-            "MISSING_PERSON_CACHE" -> "실종자 정보"
-            "OP_LIST" -> "수색 차수"
-            "ASSIGNED_AREA" -> "담당 구역"
-            "INITIAL_MARKER" -> "마커"
-            "OVERALL_SEARCH_AREA" -> "전체 수색 구역"
-            "TILE" -> "타일"
-            else -> null
-        }
+    private fun labelForItemType(itemType: String): String? = when (itemType) {
+        "INCIDENT_META" -> "사건 정보"
+        "MISSING_PERSON_CACHE" -> "실종자 정보"
+        "OP_LIST" -> "수색 차수"
+        "ASSIGNED_AREA" -> "담당 구역"
+        "INITIAL_MARKER" -> "마커"
+        "OVERALL_SEARCH_AREA" -> "전체 수색 구역"
+        "TILE" -> "타일"
+        else -> null
+    }
 
     private fun progressFor(items: List<ItemProgress>): Float {
         val completed = items.count(ItemProgress::isComplete)
@@ -159,14 +149,13 @@ class OfflinePackageStateLoader(
         }
     }
 
-    private fun statusLabelFor(items: List<ItemProgress>): String =
-        when {
-            items.any { item -> item.status == "FAILED" } -> "실패"
-            items.all(ItemProgress::isComplete) -> "완료"
-            items.any(ItemProgress::hasByteProgress) -> "다운로드 중"
-            items.any(ItemProgress::isComplete) -> "부분 완료"
-            else -> "대기"
-        }
+    private fun statusLabelFor(items: List<ItemProgress>): String = when {
+        items.any { item -> item.status == "FAILED" } -> "실패"
+        items.all(ItemProgress::isComplete) -> "완료"
+        items.any(ItemProgress::hasByteProgress) -> "다운로드 중"
+        items.any(ItemProgress::isComplete) -> "부분 완료"
+        else -> "대기"
+    }
 
     private companion object {
         val PERMISSION_ERROR_CODES =

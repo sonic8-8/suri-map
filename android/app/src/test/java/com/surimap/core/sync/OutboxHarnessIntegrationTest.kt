@@ -10,10 +10,11 @@ import com.surimap.core.network.HttpOutboxSender
 import com.surimap.core.network.SuriMapApiClient
 import com.surimap.testing.AndroidHarnessFixtureCatalog
 import com.surimap.testing.incidentIdFixture
-import com.surimap.testing.operationIdFixture
 import com.surimap.testing.opIdFixture
+import com.surimap.testing.operationIdFixture
 import com.surimap.testing.policePhoneIdFixture
 import java.time.Instant
+import kotlin.reflect.KClass
 import kotlinx.coroutines.runBlocking
 import okhttp3.Call
 import okhttp3.Callback
@@ -32,7 +33,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
-import kotlin.reflect.KClass
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -175,9 +175,7 @@ class OutboxHarnessIntegrationTest {
     }
 }
 
-private class StaticCallFactory(
-    private val response: Response
-) : Call.Factory {
+private class StaticCallFactory(private val response: Response) : Call.Factory {
     var lastRequest: Request? = null
 
     override fun newCall(request: Request): Call {
@@ -186,10 +184,7 @@ private class StaticCallFactory(
     }
 }
 
-private class StaticCall(
-    private val request: Request,
-    private val response: Response
-) : Call {
+private class StaticCall(private val request: Request, private val response: Response) : Call {
     override fun request(): Request = request
 
     override fun execute(): Response = response.newBuilder().request(request).build()
@@ -205,11 +200,10 @@ private class StaticCall(
     override fun clone(): Call = StaticCall(request, response)
 }
 
-private fun response(statusCode: Int): Response =
-    Response.Builder()
-        .request(Request.Builder().url("https://suri-map.example.com/placeholder").build())
-        .protocol(Protocol.HTTP_1_1)
-        .code(statusCode)
-        .message("test")
-        .body("""{"status":"ok"}""".toResponseBody())
-        .build()
+private fun response(statusCode: Int): Response = Response.Builder()
+    .request(Request.Builder().url("https://suri-map.example.com/placeholder").build())
+    .protocol(Protocol.HTTP_1_1)
+    .code(statusCode)
+    .message("test")
+    .body("""{"status":"ok"}""".toResponseBody())
+    .build()

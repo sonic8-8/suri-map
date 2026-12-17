@@ -16,14 +16,14 @@ import lombok.NoArgsConstructor;
 @Builder
 public class SyncHeartbeatRequest {
 
-  @NotNull private Instant clientTs;
-  private Instant lastSyncAt;
+    @NotNull private Instant clientTs;
+    private Instant lastSyncAt;
 
-  public SyncHeartbeatServiceRequest toServiceRequest(UUID accountId, UUID policePhoneId) {
-    return SyncHeartbeatServiceRequest.builder()
-        .accountId(accountId)
-        .policePhoneId(policePhoneId)
-        .lastSyncAt(lastSyncAt)
-        .build();
-  }
+    public SyncHeartbeatServiceRequest toServiceRequest(UUID accountId, UUID policePhoneId) {
+        return SyncHeartbeatServiceRequest.builder()
+                .accountId(accountId)
+                .policePhoneId(policePhoneId)
+                .lastSyncAt(lastSyncAt)
+                .build();
+    }
 }

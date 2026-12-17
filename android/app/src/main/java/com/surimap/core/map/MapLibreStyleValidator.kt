@@ -7,9 +7,7 @@ enum class MapLibreStyleValidationError {
     EXTERNAL_TILE_URL
 }
 
-data class MapLibreStyleValidationResult(
-    val errors: List<MapLibreStyleValidationError>
-) {
+data class MapLibreStyleValidationResult(val errors: List<MapLibreStyleValidationError>) {
     val isValid: Boolean = errors.isEmpty()
 }
 
@@ -47,9 +45,7 @@ class MapLibreStyleValidator {
         }
     }
 
-    private fun isLocalTileUrl(tileUrl: String, allowedBaseUrl: String): Boolean {
-        return tileUrl.startsWith("/tiles/") ||
-            tileUrl.startsWith("$allowedBaseUrl/tiles/") ||
-            tileUrl.startsWith("local://tiles/")
-    }
+    private fun isLocalTileUrl(tileUrl: String, allowedBaseUrl: String): Boolean = tileUrl.startsWith("/tiles/") ||
+        tileUrl.startsWith("$allowedBaseUrl/tiles/") ||
+        tileUrl.startsWith("local://tiles/")
 }

@@ -17,58 +17,58 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 public class MarkerCreateRequest {
 
-  private UUID id;
-  @NotNull private UUID incidentId;
-  @NotNull private UUID opId;
-  @NotNull private String type;
-  @NotNull private GeoJsonPoint location;
-  private String supportRequestType;
-  private String memo;
-  @NotNull private Instant clientTs;
-  private Long clockOffsetMs;
+    private UUID id;
+    @NotNull private UUID incidentId;
+    @NotNull private UUID opId;
+    @NotNull private String type;
+    @NotNull private GeoJsonPoint location;
+    private String supportRequestType;
+    private String memo;
+    @NotNull private Instant clientTs;
+    private Long clockOffsetMs;
 
-  @JsonSetter(nulls = Nulls.AS_EMPTY, contentNulls = Nulls.FAIL)
-  private List<MarkerCreatePhotoRequest> photos = List.of();
+    @JsonSetter(nulls = Nulls.AS_EMPTY, contentNulls = Nulls.FAIL)
+    private List<MarkerCreatePhotoRequest> photos = List.of();
 
-  @Builder
-  private MarkerCreateRequest(
-      UUID id,
-      UUID incidentId,
-      UUID opId,
-      String type,
-      GeoJsonPoint location,
-      String supportRequestType,
-      String memo,
-      Instant clientTs,
-      Long clockOffsetMs,
-      List<MarkerCreatePhotoRequest> photos) {
-    this.id = id;
-    this.incidentId = incidentId;
-    this.opId = opId;
-    this.type = type;
-    this.location = location;
-    this.supportRequestType = supportRequestType;
-    this.memo = memo;
-    this.clientTs = clientTs;
-    this.clockOffsetMs = clockOffsetMs;
-    this.photos = photos == null ? List.of() : List.copyOf(photos);
-  }
+    @Builder
+    private MarkerCreateRequest(
+            UUID id,
+            UUID incidentId,
+            UUID opId,
+            String type,
+            GeoJsonPoint location,
+            String supportRequestType,
+            String memo,
+            Instant clientTs,
+            Long clockOffsetMs,
+            List<MarkerCreatePhotoRequest> photos) {
+        this.id = id;
+        this.incidentId = incidentId;
+        this.opId = opId;
+        this.type = type;
+        this.location = location;
+        this.supportRequestType = supportRequestType;
+        this.memo = memo;
+        this.clientTs = clientTs;
+        this.clockOffsetMs = clockOffsetMs;
+        this.photos = photos == null ? List.of() : List.copyOf(photos);
+    }
 
-  public MarkerCreateServiceRequest toServiceRequest(
-      SuriMapAuthentication authentication, String idempotencyKey) {
-    return MarkerCreateServiceRequest.builder()
-        .id(id)
-        .incidentId(incidentId)
-        .opId(opId)
-        .type(type)
-        .location(location)
-        .supportRequestType(supportRequestType)
-        .memo(memo)
-        .clientTs(clientTs)
-        .clockOffsetMs(clockOffsetMs)
-        .photos(photos.stream().map(MarkerCreatePhotoRequest::toServiceRequest).toList())
-        .authentication(authentication)
-        .idempotencyKey(idempotencyKey)
-        .build();
-  }
+    public MarkerCreateServiceRequest toServiceRequest(
+            SuriMapAuthentication authentication, String idempotencyKey) {
+        return MarkerCreateServiceRequest.builder()
+                .id(id)
+                .incidentId(incidentId)
+                .opId(opId)
+                .type(type)
+                .location(location)
+                .supportRequestType(supportRequestType)
+                .memo(memo)
+                .clientTs(clientTs)
+                .clockOffsetMs(clockOffsetMs)
+                .photos(photos.stream().map(MarkerCreatePhotoRequest::toServiceRequest).toList())
+                .authentication(authentication)
+                .idempotencyKey(idempotencyKey)
+                .build();
+    }
 }

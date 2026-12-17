@@ -49,10 +49,9 @@ class OperationalPeriodTransitionedNotificationTest {
         assertEquals(1, postedNotificationCount())
     }
 
-    private fun context() =
-        RuntimeEnvironment.getApplication().also {
-            shadowOf(it).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
-        }
+    private fun context() = RuntimeEnvironment.getApplication().also {
+        shadowOf(it).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+    }
 
     private fun postedNotificationCount(): Int =
         shadowOf(context().getSystemService(NotificationManager::class.java)).size()

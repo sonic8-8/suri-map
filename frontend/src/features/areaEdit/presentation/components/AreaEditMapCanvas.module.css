@@ -57,7 +57,7 @@
   height: 8px;
   background: #ffffff;
   box-shadow: 0 1px 3px rgb(0 0 0 / 26%);
-  content: "";
+  content: '';
   transform: translateX(-50%);
 }
 
@@ -101,7 +101,7 @@
   border-right: 1px solid color-mix(in srgb, var(--suri-board-primary-hi) 48%, var(--suri-board-border));
   border-bottom: 1px solid color-mix(in srgb, var(--suri-board-primary-hi) 48%, var(--suri-board-border));
   background: color-mix(in srgb, var(--suri-board-panel-bg) 96%, #ffffff);
-  content: "";
+  content: '';
   transform: translateX(-50%) rotate(45deg);
 }
 

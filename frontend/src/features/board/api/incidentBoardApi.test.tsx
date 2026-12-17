@@ -32,7 +32,8 @@ describe('incident board API', () => {
 
       // then: 시작·종료가 같은 요청 ID로 연결되며 본문·인증 정보는 기록하지 않는다.
       expect(records.map((record) => record.stage)).toEqual([
-        'board_read_started', fail ? 'board_read_failed' : 'board_read_completed',
+        'board_read_started',
+        fail ? 'board_read_failed' : 'board_read_completed',
       ]);
       expect(records[0].requestId).toBe(records[1].requestId);
       expect(JSON.stringify(records)).not.toMatch(/coordinates|Authorization|test request failed/);
@@ -82,11 +83,14 @@ describe('incident board API', () => {
     );
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(boardApi.fetchIncidentBoard).toHaveBeenCalledWith({
-      incidentId: 'inc-precinct-first-001',
-      includeSlots: ['path', 'marker'],
-      sinceVersion: 33,
-    }, expect.any(AbortSignal));
+    expect(boardApi.fetchIncidentBoard).toHaveBeenCalledWith(
+      {
+        incidentId: 'inc-precinct-first-001',
+        includeSlots: ['path', 'marker'],
+        sinceVersion: 33,
+      },
+      expect.any(AbortSignal),
+    );
     expect(
       incidentBoardQueryKeys.detail({
         incidentId: 'inc-precinct-first-001',

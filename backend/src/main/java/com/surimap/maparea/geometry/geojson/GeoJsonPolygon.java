@@ -31,22 +31,22 @@ import java.util.List;
  */
 public record GeoJsonPolygon(
 
-    /** GeoJSON geometry type. 이 요청값에서는 Polygon만 허용한다. */
-    String type,
+        /** GeoJSON geometry type. 이 요청값에서는 Polygon만 허용한다. */
+        String type,
 
-    /** GeoJSON Polygon coordinates 배열 */
-    List<List<List<BigDecimal>>> coordinates) {
+        /** GeoJSON Polygon coordinates 배열 */
+        List<List<List<BigDecimal>>> coordinates) {
 
-  /**
-   * Polygon의 outer ring을 반환한다.
-   *
-   * @return Polygon outer ring 좌표 목록
-   */
-  public List<List<BigDecimal>> outerRing() {
-    if (coordinates == null || coordinates.isEmpty()) {
-      return null;
+    /**
+     * Polygon의 outer ring을 반환한다.
+     *
+     * @return Polygon outer ring 좌표 목록
+     */
+    public List<List<BigDecimal>> outerRing() {
+        if (coordinates == null || coordinates.isEmpty()) {
+            return null;
+        }
+
+        return coordinates.get(0);
     }
-
-    return coordinates.get(0);
-  }
 }

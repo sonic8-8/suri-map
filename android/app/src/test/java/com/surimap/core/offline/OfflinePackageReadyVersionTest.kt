@@ -151,27 +151,24 @@ class OfflinePackageReadyVersionTest {
     private suspend fun install(
         manifestBody: String,
         fetchBytes: (OfflinePackageDownloadItem) -> ByteArray
-    ): OfflinePackageInstallResult =
-        install(StubCallFactory { 200 to manifestBody }, fetchBytes = fetchBytes)
+    ): OfflinePackageInstallResult = install(StubCallFactory { 200 to manifestBody }, fetchBytes = fetchBytes)
 
     private suspend fun install(
         callFactory: StubCallFactory,
         syncClient: SyncClient = RoomSyncClient(database),
         fetchBytes: (OfflinePackageDownloadItem) -> ByteArray
-    ): OfflinePackageInstallResult =
-        RoomOfflinePackageWorkerInstaller(
-            database = database,
-            repository =
-            OfflinePackageRepository(
-                syncClient = syncClient,
-                apiClient = SuriMapApiClient(baseUrl = "https://suri-map.internal", callFactory = callFactory)
-            ),
-            fetchBytes = { item -> fetchBytes(item) },
-            offlineTileCache = tileCache
-        ).install(OfflinePackageWorkerInstallRequest(incidentId = INCIDENT_ID, policePhoneId = POLICE_PHONE_ID))
+    ): OfflinePackageInstallResult = RoomOfflinePackageWorkerInstaller(
+        database = database,
+        repository =
+        OfflinePackageRepository(
+            syncClient = syncClient,
+            apiClient = SuriMapApiClient(baseUrl = "https://suri-map.internal", callFactory = callFactory)
+        ),
+        fetchBytes = { item -> fetchBytes(item) },
+        offlineTileCache = tileCache
+    ).install(OfflinePackageWorkerInstallRequest(incidentId = INCIDENT_ID, policePhoneId = POLICE_PHONE_ID))
 
-    private suspend fun installation() =
-        database.offlinePackageInstallationDao().find(INCIDENT_ID, POLICE_PHONE_ID)
+    private suspend fun installation() = database.offlinePackageInstallationDao().find(INCIDENT_ID, POLICE_PHONE_ID)
 
     private fun manifest(version: Int, tileColumns: List<Int> = listOf(27935)): String {
         val tiles =

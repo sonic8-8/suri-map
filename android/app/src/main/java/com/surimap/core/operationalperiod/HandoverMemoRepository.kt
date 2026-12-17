@@ -76,15 +76,13 @@ class HandoverMemoRepository(
         )
     }
 
-    suspend fun listHandoverMemos(query: HandoverMemoQuery): SuriMapApiResponse {
-        return apiClient.execute(
-            SuriMapApiRequest(
-                method = "GET",
-                path = handoverMemoQueryPath(query),
-                accessToken = accessTokenProvider.accessToken()
-            )
+    suspend fun listHandoverMemos(query: HandoverMemoQuery): SuriMapApiResponse = apiClient.execute(
+        SuriMapApiRequest(
+            method = "GET",
+            path = handoverMemoQueryPath(query),
+            accessToken = accessTokenProvider.accessToken()
         )
-    }
+    )
 
     private suspend fun enqueue(operation: LocalWriteOperation): EnqueueResult {
         val client = requireNotNull(syncClient) { "SyncClient is required for handover memo writes" }
@@ -104,6 +102,4 @@ class HandoverMemoRepository(
     }
 }
 
-private fun encodeQueryValue(value: String): String {
-    return URLEncoder.encode(value, StandardCharsets.UTF_8.toString())
-}
+private fun encodeQueryValue(value: String): String = URLEncoder.encode(value, StandardCharsets.UTF_8.toString())

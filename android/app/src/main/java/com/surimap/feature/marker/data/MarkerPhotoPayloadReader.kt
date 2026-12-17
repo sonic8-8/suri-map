@@ -15,15 +15,14 @@ object MarkerPhotoPayloadReader {
     private val JPEG_QUALITIES = listOf(92, 84, 76, 68, 60)
     private val SUPPORTED_CONTENT_TYPES = setOf("image/jpeg", "image/png", "image/webp")
 
-    fun read(context: Context, markerId: String, uri: Uri): MarkerPhotoUploadPayload? =
-        runCatching {
-            val bytes = context.contentResolver.openInputStream(uri)?.use { input -> input.readBytes() } ?: return null
-            fromBytes(
-                markerId = markerId,
-                contentType = context.contentResolver.getType(uri),
-                bytes = bytes
-            )
-        }.getOrNull()
+    fun read(context: Context, markerId: String, uri: Uri): MarkerPhotoUploadPayload? = runCatching {
+        val bytes = context.contentResolver.openInputStream(uri)?.use { input -> input.readBytes() } ?: return null
+        fromBytes(
+            markerId = markerId,
+            contentType = context.contentResolver.getType(uri),
+            bytes = bytes
+        )
+    }.getOrNull()
 
     internal fun fromBytes(
         markerId: String,
@@ -56,13 +55,12 @@ object MarkerPhotoPayloadReader {
         )
     }
 
-    private fun String?.normalizedImageContentType(): String? =
-        when (this?.trim()?.lowercase()) {
-            "image/jpg", "image/jpeg" -> "image/jpeg"
-            "image/png" -> "image/png"
-            "image/webp" -> "image/webp"
-            else -> null
-        }
+    private fun String?.normalizedImageContentType(): String? = when (this?.trim()?.lowercase()) {
+        "image/jpg", "image/jpeg" -> "image/jpeg"
+        "image/png" -> "image/png"
+        "image/webp" -> "image/webp"
+        else -> null
+    }
 
     private fun ByteArray.imageBounds(): Pair<Int, Int>? {
         val options =
@@ -110,9 +108,5 @@ object MarkerPhotoPayloadReader {
         return output.toByteArray()
     }
 
-    private data class EncodedPhoto(
-        val bytes: ByteArray,
-        val width: Int,
-        val height: Int
-    )
+    private data class EncodedPhoto(val bytes: ByteArray, val width: Int, val height: Int)
 }

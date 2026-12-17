@@ -9,10 +9,10 @@ import lombok.NoArgsConstructor;
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class SearchPathBoardSegmentTime {
-  private OffsetDateTime startedAt;
-  private OffsetDateTime endedAt;
+    private OffsetDateTime startedAt;
+    private OffsetDateTime endedAt;
 
-  public boolean hasBothTimes() {
-    return startedAt != null && endedAt != null;
-  }
+    public boolean hasBothTimes() {
+        return startedAt != null && endedAt != null;
+    }
 }

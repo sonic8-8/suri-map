@@ -30,15 +30,8 @@ const DEFAULT_SELECTED_POLICE_PHONE_LEGEND_FILTERS: PolicePhoneLegendFilterId[] 
   'account_lost',
 ];
 
-export function useBoardLayerFilters({
-  incidentId,
-  layerOptions,
-  recentMarkers,
-}: UseBoardLayerFiltersParams) {
-  const defaultSelectedLayerIds = useMemo(
-    () => layerOptions.map((layerOption) => layerOption.id),
-    [layerOptions],
-  );
+export function useBoardLayerFilters({ incidentId, layerOptions, recentMarkers }: UseBoardLayerFiltersParams) {
+  const defaultSelectedLayerIds = useMemo(() => layerOptions.map((layerOption) => layerOption.id), [layerOptions]);
   const [selectedLayerIds, setSelectedLayerIds] = useState<LayerFilterId[]>(defaultSelectedLayerIds);
   const [selectedMarkerTypes, setSelectedMarkerTypes] = useState<MarkerTypeId[]>(DEFAULT_SELECTED_MARKER_TYPES);
   const [selectedSupportRequestTypes, setSelectedSupportRequestTypes] = useState<SupportRequestTypeId[]>(
@@ -72,10 +65,7 @@ export function useBoardLayerFilters({
       }),
     [mapRecentMarkers, selectedMarkerTypes, selectedSupportRequestTypes],
   );
-  const visibleMarkerIds = useMemo(
-    () => filteredRecentMarkers.map((marker) => marker.id),
-    [filteredRecentMarkers],
-  );
+  const visibleMarkerIds = useMemo(() => filteredRecentMarkers.map((marker) => marker.id), [filteredRecentMarkers]);
   const layerVisibility = useMemo(
     () => ({
       vehiclePath: selectedLayerIds.includes('vehicle_path'),
@@ -100,7 +90,9 @@ export function useBoardLayerFilters({
 
       setSelectedSupportRequestTypes((currentSupportRequestTypes) =>
         currentSupportRequestTypes.includes(supportRequestType)
-          ? currentSupportRequestTypes.filter((currentSupportRequestType) => currentSupportRequestType !== supportRequestType)
+          ? currentSupportRequestTypes.filter(
+              (currentSupportRequestType) => currentSupportRequestType !== supportRequestType,
+            )
           : [...currentSupportRequestTypes, supportRequestType],
       );
       return;

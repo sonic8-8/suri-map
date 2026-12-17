@@ -36,12 +36,7 @@ describe('L6-T10C SC-11 OP/search_history_summary rendering guard harness RED', 
     expect(success.summaryDisplayStatus).toBe('READY');
     expect(success.opComparisonVisible).toBe(true);
     expect(success.sourceEvidenceVisible).toEqual(
-      expect.arrayContaining([
-        OP2_ID,
-        PATH_MIXED_ID,
-        MARKER_ID,
-        MEMO_OP2_ID,
-      ]),
+      expect.arrayContaining([OP2_ID, PATH_MIXED_ID, MARKER_ID, MEMO_OP2_ID]),
     );
     expect(success.renderedText).toContain('OP2 동안 수색한 경로');
     expect(success.renderedText).not.toMatch(forbiddenInternalLeakText);

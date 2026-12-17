@@ -8,8 +8,8 @@ import org.apache.ibatis.annotations.Param;
 @Mapper
 public interface SearchAreaBoundaryAlertMapper {
 
-  Optional<SearchAreaBoundaryAlertContextRow> findAssignedTeamAreaContext(
-      @Param("searchAreaId") UUID searchAreaId, @Param("accountId") UUID accountId);
+    Optional<SearchAreaBoundaryAlertContextRow> findAssignedTeamAreaContext(
+            @Param("searchAreaId") UUID searchAreaId, @Param("accountId") UUID accountId);
 
-  void insert(SearchAreaBoundaryAlertPersistenceRecord record);
+    void insert(SearchAreaBoundaryAlertPersistenceRecord record);
 }

@@ -23,37 +23,37 @@ import org.testcontainers.utility.DockerImageName;
 @Testcontainers(disabledWithoutDocker = true)
 public abstract class PostGisIntegrationTestSupport {
 
-  private static final DockerImageName POSTGIS_IMAGE =
-      DockerImageName.parse("postgis/postgis:16-3.5").asCompatibleSubstituteFor("postgres");
+    private static final DockerImageName POSTGIS_IMAGE =
+            DockerImageName.parse("postgis/postgis:16-3.5").asCompatibleSubstituteFor("postgres");
 
-  @Container
-  static final PostgreSQLContainer<?> POSTGIS =
-      new PostgreSQLContainer<>(POSTGIS_IMAGE)
-          .withDatabaseName("surimap")
-          .withUsername("surimap")
-          .withPassword("surimap");
+    @Container
+    static final PostgreSQLContainer<?> POSTGIS =
+            new PostgreSQLContainer<>(POSTGIS_IMAGE)
+                    .withDatabaseName("surimap")
+                    .withUsername("surimap")
+                    .withPassword("surimap");
 
-  @Autowired protected JdbcTemplate jdbcTemplate;
+    @Autowired protected JdbcTemplate jdbcTemplate;
 
-  @DynamicPropertySource
-  static void registerDataSourceProperties(DynamicPropertyRegistry registry) {
-    registry.add("spring.datasource.url", () -> postgis().getJdbcUrl());
-    registry.add("spring.datasource.driver-class-name", () -> "org.postgresql.Driver");
-    registry.add("spring.datasource.username", () -> postgis().getUsername());
-    registry.add("spring.datasource.password", () -> postgis().getPassword());
-    registry.add("spring.flyway.locations", () -> "classpath:db/migration");
-  }
-
-  private static synchronized PostgreSQLContainer<?> postgis() {
-    if (!POSTGIS.isRunning()) {
-      POSTGIS.start();
+    @DynamicPropertySource
+    static void registerDataSourceProperties(DynamicPropertyRegistry registry) {
+        registry.add("spring.datasource.url", () -> postgis().getJdbcUrl());
+        registry.add("spring.datasource.driver-class-name", () -> "org.postgresql.Driver");
+        registry.add("spring.datasource.username", () -> postgis().getUsername());
+        registry.add("spring.datasource.password", () -> postgis().getPassword());
+        registry.add("spring.flyway.locations", () -> "classpath:db/migration");
     }
-    return POSTGIS;
-  }
 
-  @BeforeEach
-  void cleanS2Tables() {
-    jdbcTemplate.execute(
-        "TRUNCATE TABLE search_area_boundary_alert, search_area_assignment, search_area_history, search_area");
-  }
+    private static synchronized PostgreSQLContainer<?> postgis() {
+        if (!POSTGIS.isRunning()) {
+            POSTGIS.start();
+        }
+        return POSTGIS;
+    }
+
+    @BeforeEach
+    void cleanS2Tables() {
+        jdbcTemplate.execute(
+                "TRUNCATE TABLE search_area_boundary_alert, search_area_assignment, search_area_history, search_area");
+    }
 }

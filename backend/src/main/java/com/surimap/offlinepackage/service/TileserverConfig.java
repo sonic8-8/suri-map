@@ -8,14 +8,14 @@ import org.springframework.web.client.RestTemplate;
 @Configuration
 public class TileserverConfig {
 
-  @Bean
-  @ConfigurationProperties(prefix = "tileserver")
-  public TileserverProperties tileserverProperties() {
-    return new TileserverProperties();
-  }
+    @Bean
+    @ConfigurationProperties(prefix = "tileserver")
+    public TileserverProperties tileserverProperties() {
+        return new TileserverProperties();
+    }
 
-  @Bean("tileserverRestTemplate")
-  public RestTemplate tileserverRestTemplate() {
-    return new RestTemplate();
-  }
+    @Bean("tileserverRestTemplate")
+    public RestTemplate tileserverRestTemplate() {
+        return new RestTemplate();
+    }
 }

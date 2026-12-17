@@ -6,8 +6,11 @@ import java.util.UUID;
 
 public record DutyShiftEndResponse(UUID id, String status, long version, Instant endedAt) {
 
-  public static DutyShiftEndResponse from(DutyShift dutyShift) {
-    return new DutyShiftEndResponse(
-        dutyShift.getId(), dutyShift.getStatus(), dutyShift.getVersion(), dutyShift.getEndedAt());
-  }
+    public static DutyShiftEndResponse from(DutyShift dutyShift) {
+        return new DutyShiftEndResponse(
+                dutyShift.getId(),
+                dutyShift.getStatus(),
+                dutyShift.getVersion(),
+                dutyShift.getEndedAt());
+    }
 }

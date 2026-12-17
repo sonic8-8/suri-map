@@ -8,19 +8,19 @@ import org.springframework.stereotype.Service;
 @Service
 public class SearchAreaAssignmentQueryService implements SearchAreaAssignmentQuery {
 
-  private final SearchAreaAssignmentMapper mapper;
+    private final SearchAreaAssignmentMapper mapper;
 
-  public SearchAreaAssignmentQueryService(SearchAreaAssignmentMapper mapper) {
-    this.mapper = mapper;
-  }
+    public SearchAreaAssignmentQueryService(SearchAreaAssignmentMapper mapper) {
+        this.mapper = mapper;
+    }
 
-  @Override
-  public List<SearchAreaAssignmentRow> byOp(UUID opId) {
-    return mapper.findActiveByOp(opId);
-  }
+    @Override
+    public List<SearchAreaAssignmentRow> byOp(UUID opId) {
+        return mapper.findActiveByOp(opId);
+    }
 
-  @Override
-  public List<SearchAreaAssignmentRow> byArea(UUID searchAreaId) {
-    return mapper.findByArea(searchAreaId);
-  }
+    @Override
+    public List<SearchAreaAssignmentRow> byArea(UUID searchAreaId) {
+        return mapper.findByArea(searchAreaId);
+    }
 }

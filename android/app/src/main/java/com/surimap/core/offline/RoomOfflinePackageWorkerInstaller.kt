@@ -114,7 +114,8 @@ class RoomOfflinePackageWorkerInstaller(
         issuedAt: Long
     ): OfflinePackageInstallationProgressCommand {
         val clientTs = Instant.ofEpochMilli(issuedAt)
-        val operationKey = "offline-package-installation:${request.incidentId}:${request.policePhoneId}:${plan.manifestId}:$issuedAt"
+        val operationKey =
+            "offline-package-installation:${request.incidentId}:${request.policePhoneId}:${plan.manifestId}:$issuedAt"
         val operationId = UUID.nameUUIDFromBytes(operationKey.toByteArray(Charsets.UTF_8)).toString()
         return OfflinePackageInstallationProgressCommand(
             operationId = operationId,

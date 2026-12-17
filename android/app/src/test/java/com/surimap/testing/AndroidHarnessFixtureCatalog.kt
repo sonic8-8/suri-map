@@ -10,9 +10,7 @@ data class AndroidHarnessFixtureEntry(
     val usesLanes: Set<String>
 )
 
-class AndroidHarnessFixtureCatalog private constructor(
-    private val entries: List<AndroidHarnessFixtureEntry>
-) {
+class AndroidHarnessFixtureCatalog private constructor(private val entries: List<AndroidHarnessFixtureEntry>) {
     fun requireFixture(fixtureId: String): AndroidHarnessFixtureEntry =
         entries.firstOrNull { it.fixtureId == fixtureId }
             ?: error("Fixture $fixtureId is not registered in common-fixtures.json catalogIndex")
@@ -44,7 +42,6 @@ class AndroidHarnessFixtureCatalog private constructor(
             return AndroidHarnessFixtureCatalog(entries)
         }
 
-        private fun JSONArray.toStringSet(): Set<String> =
-            (0 until length()).map { index -> getString(index) }.toSet()
+        private fun JSONArray.toStringSet(): Set<String> = (0 until length()).map { index -> getString(index) }.toSet()
     }
 }

@@ -9,14 +9,16 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class RetentionPurgeStatus {
 
-  private final PurgeRunRepository purgeRunRepository;
+    private final PurgeRunRepository purgeRunRepository;
 
-  public RetentionPurgeStatus(PurgeRunRepository purgeRunRepository) {
-    this.purgeRunRepository = purgeRunRepository;
-  }
+    public RetentionPurgeStatus(PurgeRunRepository purgeRunRepository) {
+        this.purgeRunRepository = purgeRunRepository;
+    }
 
-  @Transactional(readOnly = true)
-  public Optional<RetentionPurgeStatusSnapshot> byIncident(UUID incidentId) {
-    return purgeRunRepository.findByIncidentId(incidentId).map(RetentionPurgeStatusSnapshot::from);
-  }
+    @Transactional(readOnly = true)
+    public Optional<RetentionPurgeStatusSnapshot> byIncident(UUID incidentId) {
+        return purgeRunRepository
+                .findByIncidentId(incidentId)
+                .map(RetentionPurgeStatusSnapshot::from);
+    }
 }

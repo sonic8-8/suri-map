@@ -7,4 +7,4 @@ import java.util.UUID;
  * sanitized before it is sent to an AI provider.
  */
 public record SummaryEvidence(
-    UUID summaryId, UUID operationalPeriodId, UUID incidentId, Object source) {}
+        UUID summaryId, UUID operationalPeriodId, UUID incidentId, Object source) {}

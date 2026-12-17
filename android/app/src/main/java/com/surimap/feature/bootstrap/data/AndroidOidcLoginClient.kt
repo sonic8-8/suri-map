@@ -34,10 +34,7 @@ sealed interface OidcSessionRefreshResult {
     data object AuthenticationRequired : OidcSessionRefreshResult
 }
 
-data class OidcBootstrapSessionDecision(
-    val session: OidcLoginSession?,
-    val replaceStoredSession: Boolean
-) {
+data class OidcBootstrapSessionDecision(val session: OidcLoginSession?, val replaceStoredSession: Boolean) {
     // 저장해 둔 세션이 만료돼 지워지는 경우다. 이때 다른 계정으로 로그인할 때와 같은 FCM 정리를 실행한다.
     val endsRestoredSession: Boolean
         get() = replaceStoredSession && session == null
@@ -46,38 +43,34 @@ data class OidcBootstrapSessionDecision(
 internal fun decideBootstrapOidcSession(
     restoredSession: OidcLoginSession,
     refreshResult: OidcSessionRefreshResult
-): OidcBootstrapSessionDecision =
-    when (refreshResult) {
-        is OidcSessionRefreshResult.Refreshed ->
-            OidcBootstrapSessionDecision(
-                session = refreshResult.session,
-                replaceStoredSession = true
-            )
+): OidcBootstrapSessionDecision = when (refreshResult) {
+    is OidcSessionRefreshResult.Refreshed ->
+        OidcBootstrapSessionDecision(
+            session = refreshResult.session,
+            replaceStoredSession = true
+        )
 
-        OidcSessionRefreshResult.Unavailable ->
-            OidcBootstrapSessionDecision(
-                session = restoredSession,
-                replaceStoredSession = false
-            )
+    OidcSessionRefreshResult.Unavailable ->
+        OidcBootstrapSessionDecision(
+            session = restoredSession,
+            replaceStoredSession = false
+        )
 
-        OidcSessionRefreshResult.AuthenticationRequired ->
-            OidcBootstrapSessionDecision(
-                session = null,
-                replaceStoredSession = true
-            )
-    }
+    OidcSessionRefreshResult.AuthenticationRequired ->
+        OidcBootstrapSessionDecision(
+            session = null,
+            replaceStoredSession = true
+        )
+}
 
-internal fun classifyOidcRefreshFailure(
-    exception: AuthorizationException?
-): OidcSessionRefreshResult =
-    if (
-        exception.matches(AuthorizationException.GeneralErrors.NETWORK_ERROR) ||
-        exception.matches(AuthorizationException.GeneralErrors.SERVER_ERROR)
-    ) {
-        OidcSessionRefreshResult.Unavailable
-    } else {
-        OidcSessionRefreshResult.AuthenticationRequired
-    }
+internal fun classifyOidcRefreshFailure(exception: AuthorizationException?): OidcSessionRefreshResult = if (
+    exception.matches(AuthorizationException.GeneralErrors.NETWORK_ERROR) ||
+    exception.matches(AuthorizationException.GeneralErrors.SERVER_ERROR)
+) {
+    OidcSessionRefreshResult.Unavailable
+} else {
+    OidcSessionRefreshResult.AuthenticationRequired
+}
 
 private fun AuthorizationException?.matches(template: AuthorizationException): Boolean =
     this?.type == template.type && code == template.code
@@ -85,9 +78,8 @@ private fun AuthorizationException?.matches(template: AuthorizationException): B
 internal suspend fun refreshOidcSessionBeforeBootstrap(
     session: OidcLoginSession?,
     refresh: suspend (String) -> OidcSessionRefreshResult
-): OidcSessionRefreshResult =
-    session?.let { refresh(it.authStateJson) }
-        ?: OidcSessionRefreshResult.AuthenticationRequired
+): OidcSessionRefreshResult = session?.let { refresh(it.authStateJson) }
+    ?: OidcSessionRefreshResult.AuthenticationRequired
 
 class AndroidOidcLoginClient(
     context: Context,
@@ -151,7 +143,10 @@ class AndroidOidcLoginClient(
         }
         val authState = AuthState(response, null)
         return suspendCancellableCoroutine { continuation ->
-            authorizationService.performTokenRequest(response.createTokenExchangeRequest()) { tokenResponse, exception ->
+            authorizationService.performTokenRequest(response.createTokenExchangeRequest()) {
+                    tokenResponse,
+                    exception
+                ->
                 if (exception != null || tokenResponse == null) {
                     continuation.resume(null)
                     return@performTokenRequest

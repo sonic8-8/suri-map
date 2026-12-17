@@ -128,12 +128,7 @@ export interface IncidentBoardViewModel {
 export const incidentBoardQueryKeys = {
   all: ['incidentBoard'] as const,
   detail: (query: IncidentBoardQuery) =>
-    [
-      ...incidentBoardQueryKeys.all,
-      'detail',
-      query.incidentId ?? '',
-      incidentBoardQueryKeyParams(query),
-    ] as const,
+    [...incidentBoardQueryKeys.all, 'detail', query.incidentId ?? '', incidentBoardQueryKeyParams(query)] as const,
 };
 
 export function createIncidentBoardApi(client: ApiClient = apiClient): IncidentBoardApi {
@@ -146,9 +141,17 @@ export function createIncidentBoardApi(client: ApiClient = apiClient): IncidentB
         const response = await client.get<IncidentBoardResponse>(path, { query: toApiQuery(query), signal });
         if (requestId) {
           recordBoardMeasurement('board_read_completed', {
-            requestId, incidentId: response.incidentId, boardResponseVersion: response.boardResponseVersion,
-            rows: (['path', 'marker'] as const).flatMap((slot) => normalizeSlotRows(slot, response.slots[slot])
-              .map((row) => ({ slot, id: row.id, version: row.version, latestEventId: row.latestEventId }))),
+            requestId,
+            incidentId: response.incidentId,
+            boardResponseVersion: response.boardResponseVersion,
+            rows: (['path', 'marker'] as const).flatMap((slot) =>
+              normalizeSlotRows(slot, response.slots[slot]).map((row) => ({
+                slot,
+                id: row.id,
+                version: row.version,
+                latestEventId: row.latestEventId,
+              })),
+            ),
           });
         }
         return response;
@@ -166,13 +169,18 @@ const pendingBoardRefreshes = new WeakMap<Query, { completion: Promise<void>; fo
 
 export function refreshIncidentBoards(queryClient: QueryClient, query?: IncidentBoardQuery): Promise<void> {
   // 사건 단위 갱신은 includeSlots·선택 차수가 다른 실제 소비 화면도 포함한다.
-  const queryKey = query ? [...incidentBoardQueryKeys.all, 'detail', query.incidentId ?? ''] : incidentBoardQueryKeys.all;
+  const queryKey = query
+    ? [...incidentBoardQueryKeys.all, 'detail', query.incidentId ?? '']
+    : incidentBoardQueryKeys.all;
   // 사용하지 않는 조회는 오래된 상태로만 표시하고, 열린 화면의 조회만 실행한다.
   void queryClient.invalidateQueries({ queryKey, refetchType: 'none' });
-  const completions = queryClient.getQueryCache().findAll({ queryKey, type: 'active' }).map((boardQuery) =>
-    // 오류는 Query 상태로 화면에 표시한다. 실패 직후 후속 조회를 반복하지 않는다.
-    refreshIncidentBoardQuery(queryClient, boardQuery).catch(() => undefined),
-  );
+  const completions = queryClient
+    .getQueryCache()
+    .findAll({ queryKey, type: 'active' })
+    .map((boardQuery) =>
+      // 오류는 Query 상태로 화면에 표시한다. 실패 직후 후속 조회를 반복하지 않는다.
+      refreshIncidentBoardQuery(queryClient, boardQuery).catch(() => undefined),
+    );
   return Promise.all(completions).then(() => undefined);
 }
 
@@ -241,13 +249,15 @@ function refreshIncidentBoardQuery(queryClient: QueryClient, boardQuery: Query):
   let pending = pendingBoardRefreshes.get(boardQuery);
   if (!pending) {
     const alreadyFetching = boardQuery.state.fetchStatus !== 'idle';
-    const completion = queryClient.refetchQueries(
-      { queryKey: boardQuery.queryKey, exact: true, type: 'active' },
-      { cancelRefetch: false, throwOnError: true },
-    ).then(async () => {
-      // 오프라인 보류는 성공이 아니며, 취소를 이전 데이터 복원 성공으로 취급하지 않는다.
-      await boardQuery.promise;
-    });
+    const completion = queryClient
+      .refetchQueries(
+        { queryKey: boardQuery.queryKey, exact: true, type: 'active' },
+        { cancelRefetch: false, throwOnError: true },
+      )
+      .then(async () => {
+        // 오프라인 보류는 성공이 아니며, 취소를 이전 데이터 복원 성공으로 취급하지 않는다.
+        await boardQuery.promise;
+      });
     pending = { completion: completion.finally(() => pendingBoardRefreshes.delete(boardQuery)) };
     pendingBoardRefreshes.set(boardQuery, pending);
     if (!alreadyFetching) return pending.completion;

@@ -92,7 +92,12 @@ class SearchMapResponseCacheTest {
 
     @Test
     fun emptySearchPathResponseIsCached() = runBlocking {
-        cache.upsertIfChanged(CONTEXT, source = "search_paths", body = """{"paths":[]}""", sourceRevision = "paths-rev-1")
+        cache.upsertIfChanged(
+            CONTEXT,
+            source = "search_paths",
+            body = """{"paths":[]}""",
+            sourceRevision = "paths-rev-1"
+        )
 
         assertEquals("""{"paths":[]}""", cache.read(CONTEXT, "search_paths"))
         assertEquals("paths-rev-1", cache.revisions(CONTEXT)["search_paths"])
@@ -115,7 +120,9 @@ class SearchMapResponseCacheTest {
     @Test
     fun searchPathsLargerThanCursorWindowInTotalAreReadBack() = runBlocking {
         val padding = "x".repeat(CURSOR_WINDOW_BYTES / 4)
-        val body = (1..8).joinToString(",", """{"paths":[""", "]}") { index -> """{"id":"p$index","status":"$padding"}""" }
+        val body = (1..8).joinToString(",", """{"paths":[""", "]}") { index ->
+            """{"id":"p$index","status":"$padding"}"""
+        }
 
         cache.upsertIfChanged(CONTEXT, source = "search_paths", body = body, sourceRevision = "paths-rev-1")
 
@@ -125,7 +132,12 @@ class SearchMapResponseCacheTest {
     @Test
     fun sameAccountUsesSameCacheOnAnotherPolicePhone() = runBlocking {
         cache.upsertIfChanged(CONTEXT, source = "live_markers", body = """{"markers":[]}""", sourceRevision = "rev-1")
-        cache.upsertIfChanged(CONTEXT, source = "search_paths", body = """{"paths":[]}""", sourceRevision = "paths-rev-1")
+        cache.upsertIfChanged(
+            CONTEXT,
+            source = "search_paths",
+            body = """{"paths":[]}""",
+            sourceRevision = "paths-rev-1"
+        )
 
         val otherPhone = CONTEXT.copy(policePhoneId = policePhoneIdFixture("precinct-002"))
 
@@ -138,8 +150,18 @@ class SearchMapResponseCacheTest {
 
     @Test
     fun anotherAccountSharesOnlySearchPaths() = runBlocking {
-        cache.upsertIfChanged(CONTEXT, source = "initial_markers", body = """{"assignedAreas":[]}""", sourceRevision = "rev-1")
-        cache.upsertIfChanged(CONTEXT, source = "search_paths", body = """{"paths":[]}""", sourceRevision = "paths-rev-1")
+        cache.upsertIfChanged(
+            CONTEXT,
+            source = "initial_markers",
+            body = """{"assignedAreas":[]}""",
+            sourceRevision = "rev-1"
+        )
+        cache.upsertIfChanged(
+            CONTEXT,
+            source = "search_paths",
+            body = """{"paths":[]}""",
+            sourceRevision = "paths-rev-1"
+        )
 
         val otherAccount = CONTEXT.copy(accountId = "account-b")
 
@@ -229,15 +251,14 @@ class SearchMapResponseCacheTest {
         )
     }
 
-    private fun pathRow(pathId: String, position: Int, body: String) =
-        SearchMapPathCacheEntity(
-            incidentId = INCIDENT_ID,
-            opId = OP_ID,
-            pathId = pathId,
-            position = position,
-            bodyHash = "sha256:$pathId",
-            bodyJson = body
-        )
+    private fun pathRow(pathId: String, position: Int, body: String) = SearchMapPathCacheEntity(
+        incidentId = INCIDENT_ID,
+        opId = OP_ID,
+        pathId = pathId,
+        position = position,
+        bodyHash = "sha256:$pathId",
+        bodyJson = body
+    )
 
     private fun oversizedBody(): String = """{"padding":"${"x".repeat(CURSOR_WINDOW_BYTES)}"}"""
 

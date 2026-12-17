@@ -13,42 +13,45 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class MarkerNotification {
 
-  private UUID id;
-  private UUID markerId;
-  private MarkerNotificationType notificationType;
-  private MarkerNotificationRecipientPolicy recipientRule;
-  private List<String> recipientAccountIds;
-  private String notificationPayloadJson;
-  private MarkerNotificationStatus status;
-  private long version;
-  private Instant createdAt;
+    private UUID id;
+    private UUID markerId;
+    private MarkerNotificationType notificationType;
+    private MarkerNotificationRecipientPolicy recipientRule;
+    private List<String> recipientAccountIds;
+    private String notificationPayloadJson;
+    private MarkerNotificationStatus status;
+    private long version;
+    private Instant createdAt;
 
-  @Builder
-  private MarkerNotification(
-      UUID id,
-      UUID markerId,
-      MarkerNotificationType notificationType,
-      MarkerNotificationRecipientPolicy recipientRule,
-      List<String> recipientAccountIds,
-      String notificationPayloadJson,
-      MarkerNotificationStatus status,
-      long version,
-      Instant createdAt) {
-    this.id = Objects.requireNonNull(id, "id must not be null");
-    this.markerId = Objects.requireNonNull(markerId, "markerId must not be null");
-    this.notificationType =
-        Objects.requireNonNull(notificationType, "notificationType must not be null");
-    this.recipientRule = Objects.requireNonNull(recipientRule, "recipientRule must not be null");
-    this.recipientAccountIds =
-        List.copyOf(
-            Objects.requireNonNull(recipientAccountIds, "recipientAccountIds must not be null"));
-    this.notificationPayloadJson =
-        Objects.requireNonNull(notificationPayloadJson, "notificationPayloadJson must not be null");
-    this.status = Objects.requireNonNull(status, "status must not be null");
-    this.createdAt = Objects.requireNonNull(createdAt, "createdAt must not be null");
-    if (version <= 0) {
-      throw new IllegalArgumentException("version must be positive");
+    @Builder
+    private MarkerNotification(
+            UUID id,
+            UUID markerId,
+            MarkerNotificationType notificationType,
+            MarkerNotificationRecipientPolicy recipientRule,
+            List<String> recipientAccountIds,
+            String notificationPayloadJson,
+            MarkerNotificationStatus status,
+            long version,
+            Instant createdAt) {
+        this.id = Objects.requireNonNull(id, "id must not be null");
+        this.markerId = Objects.requireNonNull(markerId, "markerId must not be null");
+        this.notificationType =
+                Objects.requireNonNull(notificationType, "notificationType must not be null");
+        this.recipientRule =
+                Objects.requireNonNull(recipientRule, "recipientRule must not be null");
+        this.recipientAccountIds =
+                List.copyOf(
+                        Objects.requireNonNull(
+                                recipientAccountIds, "recipientAccountIds must not be null"));
+        this.notificationPayloadJson =
+                Objects.requireNonNull(
+                        notificationPayloadJson, "notificationPayloadJson must not be null");
+        this.status = Objects.requireNonNull(status, "status must not be null");
+        this.createdAt = Objects.requireNonNull(createdAt, "createdAt must not be null");
+        if (version <= 0) {
+            throw new IllegalArgumentException("version must be positive");
+        }
+        this.version = version;
     }
-    this.version = version;
-  }
 }

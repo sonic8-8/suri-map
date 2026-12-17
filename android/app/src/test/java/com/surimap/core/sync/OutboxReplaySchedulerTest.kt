@@ -144,30 +144,25 @@ class OutboxReplaySchedulerTest {
         assertTrue(!scheduled)
     }
 
-    private fun appWriteOperation(): LocalWriteOperation =
-        LocalWriteOperation(
-            operationId = "op-marker-create-1",
-            incidentId = INCIDENT_ID,
-            policePhoneId = POLICE_PHONE_ID,
-            dependencyGroup = DependencyGroup.MARKER,
-            sequence = 10L,
-            method = "POST",
-            endpoint = "/api/markers",
-            payload = """{"type":"CLUE"}""",
-            bodyHash = "sha256:marker",
-            idempotencyKey = "idem-op-marker-create-1",
-            clientTs = Instant.EPOCH,
-            clockOffsetMs = 0L,
-            clockSyncedAt = Instant.EPOCH,
-            opId = "op-1",
-            entityType = "marker"
-        )
-
-    private data class EnqueuedWork(
-        val name: String,
-        val policy: ExistingWorkPolicy,
-        val request: OneTimeWorkRequest
+    private fun appWriteOperation(): LocalWriteOperation = LocalWriteOperation(
+        operationId = "op-marker-create-1",
+        incidentId = INCIDENT_ID,
+        policePhoneId = POLICE_PHONE_ID,
+        dependencyGroup = DependencyGroup.MARKER,
+        sequence = 10L,
+        method = "POST",
+        endpoint = "/api/markers",
+        payload = """{"type":"CLUE"}""",
+        bodyHash = "sha256:marker",
+        idempotencyKey = "idem-op-marker-create-1",
+        clientTs = Instant.EPOCH,
+        clockOffsetMs = 0L,
+        clockSyncedAt = Instant.EPOCH,
+        opId = "op-1",
+        entityType = "marker"
     )
+
+    private data class EnqueuedWork(val name: String, val policy: ExistingWorkPolicy, val request: OneTimeWorkRequest)
 
     private companion object {
         val INCIDENT_ID = incidentIdFixture("precinct-first-001")

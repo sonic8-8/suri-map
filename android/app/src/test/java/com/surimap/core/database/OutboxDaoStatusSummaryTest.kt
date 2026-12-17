@@ -3,8 +3,8 @@ package com.surimap.core.database
 import androidx.room.Room
 import com.surimap.core.sync.DependencyGroup
 import com.surimap.testing.incidentIdFixture
-import com.surimap.testing.operationIdFixture
 import com.surimap.testing.opIdFixture
+import com.surimap.testing.operationIdFixture
 import com.surimap.testing.policePhoneIdFixture
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -42,7 +42,9 @@ class OutboxDaoStatusSummaryTest {
         dao.upsert(row("retryable", status = "FAILED_RETRYABLE", requestedAt = 2_000L))
         dao.upsert(row("final", status = "FAILED_FINAL", requestedAt = 3_000L))
         dao.upsert(row("acked", status = "ACKED", requestedAt = 500L))
-        dao.upsert(row("other-phone", policePhoneId = policePhoneIdFixture("other"), status = "PENDING", requestedAt = 100L))
+        dao.upsert(
+            row("other-phone", policePhoneId = policePhoneIdFixture("other"), status = "PENDING", requestedAt = 100L)
+        )
 
         val summary = dao.statusSummary(
             incidentId = INCIDENT_ID,
@@ -75,27 +77,26 @@ class OutboxDaoStatusSummaryTest {
         policePhoneId: String = POLICE_PHONE_ID,
         status: String,
         requestedAt: Long
-    ): OutboxEntity =
-        OutboxEntity(
-            outboxId = "outbox-$suffix",
-            operationId = operationIdFixture(suffix),
-            incidentId = INCIDENT_ID,
-            opId = opIdFixture("precinct-first-001"),
-            policePhoneId = policePhoneId,
-            dependencyGroup = DependencyGroup.PATH.name,
-            sequence = requestedAt,
-            requestMethod = "POST",
-            requestPath = "/api/search-paths/batch",
-            payloadJson = "{}",
-            requestBodyHash = "sha256:$suffix",
-            idempotencyKey = "idem-$suffix",
-            idempotencyStatus = status,
-            localMirrorStatus = if (status == "ACKED") "ACKED" else "PENDING_SEND",
-            attemptCount = 0,
-            clientRequestedAt = requestedAt,
-            clockOffsetMs = 0,
-            clockSyncedAt = requestedAt
-        )
+    ): OutboxEntity = OutboxEntity(
+        outboxId = "outbox-$suffix",
+        operationId = operationIdFixture(suffix),
+        incidentId = INCIDENT_ID,
+        opId = opIdFixture("precinct-first-001"),
+        policePhoneId = policePhoneId,
+        dependencyGroup = DependencyGroup.PATH.name,
+        sequence = requestedAt,
+        requestMethod = "POST",
+        requestPath = "/api/search-paths/batch",
+        payloadJson = "{}",
+        requestBodyHash = "sha256:$suffix",
+        idempotencyKey = "idem-$suffix",
+        idempotencyStatus = status,
+        localMirrorStatus = if (status == "ACKED") "ACKED" else "PENDING_SEND",
+        attemptCount = 0,
+        clientRequestedAt = requestedAt,
+        clockOffsetMs = 0,
+        clockSyncedAt = requestedAt
+    )
 
     private companion object {
         val INCIDENT_ID = incidentIdFixture("precinct-first-001")

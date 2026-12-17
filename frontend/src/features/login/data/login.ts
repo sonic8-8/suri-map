@@ -344,10 +344,7 @@ function optionalStringClaim(value: unknown) {
   return typeof value === 'string' && value.trim() ? value.trim() : null;
 }
 
-function derivedRoles(
-  accountType: LoginAccount['accountType'],
-  organizationType: LoginOrganizationType,
-): LoginRole[] {
+function derivedRoles(accountType: LoginAccount['accountType'], organizationType: LoginOrganizationType): LoginRole[] {
   if (accountType === 'COMMAND' && organizationType === 'MISSING_TEAM') {
     return ['MISSING_TEAM_COMMANDER', 'FIELD_COMMANDER'];
   }
@@ -390,7 +387,10 @@ function normalizeLoginAccount(account: LoginAccount): LoginAccount {
 }
 
 function formatAccountDisplayName(organization: string, rank: string, personName: string) {
-  return [organization, rank, personName].map((item) => item.trim()).filter(Boolean).join(' ');
+  return [organization, rank, personName]
+    .map((item) => item.trim())
+    .filter(Boolean)
+    .join(' ');
 }
 
 function sanitizeReturnPath(returnPath: string) {

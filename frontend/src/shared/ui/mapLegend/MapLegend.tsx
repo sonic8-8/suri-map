@@ -103,7 +103,9 @@ function getLegendSwatchStyle(item: LegendItem): LegendSwatchStyle | undefined {
 }
 
 function sortLegendItems(legendItems: LegendItem[]) {
-  const communicationStatusItems = legendItems.filter((item) => communicationStatusLegendClassNames.has(item.className));
+  const communicationStatusItems = legendItems.filter((item) =>
+    communicationStatusLegendClassNames.has(item.className),
+  );
   const regularItems = legendItems.filter((item) => !communicationStatusLegendClassNames.has(item.className));
   return [...regularItems, ...communicationStatusItems];
 }
@@ -197,25 +199,25 @@ export function MapLegend({
             const isAvailable = legendAvailabilityByClassName?.[item.className] ?? true;
             const canToggle = Boolean(
               target &&
-                (target.type === 'layer'
-                  ? selectedLayerIds && onToggleLayer
-                  : target.type === 'searchArea'
-                    ? selectedSearchAreaLegendFilters && onToggleSearchAreaLegendFilter
-                    : target.type === 'policePhone'
-                      ? selectedPolicePhoneLegendFilters && onTogglePolicePhoneLegendFilter
-                      : selectedMarkerTypes && selectedSupportRequestTypes && onToggleMarkerType),
+              (target.type === 'layer'
+                ? selectedLayerIds && onToggleLayer
+                : target.type === 'searchArea'
+                  ? selectedSearchAreaLegendFilters && onToggleSearchAreaLegendFilter
+                  : target.type === 'policePhone'
+                    ? selectedPolicePhoneLegendFilters && onTogglePolicePhoneLegendFilter
+                    : selectedMarkerTypes && selectedSupportRequestTypes && onToggleMarkerType),
             );
             const isSelected = Boolean(
               isAvailable &&
-                target &&
-                isLegendTargetActive(
-                  target,
-                  selectedLayerIds,
-                  selectedMarkerTypes,
-                  selectedPolicePhoneLegendFilters,
-                  selectedSearchAreaLegendFilters,
-                  selectedSupportRequestTypes,
-                ),
+              target &&
+              isLegendTargetActive(
+                target,
+                selectedLayerIds,
+                selectedMarkerTypes,
+                selectedPolicePhoneLegendFilters,
+                selectedSearchAreaLegendFilters,
+                selectedSupportRequestTypes,
+              ),
             );
             const rowClassName = [
               styles.row,
@@ -228,7 +230,11 @@ export function MapLegend({
               .join(' ');
             const content = (
               <>
-                <span className={getLegendSwatchClassName(item)} style={getLegendSwatchStyle(item)} aria-hidden="true" />
+                <span
+                  className={getLegendSwatchClassName(item)}
+                  style={getLegendSwatchStyle(item)}
+                  aria-hidden="true"
+                />
                 <span>{item.label}</span>
               </>
             );

@@ -12,14 +12,15 @@ import java.util.UUID;
  */
 public interface HandoverMemoQuery {
 
-  /**
-   * HandoverMemoQuery.byContext
-   *
-   * @param incidentId 사건 ID (필수)
-   * @param opId OP ID (optional, null이면 사건 전체)
-   * @param targetType memo_target_type (optional, null이면 전체)
-   * @param targetId memo_target_id (optional, null이면 전체)
-   * @return memoId/incidentId/opId/targetType/targetId/content/createdByAccountId/createdAt/version
-   */
-  List<HandoverMemoRow> byContext(UUID incidentId, UUID opId, String targetType, UUID targetId);
+    /**
+     * HandoverMemoQuery.byContext
+     *
+     * @param incidentId 사건 ID (필수)
+     * @param opId OP ID (optional, null이면 사건 전체)
+     * @param targetType memo_target_type (optional, null이면 전체)
+     * @param targetId memo_target_id (optional, null이면 전체)
+     * @return
+     *     memoId/incidentId/opId/targetType/targetId/content/createdByAccountId/createdAt/version
+     */
+    List<HandoverMemoRow> byContext(UUID incidentId, UUID opId, String targetType, UUID targetId);
 }

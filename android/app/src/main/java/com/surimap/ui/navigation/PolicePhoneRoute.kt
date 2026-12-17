@@ -47,11 +47,7 @@ object PolicePhoneRoutes {
     }
 }
 
-data class PolicePhoneBottomNavItem(
-    val route: PolicePhoneRoute,
-    val label: String,
-    val contentDescription: String
-)
+data class PolicePhoneBottomNavItem(val route: PolicePhoneRoute, val label: String, val contentDescription: String)
 
 object PolicePhoneBottomNavigation {
     val items: List<PolicePhoneBottomNavItem> =
@@ -89,14 +85,13 @@ object PolicePhoneBottomNavigation {
     fun shouldShow(currentRoute: PolicePhoneRoute?, incidentScreensOpen: Boolean): Boolean =
         incidentScreensOpen && currentRoute != null && currentRoute in incidentContextRoutes
 
-    fun selectedRouteFor(currentRoute: PolicePhoneRoute?): PolicePhoneRoute? =
-        when (currentRoute) {
-            PolicePhoneRoute.OfflinePackage -> PolicePhoneRoute.IncidentHome
-            PolicePhoneRoute.WorkStatus -> PolicePhoneRoute.SearchMap
-            PolicePhoneRoute.HandoverMemo -> PolicePhoneRoute.HandoverSummary
-            PolicePhoneRoute.MarkerDetail -> PolicePhoneRoute.SearchMap
-            else -> currentRoute?.takeIf(itemRoutes::contains)
-        }
+    fun selectedRouteFor(currentRoute: PolicePhoneRoute?): PolicePhoneRoute? = when (currentRoute) {
+        PolicePhoneRoute.OfflinePackage -> PolicePhoneRoute.IncidentHome
+        PolicePhoneRoute.WorkStatus -> PolicePhoneRoute.SearchMap
+        PolicePhoneRoute.HandoverMemo -> PolicePhoneRoute.HandoverSummary
+        PolicePhoneRoute.MarkerDetail -> PolicePhoneRoute.SearchMap
+        else -> currentRoute?.takeIf(itemRoutes::contains)
+    }
 }
 
 object PolicePhoneBackNavigation {
@@ -141,18 +136,15 @@ data class PolicePhoneContext(
 fun PolicePhoneContext?.accessTokenProvider(): AccessTokenProvider =
     AccessTokenProvider { this?.accessToken?.takeIf(String::isNotBlank) }
 
-fun PolicePhoneContext?.offlineStartupAccountId(): String? =
-    this
-        ?.takeIf { !it.accessToken.isNullOrBlank() }
-        ?.accountId
-        ?.takeIf(String::isNotBlank)
+fun PolicePhoneContext?.offlineStartupAccountId(): String? = this
+    ?.takeIf { !it.accessToken.isNullOrBlank() }
+    ?.accountId
+    ?.takeIf(String::isNotBlank)
 
-fun String?.accountIdClaim(): String? =
-    jwtPayload()?.optString("accountId")?.takeIf(String::isNotBlank)
+fun String?.accountIdClaim(): String? = jwtPayload()?.optString("accountId")?.takeIf(String::isNotBlank)
 
 // 토큰이 발급된 시각이다. 갱신할 때마다 access token이 새로 발급되므로 마지막 갱신 시각으로 쓴다.
-fun String?.issuedAtEpochMsClaim(): Long? =
-    jwtPayload()?.optLong("iat", 0L)?.takeIf { it > 0L }?.times(1_000L)
+fun String?.issuedAtEpochMsClaim(): Long? = jwtPayload()?.optLong("iat", 0L)?.takeIf { it > 0L }?.times(1_000L)
 
 internal fun String?.jwtPayload(): JSONObject? {
     val token = this?.takeIf(String::isNotBlank) ?: return null
@@ -165,10 +157,7 @@ internal fun String?.jwtPayload(): JSONObject? {
 
 // 타일을 다 받은 것을 확인하고 들어간 사건이다.
 @Stable
-class IncidentEntryState(
-    enteredIncidentId: String? = null,
-    openIncidentId: String? = null
-) {
+class IncidentEntryState(enteredIncidentId: String? = null, openIncidentId: String? = null) {
     // 수색 경로를 기록해도 되는 사건이다. 사건 목록으로 나가도 유지된다.
     var enteredIncidentId by mutableStateOf(enteredIncidentId)
         internal set

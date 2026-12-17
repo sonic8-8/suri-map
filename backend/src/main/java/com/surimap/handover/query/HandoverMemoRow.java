@@ -10,13 +10,13 @@ import java.util.UUID;
  * createdByAccountId, createdAt, version
  */
 public record HandoverMemoRow(
-    UUID memoId,
-    UUID incidentId,
-    UUID opId,
-    UUID dutyShiftId,
-    String targetType,
-    UUID targetId,
-    String content,
-    UUID createdByAccountId,
-    Instant createdAt,
-    long version) {}
+        UUID memoId,
+        UUID incidentId,
+        UUID opId,
+        UUID dutyShiftId,
+        String targetType,
+        UUID targetId,
+        String content,
+        UUID createdByAccountId,
+        Instant createdAt,
+        long version) {}

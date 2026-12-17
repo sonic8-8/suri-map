@@ -132,24 +132,22 @@ class SearchPathRepository(
         )
     }
 
-    suspend fun endSearchPath(command: EndSearchPathCommand): EnqueueResult {
-        return patchSearchPath(
-            PatchSearchPathCommand(
-                operationId = command.operationId,
-                incidentId = command.incidentId,
-                opId = command.opId,
-                accountId = command.accountId,
-                searchPathId = command.searchPathId,
-                policePhoneId = command.policePhoneId,
-                action = SearchPathLifecycleAction.END,
-                idempotencyKey = command.idempotencyKey,
-                sequence = command.sequence,
-                clientTs = command.clientTs,
-                clockOffsetMs = command.clockOffsetMs,
-                clockSyncedAt = command.clockSyncedAt
-            )
+    suspend fun endSearchPath(command: EndSearchPathCommand): EnqueueResult = patchSearchPath(
+        PatchSearchPathCommand(
+            operationId = command.operationId,
+            incidentId = command.incidentId,
+            opId = command.opId,
+            accountId = command.accountId,
+            searchPathId = command.searchPathId,
+            policePhoneId = command.policePhoneId,
+            action = SearchPathLifecycleAction.END,
+            idempotencyKey = command.idempotencyKey,
+            sequence = command.sequence,
+            clientTs = command.clientTs,
+            clockOffsetMs = command.clockOffsetMs,
+            clockSyncedAt = command.clockSyncedAt
         )
-    }
+    )
 
     suspend fun patchSearchPath(command: PatchSearchPathCommand): EnqueueResult {
         val payload = jsonObject(
@@ -183,15 +181,13 @@ class SearchPathRepository(
         )
     }
 
-    suspend fun listSearchPaths(query: SearchPathQuery): SuriMapApiResponse {
-        return apiClient.execute(
-            SuriMapApiRequest(
-                method = "GET",
-                path = searchPathQueryPath(query),
-                accessToken = accessTokenProvider.accessToken()
-            )
+    suspend fun listSearchPaths(query: SearchPathQuery): SuriMapApiResponse = apiClient.execute(
+        SuriMapApiRequest(
+            method = "GET",
+            path = searchPathQueryPath(query),
+            accessToken = accessTokenProvider.accessToken()
         )
-    }
+    )
 
     private suspend fun enqueue(operation: LocalWriteOperation): EnqueueResult {
         val client = requireNotNull(syncClient) { "SyncClient is required for field writes" }
@@ -205,119 +201,108 @@ class SearchPathRepository(
         payload: String,
         entityType: String,
         entityId: String?
-    ): LocalWriteOperation {
-        return LocalWriteOperation(
-            operationId = operationId,
-            incidentId = incidentId,
-            policePhoneId = policePhoneId,
-            dependencyGroup = dependencyGroup,
-            sequence = sequence,
-            method = method,
-            endpoint = endpoint,
-            payload = payload,
-            bodyHash = canonicalBodyHash(payload),
-            idempotencyKey = idempotencyKey,
-            clientTs = clientTs,
-            clockOffsetMs = clockOffsetMs,
-            clockSyncedAt = clockSyncedAt,
-            opId = opId,
-            entityId = entityId,
-            entityType = entityType,
-            accountId = accountId
-        )
-    }
+    ): LocalWriteOperation = LocalWriteOperation(
+        operationId = operationId,
+        incidentId = incidentId,
+        policePhoneId = policePhoneId,
+        dependencyGroup = dependencyGroup,
+        sequence = sequence,
+        method = method,
+        endpoint = endpoint,
+        payload = payload,
+        bodyHash = canonicalBodyHash(payload),
+        idempotencyKey = idempotencyKey,
+        clientTs = clientTs,
+        clockOffsetMs = clockOffsetMs,
+        clockSyncedAt = clockSyncedAt,
+        opId = opId,
+        entityId = entityId,
+        entityType = entityType,
+        accountId = accountId
+    )
 
     private fun EndSearchPathCommand.toOperation(
         method: String,
         endpoint: String,
         payload: String
-    ): LocalWriteOperation =
-        PatchSearchPathCommand(
-            operationId = operationId,
-            incidentId = incidentId,
-            opId = opId,
-            accountId = accountId,
-            searchPathId = searchPathId,
-            policePhoneId = policePhoneId,
-            action = SearchPathLifecycleAction.END,
-            idempotencyKey = idempotencyKey,
-            sequence = sequence,
-            clientTs = clientTs,
-            clockOffsetMs = clockOffsetMs,
-            clockSyncedAt = clockSyncedAt
-        ).toOperation(method, endpoint, payload)
+    ): LocalWriteOperation = PatchSearchPathCommand(
+        operationId = operationId,
+        incidentId = incidentId,
+        opId = opId,
+        accountId = accountId,
+        searchPathId = searchPathId,
+        policePhoneId = policePhoneId,
+        action = SearchPathLifecycleAction.END,
+        idempotencyKey = idempotencyKey,
+        sequence = sequence,
+        clientTs = clientTs,
+        clockOffsetMs = clockOffsetMs,
+        clockSyncedAt = clockSyncedAt
+    ).toOperation(method, endpoint, payload)
 
     private fun PatchSearchPathCommand.toOperation(
         method: String,
         endpoint: String,
         payload: String
-    ): LocalWriteOperation {
-        return LocalWriteOperation(
-            operationId = operationId,
-            incidentId = incidentId,
-            policePhoneId = policePhoneId,
-            dependencyGroup = DependencyGroup.PATH,
-            sequence = sequence,
-            method = method,
-            endpoint = endpoint,
-            payload = payload,
-            bodyHash = canonicalBodyHash(payload),
-            idempotencyKey = idempotencyKey,
-            clientTs = clientTs,
-            clockOffsetMs = clockOffsetMs,
-            clockSyncedAt = clockSyncedAt,
-            opId = opId,
-            entityId = searchPathId,
-            entityType = "search_path",
-            accountId = accountId
-        )
-    }
+    ): LocalWriteOperation = LocalWriteOperation(
+        operationId = operationId,
+        incidentId = incidentId,
+        policePhoneId = policePhoneId,
+        dependencyGroup = DependencyGroup.PATH,
+        sequence = sequence,
+        method = method,
+        endpoint = endpoint,
+        payload = payload,
+        bodyHash = canonicalBodyHash(payload),
+        idempotencyKey = idempotencyKey,
+        clientTs = clientTs,
+        clockOffsetMs = clockOffsetMs,
+        clockSyncedAt = clockSyncedAt,
+        opId = opId,
+        entityId = searchPathId,
+        entityType = "search_path",
+        accountId = accountId
+    )
 
     private fun AppendPathBatchCommand.toOperation(
         method: String,
         endpoint: String,
         payload: String
-    ): LocalWriteOperation {
-        return LocalWriteOperation(
-            operationId = operationId,
-            incidentId = incidentId,
-            policePhoneId = policePhoneId,
-            dependencyGroup = DependencyGroup.PATH,
-            sequence = sequence,
-            method = method,
-            endpoint = endpoint,
-            payload = payload,
-            bodyHash = canonicalBodyHash(payload),
-            idempotencyKey = idempotencyKey,
-            clientTs = points.firstOrNull()?.clientTs ?: Instant.EPOCH,
-            clockOffsetMs = clockOffsetMs,
-            clockSyncedAt = clockSyncedAt,
-            opId = opId,
-            entityId = searchPathId,
-            entityType = "search_path",
-            accountId = accountId
-        )
-    }
+    ): LocalWriteOperation = LocalWriteOperation(
+        operationId = operationId,
+        incidentId = incidentId,
+        policePhoneId = policePhoneId,
+        dependencyGroup = DependencyGroup.PATH,
+        sequence = sequence,
+        method = method,
+        endpoint = endpoint,
+        payload = payload,
+        bodyHash = canonicalBodyHash(payload),
+        idempotencyKey = idempotencyKey,
+        clientTs = points.firstOrNull()?.clientTs ?: Instant.EPOCH,
+        clockOffsetMs = clockOffsetMs,
+        clockSyncedAt = clockSyncedAt,
+        opId = opId,
+        entityId = searchPathId,
+        entityType = "search_path",
+        accountId = accountId
+    )
 
-    private fun pathPointJson(point: PathPoint): String {
-        return jsonObject(
-            "pointId" to jsonString(point.pointId),
-            "lon" to jsonCoordinate(point.lon),
-            "lat" to jsonCoordinate(point.lat),
-            "speedMps" to point.speedMps?.let(::jsonNumber),
-            "horizontalAccuracyM" to point.horizontalAccuracyM?.let(::jsonNumber),
-            "clientTs" to jsonInstant(point.clientTs),
-            "locationProvider" to point.locationProvider?.let(::jsonString),
-            "elapsedRealtimeNanos" to point.elapsedRealtimeNanos?.let(::jsonNumber)
-        )
-    }
+    private fun pathPointJson(point: PathPoint): String = jsonObject(
+        "pointId" to jsonString(point.pointId),
+        "lon" to jsonCoordinate(point.lon),
+        "lat" to jsonCoordinate(point.lat),
+        "speedMps" to point.speedMps?.let(::jsonNumber),
+        "horizontalAccuracyM" to point.horizontalAccuracyM?.let(::jsonNumber),
+        "clientTs" to jsonInstant(point.clientTs),
+        "locationProvider" to point.locationProvider?.let(::jsonString),
+        "elapsedRealtimeNanos" to point.elapsedRealtimeNanos?.let(::jsonNumber)
+    )
 
-    private fun jsonCoordinate(value: Double): String {
-        return BigDecimal.valueOf(value)
-            .setScale(GPS_COORDINATE_SCALE, RoundingMode.HALF_UP)
-            .stripTrailingZeros()
-            .toPlainString()
-    }
+    private fun jsonCoordinate(value: Double): String = BigDecimal.valueOf(value)
+        .setScale(GPS_COORDINATE_SCALE, RoundingMode.HALF_UP)
+        .stripTrailingZeros()
+        .toPlainString()
 
     private fun searchPathQueryPath(query: SearchPathQuery): String {
         val queryPairs = listOfNotNull(
@@ -339,8 +324,6 @@ class SearchPathRepository(
 
 private fun encodePathSegment(value: String): String = encodeQueryValue(value).replace("+", "%20")
 
-private fun encodeQueryValue(value: String): String {
-    return URLEncoder.encode(value, StandardCharsets.UTF_8.toString())
-}
+private fun encodeQueryValue(value: String): String = URLEncoder.encode(value, StandardCharsets.UTF_8.toString())
 
 private const val GPS_COORDINATE_SCALE = 6

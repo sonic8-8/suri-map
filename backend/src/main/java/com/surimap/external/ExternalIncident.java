@@ -8,10 +8,10 @@ import java.util.List;
  * incident_assignment를 저장하고 seed marker 입력을 S5 port로 넘긴다.
  */
 public record ExternalIncident(
-    String sourceIncidentId,
-    String title,
-    OffsetDateTime openedAt,
-    String status,
-    ExternalMissingPerson missingPerson,
-    List<ExternalAssignment> assignments,
-    List<ExternalSeedMarker> seedMarkers) {}
+        String sourceIncidentId,
+        String title,
+        OffsetDateTime openedAt,
+        String status,
+        ExternalMissingPerson missingPerson,
+        List<ExternalAssignment> assignments,
+        List<ExternalSeedMarker> seedMarkers) {}

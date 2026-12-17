@@ -7,5 +7,5 @@ import org.apache.ibatis.annotations.Param;
 @Mapper
 public interface AccountLoginMapper {
 
-  Optional<AccountLoginRow> findActiveAccountByLoginId(@Param("loginId") String loginId);
+    Optional<AccountLoginRow> findActiveAccountByLoginId(@Param("loginId") String loginId);
 }

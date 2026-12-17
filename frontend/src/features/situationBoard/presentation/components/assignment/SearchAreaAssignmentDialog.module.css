@@ -5,9 +5,7 @@
   display: grid;
   place-items: center;
   padding: 24px;
-  background:
-    radial-gradient(circle at 50% 40%, rgb(47 142 232 / 14%), transparent 34rem),
-    rgb(2 8 23 / 62%);
+  background: radial-gradient(circle at 50% 40%, rgb(47 142 232 / 14%), transparent 34rem), rgb(2 8 23 / 62%);
   backdrop-filter: blur(5px);
 }
 
@@ -20,9 +18,7 @@
   border: 1px solid rgb(95 141 191 / 54%);
   border-radius: 14px;
   color: #dbeafe;
-  background:
-    linear-gradient(145deg, rgb(9 23 42 / 98%), rgb(8 35 60 / 96%)),
-    #08192b;
+  background: linear-gradient(145deg, rgb(9 23 42 / 98%), rgb(8 35 60 / 96%)), #08192b;
   box-shadow:
     0 26px 70px rgb(0 0 0 / 44%),
     inset 0 1px 0 rgb(255 255 255 / 8%);

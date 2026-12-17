@@ -111,18 +111,17 @@ class IncidentEntryCoordinatorTest {
     }
 
     @Test
-    fun dutyIsStartedEvenIfCheckingScreenIsDisposedByEntry() =
-        runBlocking {
-            val job =
-                launch {
-                    coordinator(readyVersion = 3, manifest = { manifest(3) })
-                        .enter(CONTEXT) { currentCoroutineContext().cancel() }
-                }
+    fun dutyIsStartedEvenIfCheckingScreenIsDisposedByEntry() = runBlocking {
+        val job =
+            launch {
+                coordinator(readyVersion = 3, manifest = { manifest(3) })
+                    .enter(CONTEXT) { currentCoroutineContext().cancel() }
+            }
 
-            job.join()
+        job.join()
 
-            assertEquals(listOf(CONTEXT), startedDuties)
-        }
+        assertEquals(listOf(CONTEXT), startedDuties)
+    }
 
     @Test
     fun activeDutyIsNotStartedAgain() {
@@ -173,8 +172,7 @@ class IncidentEntryCoordinatorTest {
         manifest: suspend () -> SuriMapApiResponse,
         resolved: ResolvedIncidentContext = ResolvedIncidentContext(CONTEXT, ActiveDutyShift.None),
         openScreens: suspend (IncidentContext) -> Unit = {}
-    ): IncidentEntryResult =
-        runBlocking { coordinator(readyVersion, manifest, resolved).enter(CONTEXT, openScreens) }
+    ): IncidentEntryResult = runBlocking { coordinator(readyVersion, manifest, resolved).enter(CONTEXT, openScreens) }
 
     private fun coordinator(
         readyVersion: Int?,

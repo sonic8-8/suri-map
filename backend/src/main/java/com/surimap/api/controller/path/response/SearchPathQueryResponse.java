@@ -10,16 +10,16 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 public class SearchPathQueryResponse {
 
-  private List<SearchPathQueryRowResponse> paths;
+    private List<SearchPathQueryRowResponse> paths;
 
-  @Builder
-  private SearchPathQueryResponse(List<SearchPathQueryRowResponse> paths) {
-    this.paths = paths;
-  }
+    @Builder
+    private SearchPathQueryResponse(List<SearchPathQueryRowResponse> paths) {
+        this.paths = paths;
+    }
 
-  public static SearchPathQueryResponse from(SearchPathQueryServiceResponse response) {
-    return SearchPathQueryResponse.builder()
-        .paths(response.getPaths().stream().map(SearchPathQueryRowResponse::from).toList())
-        .build();
-  }
+    public static SearchPathQueryResponse from(SearchPathQueryServiceResponse response) {
+        return SearchPathQueryResponse.builder()
+                .paths(response.getPaths().stream().map(SearchPathQueryRowResponse::from).toList())
+                .build();
+    }
 }

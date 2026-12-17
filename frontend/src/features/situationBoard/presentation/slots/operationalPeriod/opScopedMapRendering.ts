@@ -44,9 +44,7 @@ function createAccumulatedOpIdSet(board: SituationBoardResponseDto | null, activ
   const activeSequence = opSequenceRows.find((row) => row.opId === activeOperationalPeriodId)?.sequence ?? null;
 
   if (activeSequence !== null) {
-    return new Set(
-      opSequenceRows.flatMap((row) => (row.sequence <= activeSequence ? [row.opId] : [])),
-    );
+    return new Set(opSequenceRows.flatMap((row) => (row.sequence <= activeSequence ? [row.opId] : [])));
   }
 
   const opIds = new Set(board?.selectedOpIds ?? []);

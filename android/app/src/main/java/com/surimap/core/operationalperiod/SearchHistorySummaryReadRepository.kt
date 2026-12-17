@@ -20,18 +20,14 @@ class SearchHistorySummaryReadRepository(
     private val apiClient: SuriMapApiClient = SuriMapApiClient(),
     private val accessTokenProvider: AccessTokenProvider = NoAccessTokenProvider
 ) {
-    suspend fun list(
-        operationalPeriodId: String,
-        query: SearchHistorySummaryQuery
-    ): SuriMapApiResponse {
-        return apiClient.execute(
+    suspend fun list(operationalPeriodId: String, query: SearchHistorySummaryQuery): SuriMapApiResponse =
+        apiClient.execute(
             SuriMapApiRequest(
                 method = "GET",
                 path = summaryPath(operationalPeriodId, query),
                 accessToken = accessTokenProvider.accessToken()
             )
         )
-    }
 
     private fun summaryPath(operationalPeriodId: String, query: SearchHistorySummaryQuery): String {
         val queryPairs = listOfNotNull(
@@ -44,12 +40,12 @@ class SearchHistorySummaryReadRepository(
         val queryString = queryPairs.joinToString("&") { (key, value) ->
             "${encodeQueryValue(key)}=${encodeQueryValue(value)}"
         }
-        return "/api/operational-periods/${encodePathSegment(operationalPeriodId)}/search-history-summaries?$queryString"
+        return "/api/operational-periods/${encodePathSegment(
+            operationalPeriodId
+        )}/search-history-summaries?$queryString"
     }
 }
 
 private fun encodePathSegment(value: String): String = encodeQueryValue(value).replace("+", "%20")
 
-private fun encodeQueryValue(value: String): String {
-    return URLEncoder.encode(value, StandardCharsets.UTF_8.toString())
-}
+private fun encodeQueryValue(value: String): String = URLEncoder.encode(value, StandardCharsets.UTF_8.toString())

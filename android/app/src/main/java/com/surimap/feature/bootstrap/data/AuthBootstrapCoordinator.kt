@@ -109,12 +109,10 @@ class AndroidManagedConfigurationReader(
         )
     }
 
-    private fun String.toAllowedHostSet(): Set<String> {
-        return split(',', '\n', ';', ' ')
-            .map(String::trim)
-            .filter(String::isNotBlank)
-            .toSet()
-    }
+    private fun String.toAllowedHostSet(): Set<String> = split(',', '\n', ';', ' ')
+        .map(String::trim)
+        .filter(String::isNotBlank)
+        .toSet()
 
     companion object {
         const val KEY_POLICE_PHONE_ID = "police_phone_id"
@@ -125,9 +123,7 @@ class AndroidManagedConfigurationReader(
     }
 }
 
-private fun Bundle?.managedString(key: String): String? {
-    return this?.getString(key)?.takeIf(String::isNotBlank)
-}
+private fun Bundle?.managedString(key: String): String? = this?.getString(key)?.takeIf(String::isNotBlank)
 
 class NetworkPolicePhoneBootstrapServerCheck(
     private val apiClient: SuriMapApiClient = SuriMapApiClient(),
@@ -174,42 +170,38 @@ class NetworkPolicePhoneBootstrapServerCheck(
         }
     }
 
-    private fun mapError(errorCode: String?): AuthBootstrapFailureReason =
-        when (errorCode) {
-            "police_phone_not_registered",
-            "police_phone_not_assigned",
-            "police_phone_required",
-            "channel_not_allowed" -> AuthBootstrapFailureReason.ServerRejectedPhone
-            else -> AuthBootstrapFailureReason.ServerRejectedPhone
-        }
+    private fun mapError(errorCode: String?): AuthBootstrapFailureReason = when (errorCode) {
+        "police_phone_not_registered",
+        "police_phone_not_assigned",
+        "police_phone_required",
+        "channel_not_allowed" -> AuthBootstrapFailureReason.ServerRejectedPhone
+        else -> AuthBootstrapFailureReason.ServerRejectedPhone
+    }
 }
 
-class NetworkAuthBootstrapEnvironmentCheck(
-    private val apiClient: SuriMapApiClient = SuriMapApiClient()
-) : AuthBootstrapEnvironmentCheck {
-    override suspend fun verify(config: ManagedPolicePhoneConfig): AuthBootstrapOutcome? {
-        return try {
-            val response =
-                apiClient.execute(
-                    SuriMapApiRequest(
-                        method = "GET",
-                        path = "/api/health"
-                    )
+class NetworkAuthBootstrapEnvironmentCheck(private val apiClient: SuriMapApiClient = SuriMapApiClient()) :
+    AuthBootstrapEnvironmentCheck {
+    override suspend fun verify(config: ManagedPolicePhoneConfig): AuthBootstrapOutcome? = try {
+        val response =
+            apiClient.execute(
+                SuriMapApiRequest(
+                    method = "GET",
+                    path = "/api/health"
                 )
-            if (response.isSuccessful) {
-                Log.d(TAG, "health check succeeded status=${response.statusCode}")
-                null
-            } else {
-                Log.w(
-                    TAG,
-                    "health check failed status=${response.statusCode} error=${response.errorCode} body=${response.body}"
-                )
-                AuthBootstrapOutcome.Blocked(AuthBootstrapFailureReason.InternalNetworkUnavailable)
-            }
-        } catch (exception: SuriMapNetworkException) {
-            Log.w(TAG, "health check network error", exception)
+            )
+        if (response.isSuccessful) {
+            Log.d(TAG, "health check succeeded status=${response.statusCode}")
+            null
+        } else {
+            Log.w(
+                TAG,
+                "health check failed status=${response.statusCode} error=${response.errorCode} body=${response.body}"
+            )
             AuthBootstrapOutcome.Blocked(AuthBootstrapFailureReason.InternalNetworkUnavailable)
         }
+    } catch (exception: SuriMapNetworkException) {
+        Log.w(TAG, "health check network error", exception)
+        AuthBootstrapOutcome.Blocked(AuthBootstrapFailureReason.InternalNetworkUnavailable)
     }
 }
 

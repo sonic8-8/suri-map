@@ -15,29 +15,31 @@ import org.springframework.test.context.ActiveProfiles;
 @ActiveProfiles("test")
 class BackendBootstrapContractTest {
 
-  @Autowired private Flyway flyway;
+    @Autowired private Flyway flyway;
 
-  @Autowired private SqlSessionFactory sqlSessionFactory;
+    @Autowired private SqlSessionFactory sqlSessionFactory;
 
-  @Autowired private BootstrapProbeMapper bootstrapProbeMapper;
+    @Autowired private BootstrapProbeMapper bootstrapProbeMapper;
 
-  @Autowired private Environment environment;
+    @Autowired private Environment environment;
 
-  @Test
-  void usesGradleGroovyDslBuildScripts() {
-    var projectDir = Path.of("").toAbsolutePath();
+    @Test
+    void usesGradleGroovyDslBuildScripts() {
+        var projectDir = Path.of("").toAbsolutePath();
 
-    assertThat(projectDir.resolve("build.gradle")).exists();
-    assertThat(projectDir.resolve("settings.gradle")).exists();
-    assertThat(projectDir.resolve("build.gradle.kts")).doesNotExist();
-    assertThat(projectDir.resolve("settings.gradle.kts")).doesNotExist();
-  }
+        assertThat(projectDir.resolve("build.gradle")).exists();
+        assertThat(projectDir.resolve("settings.gradle")).exists();
+        assertThat(projectDir.resolve("build.gradle.kts")).doesNotExist();
+        assertThat(projectDir.resolve("settings.gradle.kts")).doesNotExist();
+    }
 
-  @Test
-  void startsBaseTestProfileWithH2FlywayAndMyBatisMapperScan() {
-    assertThat(environment.getRequiredProperty("spring.datasource.url")).startsWith("jdbc:h2:mem:");
-    assertThat(flyway.info().current()).isNotNull();
-    assertThat(sqlSessionFactory.getConfiguration().hasMapper(BootstrapProbeMapper.class)).isTrue();
-    assertThat(bootstrapProbeMapper.migrationProbeCount()).isEqualTo(1);
-  }
+    @Test
+    void startsBaseTestProfileWithH2FlywayAndMyBatisMapperScan() {
+        assertThat(environment.getRequiredProperty("spring.datasource.url"))
+                .startsWith("jdbc:h2:mem:");
+        assertThat(flyway.info().current()).isNotNull();
+        assertThat(sqlSessionFactory.getConfiguration().hasMapper(BootstrapProbeMapper.class))
+                .isTrue();
+        assertThat(bootstrapProbeMapper.migrationProbeCount()).isEqualTo(1);
+    }
 }

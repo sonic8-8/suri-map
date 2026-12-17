@@ -50,16 +50,15 @@ class IncidentSummaryStoreRoomTest {
         assertEquals(listOf(otherAccount), store.findByAccountId(ACCOUNT_B_ID))
     }
 
-    private fun incident(incidentId: String, title: String): AssignedIncidentUiModel =
-        AssignedIncidentUiModel(
-            incidentId = incidentId,
-            currentOpId = "88888888-8888-8888-8888-888888880001",
-            currentOpLabel = "OP 1차",
-            currentDutyShiftId = "99999999-9999-9999-9999-999999990001",
-            title = title,
-            summary = "현장 수색 진행 중",
-            packageStatus = IncidentPackageStatus.Ready
-        )
+    private fun incident(incidentId: String, title: String): AssignedIncidentUiModel = AssignedIncidentUiModel(
+        incidentId = incidentId,
+        currentOpId = "88888888-8888-8888-8888-888888880001",
+        currentOpLabel = "OP 1차",
+        currentDutyShiftId = "99999999-9999-9999-9999-999999990001",
+        title = title,
+        summary = "현장 수색 진행 중",
+        packageStatus = IncidentPackageStatus.Ready
+    )
 
     private companion object {
         const val ACCOUNT_A_ID = "account-a"

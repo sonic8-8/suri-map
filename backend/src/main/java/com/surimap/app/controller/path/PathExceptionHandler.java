@@ -10,17 +10,18 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 @RestControllerAdvice
 public class PathExceptionHandler {
 
-  @ExceptionHandler(SearchPathGuardException.class)
-  ResponseEntity<Map<String, String>> handleGuard(SearchPathGuardException exception) {
-    return ResponseEntity.status(statusOf(exception.errorCode()))
-        .body(Map.of("error", exception.errorCode()));
-  }
+    @ExceptionHandler(SearchPathGuardException.class)
+    ResponseEntity<Map<String, String>> handleGuard(SearchPathGuardException exception) {
+        return ResponseEntity.status(statusOf(exception.errorCode()))
+                .body(Map.of("error", exception.errorCode()));
+    }
 
-  private HttpStatus statusOf(String code) {
-    return switch (code) {
-      case "op_required", "op_mismatch", "write_conflict", "idempotency_mismatch" -> HttpStatus.CONFLICT;
-      case "channel_not_allowed", "police_phone_not_assigned" -> HttpStatus.FORBIDDEN;
-      default -> HttpStatus.BAD_REQUEST;
-    };
-  }
+    private HttpStatus statusOf(String code) {
+        return switch (code) {
+            case "op_required", "op_mismatch", "write_conflict", "idempotency_mismatch" ->
+                    HttpStatus.CONFLICT;
+            case "channel_not_allowed", "police_phone_not_assigned" -> HttpStatus.FORBIDDEN;
+            default -> HttpStatus.BAD_REQUEST;
+        };
+    }
 }

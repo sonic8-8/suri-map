@@ -13,52 +13,52 @@ import org.springframework.stereotype.Component;
 @Component
 public class EventHubOperationalPeriodEventPublisher implements EventPublisherPort {
 
-  private static final int PAYLOAD_FORMAT_VERSION = 1;
+    private static final int PAYLOAD_FORMAT_VERSION = 1;
 
-  private final EventPublisher eventHub;
+    private final EventPublisher eventHub;
 
-  public EventHubOperationalPeriodEventPublisher(EventPublisher eventHub) {
-    this.eventHub = eventHub;
-  }
+    public EventHubOperationalPeriodEventPublisher(EventPublisher eventHub) {
+        this.eventHub = eventHub;
+    }
 
-  @Override
-  public void publish(OpTransitionedPublishRequest request) {
-    eventHub.publish(
-        EventPublishRequest.builder()
-            .eventId(eventIdFor(request))
-            .incidentId(request.incidentId())
-            .type(request.type())
-            .payloadFormatVersion(PAYLOAD_FORMAT_VERSION)
-            .sourceEntityType("operational_period")
-            .sourceEntityId(request.opId())
-            .occurredAt(Instant.now())
-            .payload(payloadFor(request))
-            .build());
-  }
+    @Override
+    public void publish(OpTransitionedPublishRequest request) {
+        eventHub.publish(
+                EventPublishRequest.builder()
+                        .eventId(eventIdFor(request))
+                        .incidentId(request.incidentId())
+                        .type(request.type())
+                        .payloadFormatVersion(PAYLOAD_FORMAT_VERSION)
+                        .sourceEntityType("operational_period")
+                        .sourceEntityId(request.opId())
+                        .occurredAt(Instant.now())
+                        .payload(payloadFor(request))
+                        .build());
+    }
 
-  private static UUID eventIdFor(OpTransitionedPublishRequest request) {
-    String seed =
-        "event:"
-            + request.type()
-            + ":"
-            + request.id()
-            + ":v"
-            + request.version()
-            + ":seq"
-            + request.sequenceNumber();
-    return UUID.nameUUIDFromBytes(seed.getBytes(StandardCharsets.UTF_8));
-  }
+    private static UUID eventIdFor(OpTransitionedPublishRequest request) {
+        String seed =
+                "event:"
+                        + request.type()
+                        + ":"
+                        + request.id()
+                        + ":v"
+                        + request.version()
+                        + ":seq"
+                        + request.sequenceNumber();
+        return UUID.nameUUIDFromBytes(seed.getBytes(StandardCharsets.UTF_8));
+    }
 
-  private static Map<String, Object> payloadFor(OpTransitionedPublishRequest request) {
-    Map<String, Object> payload = new LinkedHashMap<>();
-    payload.put("id", request.id().toString());
-    payload.put("incidentId", request.incidentId().toString());
-    payload.put("opId", request.opId().toString());
-    payload.put("status", request.status());
-    payload.put("version", request.version());
-    payload.put("sequenceNumber", request.sequenceNumber());
-    payload.put("fromOpId", request.fromOpId() == null ? null : request.fromOpId().toString());
-    payload.put("toOpId", request.toOpId() == null ? null : request.toOpId().toString());
-    return payload;
-  }
+    private static Map<String, Object> payloadFor(OpTransitionedPublishRequest request) {
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("id", request.id().toString());
+        payload.put("incidentId", request.incidentId().toString());
+        payload.put("opId", request.opId().toString());
+        payload.put("status", request.status());
+        payload.put("version", request.version());
+        payload.put("sequenceNumber", request.sequenceNumber());
+        payload.put("fromOpId", request.fromOpId() == null ? null : request.fromOpId().toString());
+        payload.put("toOpId", request.toOpId() == null ? null : request.toOpId().toString());
+        return payload;
+    }
 }

@@ -10,17 +10,17 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 @RestControllerAdvice(
-    assignableTypes = {
-      AppDutyShiftController.class,
-      DutyShiftQueryController.class,
-      HandoverMemoController.class,
-      HandoverTimelineController.class,
-      SearchHistorySummaryController.class
-    })
+        assignableTypes = {
+            AppDutyShiftController.class,
+            DutyShiftQueryController.class,
+            HandoverMemoController.class,
+            HandoverTimelineController.class,
+            SearchHistorySummaryController.class
+        })
 public class HandoverApiExceptionHandler {
 
-  @ExceptionHandler(HandoverApiException.class)
-  ResponseEntity<Map<String, String>> handleHandoverApiException(HandoverApiException ex) {
-    return ResponseEntity.status(ex.status()).body(Map.of("error", ex.errorCode()));
-  }
+    @ExceptionHandler(HandoverApiException.class)
+    ResponseEntity<Map<String, String>> handleHandoverApiException(HandoverApiException ex) {
+        return ResponseEntity.status(ex.status()).body(Map.of("error", ex.errorCode()));
+    }
 }

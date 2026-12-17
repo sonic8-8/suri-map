@@ -1,8 +1,8 @@
 package com.surimap.opcomparison;
 
 public enum OpComparisonNarrativeStatus {
-  SKIPPED,
-  GENERATING,
-  READY,
-  FAILED
+    SKIPPED,
+    GENERATING,
+    READY,
+    FAILED
 }

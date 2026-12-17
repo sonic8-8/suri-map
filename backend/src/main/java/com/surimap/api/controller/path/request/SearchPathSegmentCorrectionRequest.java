@@ -12,27 +12,27 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 public class SearchPathSegmentCorrectionRequest {
 
-  private MovementType movementType;
-  private String reason;
+    private MovementType movementType;
+    private String reason;
 
-  @Builder
-  private SearchPathSegmentCorrectionRequest(MovementType movementType, String reason) {
-    this.movementType = movementType;
-    this.reason = reason;
-  }
+    @Builder
+    private SearchPathSegmentCorrectionRequest(MovementType movementType, String reason) {
+        this.movementType = movementType;
+        this.reason = reason;
+    }
 
-  public SearchPathSegmentCorrectionServiceRequest toServiceRequest(
-      String searchPathSegmentId,
-      UUID correctedByAccountId,
-      SuriMapAuthentication authentication,
-      String idempotencyKey) {
-    return SearchPathSegmentCorrectionServiceRequest.builder()
-        .searchPathSegmentId(searchPathSegmentId)
-        .movementType(movementType)
-        .reason(reason)
-        .correctedByAccountId(correctedByAccountId)
-        .authentication(authentication)
-        .idempotencyKey(idempotencyKey)
-        .build();
-  }
+    public SearchPathSegmentCorrectionServiceRequest toServiceRequest(
+            String searchPathSegmentId,
+            UUID correctedByAccountId,
+            SuriMapAuthentication authentication,
+            String idempotencyKey) {
+        return SearchPathSegmentCorrectionServiceRequest.builder()
+                .searchPathSegmentId(searchPathSegmentId)
+                .movementType(movementType)
+                .reason(reason)
+                .correctedByAccountId(correctedByAccountId)
+                .authentication(authentication)
+                .idempotencyKey(idempotencyKey)
+                .build();
+    }
 }

@@ -17,31 +17,31 @@ import java.util.UUID;
  */
 public final class SearchAreaQueryMock implements SearchAreaQuery {
 
-  @Override
-  public Optional<OverallSearchAreaResult> overallOf(UUID incidentId) {
-    if (BoundaryAreaFixtures.INCIDENT_ID.equals(incidentId)) {
-      return Optional.of(SearchAreaQueryFixtures.overallSearchAreaResult());
+    @Override
+    public Optional<OverallSearchAreaResult> overallOf(UUID incidentId) {
+        if (BoundaryAreaFixtures.INCIDENT_ID.equals(incidentId)) {
+            return Optional.of(SearchAreaQueryFixtures.overallSearchAreaResult());
+        }
+        return Optional.empty();
     }
-    return Optional.empty();
-  }
 
-  @Override
-  public SearchAreaCollection byIncident(UUID incidentId, SearchAreaFilters filters) {
-    if (BoundaryAreaFixtures.INCIDENT_ID.equals(incidentId)) {
-      return SearchAreaQueryFixtures.byIncidentResult();
+    @Override
+    public SearchAreaCollection byIncident(UUID incidentId, SearchAreaFilters filters) {
+        if (BoundaryAreaFixtures.INCIDENT_ID.equals(incidentId)) {
+            return SearchAreaQueryFixtures.byIncidentResult();
+        }
+        return emptyCollection(incidentId);
     }
-    return emptyCollection(incidentId);
-  }
 
-  @Override
-  public SearchAreaCollection byOp(UUID opId, SearchAreaFilters filters) {
-    if (BoundaryAreaFixtures.OP1_ID.equals(opId)) {
-      return SearchAreaQueryFixtures.byOp1Result();
+    @Override
+    public SearchAreaCollection byOp(UUID opId, SearchAreaFilters filters) {
+        if (BoundaryAreaFixtures.OP1_ID.equals(opId)) {
+            return SearchAreaQueryFixtures.byOp1Result();
+        }
+        return emptyCollection(BoundaryAreaFixtures.INCIDENT_ID);
     }
-    return emptyCollection(BoundaryAreaFixtures.INCIDENT_ID);
-  }
 
-  private static SearchAreaCollection emptyCollection(UUID incidentId) {
-    return new SearchAreaCollection(incidentId, 0L, java.util.List.of());
-  }
+    private static SearchAreaCollection emptyCollection(UUID incidentId) {
+        return new SearchAreaCollection(incidentId, 0L, java.util.List.of());
+    }
 }

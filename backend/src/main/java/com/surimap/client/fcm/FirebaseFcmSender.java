@@ -5,6 +5,6 @@ import java.util.Map;
 
 public interface FirebaseFcmSender {
 
-  FirebaseFcmBatchResult sendMulticast(
-      List<String> tokens, Map<String, String> data, boolean dryRun);
+    FirebaseFcmBatchResult sendMulticast(
+            List<String> tokens, Map<String, String> data, boolean dryRun);
 }

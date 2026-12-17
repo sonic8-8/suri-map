@@ -10,8 +10,8 @@ import java.util.UUID;
  * <p>기준 문서: docs/spec/specs/S2.json §acceptance_criteria AC-S2-01.
  */
 public record CreateOverallSearchAreaServiceRequest(
-    UUID incidentId,
-    GeoJsonPolygon geometry,
-    String memo,
-    UUID commanderAccountId,
-    Instant requestedAt) {}
+        UUID incidentId,
+        GeoJsonPolygon geometry,
+        String memo,
+        UUID commanderAccountId,
+        Instant requestedAt) {}

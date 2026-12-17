@@ -23,29 +23,29 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/incidents")
 public class IncidentCloseController {
 
-  private final IncidentCloseService incidentCloseService;
+    private final IncidentCloseService incidentCloseService;
 
-  public IncidentCloseController(IncidentCloseService incidentCloseService) {
-    this.incidentCloseService = incidentCloseService;
-  }
+    public IncidentCloseController(IncidentCloseService incidentCloseService) {
+        this.incidentCloseService = incidentCloseService;
+    }
 
-  @PostMapping("/{incidentId}/close")
-  @RequireChannel({Channel.WEB})
-  @RequireRole
-  @RequireIncidentAccess
-  public ResponseEntity<CloseIncidentResponse> closeIncident(
-      @PathVariable UUID incidentId,
-      @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
-      @Valid @RequestBody CloseIncidentRequest request) {
-    var result =
-        incidentCloseService.closeIncident(
-            new IncidentCloseCommand(
-                incidentId,
-                idempotencyKey,
-                request.closeReason(),
-                request.confirmPersonalDataRemoval(),
-                SecurityContextHolder.getContext().getAuthentication()));
+    @PostMapping("/{incidentId}/close")
+    @RequireChannel({Channel.WEB})
+    @RequireRole
+    @RequireIncidentAccess
+    public ResponseEntity<CloseIncidentResponse> closeIncident(
+            @PathVariable UUID incidentId,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+            @Valid @RequestBody CloseIncidentRequest request) {
+        var result =
+                incidentCloseService.closeIncident(
+                        new IncidentCloseCommand(
+                                incidentId,
+                                idempotencyKey,
+                                request.closeReason(),
+                                request.confirmPersonalDataRemoval(),
+                                SecurityContextHolder.getContext().getAuthentication()));
 
-    return ResponseEntity.ok(CloseIncidentResponse.from(result));
-  }
+        return ResponseEntity.ok(CloseIncidentResponse.from(result));
+    }
 }

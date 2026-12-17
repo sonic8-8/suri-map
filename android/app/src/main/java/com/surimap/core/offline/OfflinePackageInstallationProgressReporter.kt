@@ -27,9 +27,7 @@ data class OfflinePackageInstallationAggregate(
     val readyForOfflineUse: Boolean
 )
 
-class OfflinePackageInstallationProgressReporter(
-    private val repository: OfflinePackageRepository
-) {
+class OfflinePackageInstallationProgressReporter(private val repository: OfflinePackageRepository) {
     suspend fun report(command: OfflinePackageInstallationProgressCommand): EnqueueResult {
         val aggregate = aggregate(command.items)
         return repository.reportInstallation(

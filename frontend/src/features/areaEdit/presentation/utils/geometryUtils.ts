@@ -17,12 +17,7 @@ export function isPointOnSegment(a: AreaEditPosition, b: AreaEditPosition, point
   return signedArea(a, b, point) === 0 && isBetween(a, b, point);
 }
 
-export function segmentsIntersect(
-  a: AreaEditPosition,
-  b: AreaEditPosition,
-  c: AreaEditPosition,
-  d: AreaEditPosition,
-) {
+export function segmentsIntersect(a: AreaEditPosition, b: AreaEditPosition, c: AreaEditPosition, d: AreaEditPosition) {
   const abC = signedArea(a, b, c);
   const abD = signedArea(a, b, d);
   const cdA = signedArea(c, d, a);
@@ -33,7 +28,7 @@ export function segmentsIntersect(
   if (cdA === 0 && isBetween(c, d, a)) return true;
   if (cdB === 0 && isBetween(c, d, b)) return true;
 
-  return (abC > 0) !== (abD > 0) && (cdA > 0) !== (cdB > 0);
+  return abC > 0 !== abD > 0 && cdA > 0 !== cdB > 0;
 }
 
 export function isPointInRing(point: AreaEditPosition, ring: AreaEditPosition[]) {

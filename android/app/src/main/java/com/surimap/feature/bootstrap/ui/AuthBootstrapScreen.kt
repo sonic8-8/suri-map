@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -13,13 +14,12 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Surface
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -42,11 +42,7 @@ import com.surimap.ui.theme.PoliFgMuted
 import com.surimap.ui.theme.PoliFgSecondary
 import com.surimap.ui.theme.SuriMapTheme
 
-data class AuthCheckStep(
-    val title: String,
-    val subtitle: String,
-    val state: AuthStepState
-)
+data class AuthCheckStep(val title: String, val subtitle: String, val state: AuthStepState)
 
 enum class AuthStepState {
     Done,
@@ -63,10 +59,7 @@ enum class AuthBootstrapFailureReason {
 }
 
 sealed interface AuthBootstrapOutcome {
-    data class Ready(
-        val policePhoneId: String,
-        val accessToken: String? = null
-    ) : AuthBootstrapOutcome
+    data class Ready(val policePhoneId: String, val accessToken: String? = null) : AuthBootstrapOutcome
     data class Blocked(val reason: AuthBootstrapFailureReason) : AuthBootstrapOutcome
 }
 
@@ -84,66 +77,61 @@ data class AuthBootstrapUiState(
     val shouldEnterIncidentList: Boolean = false,
     val requiresAuthentication: Boolean = false
 ) {
-    fun visibleText(): List<String> =
-        buildList {
-            add(title)
-            add(description)
-            add(apiBaseUrl)
-            failureMessage?.let(::add)
-            add(primaryActionLabel)
-            actionGuideText?.let(::add)
-            steps.forEach { step ->
-                add(step.title)
-                add(step.subtitle)
-                add(step.state.label)
-            }
+    fun visibleText(): List<String> = buildList {
+        add(title)
+        add(description)
+        add(apiBaseUrl)
+        failureMessage?.let(::add)
+        add(primaryActionLabel)
+        actionGuideText?.let(::add)
+        steps.forEach { step ->
+            add(step.title)
+            add(step.subtitle)
+            add(step.state.label)
         }
+    }
 
     companion object {
-        fun checking(apiBaseUrl: String): AuthBootstrapUiState =
-            AuthBootstrapUiState(
-                progress = 0.5f,
-                steps =
-                listOf(
-                    AuthCheckStep("관리 폴리폰 확인", "관리 설정 확인", AuthStepState.Checking),
-                    AuthCheckStep("내부망 연결", "API 도달 확인", AuthStepState.Checking),
-                    AuthCheckStep("접속 권한 확인", "폴리폰 상태 확인", AuthStepState.Checking)
-                ),
-                apiBaseUrl = apiBaseUrl
-            )
+        fun checking(apiBaseUrl: String): AuthBootstrapUiState = AuthBootstrapUiState(
+            progress = 0.5f,
+            steps =
+            listOf(
+                AuthCheckStep("관리 폴리폰 확인", "관리 설정 확인", AuthStepState.Checking),
+                AuthCheckStep("내부망 연결", "API 도달 확인", AuthStepState.Checking),
+                AuthCheckStep("접속 권한 확인", "폴리폰 상태 확인", AuthStepState.Checking)
+            ),
+            apiBaseUrl = apiBaseUrl
+        )
 
-        fun fromOutcome(outcome: AuthBootstrapOutcome, apiBaseUrl: String): AuthBootstrapUiState =
-            when (outcome) {
-                is AuthBootstrapOutcome.Ready ->
-                    AuthBootstrapUiState(
-                        progress = 1f,
-                        title = "접속 확인 완료",
-                        description = "사건 선택 화면으로 이동합니다.",
-                        steps =
-                        listOf(
-                            AuthCheckStep("관리 폴리폰 확인", "관리 설정 확인", AuthStepState.Done),
-                            AuthCheckStep("내부망 연결", "API 도달 확인", AuthStepState.Done),
-                            AuthCheckStep("접속 권한 확인", "폴리폰 상태 확인", AuthStepState.Done)
-                        ),
-                        apiBaseUrl = apiBaseUrl,
-                        primaryActionLabel = "이동 중",
-                        shouldEnterIncidentList = true
-                    )
+        fun fromOutcome(outcome: AuthBootstrapOutcome, apiBaseUrl: String): AuthBootstrapUiState = when (outcome) {
+            is AuthBootstrapOutcome.Ready ->
+                AuthBootstrapUiState(
+                    progress = 1f,
+                    title = "접속 확인 완료",
+                    description = "사건 선택 화면으로 이동합니다.",
+                    steps =
+                    listOf(
+                        AuthCheckStep("관리 폴리폰 확인", "관리 설정 확인", AuthStepState.Done),
+                        AuthCheckStep("내부망 연결", "API 도달 확인", AuthStepState.Done),
+                        AuthCheckStep("접속 권한 확인", "폴리폰 상태 확인", AuthStepState.Done)
+                    ),
+                    apiBaseUrl = apiBaseUrl,
+                    primaryActionLabel = "이동 중",
+                    shouldEnterIncidentList = true
+                )
 
-                is AuthBootstrapOutcome.Blocked ->
-                    failureState(reason = outcome.reason, apiBaseUrl = apiBaseUrl)
-            }
+            is AuthBootstrapOutcome.Blocked ->
+                failureState(reason = outcome.reason, apiBaseUrl = apiBaseUrl)
+        }
 
-        private fun failureState(
-            reason: AuthBootstrapFailureReason,
-            apiBaseUrl: String
-        ): AuthBootstrapUiState {
+        private fun failureState(reason: AuthBootstrapFailureReason, apiBaseUrl: String): AuthBootstrapUiState {
             val authenticationRequired = reason == AuthBootstrapFailureReason.AuthenticationRequired
             val message =
                 when (reason) {
                     AuthBootstrapFailureReason.NotManagedPhone -> "관리 단말이 아닙니다.\nIT 부서로 문의 바랍니다."
                     AuthBootstrapFailureReason.InternalNetworkUnavailable -> "내부망 연결을 확인하세요."
-                    AuthBootstrapFailureReason.ServerRejectedPhone -> "해당 폴리폰으로 접속할 수 없습니다.\n단말 등록 또는 사건 배정 상태를 확인하세요.\n계속되면 IT 부서로 문의 바랍니다."
+                    AuthBootstrapFailureReason.ServerRejectedPhone ->
+                        "해당 폴리폰으로 접속할 수 없습니다.\n단말 등록 또는 사건 배정 상태를 확인하세요.\n계속되면 IT 부서로 문의 바랍니다."
                     AuthBootstrapFailureReason.ManagedConfigMissing -> "관리 설정이 없습니다.\nIT 부서로 문의 바랍니다."
                     AuthBootstrapFailureReason.AuthenticationRequired -> "보안 인증 후 배정 사건을 불러옵니다."
                 }
@@ -190,37 +178,36 @@ data class AuthBootstrapUiState(
             )
         }
 
-        private fun failureSteps(reason: AuthBootstrapFailureReason): List<AuthCheckStep> =
-            when (reason) {
-                AuthBootstrapFailureReason.NotManagedPhone,
-                AuthBootstrapFailureReason.ManagedConfigMissing ->
-                    listOf(
-                        AuthCheckStep("관리 폴리폰 확인", "", AuthStepState.Failed),
-                        AuthCheckStep("내부망 연결", "", AuthStepState.Checking),
-                        AuthCheckStep("접속 권한 확인", "", AuthStepState.Checking)
-                    )
+        private fun failureSteps(reason: AuthBootstrapFailureReason): List<AuthCheckStep> = when (reason) {
+            AuthBootstrapFailureReason.NotManagedPhone,
+            AuthBootstrapFailureReason.ManagedConfigMissing ->
+                listOf(
+                    AuthCheckStep("관리 폴리폰 확인", "", AuthStepState.Failed),
+                    AuthCheckStep("내부망 연결", "", AuthStepState.Checking),
+                    AuthCheckStep("접속 권한 확인", "", AuthStepState.Checking)
+                )
 
-                AuthBootstrapFailureReason.InternalNetworkUnavailable ->
-                    listOf(
-                        AuthCheckStep("관리 폴리폰 확인", "", state = AuthStepState.Done),
-                        AuthCheckStep("내부망 연결", "", AuthStepState.Failed),
-                        AuthCheckStep("접속 권한 확인", "", AuthStepState.Checking)
-                    )
+            AuthBootstrapFailureReason.InternalNetworkUnavailable ->
+                listOf(
+                    AuthCheckStep("관리 폴리폰 확인", "", state = AuthStepState.Done),
+                    AuthCheckStep("내부망 연결", "", AuthStepState.Failed),
+                    AuthCheckStep("접속 권한 확인", "", AuthStepState.Checking)
+                )
 
-                AuthBootstrapFailureReason.ServerRejectedPhone ->
-                    listOf(
-                        AuthCheckStep("관리 폴리폰 확인", "", AuthStepState.Done),
-                        AuthCheckStep("내부망 연결", "", AuthStepState.Done),
-                        AuthCheckStep("접속 권한 확인", "", AuthStepState.Failed)
-                    )
+            AuthBootstrapFailureReason.ServerRejectedPhone ->
+                listOf(
+                    AuthCheckStep("관리 폴리폰 확인", "", AuthStepState.Done),
+                    AuthCheckStep("내부망 연결", "", AuthStepState.Done),
+                    AuthCheckStep("접속 권한 확인", "", AuthStepState.Failed)
+                )
 
-                AuthBootstrapFailureReason.AuthenticationRequired ->
-                    listOf(
-                        AuthCheckStep("관리 폴리폰 확인", "", AuthStepState.Done),
-                        AuthCheckStep("내부망 연결", "", AuthStepState.Done),
-                        AuthCheckStep("계정 인증", "SSO 대기", AuthStepState.Checking)
-                    )
-            }
+            AuthBootstrapFailureReason.AuthenticationRequired ->
+                listOf(
+                    AuthCheckStep("관리 폴리폰 확인", "", AuthStepState.Done),
+                    AuthCheckStep("내부망 연결", "", AuthStepState.Done),
+                    AuthCheckStep("계정 인증", "SSO 대기", AuthStepState.Checking)
+                )
+        }
     }
 }
 
@@ -242,11 +229,11 @@ fun AuthBootstrapScreen(
         BoxWithConstraints(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
             Column(
                 modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = maxHeight)
-                        .verticalScroll(rememberScrollState())
-                        .padding(PoliDimens.SectionPadding),
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = maxHeight)
+                    .verticalScroll(rememberScrollState())
+                    .padding(PoliDimens.SectionPadding),
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
                 Column(
@@ -441,8 +428,7 @@ private val AuthStepState.chipVariant: PoliChipVariant
             AuthStepState.Failed -> PoliChipVariant.Bad
         }
 
-fun sampleAuthBootstrapState() =
-    AuthBootstrapUiState.checking(apiBaseUrl = "https://suri-map.internal")
+fun sampleAuthBootstrapState() = AuthBootstrapUiState.checking(apiBaseUrl = "https://suri-map.internal")
 
 @Preview(widthDp = 412, heightDp = 892)
 @Composable

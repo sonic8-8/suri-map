@@ -9,14 +9,14 @@ import java.util.UUID;
  * <p>S4 EventPublisher.publish 호출 전 S8이 생성하는 payload 구조. fromOpId는 OP1 최초 전환 시 null.
  */
 public record OpTransitionedEvent(
-    String type,
-    UUID incidentId,
-    UUID opId,
-    String status,
-    long version,
-    int sequenceNumber,
-    UUID fromOpId,
-    UUID toOpId) {
+        String type,
+        UUID incidentId,
+        UUID opId,
+        String status,
+        long version,
+        int sequenceNumber,
+        UUID fromOpId,
+        UUID toOpId) {
 
-  public static final String TYPE = "OP_TRANSITIONED";
+    public static final String TYPE = "OP_TRANSITIONED";
 }

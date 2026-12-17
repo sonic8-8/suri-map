@@ -79,10 +79,7 @@ export function createSearchPathApi(client: ApiClient = apiClient): SearchPathAp
 
 export const searchPathApi = createSearchPathApi();
 
-export function useSearchPathListQuery(
-  query: SearchPathListQuery,
-  api: SearchPathApi = searchPathApi,
-) {
+export function useSearchPathListQuery(query: SearchPathListQuery, api: SearchPathApi = searchPathApi) {
   return useQuery({
     queryKey: searchPathQueryKeys.list(query),
     queryFn: () => api.list(query),
@@ -93,11 +90,7 @@ export function useSearchPathListQuery(
 export function useCorrectSearchPathSegmentMutation(api: SearchPathApi = searchPathApi) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({
-      searchPathSegmentId,
-      request,
-      idempotencyKey,
-    }: CorrectSearchPathSegmentMutationVariables) =>
+    mutationFn: ({ searchPathSegmentId, request, idempotencyKey }: CorrectSearchPathSegmentMutationVariables) =>
       api.correctSegment(searchPathSegmentId, request, idempotencyKey),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: searchPathQueryKeys.all });

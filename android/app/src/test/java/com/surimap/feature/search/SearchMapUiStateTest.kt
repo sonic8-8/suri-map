@@ -3,14 +3,14 @@ package com.surimap.feature.search
 import com.surimap.core.sync.LocalWarningCode
 import com.surimap.core.sync.LocalWarningSnapshot
 import com.surimap.core.sync.LocalWarningUiState
-import com.surimap.feature.search.ui.SearchLifecycleStatus
 import com.surimap.feature.search.ui.SearchLayerKind
+import com.surimap.feature.search.ui.SearchLifecycleStatus
 import com.surimap.feature.search.ui.SearchMapLayerUiState
 import com.surimap.feature.search.ui.SearchMapSyncStatus
 import com.surimap.feature.search.ui.SearchMapUiState
-import com.surimap.ui.preserveMapContentFrom
-import com.surimap.testing.pathIdFixture
 import com.surimap.testing.markerIdFixture
+import com.surimap.testing.pathIdFixture
+import com.surimap.ui.preserveMapContentFrom
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -343,14 +343,14 @@ class SearchMapUiStateTest {
         val state =
             SearchMapUiState.active().copy(
                 layers =
-                    listOf(
-                        SearchMapLayerUiState(
-                            label = "지원 요청",
-                            kind = SearchLayerKind.Marker,
-                            overlayId = MARKER_ID,
-                            geoJson = """{"type":"Point","coordinates":[126.91,37.51]}"""
-                        )
+                listOf(
+                    SearchMapLayerUiState(
+                        label = "지원 요청",
+                        kind = SearchLayerKind.Marker,
+                        overlayId = MARKER_ID,
+                        geoJson = """{"type":"Point","coordinates":[126.91,37.51]}"""
                     )
+                )
             )
 
         assertEquals(MARKER_ID, state.markerDetailTargetId)
@@ -419,26 +419,26 @@ class SearchMapUiStateTest {
                 focusedMarkerId = MARKER_ID,
                 bottomPanelExpanded = true,
                 layers =
-                    listOf(
-                        SearchMapLayerUiState(
-                            label = "전체 수색 구역",
-                            kind = SearchLayerKind.Overall,
-                            geoJson =
-                                """{"type":"Polygon","coordinates":[[[126.90,35.15],[126.94,35.15],[126.94,35.19],[126.90,35.19],[126.90,35.15]]]}"""
-                        ),
-                        SearchMapLayerUiState(
-                            label = "부대 수색 구역",
-                            kind = SearchLayerKind.Unit,
-                            geoJson =
-                                """{"type":"Polygon","coordinates":[[[126.91,35.16],[126.93,35.16],[126.93,35.18],[126.91,35.18],[126.91,35.16]]]}"""
-                        ),
-                        SearchMapLayerUiState(
-                            label = "단서",
-                            kind = SearchLayerKind.Marker,
-                            overlayId = MARKER_ID,
-                            geoJson = """{"type":"Point","coordinates":[126.905,35.155]}"""
-                        )
+                listOf(
+                    SearchMapLayerUiState(
+                        label = "전체 수색 구역",
+                        kind = SearchLayerKind.Overall,
+                        geoJson =
+                        """{"type":"Polygon","coordinates":[[[126.90,35.15],[126.94,35.15],[126.94,35.19],[126.90,35.19],[126.90,35.15]]]}"""
+                    ),
+                    SearchMapLayerUiState(
+                        label = "부대 수색 구역",
+                        kind = SearchLayerKind.Unit,
+                        geoJson =
+                        """{"type":"Polygon","coordinates":[[[126.91,35.16],[126.93,35.16],[126.93,35.18],[126.91,35.18],[126.91,35.16]]]}"""
+                    ),
+                    SearchMapLayerUiState(
+                        label = "단서",
+                        kind = SearchLayerKind.Marker,
+                        overlayId = MARKER_ID,
+                        geoJson = """{"type":"Point","coordinates":[126.905,35.155]}"""
                     )
+                )
             )
 
         val overall = state.centerOnSearchLayer(SearchLayerKind.Overall)
@@ -467,29 +467,29 @@ class SearchMapUiStateTest {
         val state =
             SearchMapUiState.active().copy(
                 layers =
-                    listOf(
-                        SearchMapLayerUiState(
-                            label = "1기동대 담당",
-                            kind = SearchLayerKind.Unit,
-                            overlayId = "unit-1",
-                            geoJson =
-                                """{"type":"Polygon","coordinates":[[[126.91,35.16],[126.92,35.16],[126.92,35.17],[126.91,35.17],[126.91,35.16]]]}"""
-                        ),
-                        SearchMapLayerUiState(
-                            label = "2기동대 담당",
-                            kind = SearchLayerKind.Unit,
-                            overlayId = "unit-2",
-                            geoJson =
-                                """{"type":"Polygon","coordinates":[[[126.93,35.18],[126.94,35.18],[126.94,35.19],[126.93,35.19],[126.93,35.18]]]}"""
-                        ),
-                        SearchMapLayerUiState(
-                            label = "A팀 담당",
-                            kind = SearchLayerKind.Team,
-                            overlayId = "team-a",
-                            geoJson =
-                                """{"type":"Polygon","coordinates":[[[126.95,35.20],[126.96,35.20],[126.96,35.21],[126.95,35.21],[126.95,35.20]]]}"""
-                        )
+                listOf(
+                    SearchMapLayerUiState(
+                        label = "1기동대 담당",
+                        kind = SearchLayerKind.Unit,
+                        overlayId = "unit-1",
+                        geoJson =
+                        """{"type":"Polygon","coordinates":[[[126.91,35.16],[126.92,35.16],[126.92,35.17],[126.91,35.17],[126.91,35.16]]]}"""
+                    ),
+                    SearchMapLayerUiState(
+                        label = "2기동대 담당",
+                        kind = SearchLayerKind.Unit,
+                        overlayId = "unit-2",
+                        geoJson =
+                        """{"type":"Polygon","coordinates":[[[126.93,35.18],[126.94,35.18],[126.94,35.19],[126.93,35.19],[126.93,35.18]]]}"""
+                    ),
+                    SearchMapLayerUiState(
+                        label = "A팀 담당",
+                        kind = SearchLayerKind.Team,
+                        overlayId = "team-a",
+                        geoJson =
+                        """{"type":"Polygon","coordinates":[[[126.95,35.20],[126.96,35.20],[126.96,35.21],[126.95,35.21],[126.95,35.20]]]}"""
                     )
+                )
             )
 
         val secondUnit = state.centerOnSearchLayer(SearchLayerKind.Unit, overlayId = "unit-2")

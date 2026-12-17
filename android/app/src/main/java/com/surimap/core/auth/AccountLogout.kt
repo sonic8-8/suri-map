@@ -23,7 +23,9 @@ class AccountLogout(
         val loggingOut = screenSessions.load()
         val fcmCleanup = startFcmCleanup { loggingOut?.let { freshAccessToken(it) } }
         accountSessions.switchAccount(fcmCleanup = fcmCleanup)
-        return KeycloakLogoutRequest(idTokenHint = loggingOut?.let(AndroidOidcLoginClient::sessionFromAuthStateJson)?.idToken)
+        return KeycloakLogoutRequest(
+            idTokenHint = loggingOut?.let(AndroidOidcLoginClient::sessionFromAuthStateJson)?.idToken
+        )
     }
 
     // 화면 세션의 access token은 통신이 끊긴 동안 만료됐을 수 있다. 그래서 연결 해제 요청에는 로그아웃하는 사람의 offline token으로 갱신한 access token이 쓰인다.
@@ -32,7 +34,10 @@ class AccountLogout(
     private suspend fun freshAccessToken(authStateJson: String): String? {
         val accountId = authStateAccountId(authStateJson)
         val refreshed = keycloak.refresh(authStateJson) as? OidcSessionRefreshResult.Refreshed
-        return refreshed?.session?.accessToken?.takeIf { authStateAccountId(refreshed.session.authStateJson) == accountId }
+        return refreshed?.session?.accessToken?.takeIf {
+            authStateAccountId(refreshed.session.authStateJson) ==
+                accountId
+        }
             ?: AndroidOidcLoginClient.sessionFromAuthStateJson(authStateJson)?.accessToken
     }
 }

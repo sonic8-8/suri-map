@@ -21,18 +21,13 @@ class HandoverTimelineReadRepository(
     private val apiClient: SuriMapApiClient = SuriMapApiClient(),
     private val accessTokenProvider: AccessTokenProvider = NoAccessTokenProvider
 ) {
-    suspend fun get(
-        operationalPeriodId: String,
-        query: HandoverTimelineQuery
-    ): SuriMapApiResponse {
-        return apiClient.execute(
-            SuriMapApiRequest(
-                method = "GET",
-                path = timelinePath(operationalPeriodId, query),
-                accessToken = accessTokenProvider.accessToken()
-            )
+    suspend fun get(operationalPeriodId: String, query: HandoverTimelineQuery): SuriMapApiResponse = apiClient.execute(
+        SuriMapApiRequest(
+            method = "GET",
+            path = timelinePath(operationalPeriodId, query),
+            accessToken = accessTokenProvider.accessToken()
         )
-    }
+    )
 
     private fun timelinePath(operationalPeriodId: String, query: HandoverTimelineQuery): String {
         val queryPairs = listOfNotNull(
@@ -52,6 +47,4 @@ class HandoverTimelineReadRepository(
 
 private fun encodePathSegment(value: String): String = encodeQueryValue(value).replace("+", "%20")
 
-private fun encodeQueryValue(value: String): String {
-    return URLEncoder.encode(value, StandardCharsets.UTF_8.toString())
-}
+private fun encodeQueryValue(value: String): String = URLEncoder.encode(value, StandardCharsets.UTF_8.toString())

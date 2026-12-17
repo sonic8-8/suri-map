@@ -17,14 +17,7 @@ export function toBoardRecentMarkers(board: BoardResponseLike): RecentMarker[] {
       source: marker.source,
       version: marker.version,
       markerTypeLabel: markerLabel,
-      title: resolveMarkerTitle(
-        marker.title,
-        summary,
-        marker.memo,
-        markerType,
-        marker.supportRequestType,
-        markerLabel,
-      ),
+      title: resolveMarkerTitle(marker.title, summary, marker.memo, markerType, marker.supportRequestType, markerLabel),
       summary,
       occurredAt: marker.occurredAt,
       timeLabel: toMarkerTimeLabel(marker.occurredAt),
@@ -175,7 +168,7 @@ function toMarkerOpLabel(opId: string | null, board: BoardResponseLike) {
   const opRows = [...readSlotRows(board, 'op_toggle'), ...readSlotRows(board, 'op_history')];
   const opRow = opRows.find((row) => (readString(row, 'opId') ?? readString(row, 'id')) === opId);
   const sequence = opRow
-    ? readNumber(opRow, 'sequenceNo') ?? readNumber(opRow, 'sequenceNumber') ?? readNumber(opRow, 'sequence')
+    ? (readNumber(opRow, 'sequenceNo') ?? readNumber(opRow, 'sequenceNumber') ?? readNumber(opRow, 'sequence'))
     : null;
   return sequence ? `OP ${sequence}차` : `OP ${opId}`;
 }

@@ -71,9 +71,7 @@ export function IncidentImportModal({
         ) : (
           <>
             {isOffline ? (
-              <div className={styles.modalOfflineBanner}>
-                오프라인 상태에서는 사건을 가져올 수 없습니다.
-              </div>
+              <div className={styles.modalOfflineBanner}>오프라인 상태에서는 사건을 가져올 수 없습니다.</div>
             ) : null}
             <div className={styles.modalBody}>
               {candidates.length > 0 ? (

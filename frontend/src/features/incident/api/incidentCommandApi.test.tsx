@@ -24,12 +24,9 @@ describe('incident command API', () => {
     const client = fakeApiClient(response);
     const api = createIncidentCommandApi(client);
 
-    await expect(
-      api.importIncident(
-        { sourceIncidentId: 'mock-112-incident-001' },
-        'idem-import-001',
-      ),
-    ).resolves.toBe(response);
+    await expect(api.importIncident({ sourceIncidentId: 'mock-112-incident-001' }, 'idem-import-001')).resolves.toBe(
+      response,
+    );
 
     expect(client.post).toHaveBeenCalledWith(
       '/incidents/import',
@@ -75,9 +72,7 @@ describe('incident command API', () => {
       })),
       closeIncident: vi.fn(),
     };
-    const { result, invalidateQueries } = renderMutationHook(() =>
-      useImportIncidentMutation(commandApi),
-    );
+    const { result, invalidateQueries } = renderMutationHook(() => useImportIncidentMutation(commandApi));
 
     result.current.mutate({
       request: { sourceIncidentId: 'mock-112-incident-001' },
@@ -97,9 +92,7 @@ describe('incident command API', () => {
       importIncident: vi.fn(),
       closeIncident: vi.fn(async () => closeIncidentResponse()),
     };
-    const { result, invalidateQueries } = renderMutationHook(() =>
-      useCloseIncidentMutation(commandApi),
-    );
+    const { result, invalidateQueries } = renderMutationHook(() => useCloseIncidentMutation(commandApi));
 
     result.current.mutate({
       incidentId: 'inc-precinct-first-001',

@@ -9,76 +9,76 @@ import java.util.UUID;
  */
 public class IncidentRecord {
 
-  private UUID id;
-  private UUID sourceIncidentId;
-  private String title;
-  private String status;
-  private Instant openedAt;
-  private Instant closedAt;
-  private UUID closedByAccountId;
-  private long version;
+    private UUID id;
+    private UUID sourceIncidentId;
+    private String title;
+    private String status;
+    private Instant openedAt;
+    private Instant closedAt;
+    private UUID closedByAccountId;
+    private long version;
 
-  public UUID getId() {
-    return id;
-  }
+    public UUID getId() {
+        return id;
+    }
 
-  public void setId(UUID id) {
-    this.id = id;
-  }
+    public void setId(UUID id) {
+        this.id = id;
+    }
 
-  public UUID getSourceIncidentId() {
-    return sourceIncidentId;
-  }
+    public UUID getSourceIncidentId() {
+        return sourceIncidentId;
+    }
 
-  public void setSourceIncidentId(UUID sourceIncidentId) {
-    this.sourceIncidentId = sourceIncidentId;
-  }
+    public void setSourceIncidentId(UUID sourceIncidentId) {
+        this.sourceIncidentId = sourceIncidentId;
+    }
 
-  public String getTitle() {
-    return title;
-  }
+    public String getTitle() {
+        return title;
+    }
 
-  public void setTitle(String title) {
-    this.title = title;
-  }
+    public void setTitle(String title) {
+        this.title = title;
+    }
 
-  public String getStatus() {
-    return status;
-  }
+    public String getStatus() {
+        return status;
+    }
 
-  public void setStatus(String status) {
-    this.status = status;
-  }
+    public void setStatus(String status) {
+        this.status = status;
+    }
 
-  public Instant getOpenedAt() {
-    return openedAt;
-  }
+    public Instant getOpenedAt() {
+        return openedAt;
+    }
 
-  public void setOpenedAt(Instant openedAt) {
-    this.openedAt = openedAt;
-  }
+    public void setOpenedAt(Instant openedAt) {
+        this.openedAt = openedAt;
+    }
 
-  public Instant getClosedAt() {
-    return closedAt;
-  }
+    public Instant getClosedAt() {
+        return closedAt;
+    }
 
-  public void setClosedAt(Instant closedAt) {
-    this.closedAt = closedAt;
-  }
+    public void setClosedAt(Instant closedAt) {
+        this.closedAt = closedAt;
+    }
 
-  public UUID getClosedByAccountId() {
-    return closedByAccountId;
-  }
+    public UUID getClosedByAccountId() {
+        return closedByAccountId;
+    }
 
-  public void setClosedByAccountId(UUID closedByAccountId) {
-    this.closedByAccountId = closedByAccountId;
-  }
+    public void setClosedByAccountId(UUID closedByAccountId) {
+        this.closedByAccountId = closedByAccountId;
+    }
 
-  public long getVersion() {
-    return version;
-  }
+    public long getVersion() {
+        return version;
+    }
 
-  public void setVersion(long version) {
-    this.version = version;
-  }
+    public void setVersion(long version) {
+        this.version = version;
+    }
 }

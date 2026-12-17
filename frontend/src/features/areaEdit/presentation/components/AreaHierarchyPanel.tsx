@@ -79,7 +79,8 @@ function getNodeClassName(
 function getStateClassName(state: SearchAreaDisplayState) {
   if (state === 'completed' || state === 'cancelled') return `${styles.stateBadge} ${styles.stateCompleted}`;
   if (state === 'assignmentDone' || state === 'geometrySaved') return `${styles.stateBadge} ${styles.stateActive}`;
-  if (state === 'assignmentPending' || state === 'geometryPending') return `${styles.stateBadge} ${styles.stateRequired}`;
+  if (state === 'assignmentPending' || state === 'geometryPending')
+    return `${styles.stateBadge} ${styles.stateRequired}`;
   return styles.stateBadge;
 }
 
@@ -120,27 +121,27 @@ function getAreaNoticeMessage(
   if (isSplitFlow) {
     if (splitChildAreaCount < 2) {
       return {
-        title: "구역을 분할하려면 2개 이상의 하위 구역을 추가해 주세요.",
-        description: "하위 구역이 2개 이상이어야 구역 분할을 확정할 수 있습니다.",
+        title: '구역을 분할하려면 2개 이상의 하위 구역을 추가해 주세요.',
+        description: '하위 구역이 2개 이상이어야 구역 분할을 확정할 수 있습니다.',
       };
     }
 
     if (splitChildRangeMissingCount > 0) {
       return {
-        title: "추가한 모든 하위 구역의 범위를 지정해 주세요.",
-        description: "모든 하위 구역에 범위가 지정되어야 구역 분할을 확정할 수 있습니다.",
+        title: '추가한 모든 하위 구역의 범위를 지정해 주세요.',
+        description: '모든 하위 구역에 범위가 지정되어야 구역 분할을 확정할 수 있습니다.',
       };
     }
 
     return {
-      title: "모든 하위 구역의 범위가 지정되었습니다.",
+      title: '모든 하위 구역의 범위가 지정되었습니다.',
       description: `${saveActionLabel} 버튼을 눌러 구역 분할을 확정할 수 있습니다.`,
     };
   }
 
   if (isSaveEnabled) {
     return {
-      title: "구역 지정이 완료되었습니다.",
+      title: '구역 지정이 완료되었습니다.',
       description: `${saveActionLabel} 버튼을 눌러 해당 차수의 수색 구역을 확정해 주세요.`,
     };
   }
@@ -148,13 +149,13 @@ function getAreaNoticeMessage(
   if (unassignedAreaCount > 0) {
     return {
       title: `${unassignedAreaCount}개의 구역 범위를 지정해 주세요.`,
-      description: "지도에서 범위를 그린 뒤 저장을 진행해 주세요.",
+      description: '지도에서 범위를 그린 뒤 저장을 진행해 주세요.',
     };
   }
 
   return {
-    title: "구역 범위를 확인해 주세요.",
-    description: "구역 구조를 다시 불러오거나 범위 지정 상태를 확인해 주세요.",
+    title: '구역 범위를 확인해 주세요.',
+    description: '구역 구조를 다시 불러오거나 범위 지정 상태를 확인해 주세요.',
   };
 }
 
@@ -212,13 +213,7 @@ function GhostChildSlot({ label, onClick }: GhostChildSlotProps) {
         <strong className={styles.ghostChildTitle}>{label}</strong>
         <span className={styles.ghostChildSubtitle}>새 하위 구역</span>
       </div>
-      <button
-        type="button"
-        className={styles.ghostChildAddButton}
-        aria-label={label}
-        title={label}
-        onClick={onClick}
-      >
+      <button type="button" className={styles.ghostChildAddButton} aria-label={label} title={label} onClick={onClick}>
         <Plus size={18} aria-hidden="true" />
       </button>
     </div>
@@ -267,10 +262,9 @@ export function AreaHierarchyPanel({
     splitChildRangeMissingCount,
     saveActionLabel,
   );
-  const noticeClassName = [
-    styles.unassignedNotice,
-    isSaveEnabled ? styles.assignedNotice : 'suri-soft-pulse',
-  ].join(' ');
+  const noticeClassName = [styles.unassignedNotice, isSaveEnabled ? styles.assignedNotice : 'suri-soft-pulse'].join(
+    ' ',
+  );
   const canSelectOverallArea = canAddUnit && areaTree.kind === 'overall';
   const rootDisplayState = getDisplayState(areaTree, assignedAreaIds, assignedAccountCountsByAreaId);
   const showAddUnitAction = canShowAddUnitAction(areaTree, canAddUnit) && areaTree.id === activeChildAddAreaId;
@@ -310,7 +304,9 @@ export function AreaHierarchyPanel({
                 <span className={styles.nodeMeta}>{areaTree.meta}</span>
               </span>
               <span className={styles.nodeStatusRow}>
-                <span className={getStateClassName(rootDisplayState)}>{searchAreaDisplayStateLabel[rootDisplayState]}</span>
+                <span className={getStateClassName(rootDisplayState)}>
+                  {searchAreaDisplayStateLabel[rootDisplayState]}
+                </span>
               </span>
             </button>
           </div>
@@ -346,7 +342,9 @@ export function AreaHierarchyPanel({
                         <span className={styles.nodeMeta}>{unit.meta}</span>
                       </span>
                       <span className={styles.nodeStatusRow}>
-                        <span className={getStateClassName(unitDisplayState)}>{searchAreaDisplayStateLabel[unitDisplayState]}</span>
+                        <span className={getStateClassName(unitDisplayState)}>
+                          {searchAreaDisplayStateLabel[unitDisplayState]}
+                        </span>
                       </span>
                     </button>
                     {unit.geometryState === 'pending' ? (
@@ -365,7 +363,8 @@ export function AreaHierarchyPanel({
                       범위 지정
                     </button>
                   ) : null}
-                  {hasTeams || canShowAddTeamAction(unit, canAddTeam, assignedAccountCountsByAreaId, activeChildAddAreaId) ? (
+                  {hasTeams ||
+                  canShowAddTeamAction(unit, canAddTeam, assignedAccountCountsByAreaId, activeChildAddAreaId) ? (
                     <div className={styles.teamList}>
                       {teams.map((team) => {
                         const teamDisplayState = getDisplayState(team, assignedAreaIds, assignedAccountCountsByAreaId);
@@ -382,7 +381,9 @@ export function AreaHierarchyPanel({
                                 teamDisplayState,
                               )}
                               style={getAreaIdentityColorStyle(team.colorToken)}
-                              disabled={!isSelectableArea(team, assignedAreaIds) && !isSavedGeometryArea(team, assignedAreaIds)}
+                              disabled={
+                                !isSelectableArea(team, assignedAreaIds) && !isSavedGeometryArea(team, assignedAreaIds)
+                              }
                               aria-pressed={team.id === selectedAreaId}
                               onClick={() => onSelectArea(team)}
                             >
@@ -391,7 +392,9 @@ export function AreaHierarchyPanel({
                                 <span className={styles.teamMeta}>{team.meta}</span>
                               </span>
                               <span className={styles.nodeStatusRow}>
-                                <span className={getStateClassName(teamDisplayState)}>{searchAreaDisplayStateLabel[teamDisplayState]}</span>
+                                <span className={getStateClassName(teamDisplayState)}>
+                                  {searchAreaDisplayStateLabel[teamDisplayState]}
+                                </span>
                               </span>
                             </button>
                             {team.geometryState === 'pending' ? (

@@ -6,21 +6,21 @@ import com.surimap.BuildConfig
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.reflect.KClass
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.Response
-import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.ResponseBody.Companion.toResponseBody
-import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okio.Timeout
 import org.maplibre.android.module.http.HttpRequestUtil
-import kotlin.reflect.KClass
 
 private const val MAP_LIBRE_TILE_LOG_TAG = "SuriMapTiles"
 
@@ -67,18 +67,12 @@ class MapLibreTileCallFactory(
     }
 }
 
-class OfflineTileCache(
-    private val rootDir: File
-) {
+class OfflineTileCache(private val rootDir: File) {
     suspend fun writeTile(itemKey: String, bytes: ByteArray) {
         writeTile(itemKey = itemKey, downloadUrl = null, bytes = bytes)
     }
 
-    suspend fun writeTile(
-        itemKey: String,
-        downloadUrl: String?,
-        bytes: ByteArray
-    ) {
+    suspend fun writeTile(itemKey: String, downloadUrl: String?, bytes: ByteArray) {
         val tileFile = tileFileForItemKey(itemKey)
             ?: downloadUrl?.let(::tileFileForDownloadUrl)
             ?: return
@@ -161,10 +155,7 @@ class OfflineTileCache(
     }
 }
 
-private class CachedMapTileCall(
-    private val request: Request,
-    private val bytes: ByteArray
-) : Call {
+private class CachedMapTileCall(private val request: Request, private val bytes: ByteArray) : Call {
     private val executed = AtomicBoolean(false)
     private val canceled = AtomicBoolean(false)
 
@@ -206,15 +197,14 @@ private class CachedMapTileCall(
 
     override fun clone(): Call = CachedMapTileCall(request, bytes)
 
-    private fun response(): Response =
-        Response.Builder()
-            .request(request)
-            .protocol(Protocol.HTTP_1_1)
-            .code(200)
-            .message("OK")
-            .header("X-SuriMap-Offline-Cache", "HIT")
-            .body(bytes.toResponseBody("application/x-protobuf".toMediaType()))
-            .build()
+    private fun response(): Response = Response.Builder()
+        .request(request)
+        .protocol(Protocol.HTTP_1_1)
+        .code(200)
+        .message("OK")
+        .header("X-SuriMap-Offline-Cache", "HIT")
+        .body(bytes.toResponseBody("application/x-protobuf".toMediaType()))
+        .build()
 }
 
 object MapLibreTileHttpInstaller {

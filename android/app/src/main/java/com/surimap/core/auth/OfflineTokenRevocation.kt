@@ -80,7 +80,9 @@ class OfflineTokenRevocationWorker(appContext: Context, workerParameters: Worker
             OfflineTokenRevocation(
                 offlineTokens = OfflineTokenStore(applicationContext),
                 screenSessions = OidcSessionStateStore(applicationContext),
-                unsentRecordCount = SuriMapDatabaseProvider.database(applicationContext).outboxDao()::countUnsentRowsByAuthor,
+                unsentRecordCount = SuriMapDatabaseProvider.database(
+                    applicationContext
+                ).outboxDao()::countUnsentRowsByAuthor,
                 keycloak = KeycloakTokenClient()
             ).revokeTokensWithoutUnsentRecords()
         return if (retryNeeded) Result.retry() else Result.success()
@@ -89,15 +91,14 @@ class OfflineTokenRevocationWorker(appContext: Context, workerParameters: Worker
     companion object {
         const val UNIQUE_WORK_NAME = "offline-token-revocation"
 
-        fun request(): OneTimeWorkRequest =
-            OneTimeWorkRequestBuilder<OfflineTokenRevocationWorker>()
-                .setConstraints(
-                    Constraints.Builder()
-                        .setRequiredNetworkType(NetworkType.CONNECTED)
-                        .build()
-                )
-                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
-                .build()
+        fun request(): OneTimeWorkRequest = OneTimeWorkRequestBuilder<OfflineTokenRevocationWorker>()
+            .setConstraints(
+                Constraints.Builder()
+                    .setRequiredNetworkType(NetworkType.CONNECTED)
+                    .build()
+            )
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
+            .build()
 
         // 앱을 켤 때와 로그아웃할 때, outbox를 보낸 뒤에 예약된다. 실행 중인 작업은 새 요청으로 바뀐다.
         fun schedule(context: Context) {

@@ -10,9 +10,7 @@
   padding: 18px 20px;
   border: 1px solid rgba(148, 163, 184, 0.2);
   border-radius: 14px;
-  background:
-    linear-gradient(180deg, rgba(11, 22, 40, 0.94), rgba(7, 17, 31, 0.92)),
-    #0b1628;
+  background: linear-gradient(180deg, rgba(11, 22, 40, 0.94), rgba(7, 17, 31, 0.92)), #0b1628;
   box-shadow: 0 18px 36px rgb(0 0 0 / 28%);
   backdrop-filter: blur(12px);
   transition:
@@ -53,7 +51,7 @@
   color: var(--suri-board-primary-hi);
 }
 
-.toggle[aria-expanded="false"] svg {
+.toggle[aria-expanded='false'] svg {
   transform: rotate(180deg);
 }
 
@@ -215,16 +213,15 @@
   width: 24px;
   height: 18px;
   border: 1px solid #94a3b8;
-  background:
-    repeating-linear-gradient(
-      45deg,
-      transparent 0,
-      transparent 6px,
-      rgba(148, 163, 184, 0.46) 6px,
-      rgba(148, 163, 184, 0.46) 8px,
-      transparent 8px,
-      transparent 13px
-    );
+  background: repeating-linear-gradient(
+    45deg,
+    transparent 0,
+    transparent 6px,
+    rgba(148, 163, 184, 0.46) 6px,
+    rgba(148, 163, 184, 0.46) 8px,
+    transparent 8px,
+    transparent 13px
+  );
 }
 
 /* 차량, 도보, 비교 OP 경로 swatch의 선형 표시. */
@@ -238,22 +235,12 @@
 
 /* 도보 경로의 점선 표시. */
 .routeWalk {
-  background:
-    repeating-linear-gradient(
-      90deg,
-      var(--suri-board-legend-route) 0 6px,
-      transparent 6px 10px
-    );
+  background: repeating-linear-gradient(90deg, var(--suri-board-legend-route) 0 6px, transparent 6px 10px);
 }
 
 /* 비교 OP 경로의 옅은 점선 표시. */
 .routeCompare {
-  background:
-    repeating-linear-gradient(
-      90deg,
-      var(--suri-board-legend-route-compare) 0 5px,
-      transparent 5px 9px
-    );
+  background: repeating-linear-gradient(90deg, var(--suri-board-legend-route-compare) 0 5px, transparent 5px 9px);
   opacity: 0.7;
 }
 
@@ -264,12 +251,7 @@
 }
 
 .deviceRouteDashed {
-  background:
-    repeating-linear-gradient(
-      90deg,
-      var(--legend-device-route-color) 0 6px,
-      transparent 6px 10px
-    );
+  background: repeating-linear-gradient(90deg, var(--legend-device-route-color) 0 6px, transparent 6px 10px);
 }
 
 /* 운용 중인 폴리폰의 강조 선 표시. */

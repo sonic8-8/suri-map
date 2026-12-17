@@ -29,9 +29,7 @@ export function pickReadableAccountName(account: AccountDisplaySource) {
     account.label,
   ];
 
-  return candidates
-    .map((value) => value?.trim())
-    .find(isReadableAccountName);
+  return candidates.map((value) => value?.trim()).find(isReadableAccountName);
 }
 
 export function formatAccountDisplayName(account: AccountDisplaySource, fallbackIndex?: number) {

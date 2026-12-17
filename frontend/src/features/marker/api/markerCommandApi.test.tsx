@@ -62,11 +62,7 @@ describe('marker command API', () => {
     const api = createMarkerCommandApi(client);
 
     await expect(
-      api.deleteMarker(
-        MARKER_ID,
-        { version: 4, reason: 'duplicated' },
-        'idem-marker-delete-001',
-      ),
+      api.deleteMarker(MARKER_ID, { version: 4, reason: 'duplicated' }, 'idem-marker-delete-001'),
     ).resolves.toBe(response);
 
     expect(client.delete).toHaveBeenCalledWith(`/markers/${MARKER_ID}`, {

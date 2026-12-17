@@ -57,16 +57,14 @@ class HttpOutboxSender(
 
     override fun finalFailureErrorCode(): String? = lastFinalFailureErrorCode
 
-    private fun isRetryable(statusCode: Int, errorCode: String?): Boolean {
-        return when {
-            errorCode in finalAccessGuardErrors -> false
-            errorCode == "police_phone_required" -> true
-            statusCode == 401 -> true
-            statusCode == 408 -> true
-            statusCode == 429 -> true
-            statusCode >= 500 -> true
-            else -> false
-        }
+    private fun isRetryable(statusCode: Int, errorCode: String?): Boolean = when {
+        errorCode in finalAccessGuardErrors -> false
+        errorCode == "police_phone_required" -> true
+        statusCode == 401 -> true
+        statusCode == 408 -> true
+        statusCode == 429 -> true
+        statusCode >= 500 -> true
+        else -> false
     }
 
     private fun isAccountRecordWrite(requestPath: String): Boolean =
@@ -91,37 +89,33 @@ object AndroidNetworkFactory {
     fun createOutboxSender(
         baseUrl: String = BuildConfig.SURI_MAP_API_BASE_URL,
         accessTokenProvider: AccessTokenProvider = NoAccessTokenProvider
-    ): OutboxSender {
-        return HttpOutboxSender(
-            apiClient = SuriMapApiClient(baseUrl = baseUrl),
-            accessTokenProvider = accessTokenProvider,
-            timingReporter = { row, response ->
-                if (BuildConfig.DEBUG) {
-                    val durationMs = response.requestStartedAtMillis?.let { startedAt ->
-                        response.responseReceivedAtMillis?.minus(startedAt)
-                    }
-                    Log.d(
-                        OUTBOX_HTTP_TIMING_TAG,
-                        "outboxId=${row.outboxId} " +
-                            "path=${row.requestPath} " +
-                            "requestStartedAtMillis=${response.requestStartedAtMillis} " +
-                            "responseReceivedAtMillis=${response.responseReceivedAtMillis} " +
-                            "durationMs=$durationMs statusCode=${response.statusCode}"
-                    )
+    ): OutboxSender = HttpOutboxSender(
+        apiClient = SuriMapApiClient(baseUrl = baseUrl),
+        accessTokenProvider = accessTokenProvider,
+        timingReporter = { row, response ->
+            if (BuildConfig.DEBUG) {
+                val durationMs = response.requestStartedAtMillis?.let { startedAt ->
+                    response.responseReceivedAtMillis?.minus(startedAt)
                 }
+                Log.d(
+                    OUTBOX_HTTP_TIMING_TAG,
+                    "outboxId=${row.outboxId} " +
+                        "path=${row.requestPath} " +
+                        "requestStartedAtMillis=${response.requestStartedAtMillis} " +
+                        "responseReceivedAtMillis=${response.responseReceivedAtMillis} " +
+                        "durationMs=$durationMs statusCode=${response.statusCode}"
+                )
             }
-        )
-    }
+        }
+    )
 
     fun createSyncApiClient(
         baseUrl: String = com.surimap.BuildConfig.SURI_MAP_API_BASE_URL,
         accessTokenProvider: AccessTokenProvider = NoAccessTokenProvider
-    ): SyncApiClient {
-        return SyncApiClient(
-            apiClient = SuriMapApiClient(baseUrl = baseUrl),
-            accessTokenProvider = accessTokenProvider
-        )
-    }
+    ): SyncApiClient = SyncApiClient(
+        apiClient = SuriMapApiClient(baseUrl = baseUrl),
+        accessTokenProvider = accessTokenProvider
+    )
 }
 
 private const val OUTBOX_HTTP_TIMING_TAG = "SuriMapOutboxHttp"

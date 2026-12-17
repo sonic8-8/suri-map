@@ -74,24 +74,22 @@ class RefreshedAccessTokenTest {
         assertEquals(otherAccount, stored)
     }
 
-    private fun token(refresh: suspend (String) -> OidcSessionRefreshResult): String? =
-        runBlocking {
-            refreshedAccessToken(
-                load = { stored },
-                refresh = refresh,
-                saveIfUnchanged = { expected, refreshed ->
-                    (stored == expected).also { unchanged -> if (unchanged) stored = refreshed }
-                }
-            )
-        }
-
-    private fun refreshed(authStateJson: String) =
-        OidcSessionRefreshResult.Refreshed(
-            OidcLoginSession(
-                accessToken = "token-$authStateJson",
-                idToken = null,
-                accessTokenExpiresAtEpochMs = null,
-                authStateJson = authStateJson
-            )
+    private fun token(refresh: suspend (String) -> OidcSessionRefreshResult): String? = runBlocking {
+        refreshedAccessToken(
+            load = { stored },
+            refresh = refresh,
+            saveIfUnchanged = { expected, refreshed ->
+                (stored == expected).also { unchanged -> if (unchanged) stored = refreshed }
+            }
         )
+    }
+
+    private fun refreshed(authStateJson: String) = OidcSessionRefreshResult.Refreshed(
+        OidcLoginSession(
+            accessToken = "token-$authStateJson",
+            idToken = null,
+            accessTokenExpiresAtEpochMs = null,
+            authStateJson = authStateJson
+        )
+    )
 }

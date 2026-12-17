@@ -1,8 +1,8 @@
 package com.surimap.core.sync
 
 import android.util.Log
-import androidx.work.Data
 import androidx.work.Configuration
+import androidx.work.Data
 import androidx.work.ListenableWorker
 import androidx.work.testing.SynchronousExecutor
 import androidx.work.testing.TestListenableWorkerBuilder
@@ -61,10 +61,7 @@ class OutboxWorkerTest {
             OutboxReplayProvider { _, apiBaseUrl, accessToken ->
                 providers += ProviderCall(apiBaseUrl = apiBaseUrl, accessToken = accessToken)
                 object : OutboxReplay {
-                    override suspend fun flushPending(
-                        policePhoneId: String,
-                        incidentId: String
-                    ): OutboxReplayResult {
+                    override suspend fun flushPending(policePhoneId: String, incidentId: String): OutboxReplayResult {
                         calls += ReplayCall(
                             incidentId = incidentId,
                             policePhoneId = policePhoneId
@@ -111,10 +108,8 @@ class OutboxWorkerTest {
             OutboxReplayProvider { _, _, _ ->
                 replayCreated = true
                 object : OutboxReplay {
-                    override suspend fun flushPending(
-                        policePhoneId: String,
-                        incidentId: String
-                    ): OutboxReplayResult = OutboxReplayResult()
+                    override suspend fun flushPending(policePhoneId: String, incidentId: String): OutboxReplayResult =
+                        OutboxReplayResult()
                 }
             }
         val worker = TestListenableWorkerBuilder<OutboxWorker>(
@@ -136,10 +131,7 @@ class OutboxWorkerTest {
     fun outboxWorkerRetriesWhenReplayLeavesRetryableFailures() = runBlocking {
         LocalSyncRuntime.outboxReplay =
             object : OutboxReplay {
-                override suspend fun flushPending(
-                    policePhoneId: String,
-                    incidentId: String
-                ): OutboxReplayResult =
+                override suspend fun flushPending(policePhoneId: String, incidentId: String): OutboxReplayResult =
                     OutboxReplayResult(attemptedCount = 1, retryableFailureCount = 1)
             }
         val worker = TestListenableWorkerBuilder<OutboxWorker>(
@@ -161,10 +153,7 @@ class OutboxWorkerTest {
     fun outboxWorkerDoesNotAutoRetryWhenReplayRequiresAccessRepair() = runBlocking {
         LocalSyncRuntime.outboxReplay =
             object : OutboxReplay {
-                override suspend fun flushPending(
-                    policePhoneId: String,
-                    incidentId: String
-                ): OutboxReplayResult =
+                override suspend fun flushPending(policePhoneId: String, incidentId: String): OutboxReplayResult =
                     OutboxReplayResult(attemptedCount = 1, accessRepairRequiredCount = 1)
             }
         val worker = TestListenableWorkerBuilder<OutboxWorker>(
@@ -182,15 +171,9 @@ class OutboxWorkerTest {
         assertEquals(ListenableWorker.Result.success(), worker.doWork())
     }
 
-    private data class ProviderCall(
-        val apiBaseUrl: String,
-        val accessToken: String?
-    )
+    private data class ProviderCall(val apiBaseUrl: String, val accessToken: String?)
 
-    private data class ReplayCall(
-        val incidentId: String,
-        val policePhoneId: String
-    )
+    private data class ReplayCall(val incidentId: String, val policePhoneId: String)
 
     private companion object {
         val INCIDENT_ID = incidentIdFixture("precinct-first-001")

@@ -21,10 +21,7 @@ data class MarkerWriteContext(
     val accountId: String? = null
 )
 
-data class MarkerLocation(
-    val lon: Double,
-    val lat: Double
-)
+data class MarkerLocation(val lon: Double, val lat: Double)
 
 data class MarkerUpsertInput(
     val markerId: String? = null,
@@ -65,10 +62,7 @@ data class MarkerPhotoAttachInput(
 sealed interface MarkerWriteResult {
     data object Blocked : MarkerWriteResult
 
-    data class Enqueued(
-        val operationId: String,
-        val outboxId: String
-    ) : MarkerWriteResult
+    data class Enqueued(val operationId: String, val outboxId: String) : MarkerWriteResult
 }
 
 class MarkerLocalRecorder(
@@ -82,10 +76,7 @@ class MarkerLocalRecorder(
 ) {
     private val repository = MarkerRepository(syncClient = syncClient)
 
-    suspend fun createMarker(
-        context: MarkerWriteContext,
-        input: MarkerUpsertInput
-    ): MarkerWriteResult {
+    suspend fun createMarker(context: MarkerWriteContext, input: MarkerUpsertInput): MarkerWriteResult {
         val valid = context.valid() ?: return MarkerWriteResult.Blocked
         val type = input.type?.takeIf(String::isNotBlank) ?: return MarkerWriteResult.Blocked
         val location = input.location?.takeIf { it.isValid() } ?: return MarkerWriteResult.Blocked
@@ -256,10 +247,7 @@ class MarkerLocalRecorder(
         return result.enqueued()
     }
 
-    suspend fun attachPhoto(
-        context: MarkerWriteContext,
-        input: MarkerPhotoAttachInput
-    ): MarkerWriteResult {
+    suspend fun attachPhoto(context: MarkerWriteContext, input: MarkerPhotoAttachInput): MarkerWriteResult {
         val valid = context.valid() ?: return MarkerWriteResult.Blocked
         val markerId = input.markerId?.takeIf(String::isNotBlank) ?: return MarkerWriteResult.Blocked
         val photoId = input.photoId?.takeIf(String::isNotBlank) ?: return MarkerWriteResult.Blocked
@@ -346,11 +334,10 @@ class MarkerLocalRecorder(
         }
     }
 
-    private fun com.surimap.core.sync.EnqueueResult.enqueued(): MarkerWriteResult.Enqueued =
-        MarkerWriteResult.Enqueued(
-            operationId = operationId,
-            outboxId = outboxId
-        )
+    private fun com.surimap.core.sync.EnqueueResult.enqueued(): MarkerWriteResult.Enqueued = MarkerWriteResult.Enqueued(
+        operationId = operationId,
+        outboxId = outboxId
+    )
 
     private data class RequiredMarkerContext(
         val incidentId: String,

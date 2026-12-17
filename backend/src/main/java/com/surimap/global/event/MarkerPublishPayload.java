@@ -5,17 +5,17 @@ import java.util.UUID;
 
 public interface MarkerPublishPayload {
 
-  UUID getId();
+    UUID getId();
 
-  UUID getIncidentId();
+    UUID getIncidentId();
 
-  UUID getOpId();
+    UUID getOpId();
 
-  String getStatus();
+    String getStatus();
 
-  long getVersion();
+    long getVersion();
 
-  String getType();
+    String getType();
 
-  Instant getClientTs();
+    Instant getClientTs();
 }

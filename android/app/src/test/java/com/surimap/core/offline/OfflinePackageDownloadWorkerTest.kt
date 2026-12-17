@@ -167,7 +167,9 @@ class OfflinePackageDownloadWorkerTest {
         assertEquals(ListenableWorker.Result.failure(), worker.doWork())
     }
 
-    private class CompletedFuture(task: FutureTask<Void>) : ListenableFuture<Void>, Future<Void> by task {
+    private class CompletedFuture(task: FutureTask<Void>) :
+        ListenableFuture<Void>,
+        Future<Void> by task {
         override fun addListener(listener: Runnable, executor: Executor) = executor.execute(listener)
     }
 

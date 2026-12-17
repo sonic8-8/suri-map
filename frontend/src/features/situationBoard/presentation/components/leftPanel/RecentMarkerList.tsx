@@ -69,7 +69,9 @@ export function RecentMarkerList({
 
       setSelectedSupportRequestTypes((currentSupportRequestTypes) =>
         currentSupportRequestTypes.includes(supportRequestType)
-          ? currentSupportRequestTypes.filter((currentSupportRequestType) => currentSupportRequestType !== supportRequestType)
+          ? currentSupportRequestTypes.filter(
+              (currentSupportRequestType) => currentSupportRequestType !== supportRequestType,
+            )
           : [...currentSupportRequestTypes, supportRequestType],
       );
       return;
@@ -103,7 +105,11 @@ export function RecentMarkerList({
             const summary = getMarkerSummary(marker, markerLabel);
             const detailChips = getMarkerDetailChips(marker);
             const markerIconName = getMarkerIconName(markerType, marker.supportRequestType);
-            const markerIdentityColor = getMarkerLegendColor(marker.markerType, marker.supportRequestType, markerIconName);
+            const markerIdentityColor = getMarkerLegendColor(
+              marker.markerType,
+              marker.supportRequestType,
+              markerIconName,
+            );
             const markerStyle = { '--marker-identity-color': markerIdentityColor } as CSSProperties;
             const shouldShowMemo = Boolean(
               marker.memo && marker.memo !== marker.summary && marker.memo !== marker.title,

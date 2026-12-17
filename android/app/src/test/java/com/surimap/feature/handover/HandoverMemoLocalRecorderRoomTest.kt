@@ -9,9 +9,9 @@ import com.surimap.feature.handover.data.HandoverWriteContext
 import com.surimap.feature.handover.data.HandoverWriteResult
 import com.surimap.testing.dutyShiftIdFixture
 import com.surimap.testing.incidentIdFixture
+import com.surimap.testing.opIdFixture
 import com.surimap.testing.operationIdFactory
 import com.surimap.testing.operationIdFixture
-import com.surimap.testing.opIdFixture
 import com.surimap.testing.policePhoneIdFixture
 import java.time.Instant
 import kotlinx.coroutines.runBlocking

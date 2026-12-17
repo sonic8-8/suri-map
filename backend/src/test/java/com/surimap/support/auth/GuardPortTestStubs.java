@@ -21,40 +21,40 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 public class GuardPortTestStubs {
 
-  /**
-   * Stub incident access checker.
-   *
-   * <p>Rules:
-   *
-   * <ul>
-   *   <li>Non-MISSING_TEAM org type → {@code incident_access_denied}
-   *   <li>MISSING_TEAM + accountId {@code ...0098} → {@code team_not_assigned}
-   *   <li>Otherwise → pass
-   * </ul>
-   */
-  @Bean
-  @ConditionalOnMissingBean(IncidentAccessPort.class)
-  IncidentAccessPort stubIncidentAccessPort() {
-    return new StubIncidentAccessPort();
-  }
-
-  // ---------------------------------------------------------------------------
-  // Static inner implementations
-  // ---------------------------------------------------------------------------
-
-  static final class StubIncidentAccessPort implements IncidentAccessPort {
-
-    private static final String UNASSIGNED_TEAM_ACCOUNT_ID =
-        "00000000-0000-0000-0000-000000000098";
-
-    @Override
-    public void checkAccess(SuriMapAuthentication auth) {
-      if (auth.getOrganizationType() != OrganizationType.MISSING_TEAM) {
-        throw new IncidentAccessDeniedException();
-      }
-      if (UNASSIGNED_TEAM_ACCOUNT_ID.equals(auth.getAccountId())) {
-        throw new TeamNotAssignedException();
-      }
+    /**
+     * Stub incident access checker.
+     *
+     * <p>Rules:
+     *
+     * <ul>
+     *   <li>Non-MISSING_TEAM org type → {@code incident_access_denied}
+     *   <li>MISSING_TEAM + accountId {@code ...0098} → {@code team_not_assigned}
+     *   <li>Otherwise → pass
+     * </ul>
+     */
+    @Bean
+    @ConditionalOnMissingBean(IncidentAccessPort.class)
+    IncidentAccessPort stubIncidentAccessPort() {
+        return new StubIncidentAccessPort();
     }
-  }
+
+    // ---------------------------------------------------------------------------
+    // Static inner implementations
+    // ---------------------------------------------------------------------------
+
+    static final class StubIncidentAccessPort implements IncidentAccessPort {
+
+        private static final String UNASSIGNED_TEAM_ACCOUNT_ID =
+                "00000000-0000-0000-0000-000000000098";
+
+        @Override
+        public void checkAccess(SuriMapAuthentication auth) {
+            if (auth.getOrganizationType() != OrganizationType.MISSING_TEAM) {
+                throw new IncidentAccessDeniedException();
+            }
+            if (UNASSIGNED_TEAM_ACCOUNT_ID.equals(auth.getAccountId())) {
+                throw new TeamNotAssignedException();
+            }
+        }
+    }
 }

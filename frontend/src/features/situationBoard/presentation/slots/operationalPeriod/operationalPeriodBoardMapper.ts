@@ -22,8 +22,8 @@ export function toOperationalPeriods(
     state: row.opId === board.activeOpId ? 'current' : 'ended',
     startDate: fallbackOperationalPeriods[0]?.startDate ?? '05.10',
     startTime: fallbackOperationalPeriods[0]?.startTime ?? '09:00',
-    endDate: row.opId === board.activeOpId ? null : fallbackOperationalPeriods[1]?.endDate ?? '05.10',
-    endTime: row.opId === board.activeOpId ? null : fallbackOperationalPeriods[1]?.endTime ?? '09:30',
+    endDate: row.opId === board.activeOpId ? null : (fallbackOperationalPeriods[1]?.endDate ?? '05.10'),
+    endTime: row.opId === board.activeOpId ? null : (fallbackOperationalPeriods[1]?.endTime ?? '09:30'),
   }));
 }
 
@@ -89,7 +89,7 @@ export function toMarkerOpLabel(opId: string | null, board: SituationBoardRespon
   const opRows = [...readSlotRows(board, 'op_toggle'), ...readSlotRows(board, 'op_history')];
   const opRow = opRows.find((row) => (readString(row, 'opId') ?? readString(row, 'id')) === opId);
   const sequence = opRow
-    ? readNumber(opRow, 'sequenceNo') ?? readNumber(opRow, 'sequenceNumber') ?? readNumber(opRow, 'sequence')
+    ? (readNumber(opRow, 'sequenceNo') ?? readNumber(opRow, 'sequenceNumber') ?? readNumber(opRow, 'sequence'))
     : null;
   return sequence ? `OP ${sequence}차` : `OP ${opId}`;
 }

@@ -1,9 +1,8 @@
-export type S8SlotLoadState =
-  | {
-      readonly kind: 'unavailable' | 'failure';
-      readonly reason: string;
-      readonly latestEventId: string;
-    };
+export type S8SlotLoadState = {
+  readonly kind: 'unavailable' | 'failure';
+  readonly reason: string;
+  readonly latestEventId: string;
+};
 
 export type OpToggleRow = {
   readonly slot: 'op_toggle';

@@ -18,32 +18,32 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/incidents")
 public class IncidentImportController {
 
-  private final IncidentImportService incidentImportService;
+    private final IncidentImportService incidentImportService;
 
-  public IncidentImportController(IncidentImportService incidentImportService) {
-    this.incidentImportService = incidentImportService;
-  }
+    public IncidentImportController(IncidentImportService incidentImportService) {
+        this.incidentImportService = incidentImportService;
+    }
 
-  @PostMapping("/import")
-  public ResponseEntity<ImportIncidentResponse> importIncident(
-      @RequestHeader(value = "X-Client-Channel", required = false) String clientChannel,
-      @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
-      @Valid @RequestBody ImportIncidentRequest request) {
-    var result =
-        incidentImportService.importIncident(
-            new IncidentImportCommand(
-                request.sourceIncidentId(),
-                idempotencyKey,
-                clientChannel,
-                SecurityContextHolder.getContext().getAuthentication()));
+    @PostMapping("/import")
+    public ResponseEntity<ImportIncidentResponse> importIncident(
+            @RequestHeader(value = "X-Client-Channel", required = false) String clientChannel,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+            @Valid @RequestBody ImportIncidentRequest request) {
+        var result =
+                incidentImportService.importIncident(
+                        new IncidentImportCommand(
+                                request.sourceIncidentId(),
+                                idempotencyKey,
+                                clientChannel,
+                                SecurityContextHolder.getContext().getAuthentication()));
 
-    return ResponseEntity.status(HttpStatus.CREATED)
-        .body(
-            new ImportIncidentResponse(
-                result.id(),
-                result.incidentId(),
-                result.status(),
-                result.version(),
-                result.assignmentAccountIds()));
-  }
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(
+                        new ImportIncidentResponse(
+                                result.id(),
+                                result.incidentId(),
+                                result.status(),
+                                result.version(),
+                                result.assignmentAccountIds()));
+    }
 }

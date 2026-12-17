@@ -14,63 +14,65 @@ import org.springframework.stereotype.Component;
 @ConditionalOnProperty(name = "fcm.provider", havingValue = "firebase")
 public class FirebaseFcmDispatcher implements FcmDispatcherPort {
 
-  private final FirebaseFcmSender sender;
-  private final FirebaseFcmProperties properties;
-  private final ObjectMapper objectMapper;
+    private final FirebaseFcmSender sender;
+    private final FirebaseFcmProperties properties;
+    private final ObjectMapper objectMapper;
 
-  public FirebaseFcmDispatcher(
-      FirebaseFcmSender sender, FirebaseFcmProperties properties, ObjectMapper objectMapper) {
-    this.sender = Objects.requireNonNull(sender, "sender must not be null");
-    this.properties = Objects.requireNonNull(properties, "properties must not be null");
-    this.objectMapper = Objects.requireNonNull(objectMapper, "objectMapper must not be null");
-  }
-
-  @Override
-  public DispatchResult send(List<String> recipients, Map<String, Object> payload, String eventId) {
-    Objects.requireNonNull(recipients, "recipients must not be null");
-    Objects.requireNonNull(payload, "payload must not be null");
-    Objects.requireNonNull(eventId, "eventId must not be null");
-
-    List<String> tokens =
-        recipients.stream()
-            .filter(Objects::nonNull)
-            .map(String::trim)
-            .filter(token -> !token.isBlank())
-            .distinct()
-            .toList();
-    if (tokens.isEmpty()) {
-      throw new IllegalArgumentException("recipients must not be empty");
+    public FirebaseFcmDispatcher(
+            FirebaseFcmSender sender, FirebaseFcmProperties properties, ObjectMapper objectMapper) {
+        this.sender = Objects.requireNonNull(sender, "sender must not be null");
+        this.properties = Objects.requireNonNull(properties, "properties must not be null");
+        this.objectMapper = Objects.requireNonNull(objectMapper, "objectMapper must not be null");
     }
 
-    FirebaseFcmBatchResult result =
-        sender.sendMulticast(tokens, dataPayload(payload, eventId), properties.isDryRun());
-    return new DispatchResult(
-        eventId, result.successCount(), result.failureCount(), result.failedRecipients());
-  }
+    @Override
+    public DispatchResult send(
+            List<String> recipients, Map<String, Object> payload, String eventId) {
+        Objects.requireNonNull(recipients, "recipients must not be null");
+        Objects.requireNonNull(payload, "payload must not be null");
+        Objects.requireNonNull(eventId, "eventId must not be null");
 
-  private Map<String, String> dataPayload(Map<String, Object> payload, String eventId) {
-    Map<String, String> data = new LinkedHashMap<>();
-    data.put("eventId", eventId);
-    payload.forEach(
-        (key, value) -> {
-          if (key != null && value != null) {
-            data.put(key, stringify(value));
-          }
-        });
-    return data;
-  }
+        List<String> tokens =
+                recipients.stream()
+                        .filter(Objects::nonNull)
+                        .map(String::trim)
+                        .filter(token -> !token.isBlank())
+                        .distinct()
+                        .toList();
+        if (tokens.isEmpty()) {
+            throw new IllegalArgumentException("recipients must not be empty");
+        }
 
-  private String stringify(Object value) {
-    if (value instanceof String string) {
-      return string;
+        FirebaseFcmBatchResult result =
+                sender.sendMulticast(tokens, dataPayload(payload, eventId), properties.isDryRun());
+        return new DispatchResult(
+                eventId, result.successCount(), result.failureCount(), result.failedRecipients());
     }
-    if (value instanceof Number || value instanceof Boolean) {
-      return String.valueOf(value);
+
+    private Map<String, String> dataPayload(Map<String, Object> payload, String eventId) {
+        Map<String, String> data = new LinkedHashMap<>();
+        data.put("eventId", eventId);
+        payload.forEach(
+                (key, value) -> {
+                    if (key != null && value != null) {
+                        data.put(key, stringify(value));
+                    }
+                });
+        return data;
     }
-    try {
-      return objectMapper.writeValueAsString(value);
-    } catch (JsonProcessingException exception) {
-      throw new IllegalArgumentException("FCM data payload value is not serializable", exception);
+
+    private String stringify(Object value) {
+        if (value instanceof String string) {
+            return string;
+        }
+        if (value instanceof Number || value instanceof Boolean) {
+            return String.valueOf(value);
+        }
+        try {
+            return objectMapper.writeValueAsString(value);
+        } catch (JsonProcessingException exception) {
+            throw new IllegalArgumentException(
+                    "FCM data payload value is not serializable", exception);
+        }
     }
-  }
 }

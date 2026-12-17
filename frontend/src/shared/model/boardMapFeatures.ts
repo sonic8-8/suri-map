@@ -104,7 +104,10 @@ export function createMovementPathFeatureCollection(
 // 구간 시각 등 원본 값은 경로 데이터에 남고, 경로 재생은 handover-timeline의 좌표 시각을 쓴다.
 export function createMovementPathFeatureMapper(options: MovementPathFeatureOptions = {}) {
   let previousOpId: string | null | undefined;
-  let cache = new WeakMap<BoardMovementPath, { order: number; segments: BoardMovementPath[]; feature: BoardMapFeature }>();
+  let cache = new WeakMap<
+    BoardMovementPath,
+    { order: number; segments: BoardMovementPath[]; feature: BoardMapFeature }
+  >();
   return (paths: BoardMovementPath[], activeOpId: string | null): BoardMapFeatureCollection => {
     if (previousOpId !== activeOpId || paths.length === 0) {
       cache = new WeakMap();
@@ -138,7 +141,11 @@ export function createMovementPathFeatureMapper(options: MovementPathFeatureOpti
 
   function readRunFeature(run: BoardMovementPath[], order: number, activeOpId: string | null) {
     const cached = cache.get(run[0]);
-    if (cached?.order === order && cached.segments.length === run.length && cached.segments.every((segment, index) => segment === run[index])) {
+    if (
+      cached?.order === order &&
+      cached.segments.length === run.length &&
+      cached.segments.every((segment, index) => segment === run[index])
+    ) {
       return cached.feature;
     }
     const feature = createMovementPathFeature(run[0], activeOpId, options);
@@ -159,13 +166,15 @@ export function createMovementPathFeatureMapper(options: MovementPathFeatureOpti
 function continuesRun(previous: BoardMovementPath, next: BoardMovementPath, activeOpId: string | null) {
   const end = previous.coordinates[previous.coordinates.length - 1];
   const [lng, lat] = next.coordinates[0];
-  return end[0] === lng
-    && end[1] === lat
-    && previous.routeColor === next.routeColor
-    && previous.movementType === next.movementType
-    && previous.freshnessStatus === next.freshnessStatus
-    && (previous.opId === activeOpId) === (next.opId === activeOpId)
-    && previous.searchPathVersion === next.searchPathVersion;
+  return (
+    end[0] === lng &&
+    end[1] === lat &&
+    previous.routeColor === next.routeColor &&
+    previous.movementType === next.movementType &&
+    previous.freshnessStatus === next.freshnessStatus &&
+    (previous.opId === activeOpId) === (next.opId === activeOpId) &&
+    previous.searchPathVersion === next.searchPathVersion
+  );
 }
 
 export function createMovementCurrentPositionFeatureCollection(
@@ -208,8 +217,7 @@ export function applyRouteColorsByAssignee(
   return movementPaths.map((path) => ({
     ...path,
     routeColor:
-      resolveRouteColor(path, routeColorsByAccountId, scopedRouteColorsByAssignee) ??
-      getFallbackRouteColor(path),
+      resolveRouteColor(path, routeColorsByAccountId, scopedRouteColorsByAssignee) ?? getFallbackRouteColor(path),
   }));
 }
 
@@ -265,10 +273,9 @@ function resolveRouteColor(
 ) {
   if (path.routeColor) return path.routeColor;
 
-  const scopedAccountRouteColor =
-    path.opId
-      ? scopedRouteColorsByAssignee.accountId?.get(createRouteColorAssigneeKey(path.opId, path.accountId))
-      : undefined;
+  const scopedAccountRouteColor = path.opId
+    ? scopedRouteColorsByAssignee.accountId?.get(createRouteColorAssigneeKey(path.opId, path.accountId))
+    : undefined;
   if (scopedAccountRouteColor) return scopedAccountRouteColor;
 
   const accountRouteColor = routeColorsByAccountId.get(path.accountId);

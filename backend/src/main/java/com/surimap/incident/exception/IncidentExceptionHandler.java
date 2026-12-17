@@ -15,23 +15,23 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class IncidentExceptionHandler {
 
-  @ExceptionHandler(IncidentApiException.class)
-  ResponseEntity<Map<String, String>> handleIncidentApiException(IncidentApiException exception) {
-    return ResponseEntity.status(exception.status()).body(Map.of("error", exception.error()));
-  }
+    @ExceptionHandler(IncidentApiException.class)
+    ResponseEntity<Map<String, String>> handleIncidentApiException(IncidentApiException exception) {
+        return ResponseEntity.status(exception.status()).body(Map.of("error", exception.error()));
+    }
 
-  @ExceptionHandler(DataIntegrityViolationException.class)
-  ResponseEntity<Map<String, String>> handleDataIntegrityViolation() {
-    return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", "write_conflict"));
-  }
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    ResponseEntity<Map<String, String>> handleDataIntegrityViolation() {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", "write_conflict"));
+    }
 
-  @ExceptionHandler(MethodArgumentNotValidException.class)
-  ResponseEntity<Map<String, String>> handleValidationFailure() {
-    return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", "write_conflict"));
-  }
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    ResponseEntity<Map<String, String>> handleValidationFailure() {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", "write_conflict"));
+    }
 
-  @ExceptionHandler(IncidentImportDependencyException.class)
-  ResponseEntity<Void> handleImportDependencyFailure() {
-    return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
-  }
+    @ExceptionHandler(IncidentImportDependencyException.class)
+    ResponseEntity<Void> handleImportDependencyFailure() {
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+    }
 }

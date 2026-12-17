@@ -1,9 +1,6 @@
 import { useEffect } from 'react';
 
-export function useBrowserBackToIncidentList(
-  onBrowserBackToIncidentList: (() => void) | undefined,
-  enabled = true,
-) {
+export function useBrowserBackToIncidentList(onBrowserBackToIncidentList: (() => void) | undefined, enabled = true) {
   useEffect(() => {
     if (!enabled || !onBrowserBackToIncidentList) {
       return;

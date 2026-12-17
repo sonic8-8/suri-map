@@ -1,8 +1,8 @@
 package com.surimap.feature.marker
 
 import com.surimap.feature.marker.ui.MarkerDetailPhotoStatus
-import com.surimap.feature.marker.ui.MarkerType
 import com.surimap.feature.marker.ui.MarkerDetailUiState
+import com.surimap.feature.marker.ui.MarkerType
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test

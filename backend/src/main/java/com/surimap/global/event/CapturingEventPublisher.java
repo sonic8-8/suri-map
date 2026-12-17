@@ -20,51 +20,51 @@ import java.util.concurrent.CopyOnWriteArrayList;
  */
 public class CapturingEventPublisher implements EventPublisher {
 
-  private final List<EventPublishRequest> publishes = new CopyOnWriteArrayList<>();
-  private final Set<UUID> failureInjections = new HashSet<>();
+    private final List<EventPublishRequest> publishes = new CopyOnWriteArrayList<>();
+    private final Set<UUID> failureInjections = new HashSet<>();
 
-  @Override
-  public void publish(EventPublishRequest request) {
-    Objects.requireNonNull(request, "request must not be null");
-    EventPublishRequestValidator.validate(request);
+    @Override
+    public void publish(EventPublishRequest request) {
+        Objects.requireNonNull(request, "request must not be null");
+        EventPublishRequestValidator.validate(request);
 
-    if (failureInjections.contains(request.getEventId())) {
-      throw new RuntimeException("publish_blocked_for_test");
+        if (failureInjections.contains(request.getEventId())) {
+            throw new RuntimeException("publish_blocked_for_test");
+        }
+
+        publishes.add(request);
     }
 
-    publishes.add(request);
-  }
+    public Optional<EventPublishRequest> findByEventId(UUID eventId) {
+        return publishes.stream().filter(p -> p.getEventId().equals(eventId)).findFirst();
+    }
 
-  public Optional<EventPublishRequest> findByEventId(UUID eventId) {
-    return publishes.stream().filter(p -> p.getEventId().equals(eventId)).findFirst();
-  }
+    public List<EventPublishRequest> findByType(String type) {
+        return publishes.stream().filter(p -> type.equals(p.getType())).toList();
+    }
 
-  public List<EventPublishRequest> findByType(String type) {
-    return publishes.stream().filter(p -> type.equals(p.getType())).toList();
-  }
+    public List<EventPublishRequest> findByIncidentId(UUID incidentId) {
+        return publishes.stream().filter(p -> p.getIncidentId().equals(incidentId)).toList();
+    }
 
-  public List<EventPublishRequest> findByIncidentId(UUID incidentId) {
-    return publishes.stream().filter(p -> p.getIncidentId().equals(incidentId)).toList();
-  }
+    public int getPublishCount() {
+        return publishes.size();
+    }
 
-  public int getPublishCount() {
-    return publishes.size();
-  }
+    public boolean hasNoPublishFor(UUID eventId) {
+        return publishes.stream().noneMatch(p -> p.getEventId().equals(eventId));
+    }
 
-  public boolean hasNoPublishFor(UUID eventId) {
-    return publishes.stream().noneMatch(p -> p.getEventId().equals(eventId));
-  }
+    public void injectFailureFor(UUID eventId) {
+        failureInjections.add(eventId);
+    }
 
-  public void injectFailureFor(UUID eventId) {
-    failureInjections.add(eventId);
-  }
+    public void clearFailureInjection(UUID eventId) {
+        failureInjections.remove(eventId);
+    }
 
-  public void clearFailureInjection(UUID eventId) {
-    failureInjections.remove(eventId);
-  }
-
-  public void reset() {
-    publishes.clear();
-    failureInjections.clear();
-  }
+    public void reset() {
+        publishes.clear();
+        failureInjections.clear();
+    }
 }

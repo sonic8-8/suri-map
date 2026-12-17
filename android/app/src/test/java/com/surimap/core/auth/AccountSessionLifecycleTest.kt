@@ -156,7 +156,10 @@ class AccountSessionLifecycleTest {
     @Test
     fun logoutSavesOfflineTokenBeforeClearingScreenSession() {
         val session = loggedInAuthStateJson(ACCOUNT_A, "offline-a", phone.nowMillis)
-        val preferences = RuntimeEnvironment.getApplication().getSharedPreferences("test_observed_session", Context.MODE_PRIVATE)
+        val preferences = RuntimeEnvironment.getApplication().getSharedPreferences(
+            "test_observed_session",
+            Context.MODE_PRIVATE
+        )
         OidcSessionStateStore(preferences).save(session)
         var offlineTokenBeforeClear: String? = null
         val observedPreferences =
@@ -185,17 +188,16 @@ class AccountSessionLifecycleTest {
         assertEquals(emptySet<String>(), phone.offlineTokens.accountIds())
     }
 
-    private fun recoverableRecordingOf(accountId: String) =
-        SearchRecordingStateEntity(
-            accountId = accountId,
-            incidentId = INCIDENT_ID,
-            opId = opIdFixture("precinct-first-001"),
-            searchPathId = pathIdFixture("precinct-first-001"),
-            lifecycleStatus = "ACTIVE",
-            activeStartedAt = phone.nowMillis,
-            accumulatedElapsed = 0L,
-            updatedAt = phone.nowMillis
-        )
+    private fun recoverableRecordingOf(accountId: String) = SearchRecordingStateEntity(
+        accountId = accountId,
+        incidentId = INCIDENT_ID,
+        opId = opIdFixture("precinct-first-001"),
+        searchPathId = pathIdFixture("precinct-first-001"),
+        lifecycleStatus = "ACTIVE",
+        activeStartedAt = phone.nowMillis,
+        accumulatedElapsed = 0L,
+        updatedAt = phone.nowMillis
+    )
 
     // 앱을 다시 켤 때 화면 세션의 토큰으로 수색 화면에 바로 들어갈지 정하는 흐름이다.
     private suspend fun startupStateFor(restoredAuthStateJson: String?): OfflineStartupState {

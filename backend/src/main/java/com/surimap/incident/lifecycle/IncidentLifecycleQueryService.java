@@ -11,19 +11,20 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class IncidentLifecycleQueryService implements IncidentLifecycleQuery {
 
-  private final IncidentMapper incidentMapper;
+    private final IncidentMapper incidentMapper;
 
-  public IncidentLifecycleQueryService(IncidentMapper incidentMapper) {
-    this.incidentMapper = incidentMapper;
-  }
+    public IncidentLifecycleQueryService(IncidentMapper incidentMapper) {
+        this.incidentMapper = incidentMapper;
+    }
 
-  @Override
-  @Transactional(readOnly = true)
-  public Optional<IncidentLifecycleSnapshot> findByIncidentId(UUID incidentId) {
-    return incidentMapper.findByIncidentId(incidentId).map(this::toSnapshot);
-  }
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<IncidentLifecycleSnapshot> findByIncidentId(UUID incidentId) {
+        return incidentMapper.findByIncidentId(incidentId).map(this::toSnapshot);
+    }
 
-  private IncidentLifecycleSnapshot toSnapshot(IncidentRecord record) {
-    return new IncidentLifecycleSnapshot(record.getId(), record.getStatus(), record.getVersion());
-  }
+    private IncidentLifecycleSnapshot toSnapshot(IncidentRecord record) {
+        return new IncidentLifecycleSnapshot(
+                record.getId(), record.getStatus(), record.getVersion());
+    }
 }

@@ -33,29 +33,24 @@ data class IncidentInfoUiState(
     val assignmentLabel: String
 ) {
     companion object {
-        fun empty(): IncidentInfoUiState =
-            IncidentInfoUiState(
-                incidentTitle = "선택한 사건",
-                incidentId = "사건 컨텍스트 없음",
-                opLabel = "OP 미확인",
-                dutyShiftLabel = "근무조 미확인",
-                assignmentLabel = "담당구역 미확인"
-            )
+        fun empty(): IncidentInfoUiState = IncidentInfoUiState(
+            incidentTitle = "선택한 사건",
+            incidentId = "사건 컨텍스트 없음",
+            opLabel = "OP 미확인",
+            dutyShiftLabel = "근무조 미확인",
+            assignmentLabel = "담당구역 미확인"
+        )
     }
 }
 
 @Composable
-fun IncidentInfoScreen(
-    state: IncidentInfoUiState,
-    onBack: () -> Unit,
-    modifier: Modifier = Modifier
-) {
+fun IncidentInfoScreen(state: IncidentInfoUiState, onBack: () -> Unit, modifier: Modifier = Modifier) {
     Column(
         modifier =
-            modifier
-                .fillMaxSize()
-                .padding(PoliDimens.SectionPadding)
-                .verticalScroll(rememberScrollState()),
+        modifier
+            .fillMaxSize()
+            .padding(PoliDimens.SectionPadding)
+            .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(PoliDimens.Space4)
     ) {
         Row(
@@ -107,13 +102,13 @@ private fun IncidentInfoScreenPreview() {
     SuriMapTheme {
         IncidentInfoScreen(
             state =
-                IncidentInfoUiState(
-                    incidentTitle = "광주 북구 무등산 증심사 계곡 일대 실종자 수색",
-                    incidentId = "incident-sample-001",
-                    opLabel = "OP 3차",
-                    dutyShiftLabel = "주간 1조",
-                    assignmentLabel = "A팀 담당 구역"
-                ),
+            IncidentInfoUiState(
+                incidentTitle = "광주 북구 무등산 증심사 계곡 일대 실종자 수색",
+                incidentId = "incident-sample-001",
+                opLabel = "OP 3차",
+                dutyShiftLabel = "주간 1조",
+                assignmentLabel = "A팀 담당 구역"
+            ),
             onBack = {},
             modifier = Modifier.fillMaxSize()
         )

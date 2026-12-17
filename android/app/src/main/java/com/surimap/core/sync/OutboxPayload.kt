@@ -11,42 +11,36 @@ internal fun canonicalBodyHash(payload: String): String {
     return "sha256:$digest"
 }
 
-internal fun jsonObject(vararg fields: Pair<String, String?>): String {
-    return fields
-        .filter { (_, value) -> value != null }
-        .joinToString(separator = ",", prefix = "{", postfix = "}") { (name, value) ->
-            "${jsonString(name)}:$value"
-        }
-}
+internal fun jsonObject(vararg fields: Pair<String, String?>): String = fields
+    .filter { (_, value) -> value != null }
+    .joinToString(separator = ",", prefix = "{", postfix = "}") { (name, value) ->
+        "${jsonString(name)}:$value"
+    }
 
-internal fun jsonArray(values: List<String>): String {
-    return values.joinToString(separator = ",", prefix = "[", postfix = "]")
-}
+internal fun jsonArray(values: List<String>): String = values.joinToString(separator = ",", prefix = "[", postfix = "]")
 
-internal fun jsonString(value: String): String {
-    return buildString {
-        append('"')
-        value.forEach { char ->
-            when (char) {
-                '\\' -> append("\\\\")
-                '"' -> append("\\\"")
-                '\b' -> append("\\b")
-                '\u000C' -> append("\\f")
-                '\n' -> append("\\n")
-                '\r' -> append("\\r")
-                '\t' -> append("\\t")
-                else -> {
-                    if (char.code < 0x20) {
-                        append("\\u")
-                        append(char.code.toString(16).padStart(4, '0'))
-                    } else {
-                        append(char)
-                    }
+internal fun jsonString(value: String): String = buildString {
+    append('"')
+    value.forEach { char ->
+        when (char) {
+            '\\' -> append("\\\\")
+            '"' -> append("\\\"")
+            '\b' -> append("\\b")
+            '\u000C' -> append("\\f")
+            '\n' -> append("\\n")
+            '\r' -> append("\\r")
+            '\t' -> append("\\t")
+            else -> {
+                if (char.code < 0x20) {
+                    append("\\u")
+                    append(char.code.toString(16).padStart(4, '0'))
+                } else {
+                    append(char)
                 }
             }
         }
-        append('"')
     }
+    append('"')
 }
 
 internal fun jsonInstant(value: Instant): String = jsonString(value.toString())
@@ -55,8 +49,6 @@ internal fun jsonNumber(value: Long): String = value.toString()
 
 internal fun jsonNumber(value: Int): String = value.toString()
 
-internal fun jsonNumber(value: Double): String {
-    return BigDecimal.valueOf(value).stripTrailingZeros().toPlainString()
-}
+internal fun jsonNumber(value: Double): String = BigDecimal.valueOf(value).stripTrailingZeros().toPlainString()
 
 internal fun jsonBoolean(value: Boolean): String = value.toString()

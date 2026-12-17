@@ -82,10 +82,7 @@ export interface OpComparisonResponse {
 }
 
 export interface OpComparisonApi {
-  create(
-    request: CreateOpComparisonRequest,
-    idempotencyKey: string,
-  ): Promise<OpComparisonResponse>;
+  create(request: CreateOpComparisonRequest, idempotencyKey: string): Promise<OpComparisonResponse>;
 }
 
 export interface CreateOpComparisonMutationVariables {

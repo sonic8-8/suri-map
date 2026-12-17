@@ -28,76 +28,78 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/markers")
 public class PhotoController {
 
-  private final PhotoService photoService;
-  private final PhotoRequestContextResolver contextResolver;
+    private final PhotoService photoService;
+    private final PhotoRequestContextResolver contextResolver;
 
-  public PhotoController(PhotoService photoService, PhotoRequestContextResolver contextResolver) {
-    this.photoService = photoService;
-    this.contextResolver = contextResolver;
-  }
-
-  @PostMapping("/{markerId}/photos/upload-url")
-  @RequireChannel(Channel.APP)
-  public ResponseEntity<PhotoUploadUrlResponse> createUploadUrl(
-      @PathVariable UUID markerId,
-      @RequestHeader(value = "Authorization", required = false) String authorization,
-      @RequestHeader(value = "X-Client-Channel", required = false) String channel,
-      @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
-      @Valid @RequestBody PhotoUploadUrlRequest request,
-      BindingResult validation) {
-    PhotoRequestContext context =
-        contextResolver.resolve(authorization, channel, idempotencyKey);
-    validatePhotoRequest(validation);
-    PhotoUploadUrlServiceResponse response =
-        photoService.createUploadUrl(request.toServiceRequest(markerId, context));
-    return ResponseEntity.status(HttpStatus.CREATED).body(PhotoUploadUrlResponse.from(response));
-  }
-
-  @PostMapping("/photos/upload-url")
-  @RequireChannel(Channel.APP)
-  public ResponseEntity<PhotoUploadUrlResponse> createUploadUrlBeforeMarkerCreation(
-      @RequestHeader(value = "Authorization", required = false) String authorization,
-      @RequestHeader(value = "X-Client-Channel", required = false) String channel,
-      @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
-      @Valid @RequestBody MarkerCreatePhotoUploadUrlRequest request,
-      BindingResult validation) {
-    PhotoRequestContext context =
-        contextResolver.resolve(authorization, channel, idempotencyKey);
-    validatePhotoRequest(validation);
-    PhotoUploadUrlServiceResponse response =
-        photoService.createUploadUrlBeforeMarkerCreation(request.toServiceRequest(context));
-    return ResponseEntity.status(HttpStatus.CREATED).body(PhotoUploadUrlResponse.from(response));
-  }
-
-  @PostMapping("/{markerId}/photos/{photoId}/attach")
-  @RequireChannel(Channel.APP)
-  public ResponseEntity<PhotoAttachResponse> attach(
-      @PathVariable UUID markerId,
-      @PathVariable UUID photoId,
-      @RequestHeader(value = "Authorization", required = false) String authorization,
-      @RequestHeader(value = "X-Client-Channel", required = false) String channel,
-      @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
-      @Valid @RequestBody PhotoAttachRequest request,
-      BindingResult validation) {
-    PhotoRequestContext context =
-        contextResolver.resolve(authorization, channel, idempotencyKey);
-    validatePhotoRequest(validation);
-    return ResponseEntity.ok(
-        PhotoAttachResponse.from(
-            photoService.attach(request.toServiceRequest(markerId, photoId, context))));
-  }
-
-  private void validatePhotoRequest(BindingResult validation) {
-    if (validation.hasFieldErrors("markerId")
-        || validation.hasFieldErrors("incidentId")
-        || validation.hasFieldErrors("opId")) {
-      throw new BusinessException(ErrorCode.WRITE_CONFLICT);
+    public PhotoController(PhotoService photoService, PhotoRequestContextResolver contextResolver) {
+        this.photoService = photoService;
+        this.contextResolver = contextResolver;
     }
-    if (validation.hasFieldErrors("contentType")) {
-      throw new BusinessException(ErrorCode.INVALID_PHOTO_CONTENT_TYPE);
+
+    @PostMapping("/{markerId}/photos/upload-url")
+    @RequireChannel(Channel.APP)
+    public ResponseEntity<PhotoUploadUrlResponse> createUploadUrl(
+            @PathVariable UUID markerId,
+            @RequestHeader(value = "Authorization", required = false) String authorization,
+            @RequestHeader(value = "X-Client-Channel", required = false) String channel,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+            @Valid @RequestBody PhotoUploadUrlRequest request,
+            BindingResult validation) {
+        PhotoRequestContext context =
+                contextResolver.resolve(authorization, channel, idempotencyKey);
+        validatePhotoRequest(validation);
+        PhotoUploadUrlServiceResponse response =
+                photoService.createUploadUrl(request.toServiceRequest(markerId, context));
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(PhotoUploadUrlResponse.from(response));
     }
-    if (validation.hasFieldErrors("sizeBytes")) {
-      throw new BusinessException(ErrorCode.PHOTO_LIMIT_EXCEEDED);
+
+    @PostMapping("/photos/upload-url")
+    @RequireChannel(Channel.APP)
+    public ResponseEntity<PhotoUploadUrlResponse> createUploadUrlBeforeMarkerCreation(
+            @RequestHeader(value = "Authorization", required = false) String authorization,
+            @RequestHeader(value = "X-Client-Channel", required = false) String channel,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+            @Valid @RequestBody MarkerCreatePhotoUploadUrlRequest request,
+            BindingResult validation) {
+        PhotoRequestContext context =
+                contextResolver.resolve(authorization, channel, idempotencyKey);
+        validatePhotoRequest(validation);
+        PhotoUploadUrlServiceResponse response =
+                photoService.createUploadUrlBeforeMarkerCreation(request.toServiceRequest(context));
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(PhotoUploadUrlResponse.from(response));
     }
-  }
+
+    @PostMapping("/{markerId}/photos/{photoId}/attach")
+    @RequireChannel(Channel.APP)
+    public ResponseEntity<PhotoAttachResponse> attach(
+            @PathVariable UUID markerId,
+            @PathVariable UUID photoId,
+            @RequestHeader(value = "Authorization", required = false) String authorization,
+            @RequestHeader(value = "X-Client-Channel", required = false) String channel,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+            @Valid @RequestBody PhotoAttachRequest request,
+            BindingResult validation) {
+        PhotoRequestContext context =
+                contextResolver.resolve(authorization, channel, idempotencyKey);
+        validatePhotoRequest(validation);
+        return ResponseEntity.ok(
+                PhotoAttachResponse.from(
+                        photoService.attach(request.toServiceRequest(markerId, photoId, context))));
+    }
+
+    private void validatePhotoRequest(BindingResult validation) {
+        if (validation.hasFieldErrors("markerId")
+                || validation.hasFieldErrors("incidentId")
+                || validation.hasFieldErrors("opId")) {
+            throw new BusinessException(ErrorCode.WRITE_CONFLICT);
+        }
+        if (validation.hasFieldErrors("contentType")) {
+            throw new BusinessException(ErrorCode.INVALID_PHOTO_CONTENT_TYPE);
+        }
+        if (validation.hasFieldErrors("sizeBytes")) {
+            throw new BusinessException(ErrorCode.PHOTO_LIMIT_EXCEEDED);
+        }
+    }
 }

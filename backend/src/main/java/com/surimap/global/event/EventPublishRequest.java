@@ -17,12 +17,12 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @AllArgsConstructor(access = AccessLevel.PRIVATE)
 public class EventPublishRequest {
-  private UUID eventId;
-  private UUID incidentId;
-  private String type;
-  private int payloadFormatVersion;
-  private String sourceEntityType;
-  private UUID sourceEntityId;
-  private Instant occurredAt;
-  private Map<String, Object> payload;
+    private UUID eventId;
+    private UUID incidentId;
+    private String type;
+    private int payloadFormatVersion;
+    private String sourceEntityType;
+    private UUID sourceEntityId;
+    private Instant occurredAt;
+    private Map<String, Object> payload;
 }

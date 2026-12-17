@@ -10,14 +10,14 @@ import java.util.UUID;
  */
 public interface EventHubContract {
 
-  EventHubHarnessFixtures.PublishEvidence publish(EventHubHarnessFixtures.HarnessRequest request);
+    EventHubHarnessFixtures.PublishEvidence publish(EventHubHarnessFixtures.HarnessRequest request);
 
-  Optional<EventHubHarnessFixtures.SseReplayEvidence> replayEvidence(UUID eventId);
+    Optional<EventHubHarnessFixtures.SseReplayEvidence> replayEvidence(UUID eventId);
 
-  int publishCount();
+    int publishCount();
 
-  /** SSE replay store에 append된 사건별 row 수. mock 계약은 0 반환. */
-  int sseReplayCountForIncident(UUID incidentId);
+    /** SSE replay store에 append된 사건별 row 수. mock 계약은 0 반환. */
+    int sseReplayCountForIncident(UUID incidentId);
 
-  void reset();
+    void reset();
 }

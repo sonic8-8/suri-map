@@ -11,37 +11,37 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 public class SearchPathStartResponse {
 
-  private UUID id;
-  private UUID incidentId;
-  private UUID opId;
-  private UUID accountId;
-  private long version;
-  private SearchPathStatus status;
+    private UUID id;
+    private UUID incidentId;
+    private UUID opId;
+    private UUID accountId;
+    private long version;
+    private SearchPathStatus status;
 
-  @Builder
-  private SearchPathStartResponse(
-      UUID id,
-      UUID incidentId,
-      UUID opId,
-      UUID accountId,
-      long version,
-      SearchPathStatus status) {
-    this.id = id;
-    this.incidentId = incidentId;
-    this.opId = opId;
-    this.accountId = accountId;
-    this.version = version;
-    this.status = status;
-  }
+    @Builder
+    private SearchPathStartResponse(
+            UUID id,
+            UUID incidentId,
+            UUID opId,
+            UUID accountId,
+            long version,
+            SearchPathStatus status) {
+        this.id = id;
+        this.incidentId = incidentId;
+        this.opId = opId;
+        this.accountId = accountId;
+        this.version = version;
+        this.status = status;
+    }
 
-  public static SearchPathStartResponse from(SearchPathStartServiceResponse response) {
-    return SearchPathStartResponse.builder()
-        .id(response.getId())
-        .incidentId(response.getIncidentId())
-        .opId(response.getOpId())
-        .accountId(response.getAccountId())
-        .version(response.getVersion())
-        .status(response.getStatus())
-        .build();
-  }
+    public static SearchPathStartResponse from(SearchPathStartServiceResponse response) {
+        return SearchPathStartResponse.builder()
+                .id(response.getId())
+                .incidentId(response.getIncidentId())
+                .opId(response.getOpId())
+                .accountId(response.getAccountId())
+                .version(response.getVersion())
+                .status(response.getStatus())
+                .build();
+    }
 }

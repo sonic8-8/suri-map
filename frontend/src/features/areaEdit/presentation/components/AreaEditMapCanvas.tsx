@@ -1,9 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
-import maplibregl, {
-  type GeoJSONSource,
-  type LayerSpecification,
-  type LngLatBoundsLike,
-} from 'maplibre-gl';
+import maplibregl, { type GeoJSONSource, type LayerSpecification, type LngLatBoundsLike } from 'maplibre-gl';
 
 import { getVWorldApiKey } from '../../../../shared/config';
 import { areaColorTokens, type AreaColorToken } from '../../../../shared/constants/areaColorTokens';
@@ -142,75 +138,75 @@ function addLayer(map: maplibregl.Map, layer: LayerSpecification) {
 
 function addMudeungsanHikingTrailLayers(map: maplibregl.Map) {
   if (typeof window !== 'undefined' && window.location.hash === '__mudeungsan_overlay__') {
-  addGeoJsonSource(map, 'mudeungsan-hiking-trails', MUDEUNGSAN_HIKING_TRAILS_URL);
-  addGeoJsonSource(map, 'mudeungsan-osm-trails', MUDEUNGSAN_OSM_TRAILS_URL);
-  addGeoJsonSource(map, 'mudeungsan-osm-peaks', MUDEUNGSAN_OSM_PEAKS_URL);
+    addGeoJsonSource(map, 'mudeungsan-hiking-trails', MUDEUNGSAN_HIKING_TRAILS_URL);
+    addGeoJsonSource(map, 'mudeungsan-osm-trails', MUDEUNGSAN_OSM_TRAILS_URL);
+    addGeoJsonSource(map, 'mudeungsan-osm-peaks', MUDEUNGSAN_OSM_PEAKS_URL);
 
-  addLayer(map, {
-    id: 'mudeungsan-osm-trails-line',
-    type: 'line',
-    source: 'mudeungsan-osm-trails',
-    paint: {
-      'line-color': '#1b6f3a',
-      'line-width': ['interpolate', ['linear'], ['zoom'], 11, 0.45, 14, 1.05, 16, 1.8],
-      'line-opacity': 0.74,
-    },
-  });
-  addLayer(map, {
-    id: 'mudeungsan-hiking-trails-casing',
-    type: 'line',
-    source: 'mudeungsan-hiking-trails',
-    paint: {
-      'line-color': '#ffffff',
-      'line-width': ['interpolate', ['linear'], ['zoom'], 11, 1.6, 14, 2.8, 16, 4.2],
-      'line-opacity': 0.88,
-    },
-  });
-  addLayer(map, {
-    id: 'mudeungsan-hiking-trails-line',
-    type: 'line',
-    source: 'mudeungsan-hiking-trails',
-    paint: {
-      'line-color': '#2f9e44',
-      'line-width': ['interpolate', ['linear'], ['zoom'], 11, 0.9, 14, 1.8, 16, 3],
-      'line-opacity': 0.86,
-      'line-dasharray': [1.2, 0.7],
-    },
-  });
-  addLayer(map, {
-    id: 'mudeungsan-osm-peaks-circle',
-    type: 'circle',
-    source: 'mudeungsan-osm-peaks',
-    paint: {
-      'circle-color': '#f08c00',
-      'circle-radius': ['interpolate', ['linear'], ['zoom'], 11, 2.2, 14, 3.6, 16, 5],
-      'circle-stroke-color': '#ffffff',
-      'circle-stroke-width': 1.4,
-      'circle-opacity': 0.9,
-    },
-  });
-  addLayer(map, {
-    id: 'mudeungsan-osm-peaks-label',
-    type: 'symbol',
-    source: 'mudeungsan-osm-peaks',
-    minzoom: 11.5,
-    layout: {
-      'text-field': ['get', 'name'],
-      'text-font': ['Noto Sans Regular'],
-      'text-size': ['interpolate', ['linear'], ['zoom'], 11.5, 10, 14, 11.5, 16, 13],
-      'text-offset': [0, 1.05],
-      'text-anchor': 'top',
-      'text-allow-overlap': false,
-      'text-ignore-placement': false,
-      'symbol-sort-key': ['case', ['has', 'ele'], ['to-number', ['get', 'ele']], 0],
-    },
-    paint: {
-      'text-color': '#3d2b16',
-      'text-halo-color': '#ffffff',
-      'text-halo-width': 1.35,
-      'text-halo-blur': 0.2,
-    },
-  });
+    addLayer(map, {
+      id: 'mudeungsan-osm-trails-line',
+      type: 'line',
+      source: 'mudeungsan-osm-trails',
+      paint: {
+        'line-color': '#1b6f3a',
+        'line-width': ['interpolate', ['linear'], ['zoom'], 11, 0.45, 14, 1.05, 16, 1.8],
+        'line-opacity': 0.74,
+      },
+    });
+    addLayer(map, {
+      id: 'mudeungsan-hiking-trails-casing',
+      type: 'line',
+      source: 'mudeungsan-hiking-trails',
+      paint: {
+        'line-color': '#ffffff',
+        'line-width': ['interpolate', ['linear'], ['zoom'], 11, 1.6, 14, 2.8, 16, 4.2],
+        'line-opacity': 0.88,
+      },
+    });
+    addLayer(map, {
+      id: 'mudeungsan-hiking-trails-line',
+      type: 'line',
+      source: 'mudeungsan-hiking-trails',
+      paint: {
+        'line-color': '#2f9e44',
+        'line-width': ['interpolate', ['linear'], ['zoom'], 11, 0.9, 14, 1.8, 16, 3],
+        'line-opacity': 0.86,
+        'line-dasharray': [1.2, 0.7],
+      },
+    });
+    addLayer(map, {
+      id: 'mudeungsan-osm-peaks-circle',
+      type: 'circle',
+      source: 'mudeungsan-osm-peaks',
+      paint: {
+        'circle-color': '#f08c00',
+        'circle-radius': ['interpolate', ['linear'], ['zoom'], 11, 2.2, 14, 3.6, 16, 5],
+        'circle-stroke-color': '#ffffff',
+        'circle-stroke-width': 1.4,
+        'circle-opacity': 0.9,
+      },
+    });
+    addLayer(map, {
+      id: 'mudeungsan-osm-peaks-label',
+      type: 'symbol',
+      source: 'mudeungsan-osm-peaks',
+      minzoom: 11.5,
+      layout: {
+        'text-field': ['get', 'name'],
+        'text-font': ['Noto Sans Regular'],
+        'text-size': ['interpolate', ['linear'], ['zoom'], 11.5, 10, 14, 11.5, 16, 13],
+        'text-offset': [0, 1.05],
+        'text-anchor': 'top',
+        'text-allow-overlap': false,
+        'text-ignore-placement': false,
+        'symbol-sort-key': ['case', ['has', 'ele'], ['to-number', ['get', 'ele']], 0],
+      },
+      paint: {
+        'text-color': '#3d2b16',
+        'text-halo-color': '#ffffff',
+        'text-halo-width': 1.35,
+        'text-halo-blur': 0.2,
+      },
+    });
   }
 }
 
@@ -333,7 +329,10 @@ function buildMarkerFeatureCollection(markers: AreaEditMapMarker[]): AreaFeature
   };
 }
 
-function buildDraftFeatureCollection(draftPoints: AreaEditPosition[], colorToken: AreaColorToken | null): AreaFeatureCollection {
+function buildDraftFeatureCollection(
+  draftPoints: AreaEditPosition[],
+  colorToken: AreaColorToken | null,
+): AreaFeatureCollection {
   const visualStyle = areaColorTokens[colorToken ?? 'AREA_BLUE_01'];
   const features: AreaFeature[] = draftPoints.map((position, index) => ({
     type: 'Feature',
@@ -721,7 +720,7 @@ function segmentsIntersect(a: AreaEditPosition, b: AreaEditPosition, c: AreaEdit
   if (cdA === 0 && isBetween(c, d, a)) return true;
   if (cdB === 0 && isBetween(c, d, b)) return true;
 
-  return (abC > 0) !== (abD > 0) && (cdA > 0) !== (cdB > 0);
+  return abC > 0 !== abD > 0 && cdA > 0 !== cdB > 0;
 }
 
 function isAdjacentEdge(firstIndex: number, secondIndex: number, edgeCount: number) {
@@ -847,14 +846,30 @@ export function AreaEditMapCanvas({
   const onCloseDraftRef = useRef(onCloseDraft);
   const onValidationMessageRef = useRef(onValidationMessage);
 
-  useEffect(() => { onMapReadyRef.current = onMapReady; }, [onMapReady]);
-  useEffect(() => { onBoundsReadyRef.current = onBoundsReady; }, [onBoundsReady]);
-  useEffect(() => { onSelectAreaRef.current = onSelectArea; }, [onSelectArea]);
-  useEffect(() => { onNormalAreaSelectRef.current = onNormalAreaSelect; }, [onNormalAreaSelect]);
-  useEffect(() => { onClearNormalAreaSelectionRef.current = onClearNormalAreaSelection; }, [onClearNormalAreaSelection]);
-  useEffect(() => { onDraftPointAddRef.current = onDraftPointAdd; }, [onDraftPointAdd]);
-  useEffect(() => { onCloseDraftRef.current = onCloseDraft; }, [onCloseDraft]);
-  useEffect(() => { onValidationMessageRef.current = onValidationMessage; }, [onValidationMessage]);
+  useEffect(() => {
+    onMapReadyRef.current = onMapReady;
+  }, [onMapReady]);
+  useEffect(() => {
+    onBoundsReadyRef.current = onBoundsReady;
+  }, [onBoundsReady]);
+  useEffect(() => {
+    onSelectAreaRef.current = onSelectArea;
+  }, [onSelectArea]);
+  useEffect(() => {
+    onNormalAreaSelectRef.current = onNormalAreaSelect;
+  }, [onNormalAreaSelect]);
+  useEffect(() => {
+    onClearNormalAreaSelectionRef.current = onClearNormalAreaSelection;
+  }, [onClearNormalAreaSelection]);
+  useEffect(() => {
+    onDraftPointAddRef.current = onDraftPointAdd;
+  }, [onDraftPointAdd]);
+  useEffect(() => {
+    onCloseDraftRef.current = onCloseDraft;
+  }, [onCloseDraft]);
+  useEffect(() => {
+    onValidationMessageRef.current = onValidationMessage;
+  }, [onValidationMessage]);
 
   useEffect(() => {
     activeOperationalPeriodIdRef.current = activeOperationalPeriodId;
@@ -922,7 +937,11 @@ export function AreaEditMapCanvas({
     if (externalMap) {
       ensureExternalDrawingLayers(map);
     }
-    setGeoJsonSourceData(map, AREA_EDIT_COMPLETED_DRAFT_SOURCE_ID, buildCompletedDraftFeatureCollection(completedDrafts));
+    setGeoJsonSourceData(
+      map,
+      AREA_EDIT_COMPLETED_DRAFT_SOURCE_ID,
+      buildCompletedDraftFeatureCollection(completedDrafts),
+    );
     if (externalMap) {
       raiseDrawingLayers(map);
     }
@@ -952,7 +971,11 @@ export function AreaEditMapCanvas({
       if (externalMap) {
         ensureExternalDrawingLayers(map);
       }
-      setGeoJsonSourceData(map, AREA_EDIT_DRAFT_SOURCE_ID, buildDraftFeatureCollection(draftPoints, selectedAreaColorTokenRef.current));
+      setGeoJsonSourceData(
+        map,
+        AREA_EDIT_DRAFT_SOURCE_ID,
+        buildDraftFeatureCollection(draftPoints, selectedAreaColorTokenRef.current),
+      );
       if (externalMap) {
         raiseDrawingLayers(map);
       }
@@ -967,7 +990,11 @@ export function AreaEditMapCanvas({
     if (externalMap) {
       ensureExternalDrawingLayers(map);
     }
-    setGeoJsonSourceData(map, AREA_EDIT_DRAFT_SOURCE_ID, buildDraftFeatureCollection(draftPointsRef.current, selectedAreaColorToken));
+    setGeoJsonSourceData(
+      map,
+      AREA_EDIT_DRAFT_SOURCE_ID,
+      buildDraftFeatureCollection(draftPointsRef.current, selectedAreaColorToken),
+    );
     if (externalMap) {
       raiseDrawingLayers(map);
     }
@@ -1019,39 +1046,45 @@ export function AreaEditMapCanvas({
     onDraftPointAddRef.current(position);
   }, []);
 
-  const handleMapClick = useCallback((event: maplibregl.MapMouseEvent) => {
-    if (!isDrawingRef.current) {
-      const map = mapRef.current;
-      const clickedFeatures = map?.queryRenderedFeatures(event.point, {
-        layers: [AREA_EDIT_COMPLETED_DRAFT_FILL_LAYER_ID, AREA_EDIT_COMPLETED_DRAFT_LINE_LAYER_ID],
-      });
-      const clickedAreaId = clickedFeatures?.[0]?.properties?.entityId as string | undefined;
+  const handleMapClick = useCallback(
+    (event: maplibregl.MapMouseEvent) => {
+      if (!isDrawingRef.current) {
+        const map = mapRef.current;
+        const clickedFeatures = map?.queryRenderedFeatures(event.point, {
+          layers: [AREA_EDIT_COMPLETED_DRAFT_FILL_LAYER_ID, AREA_EDIT_COMPLETED_DRAFT_LINE_LAYER_ID],
+        });
+        const clickedAreaId = clickedFeatures?.[0]?.properties?.entityId as string | undefined;
 
-      if (clickedAreaId) {
-        onNormalAreaSelectRef.current(clickedAreaId, [event.lngLat.lng, event.lngLat.lat]);
+        if (clickedAreaId) {
+          onNormalAreaSelectRef.current(clickedAreaId, [event.lngLat.lng, event.lngLat.lat]);
+          return;
+        }
+
+        onClearNormalAreaSelectionRef.current();
         return;
       }
 
-      onClearNormalAreaSelectionRef.current();
-      return;
-    }
+      handleDrawingClick([event.lngLat.lng, event.lngLat.lat], event.point);
+    },
+    [handleDrawingClick],
+  );
 
-    handleDrawingClick([event.lngLat.lng, event.lngLat.lat], event.point);
-  }, [handleDrawingClick]);
+  const handleExternalSurfaceClick = useCallback(
+    (event: MouseEvent<HTMLDivElement>) => {
+      const map = mapRef.current;
+      if (!map || !hideCanvas || !isDrawingRef.current) return;
+      if ((event.target as HTMLElement).closest('button')) return;
 
-  const handleExternalSurfaceClick = useCallback((event: MouseEvent<HTMLDivElement>) => {
-    const map = mapRef.current;
-    if (!map || !hideCanvas || !isDrawingRef.current) return;
-    if ((event.target as HTMLElement).closest('button')) return;
-
-    const canvasRect = map.getCanvas().getBoundingClientRect();
-    const point = {
-      x: event.clientX - canvasRect.left,
-      y: event.clientY - canvasRect.top,
-    };
-    const lngLat = map.unproject([point.x, point.y]);
-    handleDrawingClick([lngLat.lng, lngLat.lat], point);
-  }, [handleDrawingClick, hideCanvas]);
+      const canvasRect = map.getCanvas().getBoundingClientRect();
+      const point = {
+        x: event.clientX - canvasRect.left,
+        y: event.clientY - canvasRect.top,
+      };
+      const lngLat = map.unproject([point.x, point.y]);
+      handleDrawingClick([lngLat.lng, lngLat.lat], point);
+    },
+    [handleDrawingClick, hideCanvas],
+  );
 
   useEffect(() => {
     if (!externalMap) return;
@@ -1075,7 +1108,11 @@ export function AreaEditMapCanvas({
         buildDraftFeatureCollection(draftPointsRef.current, selectedAreaColorTokenRef.current),
       );
       raiseDrawingLayers(externalMap);
-      externalMap.setFilter(AREA_EDIT_SELECTED_FILL_LAYER_ID, ['==', ['get', 'entityId'], selectedAreaIdRef.current ?? '']);
+      externalMap.setFilter(AREA_EDIT_SELECTED_FILL_LAYER_ID, [
+        '==',
+        ['get', 'entityId'],
+        selectedAreaIdRef.current ?? '',
+      ]);
       externalMap.on('click', AREA_EDIT_FILL_LAYER_ID, handleAreaClick);
       externalMap.on('click', AREA_EDIT_LINE_LAYER_ID, handleAreaClick);
       externalMap.on('click', handleMapClick);
@@ -1156,8 +1193,16 @@ export function AreaEditMapCanvas({
         buildMovementPathFeatureCollection(movementPathsRef.current, activeOperationalPeriodIdRef.current),
       );
       addMarkerLayers(map, buildMarkerFeatureCollection(mapMarkersRef.current));
-      setGeoJsonSourceData(map, AREA_EDIT_COMPLETED_DRAFT_SOURCE_ID, buildCompletedDraftFeatureCollection(completedDraftsRef.current));
-      setGeoJsonSourceData(map, AREA_EDIT_DRAFT_SOURCE_ID, buildDraftFeatureCollection(draftPointsRef.current, selectedAreaColorTokenRef.current));
+      setGeoJsonSourceData(
+        map,
+        AREA_EDIT_COMPLETED_DRAFT_SOURCE_ID,
+        buildCompletedDraftFeatureCollection(completedDraftsRef.current),
+      );
+      setGeoJsonSourceData(
+        map,
+        AREA_EDIT_DRAFT_SOURCE_ID,
+        buildDraftFeatureCollection(draftPointsRef.current, selectedAreaColorTokenRef.current),
+      );
       map.setFilter(AREA_EDIT_SELECTED_FILL_LAYER_ID, ['==', ['get', 'entityId'], selectedAreaIdRef.current ?? '']);
       map.on('click', AREA_EDIT_FILL_LAYER_ID, handleAreaClick);
       map.on('click', AREA_EDIT_LINE_LAYER_ID, handleAreaClick);
@@ -1218,7 +1263,9 @@ export function AreaEditMapCanvas({
     };
   }, [externalMap, handleAreaClick, handleMapClick, updateFloatingControlPosition, updateTooltipPosition]);
 
-  const selectedTooltipDraft = normalSelectedAreaId ? completedDrafts.find((draft) => draft.areaId === normalSelectedAreaId) : null;
+  const selectedTooltipDraft = normalSelectedAreaId
+    ? completedDrafts.find((draft) => draft.areaId === normalSelectedAreaId)
+    : null;
 
   return (
     <div

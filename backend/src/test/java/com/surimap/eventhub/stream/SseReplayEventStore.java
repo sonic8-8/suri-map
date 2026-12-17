@@ -9,28 +9,32 @@ import java.util.UUID;
 
 public interface SseReplayEventStore {
 
-  SseReplayEvent save(SseReplayEvent event);
+    SseReplayEvent save(SseReplayEvent event);
 
-  ReplayAppend append(UUID eventDispatchJobId, EventPublishRequest envelope);
+    ReplayAppend append(UUID eventDispatchJobId, EventPublishRequest envelope);
 
-  Optional<ReplayAppend> findByEventId(UUID eventId);
+    Optional<ReplayAppend> findByEventId(UUID eventId);
 
-  List<SseReplayEvent> findByIncidentId(UUID incidentId);
+    List<SseReplayEvent> findByIncidentId(UUID incidentId);
 
-  List<SseReplayEvent> replayAfter(UUID incidentId, long replaySequence);
+    List<SseReplayEvent> replayAfter(UUID incidentId, long replaySequence);
 
-  OptionalLong terminalReplaySequence(UUID incidentId);
+    OptionalLong terminalReplaySequence(UUID incidentId);
 
-  boolean isIncidentPurged(UUID incidentId);
+    boolean isIncidentPurged(UUID incidentId);
 
-  long purgeIncident(UUID incidentId, Instant purgedAt);
+    long purgeIncident(UUID incidentId, Instant purgedAt);
 
-  default long purgeIncident(UUID incidentId) {
-    return purgeIncident(incidentId, Instant.now());
-  }
+    default long purgeIncident(UUID incidentId) {
+        return purgeIncident(incidentId, Instant.now());
+    }
 
-  void clear();
+    void clear();
 
-  record ReplayAppend(
-      UUID eventId, UUID incidentId, long replaySequence, SseReplayEvent event, boolean isNew) {}
+    record ReplayAppend(
+            UUID eventId,
+            UUID incidentId,
+            long replaySequence,
+            SseReplayEvent event,
+            boolean isNew) {}
 }

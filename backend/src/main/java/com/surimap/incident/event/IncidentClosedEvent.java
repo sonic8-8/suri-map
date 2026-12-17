@@ -5,4 +5,4 @@ import java.util.UUID;
 
 /** INCIDENT_CLOSED payload에 필요한 L1 소유 terminal 필드. */
 public record IncidentClosedEvent(
-    UUID id, String status, long version, Instant closedAt, String writeDisabledReason) {}
+        UUID id, String status, long version, Instant closedAt, String writeDisabledReason) {}

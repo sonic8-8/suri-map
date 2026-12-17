@@ -11,20 +11,20 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 class SearchHistorySummaryConfig {
 
-  @Bean
-  @ConditionalOnMissingBean
-  ForbiddenSummaryGuard forbiddenSummaryGuard() {
-    return new ForbiddenSummaryGuard();
-  }
+    @Bean
+    @ConditionalOnMissingBean
+    ForbiddenSummaryGuard forbiddenSummaryGuard() {
+        return new ForbiddenSummaryGuard();
+    }
 
-  @Bean
-  @ConditionalOnMissingBean(SearchHistorySummaryPort.class)
-  @ConditionalOnProperty(
-      prefix = "surimap.ai.openai",
-      name = "enabled",
-      havingValue = "false",
-      matchIfMissing = true)
-  SearchHistorySummaryPort unavailableSearchHistorySummaryPort() {
-    return request -> SummaryResult.failed();
-  }
+    @Bean
+    @ConditionalOnMissingBean(SearchHistorySummaryPort.class)
+    @ConditionalOnProperty(
+            prefix = "surimap.ai.openai",
+            name = "enabled",
+            havingValue = "false",
+            matchIfMissing = true)
+    SearchHistorySummaryPort unavailableSearchHistorySummaryPort() {
+        return request -> SummaryResult.failed();
+    }
 }

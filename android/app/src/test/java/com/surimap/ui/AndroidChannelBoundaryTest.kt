@@ -40,16 +40,12 @@ class AndroidChannelBoundaryTest {
         assertTrue(violations.joinToString(separator = "\n"), violations.isEmpty())
     }
 
-    private fun mainSourceFiles(): List<File> =
-        File(projectDir, "src/main/java/com/surimap")
-            .walkTopDown()
-            .filter { file -> file.isFile && file.extension == "kt" }
-            .toList()
+    private fun mainSourceFiles(): List<File> = File(projectDir, "src/main/java/com/surimap")
+        .walkTopDown()
+        .filter { file -> file.isFile && file.extension == "kt" }
+        .toList()
 
-    private data class SourceGuard(
-        val regex: Regex,
-        val reason: String
-    )
+    private data class SourceGuard(val regex: Regex, val reason: String)
 
     private companion object {
         val projectDir: File = File(".")
@@ -91,10 +87,9 @@ class AndroidChannelBoundaryTest {
                 "자동 판단"
             )
 
-        private fun writeTo(pathPattern: String): Regex =
-            Regex(
-                pattern = """method\s*=\s*"(POST|PATCH|DELETE)"[\s\S]{0,260}(path|endpoint)\s*=\s*"${pathPattern}""",
-                options = setOf(RegexOption.IGNORE_CASE)
-            )
+        private fun writeTo(pathPattern: String): Regex = Regex(
+            pattern = """method\s*=\s*"(POST|PATCH|DELETE)"[\s\S]{0,260}(path|endpoint)\s*=\s*"$pathPattern""",
+            options = setOf(RegexOption.IGNORE_CASE)
+        )
     }
 }

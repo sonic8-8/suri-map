@@ -10,5 +10,5 @@ import java.lang.annotation.Target;
 @Retention(RetentionPolicy.RUNTIME)
 public @interface RecordLocationAccess {
 
-  String accessPurpose() default "BOARD_VIEW";
+    String accessPurpose() default "BOARD_VIEW";
 }

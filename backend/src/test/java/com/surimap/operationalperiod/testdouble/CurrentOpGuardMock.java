@@ -13,24 +13,26 @@ import java.util.UUID;
  */
 public final class CurrentOpGuardMock {
 
-  private final OperationalPeriodQuery opQuery;
+    private final OperationalPeriodQuery opQuery;
 
-  public CurrentOpGuardMock(OperationalPeriodQuery opQuery) {
-    this.opQuery = opQuery;
-  }
-
-  public CurrentOpGuardFixtures.CurrentOpGuardDecision requireCurrentOp(
-      UUID incidentId, UUID requestedOpId) {
-    Optional<CurrentOpResult> currentOp = opQuery.current(incidentId);
-    if (currentOp.isEmpty()) {
-      return CurrentOpGuardFixtures.currentOpRejected(CurrentOpGuardFixtures.opRequiredGuard());
+    public CurrentOpGuardMock(OperationalPeriodQuery opQuery) {
+        this.opQuery = opQuery;
     }
 
-    UUID currentOpId = currentOp.get().opId();
-    if (!currentOpId.equals(requestedOpId)) {
-      return CurrentOpGuardFixtures.currentOpRejected(CurrentOpGuardFixtures.opMismatchGuard());
-    }
+    public CurrentOpGuardFixtures.CurrentOpGuardDecision requireCurrentOp(
+            UUID incidentId, UUID requestedOpId) {
+        Optional<CurrentOpResult> currentOp = opQuery.current(incidentId);
+        if (currentOp.isEmpty()) {
+            return CurrentOpGuardFixtures.currentOpRejected(
+                    CurrentOpGuardFixtures.opRequiredGuard());
+        }
 
-    return CurrentOpGuardFixtures.currentOpAllowed(currentOpId);
-  }
+        UUID currentOpId = currentOp.get().opId();
+        if (!currentOpId.equals(requestedOpId)) {
+            return CurrentOpGuardFixtures.currentOpRejected(
+                    CurrentOpGuardFixtures.opMismatchGuard());
+        }
+
+        return CurrentOpGuardFixtures.currentOpAllowed(currentOpId);
+    }
 }

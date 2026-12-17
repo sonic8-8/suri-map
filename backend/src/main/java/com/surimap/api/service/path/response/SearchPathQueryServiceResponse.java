@@ -9,10 +9,10 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 public class SearchPathQueryServiceResponse {
 
-  private List<SearchPathQueryRowServiceResponse> paths;
+    private List<SearchPathQueryRowServiceResponse> paths;
 
-  @Builder
-  private SearchPathQueryServiceResponse(List<SearchPathQueryRowServiceResponse> paths) {
-    this.paths = paths;
-  }
+    @Builder
+    private SearchPathQueryServiceResponse(List<SearchPathQueryRowServiceResponse> paths) {
+        this.paths = paths;
+    }
 }

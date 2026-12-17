@@ -45,7 +45,11 @@ export function toIncidentTerminal(board: BoardWithSlots): IncidentTerminalViewM
 export function isIncidentTerminalClosed(
   terminal: IncidentTerminalViewModel | null,
 ): terminal is IncidentTerminalViewModel {
-  return terminal?.terminalStatus === 'CLOSED' || terminal?.terminalStatus === 'PURGE_PENDING' || terminal?.terminalStatus === 'PURGED';
+  return (
+    terminal?.terminalStatus === 'CLOSED' ||
+    terminal?.terminalStatus === 'PURGE_PENDING' ||
+    terminal?.terminalStatus === 'PURGED'
+  );
 }
 
 function readTerminalStatus(value: string | null): IncidentTerminalStatus | null {

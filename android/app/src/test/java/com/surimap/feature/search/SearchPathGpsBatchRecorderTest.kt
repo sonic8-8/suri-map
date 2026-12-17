@@ -80,11 +80,11 @@ class SearchPathGpsBatchRecorderTest {
         val batchRecorder =
             SearchPathGpsBatchRecorder(
                 localRecorder =
-                    SearchPathLocalRecorder(
-                        syncClient = syncClient,
-                        sequenceSource = sequenceSource(30),
-                        idFactory = operationIdFactory()
-                    ),
+                SearchPathLocalRecorder(
+                    syncClient = syncClient,
+                    sequenceSource = sequenceSource(30),
+                    idFactory = operationIdFactory()
+                ),
                 pointIdFactory = pointIdFactory()
             )
 
@@ -147,11 +147,11 @@ class SearchPathGpsBatchRecorderTest {
         val batchRecorder =
             SearchPathGpsBatchRecorder(
                 localRecorder =
-                    SearchPathLocalRecorder(
-                        syncClient = syncClient,
-                        sequenceSource = sequenceSource(40),
-                        idFactory = operationIdFactory()
-                    ),
+                SearchPathLocalRecorder(
+                    syncClient = syncClient,
+                    sequenceSource = sequenceSource(40),
+                    idFactory = operationIdFactory()
+                ),
                 pointIdFactory = pointIdFactory()
             )
 
@@ -169,7 +169,6 @@ class SearchPathGpsBatchRecorderTest {
         assertEquals(0, batchRecorder.pendingPointCount())
     }
 
-
     private class CapturingSyncClient : SyncClient {
         val operations = mutableListOf<LocalWriteOperation>()
 
@@ -184,20 +183,18 @@ class SearchPathGpsBatchRecorderTest {
         }
     }
 
-    private fun fix(second: Long, elapsedSecond: Long = second): GpsLocationFix =
-        GpsLocationFix(
-            lon = 126.970000 + (second * 0.00001),
-            lat = 37.580000 + (second * 0.00001),
-            bearingDegrees = null,
-            speedMps = 1.4,
-            horizontalAccuracyM = 5,
-            capturedAt = CLIENT_TS.plusSeconds(second),
-            locationProvider = "gps",
-            elapsedRealtimeNanos = elapsedSecond * 1_000_000_000L
-        )
+    private fun fix(second: Long, elapsedSecond: Long = second): GpsLocationFix = GpsLocationFix(
+        lon = 126.970000 + (second * 0.00001),
+        lat = 37.580000 + (second * 0.00001),
+        bearingDegrees = null,
+        speedMps = 1.4,
+        horizontalAccuracyM = 5,
+        capturedAt = CLIENT_TS.plusSeconds(second),
+        locationProvider = "gps",
+        elapsedRealtimeNanos = elapsedSecond * 1_000_000_000L
+    )
 
-    private fun fixWithoutSpeed(second: Long): GpsLocationFix =
-        fix(second).copy(speedMps = null)
+    private fun fixWithoutSpeed(second: Long): GpsLocationFix = fix(second).copy(speedMps = null)
 
     private fun sequenceSource(first: Long): () -> Long {
         var next = first
@@ -214,8 +211,7 @@ class SearchPathGpsBatchRecorderTest {
         return { "pt-gps-${(next++).toString().padStart(3, '0')}" }
     }
 
-    private fun pointCount(payload: String): Int =
-        Regex(""""pointId":""").findAll(payload).count()
+    private fun pointCount(payload: String): Int = Regex(""""pointId":""").findAll(payload).count()
 
     private companion object {
         const val INCIDENT_ID = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaa0001"

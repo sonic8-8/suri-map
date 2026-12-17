@@ -27,52 +27,53 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/search-paths")
 public class AppSearchPathController {
 
-  private final AppSearchPathService appSearchPathService;
+    private final AppSearchPathService appSearchPathService;
 
-  public AppSearchPathController(AppSearchPathService appSearchPathService) {
-    this.appSearchPathService = appSearchPathService;
-  }
-
-  @PostMapping
-  @RequireChannel(Channel.APP)
-  public ResponseEntity<SearchPathStartResponse> start(
-      @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
-      @RequestBody SearchPathStartRequest request) {
-    requireIdempotencyKey(idempotencyKey);
-    UUID accountId = currentAppAccountId();
-    SearchPathStartServiceResponse response =
-        appSearchPathService.start(request.toServiceRequest(accountId, idempotencyKey));
-    return ResponseEntity.status(HttpStatus.CREATED).body(SearchPathStartResponse.from(response));
-  }
-
-  @PatchMapping("/{searchPathId}")
-  @RequireChannel(Channel.APP)
-  public ResponseEntity<SearchPathStatusUpdateResponse> updateStatus(
-      @PathVariable UUID searchPathId,
-      @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
-      @RequestBody SearchPathStatusUpdateRequest request) {
-    requireIdempotencyKey(idempotencyKey);
-    UUID accountId = currentAppAccountId();
-    SearchPathStatusUpdateServiceResponse response =
-        appSearchPathService.updateStatus(
-            request.toServiceRequest(searchPathId, accountId, idempotencyKey));
-    return ResponseEntity.ok(SearchPathStatusUpdateResponse.from(response));
-  }
-
-  private void requireIdempotencyKey(String idempotencyKey) {
-    if (idempotencyKey == null || idempotencyKey.isBlank()) {
-      throw new SearchPathGuardException("write_conflict");
+    public AppSearchPathController(AppSearchPathService appSearchPathService) {
+        this.appSearchPathService = appSearchPathService;
     }
-  }
 
-  private UUID currentAppAccountId() {
-    var current = SecurityContextHolder.getContext().getAuthentication();
-    if (current instanceof SuriMapAuthentication authentication) {
-      if (authentication.getChannel() == Channel.WEB) {
+    @PostMapping
+    @RequireChannel(Channel.APP)
+    public ResponseEntity<SearchPathStartResponse> start(
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+            @RequestBody SearchPathStartRequest request) {
+        requireIdempotencyKey(idempotencyKey);
+        UUID accountId = currentAppAccountId();
+        SearchPathStartServiceResponse response =
+                appSearchPathService.start(request.toServiceRequest(accountId, idempotencyKey));
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(SearchPathStartResponse.from(response));
+    }
+
+    @PatchMapping("/{searchPathId}")
+    @RequireChannel(Channel.APP)
+    public ResponseEntity<SearchPathStatusUpdateResponse> updateStatus(
+            @PathVariable UUID searchPathId,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+            @RequestBody SearchPathStatusUpdateRequest request) {
+        requireIdempotencyKey(idempotencyKey);
+        UUID accountId = currentAppAccountId();
+        SearchPathStatusUpdateServiceResponse response =
+                appSearchPathService.updateStatus(
+                        request.toServiceRequest(searchPathId, accountId, idempotencyKey));
+        return ResponseEntity.ok(SearchPathStatusUpdateResponse.from(response));
+    }
+
+    private void requireIdempotencyKey(String idempotencyKey) {
+        if (idempotencyKey == null || idempotencyKey.isBlank()) {
+            throw new SearchPathGuardException("write_conflict");
+        }
+    }
+
+    private UUID currentAppAccountId() {
+        var current = SecurityContextHolder.getContext().getAuthentication();
+        if (current instanceof SuriMapAuthentication authentication) {
+            if (authentication.getChannel() == Channel.WEB) {
+                throw new SearchPathGuardException("channel_not_allowed");
+            }
+            return UUID.fromString(authentication.getAccountId());
+        }
         throw new SearchPathGuardException("channel_not_allowed");
-      }
-      return UUID.fromString(authentication.getAccountId());
     }
-    throw new SearchPathGuardException("channel_not_allowed");
-  }
 }

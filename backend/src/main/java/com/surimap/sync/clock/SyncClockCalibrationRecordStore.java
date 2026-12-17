@@ -7,9 +7,9 @@ import org.springframework.stereotype.Component;
 @Component
 public class SyncClockCalibrationRecordStore {
 
-  private final Map<String, SyncClockResponse> records = new ConcurrentHashMap<>();
+    private final Map<String, SyncClockResponse> records = new ConcurrentHashMap<>();
 
-  public void record(String incidentId, SyncClockResponse response) {
-    records.put(incidentId, response);
-  }
+    public void record(String incidentId, SyncClockResponse response) {
+        records.put(incidentId, response);
+    }
 }

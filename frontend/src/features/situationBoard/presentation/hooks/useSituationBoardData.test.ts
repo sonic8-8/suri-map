@@ -52,16 +52,22 @@ let queryClient: QueryClient;
 beforeEach(() => {
   pathPageState.paths = [];
   pathPageState.hasMoreSegments = false;
-  queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, gcTime: Infinity, retry: false } } });
+  queryClient = new QueryClient({
+    defaultOptions: { queries: { staleTime: Infinity, gcTime: Infinity, retry: false } },
+  });
   vi.spyOn(queryClient, 'invalidateQueries');
-  queryClient.setQueryData(incidentBoardQueryKeys.detail({ incidentId: 'incident-001', includeSlots: boardSlotsWithoutPaths }), boardResponse({}));
+  queryClient.setQueryData(
+    incidentBoardQueryKeys.detail({ incidentId: 'incident-001', includeSlots: boardSlotsWithoutPaths }),
+    boardResponse({}),
+  );
   fetchBoard.mockImplementation(() => new Promise<Response>(() => {}));
 });
 
 function renderBoardHook<Result, Props>(callback: (props: Props) => Result, options?: { initialProps: Props }) {
   return renderHook(callback, {
     ...options,
-    wrapper: ({ children }: { children: ReactNode }) => createElement(QueryClientProvider, { client: queryClient }, children),
+    wrapper: ({ children }: { children: ReactNode }) =>
+      createElement(QueryClientProvider, { client: queryClient }, children),
   });
 }
 
@@ -78,15 +84,21 @@ test('조회 중 여러 변경을 받으면, 현재 요청을 유지하고 성�
   const responses: Array<(response: Response) => void> = [];
   fetchBoard.mockImplementation(() => new Promise<Response>((resolve) => responses.push(resolve)));
   vi.mocked(openIncidentBoardEventStream).mockReturnValue({ closed: new Promise<void>(() => {}), close: vi.fn() });
-  const { result, rerender } = renderBoardHook(({ refreshVersion }) => useSituationBoardData('incident-001', [], refreshVersion), {
-    initialProps: { refreshVersion: 0 },
-  });
+  const { result, rerender } = renderBoardHook(
+    ({ refreshVersion }) => useSituationBoardData('incident-001', [], refreshVersion),
+    {
+      initialProps: { refreshVersion: 0 },
+    },
+  );
   const subscription = vi.mocked(openIncidentBoardEventStream).mock.calls[0][0];
 
   // when: 이벤트 48건과 구역 저장이 첫 재조회가 끝나기 전에 겹친다.
   act(() => {
     for (let index = 0; index < 48; index += 1) {
-      subscription.onEvent({ ...boardEvent(), eventId: `event-${index}` }, { lastEventId: `${index + 1}`, eventType: 'PERSON_FOUND' });
+      subscription.onEvent(
+        { ...boardEvent(), eventId: `event-${index}` },
+        { lastEventId: `${index + 1}`, eventType: 'PERSON_FOUND' },
+      );
     }
   });
   rerender({ refreshVersion: 1 });
@@ -125,7 +137,10 @@ test('같은 조회를 쓰는 화면이 남아 있으면, 진행 중 요청과 �
   vi.mocked(openIncidentBoardEventStream).mockReturnValue({ closed: new Promise<void>(() => {}), close: vi.fn() });
   const first = renderBoardHook(() => useSituationBoardData('incident-001', []));
   const second = renderBoardHook(() => useSituationBoardData('incident-001', []));
-  void queryClient.refetchQueries({ queryKey: incidentBoardQueryKeys.detail({ incidentId: 'incident-001', includeSlots: boardSlotsWithoutPaths }), exact: true });
+  void queryClient.refetchQueries({
+    queryKey: incidentBoardQueryKeys.detail({ incidentId: 'incident-001', includeSlots: boardSlotsWithoutPaths }),
+    exact: true,
+  });
   const subscription = vi.mocked(openIncidentBoardEventStream).mock.calls[0][0];
   act(() => subscription.onEvent(boardEvent(), { lastEventId: '901', eventType: 'PERSON_FOUND' }));
   const signal = fetchBoard.mock.calls[0][1]?.signal;
@@ -151,10 +166,15 @@ test('후속 조회 중 새 변경이 와도, 이미 반영한 저장 작업의 
   const { result } = renderBoardHook(() => useSituationBoardData('incident-001', []));
   const subscription = vi.mocked(openIncidentBoardEventStream).mock.calls[0][0];
   act(() =>
-    subscription.onEvent({ ...boardEvent(), eventId: 'event-before-save' }, { lastEventId: '900', eventType: 'PERSON_FOUND' }),
+    subscription.onEvent(
+      { ...boardEvent(), eventId: 'event-before-save' },
+      { lastEventId: '900', eventType: 'PERSON_FOUND' },
+    ),
   );
   let saveRefreshCompleted = false;
-  void refreshSituationBoards(queryClient, { incidentId: 'incident-001' }).then(() => { saveRefreshCompleted = true; });
+  void refreshSituationBoards(queryClient, { incidentId: 'incident-001' }).then(() => {
+    saveRefreshCompleted = true;
+  });
   await act(async () => responses[0](Response.json({ ...boardResponse({}), boardResponseVersion: 2 })));
   await waitFor(() => expect(fetchBoard).toHaveBeenCalledTimes(2));
   expect(saveRefreshCompleted).toBe(false);
@@ -172,23 +192,26 @@ test('후속 조회 중 새 변경이 와도, 이미 반영한 저장 작업의 
   expect(fetchBoard).toHaveBeenCalledTimes(3);
 });
 
-test.each([401, 403])('재조회 대기 중 SSE가 HTTP %s로 거부되면, 진행 중 요청과 후속 조회를 취소한다', async (status) => {
-  // given: 현재 요청 뒤에 변경 반영용 후속 조회가 대기한다.
-  vi.mocked(openIncidentBoardEventStream).mockReturnValue({ closed: new Promise<void>(() => {}), close: vi.fn() });
-  renderBoardHook(() => useSituationBoardData('incident-001', []));
-  const subscription = vi.mocked(openIncidentBoardEventStream).mock.calls[0][0];
-  act(() => {
-    subscription.onEvent(boardEvent(), { lastEventId: '901', eventType: 'PERSON_FOUND' });
-  });
-  const signal = fetchBoard.mock.calls[0][1]?.signal;
+test.each([401, 403])(
+  '재조회 대기 중 SSE가 HTTP %s로 거부되면, 진행 중 요청과 후속 조회를 취소한다',
+  async (status) => {
+    // given: 현재 요청 뒤에 변경 반영용 후속 조회가 대기한다.
+    vi.mocked(openIncidentBoardEventStream).mockReturnValue({ closed: new Promise<void>(() => {}), close: vi.fn() });
+    renderBoardHook(() => useSituationBoardData('incident-001', []));
+    const subscription = vi.mocked(openIncidentBoardEventStream).mock.calls[0][0];
+    act(() => {
+      subscription.onEvent(boardEvent(), { lastEventId: '901', eventType: 'PERSON_FOUND' });
+    });
+    const signal = fetchBoard.mock.calls[0][1]?.signal;
 
-  // when: SSE 인증·권한 검사가 거부된다.
-  await act(async () => subscription.onError?.(new ApiHttpError(status, 'forbidden', {})));
+    // when: SSE 인증과 권한 검사가 거부된다.
+    await act(async () => subscription.onError?.(new ApiHttpError(status, 'forbidden', {})));
 
-  // then: 늦게 남은 갱신 요청도 시작하지 않는다.
-  expect(signal?.aborted).toBe(true);
-  expect(fetchBoard).toHaveBeenCalledTimes(1);
-});
+    // then: 늦게 남은 갱신 요청도 시작하지 않는다.
+    expect(signal?.aborted).toBe(true);
+    expect(fetchBoard).toHaveBeenCalledTimes(1);
+  },
+);
 
 test('조회가 실패하면, 대기 중 변경으로 즉시 재요청하지 않고 이전 자료와 오류를 표시한다', async () => {
   // given: 첫 재조회 중 여러 변경이 도착했다.
@@ -208,7 +231,9 @@ test('조회가 실패하면, 대기 중 변경으로 즉시 재요청하지 않
   await waitFor(() => expect(result.current.syncStatus?.tone).toBe('error'));
   expect(result.current.apiBoard?.boardResponseVersion).toBe(1);
   expect(fetchBoard).toHaveBeenCalledTimes(1);
-  act(() => subscription.onEvent({ ...boardEvent(), eventId: 'next-event' }, { lastEventId: '902', eventType: 'PERSON_FOUND' }));
+  act(() =>
+    subscription.onEvent({ ...boardEvent(), eventId: 'next-event' }, { lastEventId: '902', eventType: 'PERSON_FOUND' }),
+  );
   expect(fetchBoard).toHaveBeenCalledTimes(1);
   await waitFor(() => expect(fetchBoard).toHaveBeenCalledTimes(2), { timeout: 2500 });
   await act(async () => responses[1](Response.json({ ...boardResponse({}), boardResponseVersion: 2 })));
@@ -230,7 +255,10 @@ test.each(['INCIDENT_CLOSED', 'INCIDENT_PURGED'])(
     const { result } = renderBoardHook(() => useSituationBoardData('incident-001', []));
     const subscription = vi.mocked(openIncidentBoardEventStream).mock.calls[0][0];
     act(() =>
-      subscription.onEvent({ ...boardEvent(), eventId: 'event-before-close' }, { lastEventId: '900', eventType: 'PERSON_FOUND' }),
+      subscription.onEvent(
+        { ...boardEvent(), eventId: 'event-before-close' },
+        { lastEventId: '900', eventType: 'PERSON_FOUND' },
+      ),
     );
 
     // when: 기존 응답보다 늦게 종료 이벤트가 도착한다.
@@ -241,15 +269,23 @@ test.each(['INCIDENT_CLOSED', 'INCIDENT_PURGED'])(
     expect(fetchBoard).toHaveBeenCalledTimes(1);
     await act(async () => responses[0](Response.json(boardResponse({}))));
     await waitFor(() => expect(fetchBoard).toHaveBeenCalledTimes(2));
-    await act(async () => responses[1](Response.json(boardResponse({
-      incident_terminal: [{
-        incidentId: 'incident-001',
-        terminalStatus: eventType === 'INCIDENT_PURGED' ? 'PURGED' : 'CLOSED',
-        closedStatus: eventType === 'INCIDENT_PURGED' ? 'purged' : 'closed',
-        writeDisabledReason: eventType === 'INCIDENT_PURGED' ? 'purged' : 'incident_closed',
-        localPurgeState: 'not_started',
-      }],
-    }))));
+    await act(async () =>
+      responses[1](
+        Response.json(
+          boardResponse({
+            incident_terminal: [
+              {
+                incidentId: 'incident-001',
+                terminalStatus: eventType === 'INCIDENT_PURGED' ? 'PURGED' : 'CLOSED',
+                closedStatus: eventType === 'INCIDENT_PURGED' ? 'purged' : 'closed',
+                writeDisabledReason: eventType === 'INCIDENT_PURGED' ? 'purged' : 'incident_closed',
+                localPurgeState: 'not_started',
+              },
+            ],
+          }),
+        ),
+      ),
+    );
     await waitFor(() => expect(shouldSubscribeIncidentBoardEvents(result.current.apiBoard)).toBe(false));
     expect(fetchBoard).toHaveBeenCalledTimes(2);
   },
@@ -289,38 +325,41 @@ test('SSE 계측을 켜면 중복 수신도 기록하되 같은 이벤트의 재
 test.each([
   { hasMoreSegments: true, expected: 0 },
   { hasMoreSegments: false, expected: 1 },
-])('상황판 열기 뒤 남은 최초 이력이 $hasMoreSegments 이면, 경로 반영 뒤 idle에서 끝 시점을 $expected건 기록한다', ({ hasMoreSegments, expected }) => {
-  // given: 계측을 켜고 상황판 열기를 누른 뒤, 경로 source가 이미 받은 자료를 반영한 지도다.
-  vi.mocked(openIncidentBoardEventStream).mockReturnValue({ closed: new Promise<void>(() => {}), close: vi.fn() });
-  pathPageState.hasMoreSegments = hasMoreSegments;
-  const stages: string[] = [];
-  const collect = (event: Event) => {
-    if (event instanceof CustomEvent) stages.push(event.detail.stage);
-  };
-  const idleListeners: Array<() => void> = [];
-  const map = {
-    once: (name: string, listener: () => void) => {
-      if (name === 'idle') idleListeners.push(listener);
-    },
-    triggerRepaint: vi.fn(),
-  } as unknown as MapLibreMap;
-  window.__SURI_MAP_MEASUREMENT_ENABLED__ = true;
-  window.addEventListener('suri-map:board-measurement', collect);
-  try {
-    recordBoardOpenClicked('incident-001', 1);
-    markBoardPathSourceCurrent(map, true);
+])(
+  '상황판 열기 뒤 남은 최초 이력이 $hasMoreSegments 이면, 경로 반영 뒤 idle에서 끝 시점을 $expected건 기록한다',
+  ({ hasMoreSegments, expected }) => {
+    // given: 계측을 켜고 상황판 열기를 누른 뒤, 경로 source가 이미 받은 자료를 반영한 지도다.
+    vi.mocked(openIncidentBoardEventStream).mockReturnValue({ closed: new Promise<void>(() => {}), close: vi.fn() });
+    pathPageState.hasMoreSegments = hasMoreSegments;
+    const stages: string[] = [];
+    const collect = (event: Event) => {
+      if (event instanceof CustomEvent) stages.push(event.detail.stage);
+    };
+    const idleListeners: Array<() => void> = [];
+    const map = {
+      once: (name: string, listener: () => void) => {
+        if (name === 'idle') idleListeners.push(listener);
+      },
+      triggerRepaint: vi.fn(),
+    } as unknown as MapLibreMap;
+    window.__SURI_MAP_MEASUREMENT_ENABLED__ = true;
+    window.addEventListener('suri-map:board-measurement', collect);
+    try {
+      recordBoardOpenClicked('incident-001', 1);
+      markBoardPathSourceCurrent(map, true);
 
-    // when: 상황판 화면이 경로 조회 상태를 렌더하고 지도가 idle이 된다.
-    renderBoardHook(() => useSituationBoardData('incident-001', []));
-    idleListeners.splice(0).forEach((listener) => listener());
+      // when: 상황판 화면이 경로 조회 상태를 렌더하고 지도가 idle이 된다.
+      renderBoardHook(() => useSituationBoardData('incident-001', []));
+      idleListeners.splice(0).forEach((listener) => listener());
 
-    // then: 이력을 모두 받은 상태일 때만 끝 시점이 남는다.
-    expect(stages.filter((stage) => stage === 'all_paths_map_idle')).toHaveLength(expected);
-  } finally {
-    delete window.__SURI_MAP_MEASUREMENT_ENABLED__;
-    window.removeEventListener('suri-map:board-measurement', collect);
-  }
-});
+      // then: 이력을 모두 받은 상태일 때만 끝 시점이 남는다.
+      expect(stages.filter((stage) => stage === 'all_paths_map_idle')).toHaveLength(expected);
+    } finally {
+      delete window.__SURI_MAP_MEASUREMENT_ENABLED__;
+      window.removeEventListener('suri-map:board-measurement', collect);
+    }
+  },
+);
 
 describe('상황판 열기 추적의 정리', () => {
   let ends: Array<Record<string, unknown>> = [];
@@ -395,7 +434,8 @@ describe('상황판 열기 추적의 정리', () => {
     // when: StrictMode로 상황판을 열고 이력을 모두 받은 뒤 지도가 idle이 된다.
     renderHook(() => useSituationBoardData('incident-001', []), {
       reactStrictMode: true,
-      wrapper: ({ children }: { children: ReactNode }) => createElement(QueryClientProvider, { client: queryClient }, children),
+      wrapper: ({ children }: { children: ReactNode }) =>
+        createElement(QueryClientProvider, { client: queryClient }, children),
     });
     await Promise.resolve();
     idle();
@@ -417,7 +457,10 @@ test('다른 사건으로 이동하면, 이전 구독을 닫고 수신 순번 �
   openStream.mock.calls[0][0].onEvent(boardEvent(), { lastEventId: '901', eventType: 'PERSON_FOUND' });
 
   // when: 이미 조회된 다른 사건의 상황판으로 이동한다.
-  queryClient.setQueryData(incidentBoardQueryKeys.detail({ incidentId: 'incident-002', includeSlots: boardSlotsWithoutPaths }), { ...boardResponse({}), incidentId: 'incident-002' });
+  queryClient.setQueryData(
+    incidentBoardQueryKeys.detail({ incidentId: 'incident-002', includeSlots: boardSlotsWithoutPaths }),
+    { ...boardResponse({}), incidentId: 'incident-002' },
+  );
   rerender({ incidentId: 'incident-002' });
 
   // then: 이전 사건의 순번을 새 사건에 보내지 않는다.
@@ -592,7 +635,11 @@ describe('통신 상태 SSE와 화면 시간 계산', () => {
     };
   }
 
-  function snapshotEvent(eventId: string, serverTime: string, accounts: Array<{ accountId: string; lastHeartbeatAt: string | null }>): BoardEventEnvelope {
+  function snapshotEvent(
+    eventId: string,
+    serverTime: string,
+    accounts: Array<{ accountId: string; lastHeartbeatAt: string | null }>,
+  ): BoardEventEnvelope {
     return {
       eventId,
       incidentId: 'incident-001',
@@ -615,12 +662,20 @@ describe('통신 상태 SSE와 화면 시간 계산', () => {
     const rowB = rowOf(result.current.apiBoard, 'account-b');
 
     // when: 계정 A의 heartbeat 이벤트를 받는다.
-    act(() => connection().onEvent(heartbeatEvent('account-a', SERVER_NOW), { lastEventId: NO_ID, eventType: 'ACCOUNT_HEARTBEAT_UPDATED' }));
+    act(() =>
+      connection().onEvent(heartbeatEvent('account-a', SERVER_NOW), {
+        lastEventId: NO_ID,
+        eventType: 'ACCOUNT_HEARTBEAT_UPDATED',
+      }),
+    );
 
     // then: 다시 조회하지 않는다. 계정 A의 행만 정상으로 바뀐다.
     expect(queryClient.invalidateQueries).not.toHaveBeenCalled();
     expect(fetchBoard).not.toHaveBeenCalled();
-    expect(rowOf(result.current.apiBoard, 'account-a')).toMatchObject({ freshnessStatus: 'ONLINE', lastHeartbeatAt: SERVER_NOW });
+    expect(rowOf(result.current.apiBoard, 'account-a')).toMatchObject({
+      freshnessStatus: 'ONLINE',
+      lastHeartbeatAt: SERVER_NOW,
+    });
     expect(rowOf(result.current.apiBoard, 'account-b')).toBe(rowB);
 
     // when & then: 다른 이벤트는 지금처럼 다시 조회한다.
@@ -634,15 +689,23 @@ describe('통신 상태 SSE와 화면 시간 계산', () => {
     expect(rowOf(result.current.apiBoard, 'account-a')?.freshnessStatus).toBe('ONLINE');
 
     // when & then: 49초 뒤에는 정상이고, 50초 뒤(heartbeat에서 60초)에는 지연이다.
-    await act(async () => { await vi.advanceTimersByTimeAsync(49_000); });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(49_000);
+    });
     expect(rowOf(result.current.apiBoard, 'account-a')?.freshnessStatus).toBe('ONLINE');
-    await act(async () => { await vi.advanceTimersByTimeAsync(1_000); });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1_000);
+    });
     expect(rowOf(result.current.apiBoard, 'account-a')).toMatchObject({ freshnessStatus: 'STALE', freshness: 'stale' });
 
     // when & then: heartbeat에서 5분이 지나면 끊김이다.
-    await act(async () => { await vi.advanceTimersByTimeAsync(239_000); });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(239_000);
+    });
     expect(rowOf(result.current.apiBoard, 'account-a')?.freshnessStatus).toBe('STALE');
-    await act(async () => { await vi.advanceTimersByTimeAsync(1_000); });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1_000);
+    });
     expect(rowOf(result.current.apiBoard, 'account-a')).toMatchObject({ freshnessStatus: 'LOST', freshness: 'lost' });
   });
 
@@ -651,52 +714,95 @@ describe('통신 상태 SSE와 화면 시간 계산', () => {
     const { result, connection } = renderConnectionBoard([connectionRow('account-a', '2026-11-20T00:09:50Z')]);
 
     // when: 상황판 응답보다 9분 이른 heartbeat 시각을 담은 이벤트를 받는다.
-    act(() => connection().onEvent(heartbeatEvent('account-a', '2026-11-20T00:00:50Z'), { lastEventId: NO_ID, eventType: 'ACCOUNT_HEARTBEAT_UPDATED' }));
+    act(() =>
+      connection().onEvent(heartbeatEvent('account-a', '2026-11-20T00:00:50Z'), {
+        lastEventId: NO_ID,
+        eventType: 'ACCOUNT_HEARTBEAT_UPDATED',
+      }),
+    );
 
     // then: 행의 마지막 heartbeat 시각은 그대로다.
-    expect(rowOf(result.current.apiBoard, 'account-a')).toMatchObject({ lastHeartbeatAt: '2026-11-20T00:09:50Z', freshnessStatus: 'ONLINE' });
+    expect(rowOf(result.current.apiBoard, 'account-a')).toMatchObject({
+      lastHeartbeatAt: '2026-11-20T00:09:50Z',
+      freshnessStatus: 'ONLINE',
+    });
 
     // then: 보정값이 이른 서버 시각으로 줄었다면 지연 전환이 9분 늦어진다. 그대로면 50초 뒤에 지연이다.
-    await act(async () => { await vi.advanceTimersByTimeAsync(50_000); });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(50_000);
+    });
     expect(rowOf(result.current.apiBoard, 'account-a')?.freshnessStatus).toBe('STALE');
   });
 
   test('CONNECTION_STATUS_SNAPSHOT을 받으면 끊김이던 행이 payload 값으로 바뀐다. 다시 연결할 때 받은 snapshot도 반영된다', async () => {
     // given: 끊김으로 보이는 계정이 있다. 첫 연결은 곧 끊긴다.
-    const { result, openStream, connection } = renderConnectionBoard([connectionRow('account-a', null)], Promise.resolve());
+    const { result, openStream, connection } = renderConnectionBoard(
+      [connectionRow('account-a', null)],
+      Promise.resolve(),
+    );
     expect(rowOf(result.current.apiBoard, 'account-a')?.freshnessStatus).toBe('LOST');
 
     // when: 연결 직후 snapshot을 받는다.
-    act(() => connection().onEvent(snapshotEvent('snapshot-1', SERVER_NOW, [{ accountId: 'account-a', lastHeartbeatAt: '2026-11-20T00:09:40Z' }]), { lastEventId: NO_ID, eventType: 'CONNECTION_STATUS_SNAPSHOT' }));
+    act(() =>
+      connection().onEvent(
+        snapshotEvent('snapshot-1', SERVER_NOW, [{ accountId: 'account-a', lastHeartbeatAt: '2026-11-20T00:09:40Z' }]),
+        { lastEventId: NO_ID, eventType: 'CONNECTION_STATUS_SNAPSHOT' },
+      ),
+    );
 
     // then: 다시 조회하지 않고 payload 값으로 정상이 된다.
-    expect(rowOf(result.current.apiBoard, 'account-a')).toMatchObject({ lastHeartbeatAt: '2026-11-20T00:09:40Z', freshnessStatus: 'ONLINE' });
+    expect(rowOf(result.current.apiBoard, 'account-a')).toMatchObject({
+      lastHeartbeatAt: '2026-11-20T00:09:40Z',
+      freshnessStatus: 'ONLINE',
+    });
     expect(queryClient.invalidateQueries).not.toHaveBeenCalled();
 
     // when: 5분 동안 끊겼다가 다시 연결해 같은 이벤트 ID의 snapshot을 받는다.
-    await act(async () => { await vi.advanceTimersByTimeAsync(300_000); });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(300_000);
+    });
     expect(rowOf(result.current.apiBoard, 'account-a')?.freshnessStatus).toBe('LOST');
-    act(() => connection().onEvent(snapshotEvent('snapshot-1', '2026-11-20T00:15:00Z', [{ accountId: 'account-a', lastHeartbeatAt: '2026-11-20T00:14:50Z' }]), { lastEventId: NO_ID, eventType: 'CONNECTION_STATUS_SNAPSHOT' }));
+    act(() =>
+      connection().onEvent(
+        snapshotEvent('snapshot-1', '2026-11-20T00:15:00Z', [
+          { accountId: 'account-a', lastHeartbeatAt: '2026-11-20T00:14:50Z' },
+        ]),
+        { lastEventId: NO_ID, eventType: 'CONNECTION_STATUS_SNAPSHOT' },
+      ),
+    );
 
     // then: 다시 연결할 때 받은 snapshot도 버려지지 않는다.
     expect(openStream).toHaveBeenCalledTimes(2);
-    expect(rowOf(result.current.apiBoard, 'account-a')).toMatchObject({ lastHeartbeatAt: '2026-11-20T00:14:50Z', freshnessStatus: 'ONLINE' });
+    expect(rowOf(result.current.apiBoard, 'account-a')).toMatchObject({
+      lastHeartbeatAt: '2026-11-20T00:14:50Z',
+      freshnessStatus: 'ONLINE',
+    });
   });
 
   test('통신 상태 두 이벤트를 받아도 마지막 순번과 재연결 때 보내는 Last-Event-ID가 바뀌지 않는다', async () => {
     // given: 순번 901까지 반영한 상황판이다. 첫 연결은 이벤트를 받은 뒤 끊긴다.
     let closeFirst: () => void = () => {};
-    const firstClosed = new Promise<void>((resolve) => { closeFirst = resolve; });
+    const firstClosed = new Promise<void>((resolve) => {
+      closeFirst = resolve;
+    });
     const { openStream, connection } = renderConnectionBoard([connectionRow('account-a', null)], firstClosed);
     expect(openStream.mock.calls[0][0].lastEventId).toBe('901');
 
     // when: 두 이벤트를 id 줄 없이 받은 뒤 연결이 끊긴다.
     act(() => {
-      connection().onEvent(snapshotEvent('snapshot-1', SERVER_NOW, []), { lastEventId: NO_ID, eventType: 'CONNECTION_STATUS_SNAPSHOT' });
-      connection().onEvent(heartbeatEvent('account-a', SERVER_NOW), { lastEventId: NO_ID, eventType: 'ACCOUNT_HEARTBEAT_UPDATED' });
+      connection().onEvent(snapshotEvent('snapshot-1', SERVER_NOW, []), {
+        lastEventId: NO_ID,
+        eventType: 'CONNECTION_STATUS_SNAPSHOT',
+      });
+      connection().onEvent(heartbeatEvent('account-a', SERVER_NOW), {
+        lastEventId: NO_ID,
+        eventType: 'ACCOUNT_HEARTBEAT_UPDATED',
+      });
     });
     closeFirst();
-    await act(async () => { await vi.advanceTimersByTimeAsync(3_000); });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3_000);
+    });
 
     // then: 다시 연결할 때도 순번 901부터 이어 받는다.
     expect(openStream.mock.calls.at(-1)![0].lastEventId).toBe('901');
@@ -720,22 +826,44 @@ describe('useSituationBoardData', () => {
   test('경로 페이지가 추가되면, 상황판에서도 변경되지 않은 경로 자료를 재사용한다', () => {
     // given: 두 경로가 있는 상황판을 실제 Hook으로 조립한다.
     vi.mocked(openIncidentBoardEventStream).mockReturnValue({ closed: new Promise<void>(() => {}), close: vi.fn() });
-    const first = { id: 'path-a', accountId: 'account-a', opId: 'op-001', geometry: {
-      type: 'LineString', coordinates: [[127, 37], [127.001, 37]],
-    } };
+    const first = {
+      id: 'path-a',
+      accountId: 'account-a',
+      opId: 'op-001',
+      geometry: {
+        type: 'LineString',
+        coordinates: [
+          [127, 37],
+          [127.001, 37],
+        ],
+      },
+    };
     const second = { ...first, id: 'path-b', accountId: 'account-b' };
     pathPageState.paths = [first, second];
     const { result, rerender } = renderBoardHook(() => useSituationBoardData('incident-001', []));
     const previous = result.current.board.movementPaths;
 
     // when: 첫 경로의 좌표만 갱신하고 다시 렌더링한다.
-    pathPageState.paths = [{ ...first, geometry: {
-      type: 'LineString', coordinates: [[127, 37], [127.002, 37]],
-    } }, second];
+    pathPageState.paths = [
+      {
+        ...first,
+        geometry: {
+          type: 'LineString',
+          coordinates: [
+            [127, 37],
+            [127.002, 37],
+          ],
+        },
+      },
+      second,
+    ];
     rerender();
 
     // then: 실제 화면용 자료에서도 첫 경로만 바뀌고, 정상 빈 결과는 과거 경로로 채우지 않는다.
-    expect(result.current.board.movementPaths[0].coordinates).toEqual([[127, 37], [127.002, 37]]);
+    expect(result.current.board.movementPaths[0].coordinates).toEqual([
+      [127, 37],
+      [127.002, 37],
+    ]);
     expect(result.current.board.movementPaths[1]).toBe(previous[1]);
     pathPageState.paths = [];
     rerender();

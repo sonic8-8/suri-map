@@ -57,16 +57,14 @@ class OfflinePackageRepository(
     private val apiClient: SuriMapApiClient = SuriMapApiClient(),
     private val accessTokenProvider: AccessTokenProvider = NoAccessTokenProvider
 ) {
-    suspend fun manifest(query: OfflinePackageManifestQuery): SuriMapApiResponse {
-        return apiClient.execute(
-            SuriMapApiRequest(
-                method = "GET",
-                path = manifestPath(query),
-                accessToken = accessTokenProvider.accessToken(),
-                policePhoneId = query.policePhoneId
-            )
+    suspend fun manifest(query: OfflinePackageManifestQuery): SuriMapApiResponse = apiClient.execute(
+        SuriMapApiRequest(
+            method = "GET",
+            path = manifestPath(query),
+            accessToken = accessTokenProvider.accessToken(),
+            policePhoneId = query.policePhoneId
         )
-    }
+    )
 
     suspend fun reportInstallation(command: OfflinePackageInstallationCommand): EnqueueResult {
         val installationEntityId = command.installationId
@@ -129,15 +127,13 @@ class OfflinePackageRepository(
 }
 
 /** 서버에서는 타일을 하나씩 조회해 manifest를 만든다. 그래서 OkHttp 기본 읽기 제한(10초)보다 오래 기다린다. */
-fun slowManifestApiClient(baseUrl: String): SuriMapApiClient =
-    SuriMapApiClient(
-        baseUrl = baseUrl,
-        callFactory = OkHttpClient.Builder().readTimeout(2, TimeUnit.MINUTES).build()
-    )
+fun slowManifestApiClient(baseUrl: String): SuriMapApiClient = SuriMapApiClient(
+    baseUrl = baseUrl,
+    callFactory = OkHttpClient.Builder().readTimeout(2, TimeUnit.MINUTES).build()
+)
 
 /** 서버 오류 때문에 서버의 manifest 버전을 확인하지 못한 응답이다. */
-fun SuriMapApiResponse.couldNotCheckManifest(): Boolean =
-    statusCode >= 500 || statusCode in setOf(408, 429)
+fun SuriMapApiResponse.couldNotCheckManifest(): Boolean = statusCode >= 500 || statusCode in setOf(408, 429)
 
 /** 서버에 받을 manifest 버전이 없다는 응답이다. */
 fun SuriMapApiResponse.hasNoManifestToDownload(): Boolean =
@@ -150,15 +146,9 @@ fun SuriMapApiResponse.manifestVersionOrNull(): Int? {
 
 private fun encodePathSegment(value: String): String = encodeQueryValue(value).replace("+", "%20")
 
-private fun encodeQueryValue(value: String): String {
-    return URLEncoder.encode(value, StandardCharsets.UTF_8.toString())
-}
+private fun encodeQueryValue(value: String): String = URLEncoder.encode(value, StandardCharsets.UTF_8.toString())
 
-private fun offlinePackageInstallationId(
-    incidentId: String,
-    policePhoneId: String,
-    manifestId: String
-): String =
+private fun offlinePackageInstallationId(incidentId: String, policePhoneId: String, manifestId: String): String =
     UUID.nameUUIDFromBytes(
         "offline-package-installation:$incidentId:$policePhoneId:$manifestId"
             .toByteArray(StandardCharsets.UTF_8)

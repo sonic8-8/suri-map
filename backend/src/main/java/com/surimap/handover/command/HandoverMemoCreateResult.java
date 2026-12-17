@@ -8,8 +8,4 @@ import java.util.UUID;
  * <p>id, opId, version, memoTargetType, memoTargetId
  */
 public record HandoverMemoCreateResult(
-    UUID id,
-    UUID opId,
-    long version,
-    String memoTargetType,
-    UUID memoTargetId) {}
+        UUID id, UUID opId, long version, String memoTargetType, UUID memoTargetId) {}

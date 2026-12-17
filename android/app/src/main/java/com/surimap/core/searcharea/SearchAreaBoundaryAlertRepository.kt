@@ -32,9 +32,7 @@ data class CreateSearchAreaBoundaryAlertCommand(
     val accountId: String? = null
 )
 
-class SearchAreaBoundaryAlertRepository(
-    private val syncClient: SyncClient
-) {
+class SearchAreaBoundaryAlertRepository(private val syncClient: SyncClient) {
     suspend fun create(command: CreateSearchAreaBoundaryAlertCommand): EnqueueResult {
         val payload = jsonObject(
             "incidentId" to jsonString(command.incidentId),
@@ -76,12 +74,10 @@ class SearchAreaBoundaryAlertRepository(
         return syncClient.enqueue(operation)
     }
 
-    private fun jsonCoordinate(value: Double): String {
-        return BigDecimal.valueOf(value)
-            .setScale(GPS_COORDINATE_SCALE, RoundingMode.HALF_UP)
-            .stripTrailingZeros()
-            .toPlainString()
-    }
+    private fun jsonCoordinate(value: Double): String = BigDecimal.valueOf(value)
+        .setScale(GPS_COORDINATE_SCALE, RoundingMode.HALF_UP)
+        .stripTrailingZeros()
+        .toPlainString()
 
     private companion object {
         const val GPS_COORDINATE_SCALE = 6

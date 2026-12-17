@@ -35,10 +35,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.text.font.FontWeight
 import com.surimap.ui.components.PoliBanner
 import com.surimap.ui.components.PoliBannerVariant
 import com.surimap.ui.components.PoliButton
@@ -136,86 +136,84 @@ data class IncidentHomeUiState(
                 else -> PoliChipVariant.Good
             }
 
-    fun visibleText(): List<String> =
-        buildList {
-            add("사건 정보")
-            add(incidentTitle)
-            add(incidentStatusLabel)
-            openedAtLabel?.let(::add)
-            missingPersonName?.let(::add)
-            if (!missingPersonPhotoUrl.isNullOrBlank()) {
-                add("실종자 사진")
-            }
-            lastSeenAtLabel?.let(::add)
-            lastSeenLocationLabel?.let(::add)
-            appearanceLabel?.let(::add)
-            add(opLabel)
-            add(assignmentLabel)
-            add(assignmentCountLabel)
-            assignmentRoleSummary?.let(::add)
-            assignmentItems.take(5).forEach { assignment ->
-                addAll(assignment.visibleText())
-            }
-            if (assignmentItems.size > 5) {
-                add("외 ${assignmentItems.size - 5}명")
-            }
-            add(mapDataLabel)
-            add(mapDataDetail)
-            add(syncLabel)
-            add(lastUpdatedLabel)
-            add(outboxSummaryLabel)
-            if (blockedOutboxCount > 0) {
-                add("미전송 진단 보기")
-            } else {
-                add("지도 데이터 확인")
-            }
+    fun visibleText(): List<String> = buildList {
+        add("사건 정보")
+        add(incidentTitle)
+        add(incidentStatusLabel)
+        openedAtLabel?.let(::add)
+        missingPersonName?.let(::add)
+        if (!missingPersonPhotoUrl.isNullOrBlank()) {
+            add("실종자 사진")
         }
+        lastSeenAtLabel?.let(::add)
+        lastSeenLocationLabel?.let(::add)
+        appearanceLabel?.let(::add)
+        add(opLabel)
+        add(assignmentLabel)
+        add(assignmentCountLabel)
+        assignmentRoleSummary?.let(::add)
+        assignmentItems.take(5).forEach { assignment ->
+            addAll(assignment.visibleText())
+        }
+        if (assignmentItems.size > 5) {
+            add("외 ${assignmentItems.size - 5}명")
+        }
+        add(mapDataLabel)
+        add(mapDataDetail)
+        add(syncLabel)
+        add(lastUpdatedLabel)
+        add(outboxSummaryLabel)
+        if (blockedOutboxCount > 0) {
+            add("미전송 진단 보기")
+        } else {
+            add("지도 데이터 확인")
+        }
+    }
 
     companion object {
-        fun sample(): IncidentHomeUiState =
-            IncidentHomeUiState(
-                incidentTitle = "광주 광산구 황룡강 생태길 실종 신고",
-                missingPersonSummary = "70대 남성 · 회색 점퍼 · 보행 느림",
-                openedAtLabel = "2026-05-28 09:10",
-                missingPersonName = "홍길동",
-                missingPersonPhotoUrl = "https://example.test/missing-person/hong.jpg",
-                lastSeenAtLabel = "2026-05-28 08:40",
-                lastSeenLocationLabel = "황룡강 생태길 북측 진입로",
-                appearanceLabel = "회색 점퍼 · 보행 느림",
-                opLabel = "2차 수색",
-                assignmentLabel = "팀 담당 구역",
-                assignmentCountLabel = "3개",
-                assignmentRoleSummary = "사건 지휘 1 · 현장 지휘 1 · 수색 대원 1",
-                assignmentItems = listOf(
-                    IncidentAssignmentUiState(
-                        displayName = "광산 실종팀 상황반",
-                        roleLabel = "사건 지휘",
-                        accountTypeLabel = "지휘",
-                        organizationLabel = "실종팀",
-                        assignedAtLabel = "2026-05-28 09:12"
-                    ),
-                    IncidentAssignmentUiState(
-                        displayName = "기동대 1부대 A팀",
-                        roleLabel = "현장 지휘",
-                        accountTypeLabel = "팀",
-                        organizationLabel = "지원부대",
-                        assignedAtLabel = "2026-05-28 09:20"
-                    ),
-                    IncidentAssignmentUiState(
-                        displayName = "광산 31호",
-                        roleLabel = "수색 대원",
-                        accountTypeLabel = "순찰차",
-                        organizationLabel = "파출소",
-                        assignedAtLabel = "2026-05-28 09:24"
-                    )
+        fun sample(): IncidentHomeUiState = IncidentHomeUiState(
+            incidentTitle = "광주 광산구 황룡강 생태길 실종 신고",
+            missingPersonSummary = "70대 남성 · 회색 점퍼 · 보행 느림",
+            openedAtLabel = "2026-05-28 09:10",
+            missingPersonName = "홍길동",
+            missingPersonPhotoUrl = "https://example.test/missing-person/hong.jpg",
+            lastSeenAtLabel = "2026-05-28 08:40",
+            lastSeenLocationLabel = "황룡강 생태길 북측 진입로",
+            appearanceLabel = "회색 점퍼 · 보행 느림",
+            opLabel = "2차 수색",
+            assignmentLabel = "팀 담당 구역",
+            assignmentCountLabel = "3개",
+            assignmentRoleSummary = "사건 지휘 1 · 현장 지휘 1 · 수색 대원 1",
+            assignmentItems = listOf(
+                IncidentAssignmentUiState(
+                    displayName = "광산 실종팀 상황반",
+                    roleLabel = "사건 지휘",
+                    accountTypeLabel = "지휘",
+                    organizationLabel = "실종팀",
+                    assignedAtLabel = "2026-05-28 09:12"
                 ),
-                mapDataStatus = IncidentHomeMapDataStatus.Ready,
-                mapDataDetail = "오프라인 지도와 사건 기본 정보가 준비되어 있습니다.",
-                syncLabel = "최신 상태",
-                lastUpdatedLabel = "방금 갱신",
-                pendingOutboxCount = 3,
-                blockedOutboxCount = 2
-            )
+                IncidentAssignmentUiState(
+                    displayName = "기동대 1부대 A팀",
+                    roleLabel = "현장 지휘",
+                    accountTypeLabel = "팀",
+                    organizationLabel = "지원부대",
+                    assignedAtLabel = "2026-05-28 09:20"
+                ),
+                IncidentAssignmentUiState(
+                    displayName = "광산 31호",
+                    roleLabel = "수색 대원",
+                    accountTypeLabel = "순찰차",
+                    organizationLabel = "파출소",
+                    assignedAtLabel = "2026-05-28 09:24"
+                )
+            ),
+            mapDataStatus = IncidentHomeMapDataStatus.Ready,
+            mapDataDetail = "오프라인 지도와 사건 기본 정보가 준비되어 있습니다.",
+            syncLabel = "최신 상태",
+            lastUpdatedLabel = "방금 갱신",
+            pendingOutboxCount = 3,
+            blockedOutboxCount = 2
+        )
     }
 }
 
@@ -233,13 +231,12 @@ data class IncidentAssignmentUiState(
                 .joinToString(" · ")
                 .ifBlank { "계정 정보 확인 중" }
 
-    fun visibleText(): List<String> =
-        buildList {
-            add(displayName)
-            add(roleLabel)
-            add(metaLabel)
-            assignedAtLabel?.let(::add)
-        }
+    fun visibleText(): List<String> = buildList {
+        add(displayName)
+        add(roleLabel)
+        add(metaLabel)
+        assignedAtLabel?.let(::add)
+    }
 }
 
 @Composable
@@ -259,14 +256,14 @@ fun IncidentHomeScreen(
         Column(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
             Column(
                 modifier =
-                    Modifier
-                        .weight(1f)
-                        .verticalScroll(rememberScrollState())
-                        .padding(
-                            start = PoliDimens.SectionPadding,
-                            top = PoliDimens.Space6 + PoliDimens.Space5,
-                            end = PoliDimens.SectionPadding
-                        ),
+                Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .padding(
+                        start = PoliDimens.SectionPadding,
+                        top = PoliDimens.Space6 + PoliDimens.Space5,
+                        end = PoliDimens.SectionPadding
+                    ),
                 verticalArrangement = Arrangement.spacedBy(PoliDimens.Space4)
             ) {
                 Text(text = "사건 정보", style = MaterialTheme.typography.bodyMedium, color = PoliFgMuted)
@@ -278,7 +275,6 @@ fun IncidentHomeScreen(
                     onOpenBlockedOutbox = onOpenBlockedOutbox
                 )
             }
-
         }
     }
 }
@@ -424,10 +420,10 @@ private fun IncidentDetailTabButton(
 ) {
     Surface(
         modifier =
-            modifier
-                .heightIn(min = 40.dp)
-                .clip(MaterialTheme.shapes.extraLarge)
-                .clickable(onClick = onClick),
+        modifier
+            .heightIn(min = 40.dp)
+            .clip(MaterialTheme.shapes.extraLarge)
+            .clickable(onClick = onClick),
         shape = MaterialTheme.shapes.extraLarge,
         color = if (selected) Color.White else Color.Transparent,
         contentColor = if (selected) IncidentAssignmentTextColor else IncidentAssignmentSubtleColor,
@@ -526,10 +522,10 @@ private fun MissingPersonPhotoPreview(photoUrl: String?, displayName: String?) {
         bitmap = bitmap.asImageBitmap(),
         contentDescription = "${displayName?.takeIf(String::isNotBlank) ?: "실종자"} 사진",
         modifier =
-            Modifier
-                .fillMaxWidth()
-                .height(220.dp)
-                .clip(MaterialTheme.shapes.medium),
+        Modifier
+            .fillMaxWidth()
+            .height(220.dp)
+            .clip(MaterialTheme.shapes.medium),
         contentScale = ContentScale.Crop
     )
 }
@@ -706,18 +702,15 @@ private fun AssignmentDivider() {
     )
 }
 
-private fun IncidentAssignmentUiState.roleChipVariant(): PoliChipVariant =
-    when (roleLabel) {
-        "사건 지휘" -> PoliChipVariant.Good
-        "현장 지휘" -> PoliChipVariant.Outbox
-        "수색 대원" -> PoliChipVariant.Neutral
-        else -> PoliChipVariant.Warn
-    }
+private fun IncidentAssignmentUiState.roleChipVariant(): PoliChipVariant = when (roleLabel) {
+    "사건 지휘" -> PoliChipVariant.Good
+    "현장 지휘" -> PoliChipVariant.Outbox
+    "수색 대원" -> PoliChipVariant.Neutral
+    else -> PoliChipVariant.Warn
+}
 
 @Composable
-private fun FieldReadinessContent(
-    state: IncidentHomeUiState
-) {
+private fun FieldReadinessContent(state: IncidentHomeUiState) {
     Column(verticalArrangement = Arrangement.spacedBy(PoliDimens.Space3)) {
         Text(text = "현장 기록 준비", style = MaterialTheme.typography.titleMedium)
         FieldReadinessRow(title = state.mapDataLabel, subtitle = state.mapDataDetail) {
@@ -753,11 +746,7 @@ private fun FieldReadinessActionButton(
 }
 
 @Composable
-private fun FieldReadinessRow(
-    title: String,
-    subtitle: String?,
-    trailing: @Composable () -> Unit
-) {
+private fun FieldReadinessRow(title: String, subtitle: String?, trailing: @Composable () -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(PoliDimens.Space3),
@@ -781,29 +770,26 @@ private fun FieldReadinessRow(
     }
 }
 
-private fun String.shortStatusLabel(): String =
-    when {
-        contains("완료") -> "준비 완료"
-        contains("중") -> "준비 중"
-        contains("확인") -> "확인 필요"
-        else -> "준비 필요"
-    }
+private fun String.shortStatusLabel(): String = when {
+    contains("완료") -> "준비 완료"
+    contains("중") -> "준비 중"
+    contains("확인") -> "확인 필요"
+    else -> "준비 필요"
+}
 
-private fun IncidentHomeUiState.incidentStatusChipVariant(): PoliChipVariant =
-    when (incidentStatusLabel) {
-        "종료" -> PoliChipVariant.Bad
-        "진행 중" -> PoliChipVariant.Good
-        else -> PoliChipVariant.Neutral
-    }
+private fun IncidentHomeUiState.incidentStatusChipVariant(): PoliChipVariant = when (incidentStatusLabel) {
+    "종료" -> PoliChipVariant.Bad
+    "진행 중" -> PoliChipVariant.Good
+    else -> PoliChipVariant.Neutral
+}
 
-private suspend fun loadMissingPersonPhotoBitmap(url: String): Bitmap? =
-    withContext(Dispatchers.IO) {
-        runCatching {
-            URL(url).openStream().use { input ->
-                BitmapFactory.decodeStream(input)
-            }
-        }.getOrNull()
-    }
+private suspend fun loadMissingPersonPhotoBitmap(url: String): Bitmap? = withContext(Dispatchers.IO) {
+    runCatching {
+        URL(url).openStream().use { input ->
+            BitmapFactory.decodeStream(input)
+        }
+    }.getOrNull()
+}
 
 @Preview(widthDp = 412, heightDp = 892)
 @Composable

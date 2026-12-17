@@ -18,14 +18,14 @@ class SearchMapCurrentLocationViewportTest {
             SearchMapUiState.active().copy(
                 focusedMarkerId = "marker-1",
                 layers =
-                    listOf(
-                        SearchMapLayerUiState(
-                            label = "단서",
-                            kind = SearchLayerKind.Marker,
-                            overlayId = "marker-1",
-                            geoJson = """{"type":"Point","coordinates":[126.901,35.161]}"""
-                        )
+                listOf(
+                    SearchMapLayerUiState(
+                        label = "단서",
+                        kind = SearchLayerKind.Marker,
+                        overlayId = "marker-1",
+                        geoJson = """{"type":"Point","coordinates":[126.901,35.161]}"""
                     )
+                )
             )
 
         val centered =

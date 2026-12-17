@@ -67,7 +67,13 @@ function getAssignedAccountNames(area: SearchAreaTreeNode) {
 
 function isGenericAreaName(name: string) {
   const normalizedName = name.trim();
-  return normalizedName === '' || normalizedName === 'UNIT' || normalizedName === 'TEAM' || normalizedName === '부대' || normalizedName === '팀';
+  return (
+    normalizedName === '' ||
+    normalizedName === 'UNIT' ||
+    normalizedName === 'TEAM' ||
+    normalizedName === '부대' ||
+    normalizedName === '팀'
+  );
 }
 
 function getAreaTitle(area: SearchAreaTreeNode, assignedAccountNames: string) {
@@ -94,7 +100,9 @@ function flattenAreaTree(area: SearchAreaTreeNode): SearchAreaTreeNode[] {
 }
 
 function getLeafAreas(searchAreaTree: SearchAreaTreeNode) {
-  return flattenAreaTree(searchAreaTree).filter((area) => area.kind !== 'overall' && (area.children ?? []).length === 0);
+  return flattenAreaTree(searchAreaTree).filter(
+    (area) => area.kind !== 'overall' && (area.children ?? []).length === 0,
+  );
 }
 
 function getAssignedCount(area: SearchAreaTreeNode) {
@@ -214,7 +222,9 @@ function AreaNode({
     getNodeClassName(area, assignedAreaIds),
     styles.areaRowButton,
     selectedSearchAreaId === area.id ? styles.areaRowSelected : '',
-  ].filter(Boolean).join(' ');
+  ]
+    .filter(Boolean)
+    .join(' ');
   const textNameClassName = area.kind === 'team' ? styles.teamName : styles.nodeName;
   const textMetaClassName = area.kind === 'team' ? styles.teamMeta : styles.nodeMeta;
   const isGeometryPending = displayState === 'geometryPending';

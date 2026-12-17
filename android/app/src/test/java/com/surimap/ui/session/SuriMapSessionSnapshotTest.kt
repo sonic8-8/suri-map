@@ -98,14 +98,13 @@ class SuriMapSessionSnapshotTest {
         assertNull(otherAccount?.idToken)
     }
 
-    private fun phoneContext(accountId: String): PolicePhoneContext =
-        PolicePhoneContext(
-            policePhoneId = "phone-1",
-            apiBaseUrl = "https://k14c106.p.ssafy.io",
-            tileBaseUrl = "https://k14c106.p.ssafy.io/tiles",
-            objectStorageBaseUrl = "https://k14c106.p.ssafy.io",
-            accountId = accountId
-        )
+    private fun phoneContext(accountId: String): PolicePhoneContext = PolicePhoneContext(
+        policePhoneId = "phone-1",
+        apiBaseUrl = "https://k14c106.p.ssafy.io",
+        tileBaseUrl = "https://k14c106.p.ssafy.io/tiles",
+        objectStorageBaseUrl = "https://k14c106.p.ssafy.io",
+        accountId = accountId
+    )
 
     private fun accessToken(accountId: String): String {
         val payload =

@@ -10,11 +10,11 @@ import com.surimap.common.auth.SuriMapAuthentication;
  */
 public interface IncidentAccessPort {
 
-  /**
-   * Checks incident access for the given authentication.
-   *
-   * @throws IncidentAccessDeniedException if the account's organization type is not allowed
-   * @throws TeamNotAssignedException if a MISSING_TEAM account is not yet assigned to an incident
-   */
-  void checkAccess(SuriMapAuthentication auth);
+    /**
+     * Checks incident access for the given authentication.
+     *
+     * @throws IncidentAccessDeniedException if the account's organization type is not allowed
+     * @throws TeamNotAssignedException if a MISSING_TEAM account is not yet assigned to an incident
+     */
+    void checkAccess(SuriMapAuthentication auth);
 }

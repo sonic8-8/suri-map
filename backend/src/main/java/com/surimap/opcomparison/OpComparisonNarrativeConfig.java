@@ -8,15 +8,15 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 class OpComparisonNarrativeConfig {
 
-  @Bean
-  @ConditionalOnMissingBean
-  OpComparisonNarrativeValidator opComparisonNarrativeValidator(ObjectMapper objectMapper) {
-    return new OpComparisonNarrativeValidator(objectMapper);
-  }
+    @Bean
+    @ConditionalOnMissingBean
+    OpComparisonNarrativeValidator opComparisonNarrativeValidator(ObjectMapper objectMapper) {
+        return new OpComparisonNarrativeValidator(objectMapper);
+    }
 
-  @Bean
-  @ConditionalOnMissingBean(OpComparisonNarrativePort.class)
-  OpComparisonNarrativePort unavailableOpComparisonNarrativePort() {
-    return request -> OpComparisonNarrativeResult.failed();
-  }
+    @Bean
+    @ConditionalOnMissingBean(OpComparisonNarrativePort.class)
+    OpComparisonNarrativePort unavailableOpComparisonNarrativePort() {
+        return request -> OpComparisonNarrativeResult.failed();
+    }
 }

@@ -12,25 +12,21 @@ class IncidentReadRepository(
     private val apiClient: SuriMapApiClient = SuriMapApiClient(),
     private val accessTokenProvider: AccessTokenProvider = NoAccessTokenProvider
 ) {
-    suspend fun list(status: String? = null): SuriMapApiResponse {
-        return apiClient.execute(
-            SuriMapApiRequest(
-                method = "GET",
-                path = incidentListPath(status),
-                accessToken = accessTokenProvider.accessToken()
-            )
+    suspend fun list(status: String? = null): SuriMapApiResponse = apiClient.execute(
+        SuriMapApiRequest(
+            method = "GET",
+            path = incidentListPath(status),
+            accessToken = accessTokenProvider.accessToken()
         )
-    }
+    )
 
-    suspend fun detail(incidentId: String): SuriMapApiResponse {
-        return apiClient.execute(
-            SuriMapApiRequest(
-                method = "GET",
-                path = "/api/incidents/${encodePathSegment(incidentId)}",
-                accessToken = accessTokenProvider.accessToken()
-            )
+    suspend fun detail(incidentId: String): SuriMapApiResponse = apiClient.execute(
+        SuriMapApiRequest(
+            method = "GET",
+            path = "/api/incidents/${encodePathSegment(incidentId)}",
+            accessToken = accessTokenProvider.accessToken()
         )
-    }
+    )
 
     private fun incidentListPath(status: String?): String {
         if (status.isNullOrBlank()) {
@@ -41,7 +37,5 @@ class IncidentReadRepository(
 
     private fun encodePathSegment(value: String): String = encodeQueryValue(value).replace("+", "%20")
 
-    private fun encodeQueryValue(value: String): String {
-        return URLEncoder.encode(value, StandardCharsets.UTF_8.toString())
-    }
+    private fun encodeQueryValue(value: String): String = URLEncoder.encode(value, StandardCharsets.UTF_8.toString())
 }

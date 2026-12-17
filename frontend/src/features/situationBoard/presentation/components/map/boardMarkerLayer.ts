@@ -471,17 +471,19 @@ export function getNearestMarkerIdAtPoint(
   const visibleMarkerIdSet = new Set(visibleMarkerIds);
   const hitRadius = 34;
 
-  return recentMarkers
-    .flatMap((marker) => {
-      if (!marker.coordinates || !visibleMarkerIdSet.has(marker.id)) {
-        return [];
-      }
+  return (
+    recentMarkers
+      .flatMap((marker) => {
+        if (!marker.coordinates || !visibleMarkerIdSet.has(marker.id)) {
+          return [];
+        }
 
-      const markerPoint = map.project(marker.coordinates);
-      const distance = Math.hypot(markerPoint.x - clickPoint.x, markerPoint.y - clickPoint.y);
-      return distance <= hitRadius ? [{ markerId: marker.id, distance }] : [];
-    })
-    .sort((left, right) => left.distance - right.distance)[0]?.markerId ?? null;
+        const markerPoint = map.project(marker.coordinates);
+        const distance = Math.hypot(markerPoint.x - clickPoint.x, markerPoint.y - clickPoint.y);
+        return distance <= hitRadius ? [{ markerId: marker.id, distance }] : [];
+      })
+      .sort((left, right) => left.distance - right.distance)[0]?.markerId ?? null
+  );
 }
 
 export function hasRenderedMarkerAtPoint(map: maplibregl.Map, point: maplibregl.PointLike) {

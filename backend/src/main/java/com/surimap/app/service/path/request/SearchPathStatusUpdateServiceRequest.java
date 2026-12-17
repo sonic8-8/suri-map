@@ -10,26 +10,26 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 public class SearchPathStatusUpdateServiceRequest {
 
-  private UUID searchPathId;
-  private UUID accountId;
-  private SearchPathLifecycleAction action;
-  private Instant clientTs;
-  private Integer clockOffsetMs;
-  private String idempotencyKey;
+    private UUID searchPathId;
+    private UUID accountId;
+    private SearchPathLifecycleAction action;
+    private Instant clientTs;
+    private Integer clockOffsetMs;
+    private String idempotencyKey;
 
-  @Builder(toBuilder = true)
-  private SearchPathStatusUpdateServiceRequest(
-      UUID searchPathId,
-      UUID accountId,
-      SearchPathLifecycleAction action,
-      Instant clientTs,
-      Integer clockOffsetMs,
-      String idempotencyKey) {
-    this.searchPathId = searchPathId;
-    this.accountId = accountId;
-    this.action = action;
-    this.clientTs = clientTs;
-    this.clockOffsetMs = clockOffsetMs;
-    this.idempotencyKey = idempotencyKey;
-  }
+    @Builder(toBuilder = true)
+    private SearchPathStatusUpdateServiceRequest(
+            UUID searchPathId,
+            UUID accountId,
+            SearchPathLifecycleAction action,
+            Instant clientTs,
+            Integer clockOffsetMs,
+            String idempotencyKey) {
+        this.searchPathId = searchPathId;
+        this.accountId = accountId;
+        this.action = action;
+        this.clientTs = clientTs;
+        this.clockOffsetMs = clockOffsetMs;
+        this.idempotencyKey = idempotencyKey;
+    }
 }

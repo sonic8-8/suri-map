@@ -22,7 +22,11 @@ class IncidentAssignmentNotificationContractTest {
 
         assertTrue(source.contains("IncidentAssignmentRefreshEffect(onRefresh = { assignmentRefreshNonce += 1 })"))
         assertTrue(source.contains("LaunchedEffect(retryNonce, assignmentRefreshNonce, onlineCheckEnabled)"))
-        assertTrue(source.contains("LaunchedEffect(assignmentRefreshNonce, manualRefreshNonce, incidentClosed, loader, policePhoneLabel)"))
+        assertTrue(
+            source.contains(
+                "LaunchedEffect(assignmentRefreshNonce, manualRefreshNonce, incidentClosed, loader, policePhoneLabel)"
+            )
+        )
     }
 
     @Test
@@ -32,7 +36,10 @@ class IncidentAssignmentNotificationContractTest {
         assertTrue(source.contains("MarkerAlertFcmRouter.payload(message.data)"))
         assertTrue(source.contains("MarkerAlertNotification.show(applicationContext, payload)"))
         assertTrue(source.contains("sendBroadcast(MarkerAlertSignal.intent(packageName, payload))"))
-        assertTrue(source.indexOf("MarkerAlertFcmRouter.payload") < source.indexOf("IncidentAssignmentFcmRouter.refreshPayload"))
+        assertTrue(
+            source.indexOf("MarkerAlertFcmRouter.payload") <
+                source.indexOf("IncidentAssignmentFcmRouter.refreshPayload")
+        )
     }
 
     @Test
@@ -43,7 +50,10 @@ class IncidentAssignmentNotificationContractTest {
         assertTrue(source.contains("purgeIncidentLocalSync(payload)"))
         assertTrue(source.contains("IncidentClosedNotification.show(applicationContext, payload)"))
         assertTrue(source.contains("sendBroadcast(IncidentClosedSignal.intent(packageName, payload))"))
-        assertTrue(source.indexOf("IncidentClosedFcmRouter.payload") < source.indexOf("IncidentAssignmentFcmRouter.refreshPayload"))
+        assertTrue(
+            source.indexOf("IncidentClosedFcmRouter.payload") <
+                source.indexOf("IncidentAssignmentFcmRouter.refreshPayload")
+        )
     }
 
     @Test

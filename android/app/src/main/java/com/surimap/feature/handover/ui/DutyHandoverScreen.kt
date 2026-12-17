@@ -30,8 +30,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import java.time.Instant
-import kotlin.math.roundToLong
 import com.surimap.core.map.MapLibreGeometryOverlay
 import com.surimap.core.map.MapLibreGeometryOverlayKind
 import com.surimap.core.map.MapLibreRuntimeMapState
@@ -54,6 +52,8 @@ import com.surimap.ui.theme.PoliFgMuted
 import com.surimap.ui.theme.PoliFgSecondary
 import com.surimap.ui.theme.PoliPrimaryFillSoft
 import com.surimap.ui.theme.SuriMapTheme
+import java.time.Instant
+import kotlin.math.roundToLong
 
 data class DutyHandoverUiState(
     val title: String,
@@ -130,85 +130,83 @@ data class DutyHandoverUiState(
             SearchHistorySummaryStatus.Empty -> null
         }
 
-    fun visibleText(): List<String> =
-        buildList {
-            add(title)
-            add(subtitle)
-            DutyHandoverTab.entries.forEach { add(it.label) }
-            add(selectedTab.label)
-            add(summaryTitle)
-            add(summaryStatusLabel)
-            add(generatedAtLabel)
-            add(summaryText)
-            dutyShiftOptions.forEach { option ->
-                add(option.label)
-                add(option.subtitle)
-            }
-            summaryActionLabel?.let(::add)
-            selectedOriginalRecord?.let { selectedRecord ->
-                add("선택된 원본 기록")
-                add(selectedRecord.title)
-                add(selectedRecord.subtitle)
-                selectedRecord.detailLines.forEach(::add)
-            }
-            if (selectedTab == DutyHandoverTab.Replay) {
-                addAll(replaySectionTitles)
-                addAll(replayBadges)
-                add("리플레이 컨트롤")
-                add(replayControl.playPauseLabel)
-                add(replayControl.timeRangeLabel)
-                add("속도")
-                HandoverReplaySpeed.entries.forEach { add(it.label) }
-                replayPathSegments.forEach {
-                    add(it.label)
-                    add(it.timeRangeLabel)
-                    add(it.distanceLabel)
-                    add(it.modeLabel)
-                }
-                replayMarkers.forEach {
-                    add(it.title)
-                    add(it.timeLabel)
-                    add(it.typeLabel)
-                    add(it.photoCountLabel)
-                }
-            }
-            if (selectedTab == DutyHandoverTab.Report) {
-                addAll(reportSectionTitles)
-                add(sourceReadiness.reportLabel)
-                areaMemoRecords.forEach {
-                    add(it.title)
-                    add(it.subtitle)
-                    add(it.actionLabel)
-                }
-                handoverMemoRecords.forEach {
-                    add(it.title)
-                    add(it.subtitle)
-                    add(it.actionLabel)
-                }
-                markerPhotoRecords.forEach {
-                    add(it.title)
-                    add(it.subtitle)
-                    add(it.actionLabel)
-                }
-            }
-            add("타임라인")
-            add("원본 기록")
-            metrics.forEach {
-                add(it.value)
+    fun visibleText(): List<String> = buildList {
+        add(title)
+        add(subtitle)
+        DutyHandoverTab.entries.forEach { add(it.label) }
+        add(selectedTab.label)
+        add(summaryTitle)
+        add(summaryStatusLabel)
+        add(generatedAtLabel)
+        add(summaryText)
+        dutyShiftOptions.forEach { option ->
+            add(option.label)
+            add(option.subtitle)
+        }
+        summaryActionLabel?.let(::add)
+        selectedOriginalRecord?.let { selectedRecord ->
+            add("선택된 원본 기록")
+            add(selectedRecord.title)
+            add(selectedRecord.subtitle)
+            selectedRecord.detailLines.forEach(::add)
+        }
+        if (selectedTab == DutyHandoverTab.Replay) {
+            addAll(replaySectionTitles)
+            addAll(replayBadges)
+            add("리플레이 컨트롤")
+            add(replayControl.playPauseLabel)
+            add(replayControl.timeRangeLabel)
+            add("속도")
+            HandoverReplaySpeed.entries.forEach { add(it.label) }
+            replayPathSegments.forEach {
                 add(it.label)
+                add(it.timeRangeLabel)
+                add(it.distanceLabel)
+                add(it.modeLabel)
             }
-            records.forEach {
+            replayMarkers.forEach {
+                add(it.title)
+                add(it.timeLabel)
+                add(it.typeLabel)
+                add(it.photoCountLabel)
+            }
+        }
+        if (selectedTab == DutyHandoverTab.Report) {
+            addAll(reportSectionTitles)
+            add(sourceReadiness.reportLabel)
+            areaMemoRecords.forEach {
                 add(it.title)
                 add(it.subtitle)
                 add(it.actionLabel)
             }
-            if (canEndDutyShift) {
-                add(dutyShiftActionLabel)
+            handoverMemoRecords.forEach {
+                add(it.title)
+                add(it.subtitle)
+                add(it.actionLabel)
+            }
+            markerPhotoRecords.forEach {
+                add(it.title)
+                add(it.subtitle)
+                add(it.actionLabel)
             }
         }
+        add("타임라인")
+        add("원본 기록")
+        metrics.forEach {
+            add(it.value)
+            add(it.label)
+        }
+        records.forEach {
+            add(it.title)
+            add(it.subtitle)
+            add(it.actionLabel)
+        }
+        if (canEndDutyShift) {
+            add(dutyShiftActionLabel)
+        }
+    }
 
-    fun selectTab(tab: DutyHandoverTab): DutyHandoverUiState =
-        copy(selectedTab = tab)
+    fun selectTab(tab: DutyHandoverTab): DutyHandoverUiState = copy(selectedTab = tab)
 
     fun selectOriginalRecord(sourceKey: String): DutyHandoverUiState =
         if (records.any { record -> record.sourceKey == sourceKey }) {
@@ -261,45 +259,41 @@ data class DutyHandoverUiState(
             )
         }
 
-        fun generating(): DutyHandoverUiState =
-            base(
-                summaryStatus = SearchHistorySummaryStatus.Generating,
-                generatedAtLabel = "서버가 이전 근무 기록을 정리하는 중",
-                summary = null,
-                sourceReadiness = SummarySourceReadiness.PendingSync,
-                metrics = emptyList(),
-                records = emptyList()
-            )
+        fun generating(): DutyHandoverUiState = base(
+            summaryStatus = SearchHistorySummaryStatus.Generating,
+            generatedAtLabel = "서버가 이전 근무 기록을 정리하는 중",
+            summary = null,
+            sourceReadiness = SummarySourceReadiness.PendingSync,
+            metrics = emptyList(),
+            records = emptyList()
+        )
 
-        fun needsSummary(): DutyHandoverUiState =
-            base(
-                summaryStatus = SearchHistorySummaryStatus.NeedsSummary,
-                generatedAtLabel = "요약 생성 필요 · 서버 handover boundary 대기",
-                summary = null,
-                sourceReadiness = SummarySourceReadiness.Stale,
-                metrics = emptyList(),
-                records = emptyList()
-            )
+        fun needsSummary(): DutyHandoverUiState = base(
+            summaryStatus = SearchHistorySummaryStatus.NeedsSummary,
+            generatedAtLabel = "요약 생성 필요 · 서버 handover boundary 대기",
+            summary = null,
+            sourceReadiness = SummarySourceReadiness.Stale,
+            metrics = emptyList(),
+            records = emptyList()
+        )
 
-        fun unavailable(): DutyHandoverUiState =
-            base(
-                summaryStatus = SearchHistorySummaryStatus.Unavailable,
-                generatedAtLabel = "요약을 불러오지 못했습니다 · 원본 기록 유지",
-                summary = null,
-                sourceReadiness = SummarySourceReadiness.Ready,
-                metrics = emptyList(),
-                records = emptyList()
-            )
+        fun unavailable(): DutyHandoverUiState = base(
+            summaryStatus = SearchHistorySummaryStatus.Unavailable,
+            generatedAtLabel = "요약을 불러오지 못했습니다 · 원본 기록 유지",
+            summary = null,
+            sourceReadiness = SummarySourceReadiness.Ready,
+            metrics = emptyList(),
+            records = emptyList()
+        )
 
-        fun empty(): DutyHandoverUiState =
-            base(
-                summaryStatus = SearchHistorySummaryStatus.Empty,
-                generatedAtLabel = "이전 기록 없음",
-                summary = null,
-                sourceReadiness = SummarySourceReadiness.Ready,
-                metrics = emptyList(),
-                records = emptyList()
-            )
+        fun empty(): DutyHandoverUiState = base(
+            summaryStatus = SearchHistorySummaryStatus.Empty,
+            generatedAtLabel = "이전 기록 없음",
+            summary = null,
+            sourceReadiness = SummarySourceReadiness.Ready,
+            metrics = emptyList(),
+            records = emptyList()
+        )
 
         private fun base(
             summaryStatus: SearchHistorySummaryStatus,
@@ -337,23 +331,21 @@ data class DutyHandoverUiState(
             replayPathSegments: List<HandoverReplayPathSegment> = emptyList(),
             replayMarkers: List<HandoverReplayMarker> = emptyList(),
             replayDurationMs: Long = 0L
-        ): DutyHandoverUiState {
-            return DutyHandoverUiState(
-                title = "이전 근무 확인",
-                subtitle = "OP 3차 · 교대 인수인계",
-                summaryStatus = summaryStatus,
-                generatedAtLabel = generatedAtLabel,
-                summary = summary,
-                sourceReadiness = sourceReadiness,
-                metrics = metrics,
-                records = records,
-                replayPoints = replayPoints,
-                replayPathSegments = replayPathSegments,
-                replayMarkers = replayMarkers,
-                replayControl = HandoverReplayControlUiState(displayDurationMs = replayDurationMs),
-                canRequestSummaryGeneration = false
-            )
-        }
+        ): DutyHandoverUiState = DutyHandoverUiState(
+            title = "이전 근무 확인",
+            subtitle = "OP 3차 · 교대 인수인계",
+            summaryStatus = summaryStatus,
+            generatedAtLabel = generatedAtLabel,
+            summary = summary,
+            sourceReadiness = sourceReadiness,
+            metrics = metrics,
+            records = records,
+            replayPoints = replayPoints,
+            replayPathSegments = replayPathSegments,
+            replayMarkers = replayMarkers,
+            replayControl = HandoverReplayControlUiState(displayDurationMs = replayDurationMs),
+            canRequestSummaryGeneration = false
+        )
     }
 }
 
@@ -393,11 +385,7 @@ data class HandoverRecord(
     val sourceKey: String = "$title|$subtitle",
     val detailLines: List<String> = emptyList()
 )
-data class HandoverReplayPointUi(
-    val elapsedMs: Long,
-    val lat: Double,
-    val lng: Double
-)
+data class HandoverReplayPointUi(val elapsedMs: Long, val lat: Double, val lng: Double)
 data class HandoverReplayPathSegment(
     val label: String,
     val timeRangeLabel: String,
@@ -453,8 +441,7 @@ data class HandoverReplayControlUiState(
     fun seekTo(displayPlayheadMs: Long): HandoverReplayControlUiState =
         copy(displayPlayheadMs = displayPlayheadMs.coerceIn(0L, displayDurationMs.coerceAtLeast(0L)))
 
-    fun selectSpeed(speed: HandoverReplaySpeed): HandoverReplayControlUiState =
-        copy(speed = speed)
+    fun selectSpeed(speed: HandoverReplaySpeed): HandoverReplayControlUiState = copy(speed = speed)
 
     fun advanceBy(realElapsedMs: Long): HandoverReplayControlUiState {
         if (!playing || displayDurationMs <= 0L) {
@@ -505,12 +492,11 @@ data class HandoverPromptUiState(
             (lastSeenHandoverAt == null || currentDutyShiftStartedAt.isAfter(lastSeenHandoverAt))
 
     companion object {
-        fun unreadSample(): HandoverPromptUiState =
-            HandoverPromptUiState(
-                currentDutyShiftStartedAt = Instant.parse("2026-04-28T05:00:00Z"),
-                lastSeenHandoverAt = Instant.parse("2026-04-28T04:00:00Z"),
-                hasVisiblePreviousRecord = true
-            )
+        fun unreadSample(): HandoverPromptUiState = HandoverPromptUiState(
+            currentDutyShiftStartedAt = Instant.parse("2026-04-28T05:00:00Z"),
+            lastSeenHandoverAt = Instant.parse("2026-04-28T04:00:00Z"),
+            hasVisiblePreviousRecord = true
+        )
     }
 }
 
@@ -662,11 +648,10 @@ private fun HandoverFinalizeContent(state: DutyHandoverUiState) {
 }
 
 @Composable
-private fun EndDutyShiftConfirmDialog(
-    onDismiss: () -> Unit,
-    onConfirm: () -> Unit
-) {
-    Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.32f)).padding(PoliDimens.SectionPadding)) {
+private fun EndDutyShiftConfirmDialog(onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    Box(
+        modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.32f)).padding(PoliDimens.SectionPadding)
+    ) {
         PoliCard(modifier = Modifier.align(Alignment.Center), strong = true) {
             Text(text = "근무 종료 및 인수인계", style = MaterialTheme.typography.titleMedium)
             Text(
@@ -700,10 +685,7 @@ private val DutyHandoverScreenMode.title: String
         }
 
 @Composable
-private fun DutyHandoverTabRow(
-    selectedTab: DutyHandoverTab,
-    onSelectTab: (DutyHandoverTab) -> Unit
-) {
+private fun DutyHandoverTabRow(selectedTab: DutyHandoverTab, onSelectTab: (DutyHandoverTab) -> Unit) {
     SecondaryTabRow(selectedTabIndex = selectedTab.ordinal) {
         DutyHandoverTab.entries.forEach { tab ->
             Tab(
@@ -770,10 +752,7 @@ private fun ReplayPathSummaryCard(state: DutyHandoverUiState) {
 }
 
 @Composable
-private fun DutyShiftSelectorCard(
-    options: List<HandoverDutyShiftOption>,
-    onSelectDutyShift: (String) -> Unit
-) {
+private fun DutyShiftSelectorCard(options: List<HandoverDutyShiftOption>, onSelectDutyShift: (String) -> Unit) {
     if (options.isEmpty()) {
         return
     }
@@ -793,10 +772,7 @@ private fun DutyShiftSelectorCard(
 }
 
 @Composable
-private fun ReplayMapCard(
-    state: DutyHandoverUiState,
-    mapState: MapLibreRuntimeMapState
-) {
+private fun ReplayMapCard(state: DutyHandoverUiState, mapState: MapLibreRuntimeMapState) {
     ReportSectionCard(title = "지도 리플레이") {
         if (state.replayPathSegments.none { it.points.size >= 2 }) {
             EmptyReportText("선택한 근무에 지도에 표시할 경로 데이터 없음")
@@ -959,11 +935,12 @@ private fun List<HandoverReplayPointUi>.lineStringGeoJson(): String? {
             .filter { point -> point.lat.isFinite() && point.lng.isFinite() }
             .takeIf { it.size >= 2 }
             ?: return null
-    return """{"type":"LineString","coordinates":[${coordinates.joinToString(",") { point -> "[${point.lng},${point.lat}]" }}]}"""
+    return """{"type":"LineString","coordinates":[${coordinates.joinToString(",") { point ->
+        "[${point.lng},${point.lat}]"
+    }}]}"""
 }
 
-private fun pointGeoJson(lat: Double, lng: Double): String =
-    """{"type":"Point","coordinates":[$lng,$lat]}"""
+private fun pointGeoJson(lat: Double, lng: Double): String = """{"type":"Point","coordinates":[$lng,$lat]}"""
 
 @Composable
 private fun ReplayControlCard(
@@ -999,10 +976,7 @@ private fun ReplayControlCard(
 }
 
 @Composable
-private fun ReplaySpeedControls(
-    selectedSpeed: HandoverReplaySpeed,
-    onSpeedSelect: (HandoverReplaySpeed) -> Unit
-) {
+private fun ReplaySpeedControls(selectedSpeed: HandoverReplaySpeed, onSpeedSelect: (HandoverReplaySpeed) -> Unit) {
     Text(text = "속도", style = MaterialTheme.typography.labelLarge, color = PoliFgMuted)
     Row(horizontalArrangement = Arrangement.spacedBy(PoliDimens.Space2)) {
         HandoverReplaySpeed.entries.forEach { speed ->
@@ -1017,12 +991,7 @@ private fun ReplaySpeedControls(
 }
 
 @Composable
-private fun ReplayOptionButton(
-    text: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
+private fun ReplayOptionButton(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     PoliButton(
         text = text,
         onClick = onClick,
@@ -1051,10 +1020,7 @@ private fun ReplayMarkerCard(markers: List<HandoverReplayMarker>) {
 }
 
 @Composable
-private fun ReportTab(
-    state: DutyHandoverUiState,
-    onSelectOriginalRecord: (HandoverRecord) -> Unit
-) {
+private fun ReportTab(state: DutyHandoverUiState, onSelectOriginalRecord: (HandoverRecord) -> Unit) {
     ReportSectionCard(title = state.overviewTitle) {
         PoliField(label = "대상", value = state.subtitle)
         PoliField(label = "기록 기준", value = state.generatedAtLabel)
@@ -1155,11 +1121,7 @@ private fun RecordCard(
 }
 
 @Composable
-private fun HandoverRecordRow(
-    record: HandoverRecord,
-    selected: Boolean,
-    onSelectRecord: (HandoverRecord) -> Unit
-) {
+private fun HandoverRecordRow(record: HandoverRecord, selected: Boolean, onSelectRecord: (HandoverRecord) -> Unit) {
     PoliRow(
         title = record.title,
         subtitle = record.subtitle,
@@ -1296,15 +1258,14 @@ private val SearchHistorySummaryStatus.variant: PoliChipVariant
             SearchHistorySummaryStatus.Empty -> PoliChipVariant.Neutral
         }
 
-private fun SearchHistorySummaryStatus.emptyCopy(): String =
-    when (this) {
-        SearchHistorySummaryStatus.Ready -> ""
-        SearchHistorySummaryStatus.Generating ->
-            "이전 근무 기록을 자동 처리 중입니다. 원본 기록은 즉시 확인할 수 있습니다."
-        SearchHistorySummaryStatus.NeedsSummary -> "요약 생성 필요 상태입니다. 공개 생성 API가 없으므로 원본 기록을 먼저 확인합니다."
-        SearchHistorySummaryStatus.Unavailable -> "요약을 불러오지 못했습니다. 원본 경로·마커·메모는 계속 확인할 수 있습니다."
-        SearchHistorySummaryStatus.Empty -> "이전 기록 없음"
-    }
+private fun SearchHistorySummaryStatus.emptyCopy(): String = when (this) {
+    SearchHistorySummaryStatus.Ready -> ""
+    SearchHistorySummaryStatus.Generating ->
+        "이전 근무 기록을 자동 처리 중입니다. 원본 기록은 즉시 확인할 수 있습니다."
+    SearchHistorySummaryStatus.NeedsSummary -> "요약 생성 필요 상태입니다. 공개 생성 API가 없으므로 원본 기록을 먼저 확인합니다."
+    SearchHistorySummaryStatus.Unavailable -> "요약을 불러오지 못했습니다. 원본 경로·마커·메모는 계속 확인할 수 있습니다."
+    SearchHistorySummaryStatus.Empty -> "이전 기록 없음"
+}
 
 private val HandoverReplaySpeed.label: String
     get() =
