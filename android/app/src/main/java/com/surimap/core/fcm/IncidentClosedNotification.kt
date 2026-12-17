@@ -45,24 +45,23 @@ object IncidentClosedFcmRouter {
 }
 
 object IncidentClosedSignal {
-    const val Action: String = "com.surimap.INCIDENT_CLOSED"
-    const val ExtraEventId: String = "eventId"
-    const val ExtraIncidentId: String = "incidentId"
-    const val ExtraClosedAt: String = "closedAt"
-    const val ExtraPurgeRunId: String = "purgeRunId"
+    const val ACTION: String = "com.surimap.INCIDENT_CLOSED"
+    const val EXTRA_EVENT_ID: String = "eventId"
+    const val EXTRA_INCIDENT_ID: String = "incidentId"
+    const val EXTRA_CLOSED_AT: String = "closedAt"
+    const val EXTRA_PURGE_RUN_ID: String = "purgeRunId"
 
-    fun intent(packageName: String, payload: IncidentClosedFcmPayload): Intent =
-        Intent(Action)
-            .setPackage(packageName)
-            .putExtra(ExtraEventId, payload.eventId)
-            .putExtra(ExtraIncidentId, payload.incidentId)
-            .putExtra(ExtraClosedAt, payload.closedAt)
-            .putExtra(ExtraPurgeRunId, payload.purgeRunId)
+    fun intent(packageName: String, payload: IncidentClosedFcmPayload): Intent = Intent(ACTION)
+        .setPackage(packageName)
+        .putExtra(EXTRA_EVENT_ID, payload.eventId)
+        .putExtra(EXTRA_INCIDENT_ID, payload.incidentId)
+        .putExtra(EXTRA_CLOSED_AT, payload.closedAt)
+        .putExtra(EXTRA_PURGE_RUN_ID, payload.purgeRunId)
 }
 
 object IncidentClosedNotification {
-    private const val ChannelId = "incident_closed"
-    private const val NotificationId = 11203
+    private const val CHANNEL_ID = "incident_closed"
+    private const val NOTIFICATION_ID = 11203
 
     fun show(context: Context, payload: IncidentClosedFcmPayload) {
         if (!context.canPostNotifications()) {
@@ -77,12 +76,12 @@ object IncidentClosedNotification {
             return
         }
         val manager = context.getSystemService(NotificationManager::class.java)
-        if (manager.getNotificationChannel(ChannelId) != null) {
+        if (manager.getNotificationChannel(CHANNEL_ID) != null) {
             return
         }
         manager.createNotificationChannel(
             NotificationChannel(
-                ChannelId,
+                CHANNEL_ID,
                 context.getString(R.string.notification_incident_closed_channel),
                 NotificationManager.IMPORTANCE_HIGH
             )
@@ -94,20 +93,20 @@ object IncidentClosedNotification {
         val openAppIntent =
             Intent(context, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-                putExtra(IncidentClosedSignal.ExtraEventId, payload.eventId)
-                putExtra(IncidentClosedSignal.ExtraIncidentId, payload.incidentId)
-                putExtra(IncidentClosedSignal.ExtraClosedAt, payload.closedAt)
-                putExtra(IncidentClosedSignal.ExtraPurgeRunId, payload.purgeRunId)
+                putExtra(IncidentClosedSignal.EXTRA_EVENT_ID, payload.eventId)
+                putExtra(IncidentClosedSignal.EXTRA_INCIDENT_ID, payload.incidentId)
+                putExtra(IncidentClosedSignal.EXTRA_CLOSED_AT, payload.closedAt)
+                putExtra(IncidentClosedSignal.EXTRA_PURGE_RUN_ID, payload.purgeRunId)
             }
         val pendingIntent =
             PendingIntent.getActivity(
                 context,
-                NotificationId,
+                NOTIFICATION_ID,
                 openAppIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
         val notification =
-            NotificationCompat.Builder(context, ChannelId)
+            NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_stat_suri_assignment)
                 .setContentTitle(context.getString(R.string.notification_incident_closed_title))
                 .setContentText(context.getString(R.string.notification_incident_closed_text))
@@ -117,11 +116,10 @@ object IncidentClosedNotification {
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .build()
 
-        NotificationManagerCompat.from(context).notify(NotificationId, notification)
+        NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification)
     }
 
-    private fun Context.canPostNotifications(): Boolean =
-        Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) ==
-            PackageManager.PERMISSION_GRANTED
+    private fun Context.canPostNotifications(): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+        ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) ==
+        PackageManager.PERMISSION_GRANTED
 }

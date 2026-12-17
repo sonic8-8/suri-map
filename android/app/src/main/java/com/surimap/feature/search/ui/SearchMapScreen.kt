@@ -6,9 +6,9 @@ import android.content.ContextWrapper
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.background
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
@@ -17,13 +17,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CornerSize
@@ -68,11 +67,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowInsetsControllerCompat
 import com.surimap.R
-import com.surimap.core.map.MapLibreMapViewHandle
-import com.surimap.core.map.MapLibreRuntimeMapState
 import com.surimap.core.map.MapLibreGeometryOverlay
 import com.surimap.core.map.MapLibreGeometryOverlayKind
 import com.surimap.core.map.MapLibreGeometryVisualStyle
+import com.surimap.core.map.MapLibreMapViewHandle
+import com.surimap.core.map.MapLibreRuntimeMapState
 import com.surimap.core.map.MapLibreViewportBounds
 import com.surimap.core.map.SuriMapLibreMap
 import com.surimap.core.sync.LocalWarningBanner
@@ -125,11 +124,11 @@ private val BottomSheetCollapsedHeight =
         BottomSheetCollapsedBottomPadding
 private val BottomSheetMaxFallbackHeight = 400.dp
 private val BottomSheetExpandedExtraSpace = 0.dp
-private const val MapOverlayButtonAlpha = 0.94f
-private const val PanelFlingThresholdPx = 650f
-private const val PackageWarningToastDurationMs = 4_000L
-private const val PackageWarningToastTitle = "오프라인 지도가 준비되지 않았어요"
-private const val PackageWarningToastText = "오프라인 사용 전 다운로드가 필요합니다"
+private const val MAP_OVERLAY_BUTTON_ALPHA = 0.94f
+private const val PANEL_FLING_THRESHOLD_PX = 650f
+private const val PACKAGE_WARNING_TOAST_DURATION_MS = 4_000L
+private const val PACKAGE_WARNING_TOAST_TITLE = "오프라인 지도가 준비되지 않았어요"
+private const val PACKAGE_WARNING_TOAST_TEXT = "오프라인 사용 전 다운로드가 필요합니다"
 
 enum class SearchMapSyncStatus {
     Idle,
@@ -154,12 +153,7 @@ enum class SearchLayerKind {
     CurrentLocation
 }
 
-data class SearchMapViewportBounds(
-    val south: Double,
-    val west: Double,
-    val north: Double,
-    val east: Double
-)
+data class SearchMapViewportBounds(val south: Double, val west: Double, val north: Double, val east: Double)
 
 data class SearchMapLayerVisualStyle(
     val fillColor: String? = null,
@@ -182,20 +176,16 @@ data class SearchMapLayerUiState(
     val visualStyle: SearchMapLayerVisualStyle? = null
 )
 
-private enum class SearchMapOverlayTransparencyLevel(
-    val label: String,
-    val opacityScale: Float
-) {
+private enum class SearchMapOverlayTransparencyLevel(val label: String, val opacityScale: Float) {
     Full("100%", 1f),
     Medium("70%", 0.7f),
     Low("30%", 0.3f);
 
-    fun next(): SearchMapOverlayTransparencyLevel =
-        when (this) {
-            Full -> Medium
-            Medium -> Low
-            Low -> Full
-        }
+    fun next(): SearchMapOverlayTransparencyLevel = when (this) {
+        Full -> Medium
+        Medium -> Low
+        Low -> Full
+    }
 }
 
 data class SearchMapAssignmentUiState(
@@ -321,39 +311,38 @@ data class SearchMapUiState(
 
     val secondaryActionLabel: String = "수색 종료"
 
-    fun visibleText(): List<String> =
-        buildList {
-            add(lifecycleStatusLabel)
-            if (lifecycleStatus != SearchLifecycleStatus.Paused) {
-                lifecycleTitle.takeIf(String::isNotBlank)?.let(::add)
-                lifecycleMessage.takeIf(String::isNotBlank)?.let(::add)
-            }
-            add(if (bottomPanelExpanded) "지도 정보 펼침" else "지도 정보 접힘")
-            if (bottomPanelExpanded) {
-                add(primaryActionLabel)
-                secondaryActionLabel?.let(::add)
-                add("사건정보")
-                add("근무현황")
-                add("투명도")
-                add("인수인계")
-                add("마커 생성")
-            }
-            add(if (bottomPanelExpanded) "접기" else "상세")
-            add("마커")
-            if (showHandoverPrompt) {
-                add("이전 근무 기록 있음")
-                add("확인")
-            }
-            markerFocusLabel?.let(::add)
-            incidentAlert?.visibleText()?.forEach(::add)
-            localWarnings.banners.forEach { banner ->
-                add(banner.title)
-                add(banner.message)
-            }
-            if (blockedOutboxCount > 0) {
-                add("미전송 ${blockedOutboxCount}건 처리 불가")
-            }
+    fun visibleText(): List<String> = buildList {
+        add(lifecycleStatusLabel)
+        if (lifecycleStatus != SearchLifecycleStatus.Paused) {
+            lifecycleTitle.takeIf(String::isNotBlank)?.let(::add)
+            lifecycleMessage.takeIf(String::isNotBlank)?.let(::add)
         }
+        add(if (bottomPanelExpanded) "지도 정보 펼침" else "지도 정보 접힘")
+        if (bottomPanelExpanded) {
+            add(primaryActionLabel)
+            secondaryActionLabel?.let(::add)
+            add("사건정보")
+            add("근무현황")
+            add("투명도")
+            add("인수인계")
+            add("마커 생성")
+        }
+        add(if (bottomPanelExpanded) "접기" else "상세")
+        add("마커")
+        if (showHandoverPrompt) {
+            add("이전 근무 기록 있음")
+            add("확인")
+        }
+        markerFocusLabel?.let(::add)
+        incidentAlert?.visibleText()?.forEach(::add)
+        localWarnings.banners.forEach { banner ->
+            add(banner.title)
+            add(banner.message)
+        }
+        if (blockedOutboxCount > 0) {
+            add("미전송 ${blockedOutboxCount}건 처리 불가")
+        }
+    }
 
     fun withFocusedMarker(markerId: String?): SearchMapUiState =
         copy(focusedMarkerId = markerId?.takeIf(String::isNotBlank))
@@ -382,16 +371,15 @@ data class SearchMapUiState(
             blockedOutboxCount: Int = 0,
             hasUnreadHandover: Boolean = false,
             incidentAlert: IncidentAlertUiState? = null
-        ): SearchMapUiState =
-            base(
-                syncStatus = syncStatus,
-                lifecycleStatus = SearchLifecycleStatus.Active,
-                unsentCount = unsentCount,
-                oldestPendingMinutes = oldestPendingMinutes,
-                blockedOutboxCount = blockedOutboxCount,
-                handoverPrompt = if (hasUnreadHandover) HandoverPromptUiState.unreadSample() else null,
-                incidentAlert = incidentAlert
-            )
+        ): SearchMapUiState = base(
+            syncStatus = syncStatus,
+            lifecycleStatus = SearchLifecycleStatus.Active,
+            unsentCount = unsentCount,
+            oldestPendingMinutes = oldestPendingMinutes,
+            blockedOutboxCount = blockedOutboxCount,
+            handoverPrompt = if (hasUnreadHandover) HandoverPromptUiState.unreadSample() else null,
+            incidentAlert = incidentAlert
+        )
 
         fun paused(): SearchMapUiState =
             base(lifecycleStatus = SearchLifecycleStatus.Paused, syncStatus = SearchMapSyncStatus.Idle)
@@ -402,12 +390,11 @@ data class SearchMapUiState(
         fun opRequired(): SearchMapUiState =
             base(lifecycleStatus = SearchLifecycleStatus.OpRequired, syncStatus = SearchMapSyncStatus.Idle)
 
-        fun offline(unsentCount: Int, oldestPendingMinutes: Int): SearchMapUiState =
-            active(
-                syncStatus = SearchMapSyncStatus.Offline,
-                unsentCount = unsentCount,
-                oldestPendingMinutes = oldestPendingMinutes
-            )
+        fun offline(unsentCount: Int, oldestPendingMinutes: Int): SearchMapUiState = active(
+            syncStatus = SearchMapSyncStatus.Offline,
+            unsentCount = unsentCount,
+            oldestPendingMinutes = oldestPendingMinutes
+        )
 
         fun sending(unsentCount: Int): SearchMapUiState =
             active(syncStatus = SearchMapSyncStatus.Sending, unsentCount = unsentCount)
@@ -420,40 +407,35 @@ data class SearchMapUiState(
             blockedOutboxCount: Int = 0,
             handoverPrompt: HandoverPromptUiState? = null,
             incidentAlert: IncidentAlertUiState? = null
-        ): SearchMapUiState =
-            SearchMapUiState(
-                incidentTitle = "광주 북구 무등산 증심사 계곡 일대 실종자 수색",
-                missingPersonSummary = "60대 여성 · 회색 점퍼 · 검은 바지 · 치매 증상 · 보행 느림",
-                opLabel = "OP 3차",
-                dutyShiftLabel = "",
-                assignmentLabel = "기동대 1부대 A팀 담당 구역",
-                syncStatus = syncStatus,
-                lifecycleStatus = lifecycleStatus,
-                unsentCount = unsentCount,
-                oldestPendingMinutes = oldestPendingMinutes,
-                blockedOutboxCount = blockedOutboxCount,
-                elapsedLabel = "04:21",
-                movementSummary = "도보 1.2km",
-                layers =
-                listOf(
-                    SearchMapLayerUiState("전체 수색 구역", SearchLayerKind.Overall),
-                    SearchMapLayerUiState("기동대 1부대", SearchLayerKind.Unit),
-                    SearchMapLayerUiState("A팀 담당 구역", SearchLayerKind.Team, highlighted = true),
-                    SearchMapLayerUiState("현재 경로", SearchLayerKind.Path, highlighted = true),
-                    SearchMapLayerUiState("단서", SearchLayerKind.Marker, highlighted = true)
-                ),
-                handoverPrompt = handoverPrompt,
-                incidentAlert = incidentAlert
-            )
+        ): SearchMapUiState = SearchMapUiState(
+            incidentTitle = "광주 북구 무등산 증심사 계곡 일대 실종자 수색",
+            missingPersonSummary = "60대 여성 · 회색 점퍼 · 검은 바지 · 치매 증상 · 보행 느림",
+            opLabel = "OP 3차",
+            dutyShiftLabel = "",
+            assignmentLabel = "기동대 1부대 A팀 담당 구역",
+            syncStatus = syncStatus,
+            lifecycleStatus = lifecycleStatus,
+            unsentCount = unsentCount,
+            oldestPendingMinutes = oldestPendingMinutes,
+            blockedOutboxCount = blockedOutboxCount,
+            elapsedLabel = "04:21",
+            movementSummary = "도보 1.2km",
+            layers =
+            listOf(
+                SearchMapLayerUiState("전체 수색 구역", SearchLayerKind.Overall),
+                SearchMapLayerUiState("기동대 1부대", SearchLayerKind.Unit),
+                SearchMapLayerUiState("A팀 담당 구역", SearchLayerKind.Team, highlighted = true),
+                SearchMapLayerUiState("현재 경로", SearchLayerKind.Path, highlighted = true),
+                SearchMapLayerUiState("단서", SearchLayerKind.Marker, highlighted = true)
+            ),
+            handoverPrompt = handoverPrompt,
+            incidentAlert = incidentAlert
+        )
     }
 }
 
 @Composable
-private fun BottomSheetGrabHandle(
-    expanded: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
+private fun BottomSheetGrabHandle(expanded: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val contentDescription =
         if (expanded) {
             "수색 정보 접기"
@@ -462,22 +444,22 @@ private fun BottomSheetGrabHandle(
         }
     Box(
         modifier =
-            modifier
-                .fillMaxWidth()
-                .height(PoliDimens.Space6)
-                .semantics { this.contentDescription = contentDescription }
-                .clickable(
-                    role = Role.Button,
-                    onClickLabel = contentDescription,
-                    onClick = onClick
-                ),
+        modifier
+            .fillMaxWidth()
+            .height(PoliDimens.Space6)
+            .semantics { this.contentDescription = contentDescription }
+            .clickable(
+                role = Role.Button,
+                onClickLabel = contentDescription,
+                onClick = onClick
+            ),
         contentAlignment = Alignment.Center
     ) {
         Surface(
             modifier =
-                Modifier
-                    .width(PoliDimens.BottomSheetHandleWidth)
-                    .height(PoliDimens.BottomSheetHandleHeight),
+            Modifier
+                .width(PoliDimens.BottomSheetHandleWidth)
+                .height(PoliDimens.BottomSheetHandleHeight),
             shape = MaterialTheme.shapes.extraLarge,
             color = PoliFgMuted.copy(alpha = 0.72f)
         ) {}
@@ -496,9 +478,9 @@ private fun snapPanelHeight(
     val sortedAnchors = anchors.sorted()
     val expandVelocity = if (positiveVelocityExpands) velocity else -velocity
     return when {
-        expandVelocity > PanelFlingThresholdPx ->
+        expandVelocity > PANEL_FLING_THRESHOLD_PX ->
             sortedAnchors.firstOrNull { it > value + 1f } ?: sortedAnchors.last()
-        expandVelocity < -PanelFlingThresholdPx ->
+        expandVelocity < -PANEL_FLING_THRESHOLD_PX ->
             sortedAnchors.lastOrNull { it < value - 1f } ?: sortedAnchors.first()
         else -> nearestSheetHeight(value, *sortedAnchors.toFloatArray())
     }
@@ -536,7 +518,7 @@ fun SearchMapScreen(
     val persistentLocalWarnings =
         state.localWarnings.banners.filterNot { warning ->
             warning.code == LocalWarningCode.PACKAGE_MISSING
-    }
+        }
     var visiblePackageWarning by remember { mutableStateOf<LocalWarningBanner?>(null) }
     var stopConfirmVisible by remember { mutableStateOf(false) }
     var overlayTransparencyLevel by rememberSaveable {
@@ -548,7 +530,7 @@ fun SearchMapScreen(
             return@LaunchedEffect
         }
         visiblePackageWarning = packageWarning
-        delay(PackageWarningToastDurationMs)
+        delay(PACKAGE_WARNING_TOAST_DURATION_MS)
         if (visiblePackageWarning == packageWarning) {
             visiblePackageWarning = null
         }
@@ -582,10 +564,10 @@ fun SearchMapScreen(
 
         Column(
             modifier =
-                Modifier
-                    .align(Alignment.TopCenter)
-                    .statusBarsPadding()
-                    .padding(top = PoliDimens.Space3),
+            Modifier
+                .align(Alignment.TopCenter)
+                .statusBarsPadding()
+                .padding(top = PoliDimens.Space3),
             verticalArrangement = Arrangement.spacedBy(PoliDimens.Space3)
         ) {
             state.incidentAlert?.let { alert ->
@@ -647,8 +629,8 @@ fun SearchMapScreen(
 
         visiblePackageWarning?.let {
             PoliToast(
-                title = PackageWarningToastTitle,
-                text = PackageWarningToastText,
+                title = PACKAGE_WARNING_TOAST_TITLE,
+                text = PACKAGE_WARNING_TOAST_TEXT,
                 modifier =
                 Modifier
                     .align(Alignment.TopCenter)
@@ -688,18 +670,14 @@ private fun MapStatusBarAppearanceEffect() {
     }
 }
 
-private tailrec fun Context.findActivity(): Activity? =
-    when (this) {
-        is Activity -> this
-        is ContextWrapper -> baseContext.findActivity()
-        else -> null
-    }
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
 
 @Composable
-private fun LocalWarningBannerView(
-    warning: LocalWarningBanner,
-    modifier: Modifier = Modifier
-) {
+private fun LocalWarningBannerView(warning: LocalWarningBanner, modifier: Modifier = Modifier) {
     PoliBanner(
         text = "${warning.title}\n${warning.message}",
         variant =
@@ -714,10 +692,7 @@ private fun LocalWarningBannerView(
 }
 
 @Composable
-private fun StopSearchConfirmDialog(
-    onDismiss: () -> Unit,
-    onConfirmStopSearch: () -> Unit
-) {
+private fun StopSearchConfirmDialog(onDismiss: () -> Unit, onConfirmStopSearch: () -> Unit) {
     Box(modifier = Modifier.fillMaxSize().background(PoliOverlayDim).padding(PoliDimens.SectionPadding)) {
         PoliCard(modifier = Modifier.align(Alignment.Center), strong = true) {
             Text(text = "수색 종료 확인", style = MaterialTheme.typography.titleMedium, color = PoliEmphasis)
@@ -785,22 +760,18 @@ private fun SearchMapShell(
                 text = "처리불가 ${state.blockedOutboxCount}건",
                 variant = PoliChipVariant.Bad,
                 modifier =
-                    Modifier
-                        .align(Alignment.TopEnd)
-                        .statusBarsPadding()
-                        .padding(top = PoliDimens.Space3, end = PoliDimens.Space3)
-                        .clickable(onClick = onOpenBlockedOutbox)
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .statusBarsPadding()
+                    .padding(top = PoliDimens.Space3, end = PoliDimens.Space3)
+                    .clickable(onClick = onOpenBlockedOutbox)
             )
         }
-
     }
 }
 
 @Composable
-private fun SearchMapPreviewScene(
-    state: SearchMapUiState,
-    modifier: Modifier = Modifier
-) {
+private fun SearchMapPreviewScene(state: SearchMapUiState, modifier: Modifier = Modifier) {
     Box(modifier = modifier) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             val width = size.width
@@ -882,14 +853,20 @@ private fun SearchMapPreviewScene(
                 Path().apply {
                     moveTo(width * 0.05f, height * 0.28f)
                     cubicTo(
-                        width * 0.20f, height * 0.24f,
-                        width * 0.34f, height * 0.30f,
-                        width * 0.48f, height * 0.26f
+                        width * 0.20f,
+                        height * 0.24f,
+                        width * 0.34f,
+                        height * 0.30f,
+                        width * 0.48f,
+                        height * 0.26f
                     )
                     cubicTo(
-                        width * 0.60f, height * 0.22f,
-                        width * 0.70f, height * 0.18f,
-                        width * 0.95f, height * 0.24f
+                        width * 0.60f,
+                        height * 0.22f,
+                        width * 0.70f,
+                        height * 0.18f,
+                        width * 0.95f,
+                        height * 0.24f
                     )
                 }
             drawPath(
@@ -907,14 +884,20 @@ private fun SearchMapPreviewScene(
                 Path().apply {
                     moveTo(width * 0.18f, height * 0.06f)
                     cubicTo(
-                        width * 0.25f, height * 0.20f,
-                        width * 0.22f, height * 0.34f,
-                        width * 0.30f, height * 0.48f
+                        width * 0.25f,
+                        height * 0.20f,
+                        width * 0.22f,
+                        height * 0.34f,
+                        width * 0.30f,
+                        height * 0.48f
                     )
                     cubicTo(
-                        width * 0.38f, height * 0.63f,
-                        width * 0.42f, height * 0.75f,
-                        width * 0.36f, height * 0.94f
+                        width * 0.38f,
+                        height * 0.63f,
+                        width * 0.42f,
+                        height * 0.75f,
+                        width * 0.36f,
+                        height * 0.94f
                     )
                 }
             drawPath(
@@ -927,19 +910,28 @@ private fun SearchMapPreviewScene(
                 Path().apply {
                     moveTo(width * 0.12f, height * 0.76f)
                     cubicTo(
-                        width * 0.22f, height * 0.67f,
-                        width * 0.30f, height * 0.58f,
-                        width * 0.42f, height * 0.62f
+                        width * 0.22f,
+                        height * 0.67f,
+                        width * 0.30f,
+                        height * 0.58f,
+                        width * 0.42f,
+                        height * 0.62f
                     )
                     cubicTo(
-                        width * 0.55f, height * 0.66f,
-                        width * 0.63f, height * 0.50f,
-                        width * 0.72f, height * 0.42f
+                        width * 0.55f,
+                        height * 0.66f,
+                        width * 0.63f,
+                        height * 0.50f,
+                        width * 0.72f,
+                        height * 0.42f
                     )
                     cubicTo(
-                        width * 0.79f, height * 0.35f,
-                        width * 0.87f, height * 0.30f,
-                        width * 0.93f, height * 0.28f
+                        width * 0.79f,
+                        height * 0.35f,
+                        width * 0.87f,
+                        height * 0.30f,
+                        width * 0.93f,
+                        height * 0.28f
                     )
                 }
             drawPath(
@@ -1026,19 +1018,20 @@ private fun SearchMapPreviewScene(
         }
     }
 }
+
 @Composable
 private fun CurrentLocationButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
     Surface(
         modifier =
-            modifier
-                .size(PoliDimens.TouchGlove)
-                .clickable(
-                    role = Role.Button,
-                    onClickLabel = "현재 위치로 이동",
-                    onClick = onClick
-                ),
+        modifier
+            .size(PoliDimens.TouchGlove)
+            .clickable(
+                role = Role.Button,
+                onClickLabel = "현재 위치로 이동",
+                onClick = onClick
+            ),
         shape = MaterialTheme.shapes.medium,
-        color = PoliBgSurface.copy(alpha = MapOverlayButtonAlpha),
+        color = PoliBgSurface.copy(alpha = MAP_OVERLAY_BUTTON_ALPHA),
         contentColor = PoliCurrent,
         border = BorderStroke(1.dp, PoliBorderStrong)
     ) {
@@ -1116,10 +1109,10 @@ private fun SearchBottomPanel(
             panelHeight.animateTo(
                 targetValue = snappedHeight,
                 animationSpec =
-                    spring(
-                        dampingRatio = Spring.DampingRatioNoBouncy,
-                        stiffness = Spring.StiffnessMediumLow
-                    )
+                spring(
+                    dampingRatio = Spring.DampingRatioNoBouncy,
+                    stiffness = Spring.StiffnessMediumLow
+                )
             )
         }
         if (state.bottomPanelExpanded != shouldExpand) {
@@ -1154,10 +1147,10 @@ private fun SearchBottomPanel(
                         panelHeight.animateTo(
                             targetValue = snappedHeight,
                             animationSpec =
-                                spring(
-                                    dampingRatio = Spring.DampingRatioNoBouncy,
-                                    stiffness = Spring.StiffnessMediumLow
-                                )
+                            spring(
+                                dampingRatio = Spring.DampingRatioNoBouncy,
+                                stiffness = Spring.StiffnessMediumLow
+                            )
                         )
                     }
                     val expanded = snappedHeight == expandedHeightPx
@@ -1174,12 +1167,12 @@ private fun SearchBottomPanel(
                 .height(panelHeightDp)
                 .align(Alignment.TopCenter),
             shape =
-                RoundedCornerShape(
-                    topStart = MaterialTheme.shapes.extraLarge.topStart,
-                    topEnd = MaterialTheme.shapes.extraLarge.topEnd,
-                    bottomEnd = CornerSize(0.dp),
-                    bottomStart = CornerSize(0.dp)
-                ),
+            RoundedCornerShape(
+                topStart = MaterialTheme.shapes.extraLarge.topStart,
+                topEnd = MaterialTheme.shapes.extraLarge.topEnd,
+                bottomEnd = CornerSize(0.dp),
+                bottomStart = CornerSize(0.dp)
+            ),
             color = PoliBgSurface,
             contentColor = PoliFgPrimary,
             border = null
@@ -1295,11 +1288,7 @@ private fun SearchPanelActionGrid(
 }
 
 @Composable
-private fun SearchMarkerCreateSquareButton(
-    onClick: () -> Unit,
-    enabled: Boolean,
-    modifier: Modifier = Modifier
-) {
+private fun SearchMarkerCreateSquareButton(onClick: () -> Unit, enabled: Boolean, modifier: Modifier = Modifier) {
     val size = (PoliDimens.CtaHeightLarge * 2) + SearchPanelActionGap
     Surface(
         modifier =
@@ -1319,15 +1308,15 @@ private fun SearchMarkerCreateSquareButton(
     ) {
         Box(
             modifier =
-                Modifier
-                    .fillMaxSize()
-                    .background(
-                        if (enabled) {
-                            Brush.verticalGradient(colors = listOf(PoliPrimaryHi, PoliPrimary))
-                        } else {
-                            Brush.verticalGradient(colors = listOf(PoliBgInput, PoliBgInput))
-                        }
-                    ),
+            Modifier
+                .fillMaxSize()
+                .background(
+                    if (enabled) {
+                        Brush.verticalGradient(colors = listOf(PoliPrimaryHi, PoliPrimary))
+                    } else {
+                        Brush.verticalGradient(colors = listOf(PoliBgInput, PoliBgInput))
+                    }
+                ),
             contentAlignment = Alignment.Center
         ) {
             Text(
@@ -1493,13 +1482,13 @@ private fun SearchCollapsedPrimaryActionButton(
 
     Surface(
         modifier =
-            modifier
-                .height(PoliDimens.CtaHeight)
-                .clickable(
-                    role = Role.Button,
-                    onClickLabel = text,
-                    onClick = onClick
-                ),
+        modifier
+            .height(PoliDimens.CtaHeight)
+            .clickable(
+                role = Role.Button,
+                onClickLabel = text,
+                onClick = onClick
+            ),
         shape = MaterialTheme.shapes.medium,
         color = Color.Transparent,
         contentColor = buttonStyle.contentColor,
@@ -1508,13 +1497,13 @@ private fun SearchCollapsedPrimaryActionButton(
     ) {
         Box(
             modifier =
-                Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(buttonStyle.topColor, buttonStyle.bottomColor)
-                        )
-                    ),
+            Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(buttonStyle.topColor, buttonStyle.bottomColor)
+                    )
+                ),
             contentAlignment = Alignment.Center
         ) {
             Text(
@@ -1743,7 +1732,8 @@ private fun SearchMapUiState.toRuntimeMapState(
         geometryOverlays =
         layers.mapNotNull { layer ->
             val geoJson = layer.geoJson?.takeIf(String::isNotBlank) ?: return@mapNotNull null
-            val focused = focusedMarkerId != null && layer.kind == SearchLayerKind.Marker && layer.overlayId == focusedMarkerId
+            val focused =
+                focusedMarkerId != null && layer.kind == SearchLayerKind.Marker && layer.overlayId == focusedMarkerId
             val layerOpacityScale =
                 if (layer.kind == SearchLayerKind.CurrentLocation) {
                     1f
@@ -1760,38 +1750,36 @@ private fun SearchMapUiState.toRuntimeMapState(
                 markerType = layer.markerType,
                 supportRequestType = layer.supportRequestType,
                 visualStyle =
-                    layer.visualStyle?.let { style ->
-                        MapLibreGeometryVisualStyle(
-                            fillColor = style.fillColor,
-                            fillOpacity = style.fillOpacity,
-                            lineColor = style.lineColor,
-                            lineWidth = style.lineWidth,
-                            lineOpacity = style.lineOpacity,
-                            opacityScale = layerOpacityScale
-                        )
-                    } ?: MapLibreGeometryVisualStyle(opacityScale = layerOpacityScale)
+                layer.visualStyle?.let { style ->
+                    MapLibreGeometryVisualStyle(
+                        fillColor = style.fillColor,
+                        fillOpacity = style.fillOpacity,
+                        lineColor = style.lineColor,
+                        lineWidth = style.lineWidth,
+                        lineOpacity = style.lineOpacity,
+                        opacityScale = layerOpacityScale
+                    )
+                } ?: MapLibreGeometryVisualStyle(opacityScale = layerOpacityScale)
             )
         }
     )
 }
 
-private fun MapLibreViewportBounds.toSearchMapViewportBounds(): SearchMapViewportBounds =
-    SearchMapViewportBounds(
-        south = south,
-        west = west,
-        north = north,
-        east = east
-    )
+private fun MapLibreViewportBounds.toSearchMapViewportBounds(): SearchMapViewportBounds = SearchMapViewportBounds(
+    south = south,
+    west = west,
+    north = north,
+    east = east
+)
 
-private fun SearchLayerKind.toMapLibreGeometryOverlayKind(): MapLibreGeometryOverlayKind =
-    when (this) {
-        SearchLayerKind.Overall -> MapLibreGeometryOverlayKind.Overall
-        SearchLayerKind.Unit -> MapLibreGeometryOverlayKind.Unit
-        SearchLayerKind.Team -> MapLibreGeometryOverlayKind.Team
-        SearchLayerKind.Path -> MapLibreGeometryOverlayKind.Path
-        SearchLayerKind.Marker -> MapLibreGeometryOverlayKind.Marker
-        SearchLayerKind.CurrentLocation -> MapLibreGeometryOverlayKind.CurrentLocation
-    }
+private fun SearchLayerKind.toMapLibreGeometryOverlayKind(): MapLibreGeometryOverlayKind = when (this) {
+    SearchLayerKind.Overall -> MapLibreGeometryOverlayKind.Overall
+    SearchLayerKind.Unit -> MapLibreGeometryOverlayKind.Unit
+    SearchLayerKind.Team -> MapLibreGeometryOverlayKind.Team
+    SearchLayerKind.Path -> MapLibreGeometryOverlayKind.Path
+    SearchLayerKind.Marker -> MapLibreGeometryOverlayKind.Marker
+    SearchLayerKind.CurrentLocation -> MapLibreGeometryOverlayKind.CurrentLocation
+}
 
 private fun String.pointViewportBounds(): SearchMapViewportBounds? {
     val match = COORDINATE_PAIR.find(this) ?: return null
@@ -1806,19 +1794,18 @@ private fun String.pointViewportBounds(): SearchMapViewportBounds? {
     )
 }
 
-private fun String.geometryViewportBounds(): SearchMapViewportBounds? =
-    COORDINATE_PAIR.findAll(this)
-        .mapNotNull { match ->
-            val longitude = match.groupValues[1].toDoubleOrNull()
-            val latitude = match.groupValues[2].toDoubleOrNull()
-            if (longitude != null && latitude != null && longitude.isFinite() && latitude.isFinite()) {
-                longitude to latitude
-            } else {
-                null
-            }
+private fun String.geometryViewportBounds(): SearchMapViewportBounds? = COORDINATE_PAIR.findAll(this)
+    .mapNotNull { match ->
+        val longitude = match.groupValues[1].toDoubleOrNull()
+        val latitude = match.groupValues[2].toDoubleOrNull()
+        if (longitude != null && latitude != null && longitude.isFinite() && latitude.isFinite()) {
+            longitude to latitude
+        } else {
+            null
         }
-        .toList()
-        .toViewportBounds()
+    }
+    .toList()
+    .toViewportBounds()
 
 private fun List<Pair<Double, Double>>.toViewportBounds(): SearchMapViewportBounds? {
     if (isEmpty()) {
@@ -1849,14 +1836,13 @@ private fun List<Pair<Double, Double>>.toViewportBounds(): SearchMapViewportBoun
 private val COORDINATE_PAIR = Regex("""\[\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*]""")
 private const val MARKER_FOCUS_BOUNDS_DELTA = 0.001
 
-fun sampleSearchMapState(): SearchMapUiState =
-    SearchMapUiState.active(
-        syncStatus = SearchMapSyncStatus.Offline,
-        unsentCount = 1,
-        oldestPendingMinutes = 2,
-        hasUnreadHandover = true,
-        incidentAlert = IncidentAlertUiState.personFoundSample()
-    )
+fun sampleSearchMapState(): SearchMapUiState = SearchMapUiState.active(
+    syncStatus = SearchMapSyncStatus.Offline,
+    unsentCount = 1,
+    oldestPendingMinutes = 2,
+    hasUnreadHandover = true,
+    incidentAlert = IncidentAlertUiState.personFoundSample()
+)
 
 @Preview(widthDp = 412, heightDp = 892)
 @Composable

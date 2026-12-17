@@ -10,7 +10,7 @@ class IncidentAssignmentNotificationContractTest {
     fun firebaseMessagingServiceShowsSystemNotificationBeforeRefreshBroadcast() {
         val source = File("src/main/java/com/surimap/core/fcm/SuriMapFirebaseMessagingService.kt").readText()
         val notificationIndex = source.indexOf("IncidentAssignmentNotification.show")
-        val refreshBroadcastIndex = source.indexOf("Intent(IncidentAssignmentRefreshSignal.Action)")
+        val refreshBroadcastIndex = source.indexOf("Intent(IncidentAssignmentRefreshSignal.ACTION)")
 
         assertTrue(source.contains("IncidentAssignmentNotification.show(applicationContext, refresh)"))
         assertTrue(notificationIndex < refreshBroadcastIndex)
@@ -62,7 +62,7 @@ class IncidentAssignmentNotificationContractTest {
         val overlaySource = File("src/main/java/com/surimap/ui/AppOverlayHost.kt").readText()
 
         assertTrue(source.contains("MarkerAlertEffect(onAlert = { markerAlert = it })"))
-        assertTrue(source.contains("IntentFilter(MarkerAlertSignal.Action)"))
+        assertTrue(source.contains("IntentFilter(MarkerAlertSignal.ACTION)"))
         assertTrue(source.contains("markerAlert = markerAlert"))
         assertTrue(overlaySource.contains("IncidentAlertBanner("))
     }
@@ -72,7 +72,7 @@ class IncidentAssignmentNotificationContractTest {
         val source = File("src/main/java/com/surimap/ui/SuriMapApp.kt").readText()
 
         assertTrue(source.contains("IncidentClosedEffect("))
-        assertTrue(source.contains("IntentFilter(IncidentClosedSignal.Action)"))
+        assertTrue(source.contains("IntentFilter(IncidentClosedSignal.ACTION)"))
         assertTrue(source.contains("createIncidentClosedPurgeHook(context, phoneContext)"))
         assertTrue(source.contains(".handleIncidentClosed("))
         assertTrue(source.contains("IncidentClosedOverlayState("))

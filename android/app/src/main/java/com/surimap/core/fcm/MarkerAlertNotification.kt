@@ -43,29 +43,28 @@ object MarkerAlertFcmRouter {
 }
 
 object MarkerAlertSignal {
-    const val Action: String = "com.surimap.MARKER_ALERT"
-    const val ExtraEventId: String = "eventId"
-    const val ExtraEventType: String = "eventType"
-    const val ExtraIncidentId: String = "incidentId"
-    const val ExtraMarkerId: String = "markerId"
-    const val ExtraMarkerType: String = "markerType"
-    const val ExtraLocationLabel: String = "locationLabel"
+    const val ACTION: String = "com.surimap.MARKER_ALERT"
+    const val EXTRA_EVENT_ID: String = "eventId"
+    const val EXTRA_EVENT_TYPE: String = "eventType"
+    const val EXTRA_INCIDENT_ID: String = "incidentId"
+    const val EXTRA_MARKER_ID: String = "markerId"
+    const val EXTRA_MARKER_TYPE: String = "markerType"
+    const val EXTRA_LOCATION_LABEL: String = "locationLabel"
 
-    fun intent(packageName: String, payload: MarkerAlertFcmPayload): Intent =
-        Intent(Action)
-            .setPackage(packageName)
-            .putExtra(ExtraEventId, payload.eventId)
-            .putExtra(ExtraEventType, payload.eventType)
-            .putExtra(ExtraIncidentId, payload.incidentId)
-            .putExtra(ExtraMarkerId, payload.markerId)
-            .putExtra(ExtraMarkerType, payload.markerType)
-            .putExtra(ExtraLocationLabel, payload.locationLabel)
+    fun intent(packageName: String, payload: MarkerAlertFcmPayload): Intent = Intent(ACTION)
+        .setPackage(packageName)
+        .putExtra(EXTRA_EVENT_ID, payload.eventId)
+        .putExtra(EXTRA_EVENT_TYPE, payload.eventType)
+        .putExtra(EXTRA_INCIDENT_ID, payload.incidentId)
+        .putExtra(EXTRA_MARKER_ID, payload.markerId)
+        .putExtra(EXTRA_MARKER_TYPE, payload.markerType)
+        .putExtra(EXTRA_LOCATION_LABEL, payload.locationLabel)
 }
 
 object MarkerAlertNotification {
-    private const val ChannelId = "marker_alert"
-    private const val BaseNotificationId = 11300
-    private const val PreferenceName = "marker_alert_notifications"
+    private const val CHANNEL_ID = "marker_alert"
+    private const val BASE_NOTIFICATION_ID = 11300
+    private const val PREFERENCE_NAME = "marker_alert_notifications"
 
     fun show(context: Context, payload: MarkerAlertFcmPayload): Boolean {
         val key = payload.notificationKey()
@@ -86,12 +85,12 @@ object MarkerAlertNotification {
             return
         }
         val manager = context.getSystemService(NotificationManager::class.java)
-        if (manager.getNotificationChannel(ChannelId) != null) {
+        if (manager.getNotificationChannel(CHANNEL_ID) != null) {
             return
         }
         manager.createNotificationChannel(
             NotificationChannel(
-                ChannelId,
+                CHANNEL_ID,
                 context.getString(R.string.notification_marker_alert_channel),
                 NotificationManager.IMPORTANCE_HIGH
             )
@@ -106,15 +105,15 @@ object MarkerAlertNotification {
                 notificationId(payload),
                 Intent(context, MainActivity::class.java).apply {
                     flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-                    putExtra(MarkerAlertSignal.ExtraEventId, payload.eventId)
-                    putExtra(MarkerAlertSignal.ExtraEventType, payload.eventType)
-                    putExtra(MarkerAlertSignal.ExtraIncidentId, payload.incidentId)
-                    putExtra(MarkerAlertSignal.ExtraMarkerId, payload.markerId)
+                    putExtra(MarkerAlertSignal.EXTRA_EVENT_ID, payload.eventId)
+                    putExtra(MarkerAlertSignal.EXTRA_EVENT_TYPE, payload.eventType)
+                    putExtra(MarkerAlertSignal.EXTRA_INCIDENT_ID, payload.incidentId)
+                    putExtra(MarkerAlertSignal.EXTRA_MARKER_ID, payload.markerId)
                 },
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
         val notification =
-            NotificationCompat.Builder(context, ChannelId)
+            NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_stat_suri_assignment)
                 .setContentTitle(context.getString(payload.titleRes()))
                 .setContentText(context.getString(payload.textRes()))
@@ -127,38 +126,33 @@ object MarkerAlertNotification {
         NotificationManagerCompat.from(context).notify(notificationId(payload), notification)
     }
 
-    private fun wasSeen(context: Context, key: String): Boolean =
-        preferences(context).getBoolean(key, false)
+    private fun wasSeen(context: Context, key: String): Boolean = preferences(context).getBoolean(key, false)
 
     private fun markSeen(context: Context, key: String) {
         preferences(context).edit().putBoolean(key, true).apply()
     }
 
-    private fun preferences(context: Context) =
-        context.getSharedPreferences(PreferenceName, Context.MODE_PRIVATE)
+    private fun preferences(context: Context) = context.getSharedPreferences(PREFERENCE_NAME, Context.MODE_PRIVATE)
 
     private fun MarkerAlertFcmPayload.notificationKey(): String =
         eventId.takeIf(String::isNotBlank) ?: "$eventType:$markerId"
 
     private fun notificationId(payload: MarkerAlertFcmPayload): Int =
-        BaseNotificationId + (payload.notificationKey().hashCode() and 0x3ff)
+        BASE_NOTIFICATION_ID + (payload.notificationKey().hashCode() and 0x3ff)
 
-    private fun MarkerAlertFcmPayload.titleRes(): Int =
-        if (eventType == "PERSON_FOUND") {
-            R.string.notification_marker_alert_person_found_title
-        } else {
-            R.string.notification_marker_alert_support_request_title
-        }
+    private fun MarkerAlertFcmPayload.titleRes(): Int = if (eventType == "PERSON_FOUND") {
+        R.string.notification_marker_alert_person_found_title
+    } else {
+        R.string.notification_marker_alert_support_request_title
+    }
 
-    private fun MarkerAlertFcmPayload.textRes(): Int =
-        if (eventType == "PERSON_FOUND") {
-            R.string.notification_marker_alert_person_found_text
-        } else {
-            R.string.notification_marker_alert_support_request_text
-        }
+    private fun MarkerAlertFcmPayload.textRes(): Int = if (eventType == "PERSON_FOUND") {
+        R.string.notification_marker_alert_person_found_text
+    } else {
+        R.string.notification_marker_alert_support_request_text
+    }
 
-    private fun Context.canPostNotifications(): Boolean =
-        Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) ==
-            PackageManager.PERMISSION_GRANTED
+    private fun Context.canPostNotifications(): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+        ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) ==
+        PackageManager.PERMISSION_GRANTED
 }

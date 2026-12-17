@@ -930,7 +930,7 @@ fun SuriMapApp() {
                         route = SearchMapDeepLink.RoutePattern,
                         arguments =
                         listOf(
-                            navArgument(SearchMapDeepLink.FocusMarkerIdArg) {
+                            navArgument(SearchMapDeepLink.FOCUS_MARKER_ID_ARG) {
                                 type = NavType.StringType
                                 nullable = true
                                 defaultValue = null
@@ -942,7 +942,7 @@ fun SuriMapApp() {
                                 incidentSessionState = incidentSessionState,
                                 navController = navController,
                                 focusMarkerId =
-                                backStackEntry.arguments?.getString(SearchMapDeepLink.FocusMarkerIdArg),
+                                backStackEntry.arguments?.getString(SearchMapDeepLink.FOCUS_MARKER_ID_ARG),
                                 clockSyncState = clockSyncState,
                                 mapViewHandle = searchMapViewHandle,
                                 recordingSession = recordingSession,
@@ -1023,7 +1023,7 @@ fun SuriMapApp() {
                         route = MarkerDetailDeepLink.RoutePattern,
                         arguments =
                         listOf(
-                            navArgument(MarkerDetailDeepLink.MarkerIdArg) {
+                            navArgument(MarkerDetailDeepLink.MARKER_ID_ARG) {
                                 type = NavType.StringType
                             }
                         )
@@ -1032,7 +1032,7 @@ fun SuriMapApp() {
                             MarkerDetailRoute(
                                 incidentSessionState = incidentSessionState,
                                 navController = navController,
-                                markerId = backStackEntry.arguments?.getString(MarkerDetailDeepLink.MarkerIdArg),
+                                markerId = backStackEntry.arguments?.getString(MarkerDetailDeepLink.MARKER_ID_ARG),
                                 clockSyncState = clockSyncState
                             )
                         }
@@ -1599,7 +1599,7 @@ private fun MarkerAlertEffect(onAlert: (IncidentAlertUiState) -> Unit) {
         val receiver =
             object : BroadcastReceiver() {
                 override fun onReceive(context: Context, intent: Intent) {
-                    if (intent.action != MarkerAlertSignal.Action) {
+                    if (intent.action != MarkerAlertSignal.ACTION) {
                         return
                     }
                     val route = IncidentFcmRouteMapper.route(intent.toIncidentFcmPayload())
@@ -1611,7 +1611,7 @@ private fun MarkerAlertEffect(onAlert: (IncidentAlertUiState) -> Unit) {
         ContextCompat.registerReceiver(
             context,
             receiver,
-            IntentFilter(MarkerAlertSignal.Action),
+            IntentFilter(MarkerAlertSignal.ACTION),
             ContextCompat.RECEIVER_NOT_EXPORTED
         )
         onDispose {
@@ -1629,7 +1629,7 @@ private fun IncidentAssignmentRefreshEffect(onRefresh: () -> Unit) {
         val receiver =
             object : BroadcastReceiver() {
                 override fun onReceive(context: Context, intent: Intent) {
-                    if (intent.action == IncidentAssignmentRefreshSignal.Action) {
+                    if (intent.action == IncidentAssignmentRefreshSignal.ACTION) {
                         currentOnRefresh()
                     }
                 }
@@ -1637,7 +1637,7 @@ private fun IncidentAssignmentRefreshEffect(onRefresh: () -> Unit) {
         ContextCompat.registerReceiver(
             context,
             receiver,
-            IntentFilter(IncidentAssignmentRefreshSignal.Action),
+            IntentFilter(IncidentAssignmentRefreshSignal.ACTION),
             ContextCompat.RECEIVER_NOT_EXPORTED
         )
         onDispose {
@@ -1647,11 +1647,11 @@ private fun IncidentAssignmentRefreshEffect(onRefresh: () -> Unit) {
 }
 
 private fun Intent.toIncidentFcmPayload(): IncidentFcmPayload = IncidentFcmPayload(
-    eventId = getStringExtra(MarkerAlertSignal.ExtraEventId).orEmpty(),
-    type = getStringExtra(MarkerAlertSignal.ExtraEventType).orEmpty(),
-    incidentId = getStringExtra(MarkerAlertSignal.ExtraIncidentId).orEmpty(),
-    markerId = getStringExtra(MarkerAlertSignal.ExtraMarkerId),
-    locationLabel = getStringExtra(MarkerAlertSignal.ExtraLocationLabel)
+    eventId = getStringExtra(MarkerAlertSignal.EXTRA_EVENT_ID).orEmpty(),
+    type = getStringExtra(MarkerAlertSignal.EXTRA_EVENT_TYPE).orEmpty(),
+    incidentId = getStringExtra(MarkerAlertSignal.EXTRA_INCIDENT_ID).orEmpty(),
+    markerId = getStringExtra(MarkerAlertSignal.EXTRA_MARKER_ID),
+    locationLabel = getStringExtra(MarkerAlertSignal.EXTRA_LOCATION_LABEL)
 )
 
 @Composable
@@ -1670,7 +1670,7 @@ private fun IncidentClosedEffect(
         val receiver =
             object : BroadcastReceiver() {
                 override fun onReceive(context: Context, intent: Intent) {
-                    if (intent.action != IncidentClosedSignal.Action) {
+                    if (intent.action != IncidentClosedSignal.ACTION) {
                         return
                     }
                     val payload = intent.toIncidentClosedFcmPayload() ?: return
@@ -1705,7 +1705,7 @@ private fun IncidentClosedEffect(
         ContextCompat.registerReceiver(
             context,
             receiver,
-            IntentFilter(IncidentClosedSignal.Action),
+            IntentFilter(IncidentClosedSignal.ACTION),
             ContextCompat.RECEIVER_NOT_EXPORTED
         )
         onDispose {
@@ -1725,19 +1725,19 @@ private fun OperationalPeriodTransitionedEffect(onTransitioned: suspend (String,
             object : BroadcastReceiver() {
                 override fun onReceive(context: Context, intent: Intent) {
                     val incidentId =
-                        intent.getStringExtra(OperationalPeriodTransitionedSignal.ExtraIncidentId)
+                        intent.getStringExtra(OperationalPeriodTransitionedSignal.EXTRA_INCIDENT_ID)
                             ?.takeIf(String::isNotBlank) ?: return
                     val opId =
-                        intent.getStringExtra(OperationalPeriodTransitionedSignal.ExtraOpId)
+                        intent.getStringExtra(OperationalPeriodTransitionedSignal.EXTRA_OP_ID)
                             ?.takeIf(String::isNotBlank) ?: return
-                    val fromOpId = intent.getStringExtra(OperationalPeriodTransitionedSignal.ExtraFromOpId)
+                    val fromOpId = intent.getStringExtra(OperationalPeriodTransitionedSignal.EXTRA_FROM_OP_ID)
                     coroutineScope.launch { currentOnTransitioned(incidentId, opId, fromOpId) }
                 }
             }
         ContextCompat.registerReceiver(
             context,
             receiver,
-            IntentFilter(OperationalPeriodTransitionedSignal.Action),
+            IntentFilter(OperationalPeriodTransitionedSignal.ACTION),
             ContextCompat.RECEIVER_NOT_EXPORTED
         )
         onDispose {
@@ -1761,16 +1761,16 @@ private fun createIncidentClosedPurgeHook(
 }
 
 private fun Intent.toIncidentClosedFcmPayload(): IncidentClosedFcmPayload? {
-    val incidentId = getStringExtra(IncidentClosedSignal.ExtraIncidentId)?.takeIf(String::isNotBlank)
+    val incidentId = getStringExtra(IncidentClosedSignal.EXTRA_INCIDENT_ID)?.takeIf(String::isNotBlank)
         ?: return null
-    val closedAt = getStringExtra(IncidentClosedSignal.ExtraClosedAt)?.takeIf(String::isNotBlank)
+    val closedAt = getStringExtra(IncidentClosedSignal.EXTRA_CLOSED_AT)?.takeIf(String::isNotBlank)
         ?: return null
-    val eventId = getStringExtra(IncidentClosedSignal.ExtraEventId).orEmpty()
+    val eventId = getStringExtra(IncidentClosedSignal.EXTRA_EVENT_ID).orEmpty()
     return IncidentClosedFcmPayload(
         eventId = eventId,
         incidentId = incidentId,
         closedAt = closedAt,
-        purgeRunId = getStringExtra(IncidentClosedSignal.ExtraPurgeRunId)?.takeIf(String::isNotBlank)
+        purgeRunId = getStringExtra(IncidentClosedSignal.EXTRA_PURGE_RUN_ID)?.takeIf(String::isNotBlank)
             ?: eventId.ifBlank { "incident-closed:$incidentId:$closedAt" }
     )
 }

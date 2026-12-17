@@ -40,10 +40,10 @@ object SearchAreaBoundaryFcmRouter {
 }
 
 object SearchAreaBoundaryAlertNotification {
-    private const val ChannelId = "search_area_boundary"
-    private const val NotificationId = 11202
-    private const val PreferenceName = "search_area_boundary_alerts"
-    private const val RecentLocalWindowMs = 120_000L
+    private const val CHANNEL_ID = "search_area_boundary"
+    private const val NOTIFICATION_ID = 11202
+    private const val PREFERENCE_NAME = "search_area_boundary_alerts"
+    private const val RECENT_LOCAL_WINDOW_MS = 120_000L
 
     fun showLocalExit(context: Context, searchAreaLabel: String, searchAreaId: String? = null) {
         markLocalExit(context, searchAreaId)
@@ -85,12 +85,12 @@ object SearchAreaBoundaryAlertNotification {
             return
         }
         val manager = context.getSystemService(NotificationManager::class.java)
-        if (manager.getNotificationChannel(ChannelId) != null) {
+        if (manager.getNotificationChannel(CHANNEL_ID) != null) {
             return
         }
         manager.createNotificationChannel(
             NotificationChannel(
-                ChannelId,
+                CHANNEL_ID,
                 context.getString(R.string.notification_search_area_boundary_channel),
                 NotificationManager.IMPORTANCE_HIGH
             )
@@ -102,14 +102,14 @@ object SearchAreaBoundaryAlertNotification {
         val pendingIntent =
             PendingIntent.getActivity(
                 context,
-                NotificationId,
+                NOTIFICATION_ID,
                 Intent(context, MainActivity::class.java).apply {
                     flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
                 },
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
         val notification =
-            NotificationCompat.Builder(context, ChannelId)
+            NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_stat_suri_assignment)
                 .setContentTitle(title)
                 .setContentText(text)
@@ -119,7 +119,7 @@ object SearchAreaBoundaryAlertNotification {
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .build()
 
-        NotificationManagerCompat.from(context).notify(NotificationId, notification)
+        NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification)
     }
 
     private fun markLocalExit(context: Context, searchAreaId: String?) {
@@ -136,7 +136,7 @@ object SearchAreaBoundaryAlertNotification {
         if (markedAt <= 0L) {
             return false
         }
-        return System.currentTimeMillis() - markedAt <= RecentLocalWindowMs
+        return System.currentTimeMillis() - markedAt <= RECENT_LOCAL_WINDOW_MS
     }
 
     private fun wasRemoteEventSeen(context: Context, eventId: String): Boolean =
@@ -149,8 +149,7 @@ object SearchAreaBoundaryAlertNotification {
         preferences(context).edit().putBoolean(remoteEventKey(eventId), true).apply()
     }
 
-    private fun preferences(context: Context) =
-        context.getSharedPreferences(PreferenceName, Context.MODE_PRIVATE)
+    private fun preferences(context: Context) = context.getSharedPreferences(PREFERENCE_NAME, Context.MODE_PRIVATE)
 
     private fun localExitKey(searchAreaId: String): String = "local_exit_at_$searchAreaId"
 
@@ -167,8 +166,7 @@ object SearchAreaBoundaryAlertNotification {
         vibrator.vibrate(VibrationEffect.createOneShot(250L, VibrationEffect.DEFAULT_AMPLITUDE))
     }
 
-    private fun Context.canPostNotifications(): Boolean =
-        Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) ==
-            PackageManager.PERMISSION_GRANTED
+    private fun Context.canPostNotifications(): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+        ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) ==
+        PackageManager.PERMISSION_GRANTED
 }

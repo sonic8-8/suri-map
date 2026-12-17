@@ -15,11 +15,7 @@ import androidx.core.content.ContextCompat
 import com.surimap.MainActivity
 import com.surimap.R
 
-data class OperationalPeriodTransitionedFcmPayload(
-    val incidentId: String,
-    val opId: String,
-    val fromOpId: String?
-)
+data class OperationalPeriodTransitionedFcmPayload(val incidentId: String, val opId: String, val fromOpId: String?)
 
 object OperationalPeriodTransitionedFcmRouter {
     fun payload(data: Map<String, String>): OperationalPeriodTransitionedFcmPayload? {
@@ -38,23 +34,22 @@ object OperationalPeriodTransitionedFcmRouter {
 }
 
 object OperationalPeriodTransitionedSignal {
-    const val Action: String = "com.surimap.OP_TRANSITIONED"
-    const val ExtraIncidentId: String = "incidentId"
-    const val ExtraOpId: String = "opId"
-    const val ExtraFromOpId: String = "fromOpId"
+    const val ACTION: String = "com.surimap.OP_TRANSITIONED"
+    const val EXTRA_INCIDENT_ID: String = "incidentId"
+    const val EXTRA_OP_ID: String = "opId"
+    const val EXTRA_FROM_OP_ID: String = "fromOpId"
 
-    fun intent(packageName: String, payload: OperationalPeriodTransitionedFcmPayload): Intent =
-        Intent(Action)
-            .setPackage(packageName)
-            .putExtra(ExtraIncidentId, payload.incidentId)
-            .putExtra(ExtraOpId, payload.opId)
-            .putExtra(ExtraFromOpId, payload.fromOpId)
+    fun intent(packageName: String, payload: OperationalPeriodTransitionedFcmPayload): Intent = Intent(ACTION)
+        .setPackage(packageName)
+        .putExtra(EXTRA_INCIDENT_ID, payload.incidentId)
+        .putExtra(EXTRA_OP_ID, payload.opId)
+        .putExtra(EXTRA_FROM_OP_ID, payload.fromOpId)
 }
 
 // 화면을 꺼 두었어도 수색 차수가 바뀐 것을 알 수 있도록 시스템 알림을 띄운다.
 object OperationalPeriodTransitionedNotification {
-    private const val ChannelId = "operational_period_transitioned"
-    private const val NotificationId = 11204
+    private const val CHANNEL_ID = "operational_period_transitioned"
+    private const val NOTIFICATION_ID = 11204
 
     // 앱 안에서 새 수색 차수로 옮긴 경우의 시스템 알림 조건이다. 앱이 화면 앞에 있으면 앱 안 안내만 나온다.
     fun shouldShowAfterMove(moved: Boolean, appResumed: Boolean): Boolean = moved && !appResumed
@@ -73,12 +68,12 @@ object OperationalPeriodTransitionedNotification {
             return
         }
         val manager = context.getSystemService(NotificationManager::class.java)
-        if (manager.getNotificationChannel(ChannelId) != null) {
+        if (manager.getNotificationChannel(CHANNEL_ID) != null) {
             return
         }
         manager.createNotificationChannel(
             NotificationChannel(
-                ChannelId,
+                CHANNEL_ID,
                 context.getString(R.string.notification_operational_period_transitioned_channel),
                 NotificationManager.IMPORTANCE_HIGH
             )
@@ -94,12 +89,12 @@ object OperationalPeriodTransitionedNotification {
         val pendingIntent =
             PendingIntent.getActivity(
                 context,
-                NotificationId,
+                NOTIFICATION_ID,
                 openAppIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
         val notification =
-            NotificationCompat.Builder(context, ChannelId)
+            NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_stat_suri_assignment)
                 .setContentTitle(context.getString(R.string.notification_operational_period_transitioned_title))
                 .setAutoCancel(true)
@@ -111,11 +106,10 @@ object OperationalPeriodTransitionedNotification {
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .build()
 
-        NotificationManagerCompat.from(context).notify(opId, NotificationId, notification)
+        NotificationManagerCompat.from(context).notify(opId, NOTIFICATION_ID, notification)
     }
 
-    private fun Context.canPostNotifications(): Boolean =
-        Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) ==
-            PackageManager.PERMISSION_GRANTED
+    private fun Context.canPostNotifications(): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+        ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) ==
+        PackageManager.PERMISSION_GRANTED
 }

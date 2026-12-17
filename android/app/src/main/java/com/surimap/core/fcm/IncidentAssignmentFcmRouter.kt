@@ -1,9 +1,6 @@
 package com.surimap.core.fcm
 
-data class IncidentAssignmentFcmRefresh(
-    val eventType: String,
-    val incidentId: String
-)
+data class IncidentAssignmentFcmRefresh(val eventType: String, val incidentId: String)
 
 object IncidentAssignmentFcmRouter {
     fun refreshPayload(data: Map<String, String>): IncidentAssignmentFcmRefresh? {
