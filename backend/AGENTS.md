@@ -30,6 +30,7 @@ Suri-Map Spring Boot API 전용 규칙이다. 저장소 공통 규칙은 `../AGE
 - 이름은 `Controller`, `Service`, `Mapper`, `Request`, `ServiceRequest`, `Response`, `Config`, `Test`, `TestSupport`처럼 역할을 드러낸다. `QueryService`·`CommandService`는 아래 Service 분리 기준을 충족할 때만 사용한다.
 - 이벤트를 조립·발행하는 클래스는 `MarkerEventPublisher`처럼 `{Domain}EventPublisher`로 이름짓고, 실제로 여러 구현을 구분해야 할 때만 `EventHub...Publisher` 같은 구현 방식 접두사를 붙인다.
 - `Reader`, `Provider`, `Manager` 같은 넓은 추상화는 구현 교체 필요나 외부 시스템 경계가 분명할 때만 도입한다.
+- Java 포맷은 Spotless의 Google Java Format AOSP 형식(4칸 들여쓰기, 줄 폭 100자)으로 맞춘다. 사용하지 않는 import도 제거한다. 설정은 `build.gradle`에 있다. 검사와 수정 명령은 `../AGENTS.md`의 "검증과 보고"에서 확인한다.
 
 ## 메서드 배치
 

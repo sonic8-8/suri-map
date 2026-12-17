@@ -56,6 +56,7 @@ app/src/main/java/com/surimap/
 - WorkManager worker는 `...Worker`로 이름 짓고, retry 조건과 input/output data를 명시한다.
 - 실패 처리는 boolean 대신 sealed result 또는 명시적 state로 모델링한다.
 - Coroutine은 structured concurrency를 지키고, 관찰 stream은 `Flow`로 노출한다.
+- Kotlin 포맷은 ktlint(`android_studio` 스타일, 4칸 들여쓰기, 줄 폭 120자)로 맞춘다. 설정은 루트 `.editorconfig`에 있다. 이름 규칙(상수는 `SCREAMING_SNAKE_CASE`, 최상위 선언이 하나인 파일은 선언과 같은 이름)도 검사된다. 검사와 수정 명령은 `../AGENTS.md`의 "검증과 보고"에서 확인한다.
 
 ## Offline-first
 
