@@ -40,4 +40,44 @@ if [ -n "$deploy" ]; then
   failed=1
 fi
 
+# 스테이징한 파일의 포맷과 린트를 확인한다. ESLint는 #85에서 기존 위반을 고친 뒤 넣는다.
+root=$(git rev-parse --show-toplevel)
+staged=$(git -c core.quotePath=false diff --cached --name-only --diff-filter=ACMR)
+
+# 포맷과 린트는 작업 트리의 파일로 확인한다. 그래서 검사 대상 파일에 스테이징하지 않은 변경이 있으면 검사하기 전에 막는다.
+# 포매터로 고친 뒤 git add를 잊고 다시 커밋하면, 포맷하지 않은 스테이징 내용이 훅을 통과하기 때문이다. 코드 파일을 git add -p로 일부만 커밋하는 것도 이때 막힌다.
+targets=$(printf '%s\n' "$staged" | grep -E '^backend/src/.*\.java$|^android/.*\.kts?$|^frontend/(src/.*\.(ts|tsx|css)|[^/]*\.(js|ts|json))$')
+if [ -n "$targets" ]; then
+  unstaged=$(printf '%s\n' "$targets" | tr '\n' '\0' | xargs -0 git -c core.quotePath=false diff --name-only --)
+  if [ -n "$unstaged" ]; then
+    echo "스테이징하지 않은 변경이 있습니다. 포매터로 고친 내용이면 git add 해 주세요." >&2
+    echo "$unstaged" >&2
+    exit 1
+  fi
+fi
+
+java=$(printf '%s\n' "$staged" | sed -n 's|^backend/\(src/.*\.java\)$|\1|p' | paste -sd, -)
+if [ -n "$java" ] && ! (cd "$root/backend" && ./gradlew --quiet spotlessCheck -PspotlessFiles="$java"); then
+  echo "Java 포맷이 맞지 않습니다. backend에서 ./gradlew spotlessApply로 고쳐 주세요." >&2
+  failed=1
+fi
+
+# ktlint Gradle 플러그인의 자체 git 훅과 같은 필터를 쓴다. 경로는 Android 디렉터리 기준으로 적는다. 경로 사이는 줄바꿈으로 구분한다.
+# 필터를 바꿔도 검사 task가 UP-TO-DATE로 처리되면 직전 전체 검사 결과가 다시 보고된다. 그래서 --rerun-tasks로 필터한 파일을 매번 다시 검사한다.
+kotlin=$(printf '%s\n' "$staged" | sed -n 's|^android/\(.*\.kts\{0,1\}\)$|\1|p')
+if [ -n "$kotlin" ] && ! (cd "$root/android" && ./gradlew --quiet ktlintCheck --rerun-tasks -PinternalKtlintGitFilter="$kotlin"); then
+  echo "Kotlin 린트를 통과하지 못했습니다. 위 보고서를 보고 android에서 ./gradlew ktlintFormat으로 고쳐 주세요." >&2
+  failed=1
+fi
+
+# npm run format:check와 같은 범위만 본다.
+web=$(printf '%s\n' "$staged" | sed -n -E 's#^frontend/(src/.*\.(ts|tsx|css)|[^/]*\.(js|ts|json))$#\1#p')
+if [ -n "$web" ] && [ ! -x "$root/frontend/node_modules/.bin/prettier" ]; then
+  echo "Frontend 포맷을 확인할 prettier가 없습니다. frontend에서 npm ci를 실행해 주세요." >&2
+  failed=1
+elif [ -n "$web" ] && ! (cd "$root/frontend" && printf '%s\n' "$web" | tr '\n' '\0' | xargs -0 ./node_modules/.bin/prettier --check); then
+  echo "Frontend 포맷이 맞지 않습니다. frontend에서 npm run format으로 고쳐 주세요." >&2
+  failed=1
+fi
+
 exit $failed

@@ -5,8 +5,23 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 failed=0
 
-# 사례마다 빈 저장소를 새로 만든다.
-reset() { rm -rf "$tmp/r"; git init -q "$tmp/r"; }
+# pre-commit 훅에서 부르는 포매터와 린터를 가짜 명령으로 바꾼다. 가짜 명령을 부르면 실행 위치와 인자가 STUB_LOG에 남는다. 종료 코드는 STUB_EXIT 값이다.
+export STUB_LOG="$tmp/calls"
+cat > "$tmp/stub" <<'EOF'
+#!/bin/sh
+echo "${PWD##*/} $*" >> "$STUB_LOG"
+exit "${STUB_EXIT:-0}"
+EOF
+
+# 사례마다 빈 저장소를 새로 만든다. 가짜 명령은 커밋하지 않은 파일로 둔다.
+reset() {
+  rm -rf "$tmp/r" "$STUB_LOG"; git init -q "$tmp/r"
+  for f in backend/gradlew android/gradlew frontend/node_modules/.bin/prettier; do
+    mkdir -p "$tmp/r/$(dirname "$f")"
+    cp "$tmp/stub" "$tmp/r/$f"
+    chmod +x "$tmp/r/$f"
+  done
+}
 
 # 인자로 받은 경로에 파일을 만들어 스테이징한다.
 stage() {
@@ -168,6 +183,53 @@ printf '%s\n' "[기록](.scratch/a/result.md)" > "$tmp/r/a.md"
 git -C "$tmp/r" add a.md
 git -C "$tmp/r" -c user.name=t -c user.email=t@t commit -q --no-verify -m "docs: 기록"
 expect_pre pass "기존 .scratch 링크는 두고 다른 줄 추가" a.md "새 줄"
+
+# 기대, 사례 이름, 가짜 명령의 종료 코드, 기대하는 호출 기록을 받아 pre-commit 훅의 결과와 호출 기록을 비교한다. 호출이 없어야 하면 기록을 빈 문자열로 넘긴다.
+expect_fmt() {
+  rm -f "$STUB_LOG"
+  if (cd "$tmp/r" && STUB_EXIT=$3 sh "$hooks/pre-commit") > /dev/null 2>&1; then got=pass; else got=block; fi
+  calls=$(cat "$STUB_LOG" 2> /dev/null)
+  if [ "$got" = "$1" ] && [ "$calls" = "$4" ]; then echo "ok   $2"; else echo "FAIL $2 (기대 $1, 결과 $got, 호출 '$calls')"; failed=1; fi
+}
+
+reset; stage backend/src/main/java/A.java backend/src/test/java/B.java
+spotless="backend --quiet spotlessCheck -PspotlessFiles=src/main/java/A.java,src/test/java/B.java"
+expect_fmt pass "스테이징한 Java 파일만 spotless로 검사" 0 "$spotless"
+expect_fmt block "spotless 위반이면 차단" 1 "$spotless"
+
+reset; stage android/app/src/main/java/A.kt android/app/build.gradle.kts
+expect_fmt block "스테이징한 Kotlin 파일만 ktlint로 검사하고 위반이면 차단" 1 "android --quiet ktlintCheck --rerun-tasks -PinternalKtlintGitFilter=app/build.gradle.kts
+app/src/main/java/A.kt"
+
+# 직전 전체 검사의 결과가 남아 있으면, --rerun-tasks 없이는 필터를 줘도 task가 UP-TO-DATE가 되어 스테이징하지 않은 파일의 위반까지 다시 보고된다.
+# 가짜 gradlew를 --rerun-tasks가 없을 때만 실패하게 바꿔 그 상황을 흉내 낸다.
+reset; stage android/app/src/main/java/A.kt
+printf '#!/bin/sh\ncase " $* " in *" --rerun-tasks "*) exit 0 ;; esac\nexit 1\n' > "$tmp/r/android/gradlew"
+expect_fmt pass "Kotlin 검사는 직전 전체 검사 결과를 다시 쓰지 않음" 0 ""
+
+reset; stage frontend/src/a.tsx frontend/vite.config.ts frontend/index.html frontend/src/b.md
+expect_fmt block "format:check 범위의 Frontend 파일만 prettier로 검사하고 위반이면 차단" 1 "frontend --check src/a.tsx vite.config.ts"
+
+reset; stage frontend/index.html docs/a.md backend/A.java
+expect_fmt pass "검사 범위 밖의 파일은 포매터를 부르지 않음" 1 ""
+
+reset; stage backend/src/main/java/A.java
+git -C "$tmp/r" -c user.name=t -c user.email=t@t commit -q --no-verify -m "[BE] feat: a"
+git -C "$tmp/r" rm -q backend/src/main/java/A.java
+expect_fmt pass "지운 Java 파일은 검사하지 않음" 1 ""
+
+# 포매터로 고친 뒤 git add 하지 않은 상황을, 스테이징한 뒤 작업 트리 파일을 고쳐 만든다.
+reset; stage backend/src/main/java/A.java android/A.kt
+echo y >> "$tmp/r/android/A.kt"
+expect_fmt block "포매터를 돌리고 git add 하지 않은 파일은 차단" 0 ""
+
+reset; stage docs/a.md backend/src/main/java/A.java
+echo y >> "$tmp/r/docs/a.md"
+expect_fmt pass "검사 대상이 아닌 파일의 스테이징하지 않은 변경은 통과" 0 "backend --quiet spotlessCheck -PspotlessFiles=src/main/java/A.java"
+
+reset; stage frontend/src/a.ts
+rm "$tmp/r/frontend/node_modules/.bin/prettier"
+expect_fmt block "Frontend node_modules가 없으면 차단" 0 ""
 
 # 코드 지도 hook: 가짜 build.py가 느리고 실패해도 git 명령은 바로 성공하고, 빌드의 출력은 code-map.log에 남아야 한다.
 reset
