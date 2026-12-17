@@ -33,141 +33,142 @@ import org.springframework.test.web.servlet.MockMvc;
 @DisplayName("L4-T07A sync clock contract")
 class SyncClockContractTest {
 
-  @Autowired private MockMvc mockMvc;
-  @Autowired private JdbcTemplate jdbcTemplate;
+    @Autowired private MockMvc mockMvc;
+    @Autowired private JdbcTemplate jdbcTemplate;
 
-  @TestConfiguration
-  static class FixedClockConfig {
+    @TestConfiguration
+    static class FixedClockConfig {
 
-    @Bean
-    @Primary
-    Clock fixedClock() {
-      return Clock.fixed(Instant.parse("2026-04-28T00:00:41Z"), ZoneId.of("Asia/Seoul"));
+        @Bean
+        @Primary
+        Clock fixedClock() {
+            return Clock.fixed(Instant.parse("2026-04-28T00:00:41Z"), ZoneId.of("Asia/Seoul"));
+        }
     }
-  }
 
-  @BeforeEach
-  void ensureS1_2GuardFixtures() {
-    PolicePhoneDbFixtureSupport.ensureGuardFixtures(jdbcTemplate);
-  }
+    @BeforeEach
+    void ensureS1_2GuardFixtures() {
+        PolicePhoneDbFixtureSupport.ensureGuardFixtures(jdbcTemplate);
+    }
 
-  @Test
-  @WithMockAccount(
-      channel = Channel.APP,
-      accountType = AccountType.TEAM,
-      organizationType = OrganizationType.MISSING_TEAM,
-      policePhoneId = SyncClockContractFixtures.ASSIGNED_POLICE_PHONE_ID)
-  @DisplayName("POST /api/sync/clock는 client/server clock offset contract를 반환한다")
-  void post_sync_clock_returns_clock_offset_contract() throws Exception {
-    mockMvc
-        .perform(
-            post("/api/sync/clock")
-                .contentType(MediaType.APPLICATION_JSON)
-                .header("Authorization", "Bearer test-token")
-                .header(
-                    SyncClockContractFixtures.POLICE_PHONE_HEADER,
-                    SyncClockContractFixtures.ASSIGNED_POLICE_PHONE_ID)
-                .content(SyncClockContractFixtures.requestBody()))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.clientTs").value(SyncClockContractFixtures.CLIENT_TS))
-        .andExpect(jsonPath("$.serverTs").value(SyncClockContractFixtures.SERVER_TS))
-        .andExpect(jsonPath("$.clockOffsetMs").value(SyncClockContractFixtures.CLOCK_OFFSET_MS))
-        .andExpect(jsonPath("$.clockSyncedAt").isNotEmpty())
-        .andExpect(
-            jsonPath("$.maxAllowedSkewMs").value(SyncClockContractFixtures.MAX_ALLOWED_SKEW_MS));
-  }
+    @Test
+    @WithMockAccount(
+            channel = Channel.APP,
+            accountType = AccountType.TEAM,
+            organizationType = OrganizationType.MISSING_TEAM,
+            policePhoneId = SyncClockContractFixtures.ASSIGNED_POLICE_PHONE_ID)
+    @DisplayName("POST /api/sync/clock는 client/server clock offset contract를 반환한다")
+    void post_sync_clock_returns_clock_offset_contract() throws Exception {
+        mockMvc.perform(
+                        post("/api/sync/clock")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .header("Authorization", "Bearer test-token")
+                                .header(
+                                        SyncClockContractFixtures.POLICE_PHONE_HEADER,
+                                        SyncClockContractFixtures.ASSIGNED_POLICE_PHONE_ID)
+                                .content(SyncClockContractFixtures.requestBody()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.clientTs").value(SyncClockContractFixtures.CLIENT_TS))
+                .andExpect(jsonPath("$.serverTs").value(SyncClockContractFixtures.SERVER_TS))
+                .andExpect(
+                        jsonPath("$.clockOffsetMs")
+                                .value(SyncClockContractFixtures.CLOCK_OFFSET_MS))
+                .andExpect(jsonPath("$.clockSyncedAt").isNotEmpty())
+                .andExpect(
+                        jsonPath("$.maxAllowedSkewMs")
+                                .value(SyncClockContractFixtures.MAX_ALLOWED_SKEW_MS));
+    }
 
-  @Test
-  @WithMockAccount(
-      channel = Channel.APP,
-      accountType = AccountType.TEAM,
-      organizationType = OrganizationType.MISSING_TEAM,
-      policePhoneId = SyncClockContractFixtures.ASSIGNED_POLICE_PHONE_ID)
-  @DisplayName("POST /api/sync/clock는 clock skew 초과 시 409 clock_skew_exceeded를 반환한다")
-  void post_sync_clock_rejects_clock_skew_exceeded() throws Exception {
-    mockMvc
-        .perform(
-            post("/api/sync/clock")
-                .contentType(MediaType.APPLICATION_JSON)
-                .header("Authorization", "Bearer test-token")
-                .header(
-                    SyncClockContractFixtures.POLICE_PHONE_HEADER,
-                    SyncClockContractFixtures.ASSIGNED_POLICE_PHONE_ID)
-                .content(SyncClockContractFixtures.skewedRequestBody()))
-        .andExpect(status().isConflict())
-        .andExpect(jsonPath("$.error").value("clock_skew_exceeded"));
-  }
+    @Test
+    @WithMockAccount(
+            channel = Channel.APP,
+            accountType = AccountType.TEAM,
+            organizationType = OrganizationType.MISSING_TEAM,
+            policePhoneId = SyncClockContractFixtures.ASSIGNED_POLICE_PHONE_ID)
+    @DisplayName("POST /api/sync/clock는 clock skew 초과 시 409 clock_skew_exceeded를 반환한다")
+    void post_sync_clock_rejects_clock_skew_exceeded() throws Exception {
+        mockMvc.perform(
+                        post("/api/sync/clock")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .header("Authorization", "Bearer test-token")
+                                .header(
+                                        SyncClockContractFixtures.POLICE_PHONE_HEADER,
+                                        SyncClockContractFixtures.ASSIGNED_POLICE_PHONE_ID)
+                                .content(SyncClockContractFixtures.skewedRequestBody()))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error").value("clock_skew_exceeded"));
+    }
 
-  @Test
-  @WithMockAccount(
-      channel = Channel.WEB,
-      accountType = AccountType.COMMAND,
-      organizationType = OrganizationType.POLICE_SUBSTATION,
-      roles = Role.FIELD_COMMANDER)
-  @DisplayName("POST /api/sync/clock는 WEB channel 요청을 channel_not_allowed로 거부한다")
-  void post_sync_clock_rejects_web_channel() throws Exception {
-    mockMvc
-        .perform(
-            post("/api/sync/clock")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(SyncClockContractFixtures.requestBody()))
-        .andExpect(status().isForbidden())
-        .andExpect(jsonPath("$.error").value("channel_not_allowed"));
-  }
+    @Test
+    @WithMockAccount(
+            channel = Channel.WEB,
+            accountType = AccountType.COMMAND,
+            organizationType = OrganizationType.POLICE_SUBSTATION,
+            roles = Role.FIELD_COMMANDER)
+    @DisplayName("POST /api/sync/clock는 WEB channel 요청을 channel_not_allowed로 거부한다")
+    void post_sync_clock_rejects_web_channel() throws Exception {
+        mockMvc.perform(
+                        post("/api/sync/clock")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(SyncClockContractFixtures.requestBody()))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error").value("channel_not_allowed"));
+    }
 
-  @Test
-  @WithMockAccount(
-      channel = Channel.APP,
-      accountType = AccountType.TEAM,
-      organizationType = OrganizationType.MISSING_TEAM)
-  @DisplayName("POST /api/sync/clock는 APP PolicePhone 식별자가 없으면 police_phone_required로 거부한다")
-  void post_sync_clock_rejects_when_police_phone_missing() throws Exception {
-    mockMvc
-        .perform(
-            post("/api/sync/clock")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(SyncClockContractFixtures.requestBody()))
-        .andExpect(status().isBadRequest())
-        .andExpect(jsonPath("$.error").value("police_phone_required"));
-  }
+    @Test
+    @WithMockAccount(
+            channel = Channel.APP,
+            accountType = AccountType.TEAM,
+            organizationType = OrganizationType.MISSING_TEAM)
+    @DisplayName("POST /api/sync/clock는 APP PolicePhone 식별자가 없으면 police_phone_required로 거부한다")
+    void post_sync_clock_rejects_when_police_phone_missing() throws Exception {
+        mockMvc.perform(
+                        post("/api/sync/clock")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(SyncClockContractFixtures.requestBody()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("police_phone_required"));
+    }
 
-  @Test
-  @WithMockAccount(
-      channel = Channel.APP,
-      accountType = AccountType.TEAM,
-      organizationType = OrganizationType.MISSING_TEAM,
-      policePhoneId = SyncClockContractFixtures.UNREGISTERED_POLICE_PHONE_ID)
-  @DisplayName("POST /api/sync/clock는 등록 기록이 없는 업무폰 ID도 허용한다")
-  void post_sync_clock_accepts_unregistered_police_phone() throws Exception {
-    mockMvc
-        .perform(
-            post("/api/sync/clock")
-                .contentType(MediaType.APPLICATION_JSON)
-                .header(
-                    SyncClockContractFixtures.POLICE_PHONE_HEADER,
-                    SyncClockContractFixtures.UNREGISTERED_POLICE_PHONE_ID)
-                .content(SyncClockContractFixtures.requestBody()))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.clockOffsetMs").value(SyncClockContractFixtures.CLOCK_OFFSET_MS));
-  }
+    @Test
+    @WithMockAccount(
+            channel = Channel.APP,
+            accountType = AccountType.TEAM,
+            organizationType = OrganizationType.MISSING_TEAM,
+            policePhoneId = SyncClockContractFixtures.UNREGISTERED_POLICE_PHONE_ID)
+    @DisplayName("POST /api/sync/clock는 등록 기록이 없는 업무폰 ID도 허용한다")
+    void post_sync_clock_accepts_unregistered_police_phone() throws Exception {
+        mockMvc.perform(
+                        post("/api/sync/clock")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .header(
+                                        SyncClockContractFixtures.POLICE_PHONE_HEADER,
+                                        SyncClockContractFixtures.UNREGISTERED_POLICE_PHONE_ID)
+                                .content(SyncClockContractFixtures.requestBody()))
+                .andExpect(status().isOk())
+                .andExpect(
+                        jsonPath("$.clockOffsetMs")
+                                .value(SyncClockContractFixtures.CLOCK_OFFSET_MS));
+    }
 
-  @Test
-  @WithMockAccount(
-      channel = Channel.APP,
-      accountType = AccountType.TEAM,
-      organizationType = OrganizationType.MISSING_TEAM,
-      policePhoneId = SyncClockContractFixtures.UNASSIGNED_POLICE_PHONE_ID)
-  @DisplayName("POST /api/sync/clock는 등록된 PolicePhone이면 계정 소유와 무관하게 허용한다")
-  void post_sync_clock_accepts_registered_phone_without_account_ownership() throws Exception {
-    mockMvc
-        .perform(
-            post("/api/sync/clock")
-                .contentType(MediaType.APPLICATION_JSON)
-                .header(
-                    SyncClockContractFixtures.POLICE_PHONE_HEADER,
-                    SyncClockContractFixtures.UNASSIGNED_POLICE_PHONE_ID)
-                .content(SyncClockContractFixtures.requestBody()))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.clockOffsetMs").value(SyncClockContractFixtures.CLOCK_OFFSET_MS));
-  }
+    @Test
+    @WithMockAccount(
+            channel = Channel.APP,
+            accountType = AccountType.TEAM,
+            organizationType = OrganizationType.MISSING_TEAM,
+            policePhoneId = SyncClockContractFixtures.UNASSIGNED_POLICE_PHONE_ID)
+    @DisplayName("POST /api/sync/clock는 등록된 PolicePhone이면 계정 소유와 무관하게 허용한다")
+    void post_sync_clock_accepts_registered_phone_without_account_ownership() throws Exception {
+        mockMvc.perform(
+                        post("/api/sync/clock")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .header(
+                                        SyncClockContractFixtures.POLICE_PHONE_HEADER,
+                                        SyncClockContractFixtures.UNASSIGNED_POLICE_PHONE_ID)
+                                .content(SyncClockContractFixtures.requestBody()))
+                .andExpect(status().isOk())
+                .andExpect(
+                        jsonPath("$.clockOffsetMs")
+                                .value(SyncClockContractFixtures.CLOCK_OFFSET_MS));
+    }
 }

@@ -19,57 +19,58 @@ import java.util.UUID;
  */
 public class MockHandoverMemoPort implements HandoverMemoCreateCommand, HandoverMemoQuery {
 
-  private final List<HandoverMemoCreateRequest> capturedRequests = new ArrayList<>();
-  private final List<HandoverMemoRow> committedMemos = new ArrayList<>();
+    private final List<HandoverMemoCreateRequest> capturedRequests = new ArrayList<>();
+    private final List<HandoverMemoRow> committedMemos = new ArrayList<>();
 
-  // ── HandoverMemoCreateCommand ────────────────────────────────────────────
+    // ── HandoverMemoCreateCommand ────────────────────────────────────────────
 
-  @Override
-  public HandoverMemoCreateResult create(HandoverMemoCreateRequest request) {
-    capturedRequests.add(request);
+    @Override
+    public HandoverMemoCreateResult create(HandoverMemoCreateRequest request) {
+        capturedRequests.add(request);
 
-    HandoverMemoRow row = new HandoverMemoRow(
-        Sc10Fixtures.MEMO_ID,
-        request.incidentId(),
-        request.opId(),
-        null,
-        request.memoTargetType(),
-        request.memoTargetId() != null ? request.memoTargetId() : request.opId(),
-        request.content(),
-        request.createdByAccountId(),
-        request.clientTs(),
-        Sc10Fixtures.MEMO_VERSION);
+        HandoverMemoRow row =
+                new HandoverMemoRow(
+                        Sc10Fixtures.MEMO_ID,
+                        request.incidentId(),
+                        request.opId(),
+                        null,
+                        request.memoTargetType(),
+                        request.memoTargetId() != null ? request.memoTargetId() : request.opId(),
+                        request.content(),
+                        request.createdByAccountId(),
+                        request.clientTs(),
+                        Sc10Fixtures.MEMO_VERSION);
 
-    committedMemos.add(row);
+        committedMemos.add(row);
 
-    return new HandoverMemoCreateResult(
-        Sc10Fixtures.MEMO_ID,
-        request.opId(),
-        Sc10Fixtures.MEMO_VERSION,
-        request.memoTargetType(),
-        row.targetId());
-  }
+        return new HandoverMemoCreateResult(
+                Sc10Fixtures.MEMO_ID,
+                request.opId(),
+                Sc10Fixtures.MEMO_VERSION,
+                request.memoTargetType(),
+                row.targetId());
+    }
 
-  // ── HandoverMemoQuery ────────────────────────────────────────────────────
+    // ── HandoverMemoQuery ────────────────────────────────────────────────────
 
-  @Override
-  public List<HandoverMemoRow> byContext(
-      UUID incidentId, UUID opId, String targetType, UUID targetId) {
-    return committedMemos.stream()
-        .filter(m -> incidentId == null || incidentId.equals(m.incidentId()))
-        .filter(m -> opId == null || opId.equals(m.opId()))
-        .filter(m -> targetType == null || targetType.equals(m.targetType()))
-        .filter(m -> targetId == null || targetId.equals(m.targetId()))
-        .toList();
-  }
+    @Override
+    public List<HandoverMemoRow> byContext(
+            UUID incidentId, UUID opId, String targetType, UUID targetId) {
+        return committedMemos.stream()
+                .filter(m -> incidentId == null || incidentId.equals(m.incidentId()))
+                .filter(m -> opId == null || opId.equals(m.opId()))
+                .filter(m -> targetType == null || targetType.equals(m.targetType()))
+                .filter(m -> targetId == null || targetId.equals(m.targetId()))
+                .toList();
+    }
 
-  // ── inspection helpers ───────────────────────────────────────────────────
+    // ── inspection helpers ───────────────────────────────────────────────────
 
-  public List<HandoverMemoCreateRequest> capturedRequests() {
-    return List.copyOf(capturedRequests);
-  }
+    public List<HandoverMemoCreateRequest> capturedRequests() {
+        return List.copyOf(capturedRequests);
+    }
 
-  public List<HandoverMemoRow> committedMemos() {
-    return List.copyOf(committedMemos);
-  }
+    public List<HandoverMemoRow> committedMemos() {
+        return List.copyOf(committedMemos);
+    }
 }

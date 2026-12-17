@@ -3,8 +3,8 @@ package com.surimap.core.sync
 import android.content.Context
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
-import androidx.work.ExistingWorkPolicy
 import androidx.work.CoroutineWorker
+import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequest
 import androidx.work.OneTimeWorkRequestBuilder
@@ -31,31 +31,28 @@ data class OutboxReplayWorkRequest(
 ) {
     val uniqueWorkName: String = "outbox-replay-$incidentId-$policePhoneId"
 
-    fun toWorkRequest(): OneTimeWorkRequest =
-        OneTimeWorkRequestBuilder<OutboxWorker>()
-            .setInputData(
-                workDataOf(
-                    OutboxWorker.KEY_INCIDENT_ID to incidentId,
-                    OutboxWorker.KEY_POLICE_PHONE_ID to policePhoneId,
-                    OutboxWorker.KEY_API_BASE_URL to apiBaseUrl
-                )
+    fun toWorkRequest(): OneTimeWorkRequest = OneTimeWorkRequestBuilder<OutboxWorker>()
+        .setInputData(
+            workDataOf(
+                OutboxWorker.KEY_INCIDENT_ID to incidentId,
+                OutboxWorker.KEY_POLICE_PHONE_ID to policePhoneId,
+                OutboxWorker.KEY_API_BASE_URL to apiBaseUrl
             )
-            .setConstraints(
-                Constraints.Builder()
-                    .setRequiredNetworkType(NetworkType.CONNECTED)
-                    .build()
-            )
-            .setBackoffCriteria(
-                BackoffPolicy.EXPONENTIAL,
-                10,
-                TimeUnit.SECONDS
-            )
-            .build()
+        )
+        .setConstraints(
+            Constraints.Builder()
+                .setRequiredNetworkType(NetworkType.CONNECTED)
+                .build()
+        )
+        .setBackoffCriteria(
+            BackoffPolicy.EXPONENTIAL,
+            10,
+            TimeUnit.SECONDS
+        )
+        .build()
 }
 
-class OutboxReplayScheduler(
-    private val enqueueUniqueWork: (String, ExistingWorkPolicy, OneTimeWorkRequest) -> Unit
-) {
+class OutboxReplayScheduler(private val enqueueUniqueWork: (String, ExistingWorkPolicy, OneTimeWorkRequest) -> Unit) {
     constructor(workManager: WorkManager) : this(
         { name, policy, request -> workManager.enqueueUniqueWork(name, policy, request) }
     )
@@ -114,12 +111,12 @@ fun createAuthorAwareOutboxReplay(context: Context, apiBaseUrl: String): RoomOut
     return RoomOutboxReplay(
         outboxDao = SuriMapDatabaseProvider.database(context).outboxDao(),
         senderForAuthor =
-            authorOutboxSenders(accessTokens::accessTokenFor) { accessToken ->
-                AndroidNetworkFactory.createOutboxSender(
-                    baseUrl = apiBaseUrl,
-                    accessTokenProvider = AccessTokenProvider { accessToken }
-                )
-            },
+        authorOutboxSenders(accessTokens::accessTokenFor) { accessToken ->
+            AndroidNetworkFactory.createOutboxSender(
+                baseUrl = apiBaseUrl,
+                accessTokenProvider = AccessTokenProvider { accessToken }
+            )
+        },
         accessRepairAvailable = { accessTokens.screenAccountId() != null },
         enableRetryJitter = !BuildConfig.DEBUG
     )

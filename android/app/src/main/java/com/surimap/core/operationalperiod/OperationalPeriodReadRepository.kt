@@ -20,6 +20,5 @@ class OperationalPeriodReadRepository(
         )
     )
 
-    private fun encodePathSegment(value: String): String =
-        URLEncoder.encode(value, StandardCharsets.UTF_8.toString())
+    private fun encodePathSegment(value: String): String = URLEncoder.encode(value, StandardCharsets.UTF_8.toString())
 }

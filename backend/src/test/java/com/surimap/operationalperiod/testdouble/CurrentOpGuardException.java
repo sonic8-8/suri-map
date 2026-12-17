@@ -5,20 +5,20 @@ package com.surimap.operationalperiod.testdouble;
  */
 public final class CurrentOpGuardException extends RuntimeException {
 
-  private final String errorCode;
-  private final int httpStatus;
+    private final String errorCode;
+    private final int httpStatus;
 
-  public CurrentOpGuardException(String errorCode) {
-    super(errorCode);
-    this.errorCode = errorCode;
-    this.httpStatus = 409;
-  }
+    public CurrentOpGuardException(String errorCode) {
+        super(errorCode);
+        this.errorCode = errorCode;
+        this.httpStatus = 409;
+    }
 
-  public String errorCode() {
-    return errorCode;
-  }
+    public String errorCode() {
+        return errorCode;
+    }
 
-  public int httpStatus() {
-    return httpStatus;
-  }
+    public int httpStatus() {
+        return httpStatus;
+    }
 }

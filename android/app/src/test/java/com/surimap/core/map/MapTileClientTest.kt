@@ -1,19 +1,19 @@
 package com.surimap.core.map
 
 import com.surimap.testing.policePhoneIdFixture
+import kotlin.reflect.KClass
 import kotlinx.coroutines.runBlocking
 import okhttp3.Call
 import okhttp3.Callback
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
-import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okio.Timeout
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Test
-import kotlin.reflect.KClass
 
 class MapTileClientTest {
 
@@ -120,9 +120,7 @@ class MapTileClientTest {
         assertEquals("tile_unavailable", result.errorCode)
     }
 
-    private class CapturingCallFactory(
-        private val response: Response
-    ) : Call.Factory {
+    private class CapturingCallFactory(private val response: Response) : Call.Factory {
         var lastRequest: Request? = null
 
         override fun newCall(request: Request): Call {
@@ -131,10 +129,7 @@ class MapTileClientTest {
         }
     }
 
-    private class CapturingCall(
-        private val request: Request,
-        private val response: Response
-    ) : Call {
+    private class CapturingCall(private val request: Request, private val response: Response) : Call {
         override fun request(): Request = request
         override fun execute(): Response = response.newBuilder().request(request).build()
         override fun enqueue(responseCallback: Callback) = error("async calls are not used")
@@ -154,22 +149,13 @@ class MapTileClientTest {
     }
 }
 
-private fun response(
-    statusCode: Int,
-    body: String,
-    contentType: String = "application/json"
-): Response = response(statusCode, body.toByteArray(), contentType)
+private fun response(statusCode: Int, body: String, contentType: String = "application/json"): Response =
+    response(statusCode, body.toByteArray(), contentType)
 
-private fun response(
-    statusCode: Int,
-    bodyBytes: ByteArray,
-    contentType: String
-): Response {
-    return Response.Builder()
-        .request(Request.Builder().url("https://suri-map.example.com/placeholder").build())
-        .protocol(Protocol.HTTP_1_1)
-        .code(statusCode)
-        .message("test")
-        .body(bodyBytes.toResponseBody(contentType.toMediaTypeOrNull()))
-        .build()
-}
+private fun response(statusCode: Int, bodyBytes: ByteArray, contentType: String): Response = Response.Builder()
+    .request(Request.Builder().url("https://suri-map.example.com/placeholder").build())
+    .protocol(Protocol.HTTP_1_1)
+    .code(statusCode)
+    .message("test")
+    .body(bodyBytes.toResponseBody(contentType.toMediaTypeOrNull()))
+    .build()

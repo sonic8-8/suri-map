@@ -20,36 +20,37 @@ import org.springframework.stereotype.Component;
 @Component
 class IncidentImportAuthorizer {
 
-  void requireImportAllowed(Authentication authentication, String clientChannel, boolean internal) {
-    if (internal && "INTERNAL".equals(clientChannel)) {
-      return;
+    void requireImportAllowed(
+            Authentication authentication, String clientChannel, boolean internal) {
+        if (internal && "INTERNAL".equals(clientChannel)) {
+            return;
+        }
+        if (!"WEB".equals(clientChannel)) {
+            throw new IncidentApiException("channel_not_allowed", HttpStatus.FORBIDDEN);
+        }
+        if (!(authentication instanceof SuriMapAuthentication suriMapAuthentication)
+                || suriMapAuthentication.getChannel() != Channel.WEB) {
+            throw new IncidentApiException("channel_not_allowed", HttpStatus.FORBIDDEN);
+        }
+        if (isMissingTeamCommander(suriMapAuthentication)
+                || isPoliceSubstationFieldCommander(suriMapAuthentication)) {
+            return;
+        }
+        throw new IncidentApiException("role_denied", HttpStatus.FORBIDDEN);
     }
-    if (!"WEB".equals(clientChannel)) {
-      throw new IncidentApiException("channel_not_allowed", HttpStatus.FORBIDDEN);
-    }
-    if (!(authentication instanceof SuriMapAuthentication suriMapAuthentication)
-        || suriMapAuthentication.getChannel() != Channel.WEB) {
-      throw new IncidentApiException("channel_not_allowed", HttpStatus.FORBIDDEN);
-    }
-    if (isMissingTeamCommander(suriMapAuthentication)
-        || isPoliceSubstationFieldCommander(suriMapAuthentication)) {
-      return;
-    }
-    throw new IncidentApiException("role_denied", HttpStatus.FORBIDDEN);
-  }
 
-  private boolean isMissingTeamCommander(SuriMapAuthentication authentication) {
-    return hasAuthority(authentication, Role.MISSING_TEAM_COMMANDER);
-  }
+    private boolean isMissingTeamCommander(SuriMapAuthentication authentication) {
+        return hasAuthority(authentication, Role.MISSING_TEAM_COMMANDER);
+    }
 
-  private boolean isPoliceSubstationFieldCommander(SuriMapAuthentication authentication) {
-    return authentication.getAccountType() == AccountType.COMMAND
-        && authentication.getOrganizationType() == OrganizationType.POLICE_SUBSTATION
-        && hasAuthority(authentication, Role.FIELD_COMMANDER);
-  }
+    private boolean isPoliceSubstationFieldCommander(SuriMapAuthentication authentication) {
+        return authentication.getAccountType() == AccountType.COMMAND
+                && authentication.getOrganizationType() == OrganizationType.POLICE_SUBSTATION
+                && hasAuthority(authentication, Role.FIELD_COMMANDER);
+    }
 
-  private boolean hasAuthority(SuriMapAuthentication authentication, Role role) {
-    return authentication.getAuthorities().stream()
-        .anyMatch(authority -> role.name().equals(authority.getAuthority()));
-  }
+    private boolean hasAuthority(SuriMapAuthentication authentication, Role role) {
+        return authentication.getAuthorities().stream()
+                .anyMatch(authority -> role.name().equals(authority.getAuthority()));
+    }
 }

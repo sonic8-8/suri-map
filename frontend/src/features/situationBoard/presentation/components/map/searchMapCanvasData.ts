@@ -1,9 +1,6 @@
 import maplibregl, { type LngLatBoundsLike } from 'maplibre-gl';
 
-import type {
-  BoardMapFeature,
-  BoardMapFeatureCollection,
-} from '../../../../../shared/model/boardMapFeatures';
+import type { BoardMapFeature, BoardMapFeatureCollection } from '../../../../../shared/model/boardMapFeatures';
 import type { SearchAreaTreeNode } from '../../constants/mockSituationBoard';
 
 export type Position = [number, number];
@@ -74,7 +71,9 @@ export function applySearchAreaStatuses(
 export function getAssignedSearchAreaBounds(searchAreas: OperationalFeatureCollection): LngLatBoundsLike | null {
   const overallSearchAreas: OperationalFeatureCollection = {
     type: 'FeatureCollection',
-    features: searchAreas.features.filter((feature) => feature.geometry.type === 'Polygon' && feature.properties.areaLevel === 'OVERALL'),
+    features: searchAreas.features.filter(
+      (feature) => feature.geometry.type === 'Polygon' && feature.properties.areaLevel === 'OVERALL',
+    ),
   };
   const overallSearchAreaBounds = getFeatureCollectionBounds(overallSearchAreas);
   if (overallSearchAreaBounds) {
@@ -108,7 +107,9 @@ export function getSearchAreaBoundsById(
 export function resolveInitialMapView(
   fallbackBounds: LngLatBoundsLike | null,
   assignedSearchAreas: OperationalFeatureCollection,
-): { state: 'overall-ready'; bounds: LngLatBoundsLike; overallSearchArea: OperationalFeatureCollection } | { state: 'fallback'; bounds: LngLatBoundsLike | null } {
+):
+  | { state: 'overall-ready'; bounds: LngLatBoundsLike; overallSearchArea: OperationalFeatureCollection }
+  | { state: 'fallback'; bounds: LngLatBoundsLike | null } {
   const assignedSearchAreaBounds = getAssignedSearchAreaBounds(assignedSearchAreas);
   if (assignedSearchAreaBounds) {
     return {

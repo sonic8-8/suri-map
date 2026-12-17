@@ -83,12 +83,7 @@ export function OverflowTooltipText({ as = 'span', className, value }: OverflowT
   if (as === 'strong') {
     return (
       <>
-        <strong
-          ref={textRef}
-          className={className}
-          onMouseEnter={showTooltip}
-          onMouseLeave={hideTooltip}
-        >
+        <strong ref={textRef} className={className} onMouseEnter={showTooltip} onMouseLeave={hideTooltip}>
           {value}
         </strong>
         {tooltip}

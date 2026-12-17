@@ -9,9 +9,9 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 public class PolicePhoneHeartbeatConfig {
 
-  @Bean
-  @ConditionalOnMissingBean(EventPublisher.class)
-  CapturingEventPublisher eventHub() {
-    return new CapturingEventPublisher();
-  }
+    @Bean
+    @ConditionalOnMissingBean(EventPublisher.class)
+    CapturingEventPublisher eventHub() {
+        return new CapturingEventPublisher();
+    }
 }

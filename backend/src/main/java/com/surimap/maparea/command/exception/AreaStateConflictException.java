@@ -7,7 +7,7 @@ package com.surimap.maparea.command.exception;
  */
 public class AreaStateConflictException extends RuntimeException {
 
-  public AreaStateConflictException(String message) {
-    super(message);
-  }
+    public AreaStateConflictException(String message) {
+        super(message);
+    }
 }

@@ -11,29 +11,29 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 public class PhotoUploadUrlResponse {
 
-  private UUID photoId;
-  private String uploadUrl;
-  private Instant expiresAt;
-  private long maxSizeBytes;
-  private long version;
+    private UUID photoId;
+    private String uploadUrl;
+    private Instant expiresAt;
+    private long maxSizeBytes;
+    private long version;
 
-  @Builder
-  private PhotoUploadUrlResponse(
-      UUID photoId, String uploadUrl, Instant expiresAt, long maxSizeBytes, long version) {
-    this.photoId = photoId;
-    this.uploadUrl = uploadUrl;
-    this.expiresAt = expiresAt;
-    this.maxSizeBytes = maxSizeBytes;
-    this.version = version;
-  }
+    @Builder
+    private PhotoUploadUrlResponse(
+            UUID photoId, String uploadUrl, Instant expiresAt, long maxSizeBytes, long version) {
+        this.photoId = photoId;
+        this.uploadUrl = uploadUrl;
+        this.expiresAt = expiresAt;
+        this.maxSizeBytes = maxSizeBytes;
+        this.version = version;
+    }
 
-  public static PhotoUploadUrlResponse from(PhotoUploadUrlServiceResponse response) {
-    return PhotoUploadUrlResponse.builder()
-        .photoId(response.getPhotoId())
-        .uploadUrl(response.getUploadUrl())
-        .expiresAt(response.getExpiresAt())
-        .maxSizeBytes(response.getMaxSizeBytes())
-        .version(response.getVersion())
-        .build();
-  }
+    public static PhotoUploadUrlResponse from(PhotoUploadUrlServiceResponse response) {
+        return PhotoUploadUrlResponse.builder()
+                .photoId(response.getPhotoId())
+                .uploadUrl(response.getUploadUrl())
+                .expiresAt(response.getExpiresAt())
+                .maxSizeBytes(response.getMaxSizeBytes())
+                .version(response.getVersion())
+                .build();
+    }
 }

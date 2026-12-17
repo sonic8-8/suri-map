@@ -88,7 +88,11 @@ export function createAreaDraft(area: SearchAreaDto, fallbackIndex: number): Com
   };
 }
 
-export function createUnitAreaNode(area: SearchAreaDto, fallbackIndex: number, children: AreaTreeNode[] = []): AreaTreeNode {
+export function createUnitAreaNode(
+  area: SearchAreaDto,
+  fallbackIndex: number,
+  children: AreaTreeNode[] = [],
+): AreaTreeNode {
   return {
     id: area.id,
     kind: 'unit',

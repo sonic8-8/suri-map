@@ -5,9 +5,9 @@ import com.surimap.offlinepackage.dto.TileStyleResponse;
 
 public interface TileService {
 
-  TileStyleResponse getStyle(String styleId);
+    TileStyleResponse getStyle(String styleId);
 
-  TileBlobResponse getTile(String style, int z, int x, int y);
+    TileBlobResponse getTile(String style, int z, int x, int y);
 
-  TileBlobResponse getGlyph(String fontStack, String range);
+    TileBlobResponse getGlyph(String fontStack, String range);
 }

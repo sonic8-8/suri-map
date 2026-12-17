@@ -8,10 +8,10 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 public class InitialOperationalPeriodCreatorFallbackConfig {
 
-  // S8 production bean이 들어오면 이 bean은 등록되지 않는다.
-  @Bean
-  @ConditionalOnMissingBean(InitialOperationalPeriodCreator.class)
-  InitialOperationalPeriodCreator blockingInitialOperationalPeriodCreator() {
-    return new BlockingInitialOperationalPeriodCreator();
-  }
+    // S8 production bean이 들어오면 이 bean은 등록되지 않는다.
+    @Bean
+    @ConditionalOnMissingBean(InitialOperationalPeriodCreator.class)
+    InitialOperationalPeriodCreator blockingInitialOperationalPeriodCreator() {
+        return new BlockingInitialOperationalPeriodCreator();
+    }
 }

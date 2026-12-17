@@ -11,45 +11,45 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 public class SearchPathPointRequest {
 
-  private String pointId;
-  private BigDecimal lon;
-  private BigDecimal lat;
-  private BigDecimal speedMps;
-  private Integer horizontalAccuracyM;
-  private OffsetDateTime clientTs;
-  private String locationProvider;
-  private Long elapsedRealtimeNanos;
+    private String pointId;
+    private BigDecimal lon;
+    private BigDecimal lat;
+    private BigDecimal speedMps;
+    private Integer horizontalAccuracyM;
+    private OffsetDateTime clientTs;
+    private String locationProvider;
+    private Long elapsedRealtimeNanos;
 
-  @Builder
-  private SearchPathPointRequest(
-      String pointId,
-      BigDecimal lon,
-      BigDecimal lat,
-      BigDecimal speedMps,
-      Integer horizontalAccuracyM,
-      OffsetDateTime clientTs,
-      String locationProvider,
-      Long elapsedRealtimeNanos) {
-    this.pointId = pointId;
-    this.lon = lon;
-    this.lat = lat;
-    this.speedMps = speedMps;
-    this.horizontalAccuracyM = horizontalAccuracyM;
-    this.clientTs = clientTs;
-    this.locationProvider = locationProvider;
-    this.elapsedRealtimeNanos = elapsedRealtimeNanos;
-  }
+    @Builder
+    private SearchPathPointRequest(
+            String pointId,
+            BigDecimal lon,
+            BigDecimal lat,
+            BigDecimal speedMps,
+            Integer horizontalAccuracyM,
+            OffsetDateTime clientTs,
+            String locationProvider,
+            Long elapsedRealtimeNanos) {
+        this.pointId = pointId;
+        this.lon = lon;
+        this.lat = lat;
+        this.speedMps = speedMps;
+        this.horizontalAccuracyM = horizontalAccuracyM;
+        this.clientTs = clientTs;
+        this.locationProvider = locationProvider;
+        this.elapsedRealtimeNanos = elapsedRealtimeNanos;
+    }
 
-  SearchPathPointServiceRequest toServiceRequest() {
-    return SearchPathPointServiceRequest.builder()
-        .pointId(pointId)
-        .lon(lon)
-        .lat(lat)
-        .speedMps(speedMps)
-        .horizontalAccuracyM(horizontalAccuracyM)
-        .clientTs(clientTs)
-        .locationProvider(locationProvider)
-        .elapsedRealtimeNanos(elapsedRealtimeNanos)
-        .build();
-  }
+    SearchPathPointServiceRequest toServiceRequest() {
+        return SearchPathPointServiceRequest.builder()
+                .pointId(pointId)
+                .lon(lon)
+                .lat(lat)
+                .speedMps(speedMps)
+                .horizontalAccuracyM(horizontalAccuracyM)
+                .clientTs(clientTs)
+                .locationProvider(locationProvider)
+                .elapsedRealtimeNanos(elapsedRealtimeNanos)
+                .build();
+    }
 }

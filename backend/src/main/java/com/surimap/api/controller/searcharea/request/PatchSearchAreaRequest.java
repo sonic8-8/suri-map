@@ -6,9 +6,9 @@ import java.time.OffsetDateTime;
 import java.util.UUID;
 
 public record PatchSearchAreaRequest(
-    UUID opId,
-    GeoJsonPolygon geometry,
-    String memo,
-    Long expectedVersion,
-    String nextStatus,
-    @NotNull OffsetDateTime clientTs) {}
+        UUID opId,
+        GeoJsonPolygon geometry,
+        String memo,
+        Long expectedVersion,
+        String nextStatus,
+        @NotNull OffsetDateTime clientTs) {}

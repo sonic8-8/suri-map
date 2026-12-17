@@ -5,9 +5,9 @@ import java.util.UUID;
 
 /** 112/mock assignment polling 반영 결과. */
 public record IncidentAssignmentImportResult(
-    UUID incidentId, String status, long version, List<String> changedAccountIds) {
+        UUID incidentId, String status, long version, List<String> changedAccountIds) {
 
-  public IncidentAssignmentImportResult {
-    changedAccountIds = List.copyOf(changedAccountIds);
-  }
+    public IncidentAssignmentImportResult {
+        changedAccountIds = List.copyOf(changedAccountIds);
+    }
 }

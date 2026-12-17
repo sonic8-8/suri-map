@@ -11,9 +11,9 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class AccountConnectionStatus {
 
-  private UUID accountId;
-  private Instant lastHeartbeatAt;
-  private Instant lastSyncAt;
-  private UUID lastPolicePhoneId;
-  private long version;
+    private UUID accountId;
+    private Instant lastHeartbeatAt;
+    private Instant lastSyncAt;
+    private UUID lastPolicePhoneId;
+    private long version;
 }

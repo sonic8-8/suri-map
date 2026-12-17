@@ -62,27 +62,17 @@ data class MarkerPhotoUploadPayload(
 sealed interface MarkerPhotoUploadResult {
     data object Blocked : MarkerPhotoUploadResult
 
-    data class UploadUrlEnqueued(
-        val operationId: String,
-        val outboxId: String
-    ) : MarkerPhotoUploadResult
+    data class UploadUrlEnqueued(val operationId: String, val outboxId: String) : MarkerPhotoUploadResult
 
-    data class UploadFailed(
-        val reason: String? = null
-    ) : MarkerPhotoUploadResult
+    data class UploadFailed(val reason: String? = null) : MarkerPhotoUploadResult
 
-    data class AttachedEnqueued(
-        val operationId: String,
-        val outboxId: String
-    ) : MarkerPhotoUploadResult
+    data class AttachedEnqueued(val operationId: String, val outboxId: String) : MarkerPhotoUploadResult
 }
 
 sealed interface MarkerCreatePhotoUploadResult {
     data object Blocked : MarkerCreatePhotoUploadResult
 
-    data class UploadFailed(
-        val reason: String? = null
-    ) : MarkerCreatePhotoUploadResult
+    data class UploadFailed(val reason: String? = null) : MarkerCreatePhotoUploadResult
 
     data class Uploaded(
         val markerId: String,
@@ -105,18 +95,14 @@ data class ObjectStoragePutRequest(
 sealed interface ObjectStoragePutResult {
     data object Success : ObjectStoragePutResult
 
-    data class Failure(
-        val reason: String? = null
-    ) : ObjectStoragePutResult
+    data class Failure(val reason: String? = null) : ObjectStoragePutResult
 }
 
 interface ObjectStorageUploader {
     suspend fun put(request: ObjectStoragePutRequest): ObjectStoragePutResult
 }
 
-class HttpObjectStorageUploader(
-    private val callFactory: Call.Factory = OkHttpClient()
-) : ObjectStorageUploader {
+class HttpObjectStorageUploader(private val callFactory: Call.Factory = OkHttpClient()) : ObjectStorageUploader {
     override suspend fun put(request: ObjectStoragePutRequest): ObjectStoragePutResult = withContext(Dispatchers.IO) {
         val body = request.bytes.toRequestBody(request.contentType.toMediaTypeOrNull())
         val httpRequest =
@@ -162,15 +148,13 @@ class MarkerPhotoUploadCoordinator(
     suspend fun requestUploadUrl(
         context: MarkerWriteContext,
         input: MarkerPhotoUploadUrlInput
-    ): MarkerPhotoUploadResult {
-        return when (val result = recorder.requestPhotoUploadUrl(context = context, input = input)) {
-            MarkerWriteResult.Blocked -> MarkerPhotoUploadResult.Blocked
-            is MarkerWriteResult.Enqueued ->
-                MarkerPhotoUploadResult.UploadUrlEnqueued(
-                    operationId = result.operationId,
-                    outboxId = result.outboxId
-                )
-        }
+    ): MarkerPhotoUploadResult = when (val result = recorder.requestPhotoUploadUrl(context = context, input = input)) {
+        MarkerWriteResult.Blocked -> MarkerPhotoUploadResult.Blocked
+        is MarkerWriteResult.Enqueued ->
+            MarkerPhotoUploadResult.UploadUrlEnqueued(
+                operationId = result.operationId,
+                outboxId = result.outboxId
+            )
     }
 
     suspend fun uploadObjectAndAttach(
@@ -244,15 +228,13 @@ class MarkerPhotoUploadCoordinator(
     private suspend fun enqueueAttach(
         context: MarkerWriteContext,
         input: MarkerPhotoAttachInput
-    ): MarkerPhotoUploadResult {
-        return when (val result = recorder.attachPhoto(context = context, input = input)) {
-            MarkerWriteResult.Blocked -> MarkerPhotoUploadResult.Blocked
-            is MarkerWriteResult.Enqueued ->
-                MarkerPhotoUploadResult.AttachedEnqueued(
-                    operationId = result.operationId,
-                    outboxId = result.outboxId
-                )
-        }
+    ): MarkerPhotoUploadResult = when (val result = recorder.attachPhoto(context = context, input = input)) {
+        MarkerWriteResult.Blocked -> MarkerPhotoUploadResult.Blocked
+        is MarkerWriteResult.Enqueued ->
+            MarkerPhotoUploadResult.AttachedEnqueued(
+                operationId = result.operationId,
+                outboxId = result.outboxId
+            )
     }
 
     private fun Long.isAllowedPhotoSize(): Boolean = this in 1..MAX_PHOTO_BYTES
@@ -306,10 +288,7 @@ class MarkerPhotoUiUploadCoordinator(
             idFactory = idFactory
         )
 
-    suspend fun upload(
-        context: MarkerWriteContext,
-        payload: MarkerPhotoUploadPayload
-    ): MarkerPhotoUploadResult {
+    suspend fun upload(context: MarkerWriteContext, payload: MarkerPhotoUploadPayload): MarkerPhotoUploadResult {
         if (!context.hasRequiredFields()) {
             return MarkerPhotoUploadResult.Blocked
         }
@@ -363,7 +342,8 @@ class MarkerPhotoUiUploadCoordinator(
         val markerId = payload.markerId?.takeIf(String::isNotBlank) ?: return MarkerCreatePhotoUploadResult.Blocked
         val incidentId = context.incidentId?.takeIf(String::isNotBlank) ?: return MarkerCreatePhotoUploadResult.Blocked
         val opId = context.opId?.takeIf(String::isNotBlank) ?: return MarkerCreatePhotoUploadResult.Blocked
-        val contentType = payload.contentType?.takeIf(String::isNotBlank) ?: return MarkerCreatePhotoUploadResult.Blocked
+        val contentType =
+            payload.contentType?.takeIf(String::isNotBlank) ?: return MarkerCreatePhotoUploadResult.Blocked
         if (!payload.sizeBytes.isAllowedPhotoSize()) {
             return MarkerCreatePhotoUploadResult.Blocked
         }
@@ -396,7 +376,9 @@ class MarkerPhotoUiUploadCoordinator(
         val uploadUrlResponse =
             MarkerPhotoUploadUrlResponseInput.fromJson(markerId = markerId, body = response.body)
                 ?: return MarkerCreatePhotoUploadResult.UploadFailed("invalid_upload_url_response")
-        val uploadUrl = uploadUrlResponse.uploadUrl.toUploadUri() ?: return MarkerCreatePhotoUploadResult.UploadFailed("invalid_upload_url_response")
+        val uploadUrl =
+            uploadUrlResponse.uploadUrl.toUploadUri()
+                ?: return MarkerCreatePhotoUploadResult.UploadFailed("invalid_upload_url_response")
         val maxSizeBytes = uploadUrlResponse.maxSizeBytes
         if (maxSizeBytes != null && (maxSizeBytes <= 0 || payload.sizeBytes > maxSizeBytes)) {
             return MarkerCreatePhotoUploadResult.Blocked
@@ -422,7 +404,9 @@ class MarkerPhotoUiUploadCoordinator(
             ObjectStoragePutResult.Success ->
                 MarkerCreatePhotoUploadResult.Uploaded(
                     markerId = markerId,
-                    photoId = uploadUrlResponse.photoId ?: return MarkerCreatePhotoUploadResult.UploadFailed("invalid_upload_url_response"),
+                    photoId =
+                    uploadUrlResponse.photoId
+                        ?: return MarkerCreatePhotoUploadResult.UploadFailed("invalid_upload_url_response"),
                     contentType = contentType,
                     sizeBytes = payload.sizeBytes,
                     width = payload.width,

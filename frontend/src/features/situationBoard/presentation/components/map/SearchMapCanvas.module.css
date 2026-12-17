@@ -148,7 +148,10 @@
   background: var(--marker-color);
   box-shadow: 0 6px 14px rgba(15, 23, 42, 0.24);
   color: #ffffff;
-  font: 800 11px/1 Pretendard, system-ui, sans-serif;
+  font:
+    800 11px/1 Pretendard,
+    system-ui,
+    sans-serif;
   cursor: pointer;
   pointer-events: auto;
 }
@@ -355,11 +358,7 @@
   border: 1px solid color-mix(in srgb, var(--marker-color) 36%, rgba(101, 198, 228, 0.44));
   border-radius: 14px;
   background:
-    radial-gradient(
-      circle at 30px 20px,
-      color-mix(in srgb, var(--marker-color) 13%, transparent),
-      transparent 120px
-    ),
+    radial-gradient(circle at 30px 20px, color-mix(in srgb, var(--marker-color) 13%, transparent), transparent 120px),
     linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(248, 252, 255, 0.95));
   box-shadow:
     0 18px 36px rgba(15, 23, 42, 0.14),
@@ -753,7 +752,10 @@
   border-radius: 10px;
   background: rgba(255, 255, 255, 0.94);
   color: #172033;
-  font: 800 13px/1.5 Pretendard, system-ui, sans-serif;
+  font:
+    800 13px/1.5 Pretendard,
+    system-ui,
+    sans-serif;
   outline: none;
 }
 

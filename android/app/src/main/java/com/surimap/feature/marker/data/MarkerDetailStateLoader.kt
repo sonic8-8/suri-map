@@ -25,8 +25,10 @@ class MarkerDetailStateLoader(
     }
 ) {
     suspend fun load(context: MarkerDetailSessionContext): MarkerDetailUiState {
-        val markerId = context.markerId?.takeIf(String::isNotBlank) ?: return MarkerDetailUiState.unavailable("marker-id-missing")
-        val incidentId = context.incidentId?.takeIf(String::isNotBlank) ?: return MarkerDetailUiState.unavailable(markerId)
+        val markerId =
+            context.markerId?.takeIf(String::isNotBlank) ?: return MarkerDetailUiState.unavailable("marker-id-missing")
+        val incidentId =
+            context.incidentId?.takeIf(String::isNotBlank) ?: return MarkerDetailUiState.unavailable(markerId)
         val response =
             runCatching {
                 markerRead(
@@ -40,8 +42,11 @@ class MarkerDetailStateLoader(
         if (!response.isSuccessful || response.body.isNullOrBlank()) {
             return MarkerDetailUiState.unavailable(markerId)
         }
-        val root = runCatching { JSONObject(response.body) }.getOrNull() ?: return MarkerDetailUiState.unavailable(markerId)
-        val markers = root.optJSONArray("markers") ?: root.optJSONArray("items") ?: return MarkerDetailUiState.unavailable(markerId)
+        val root =
+            runCatching { JSONObject(response.body) }.getOrNull() ?: return MarkerDetailUiState.unavailable(markerId)
+        val markers =
+            root.optJSONArray("markers") ?: root.optJSONArray("items")
+                ?: return MarkerDetailUiState.unavailable(markerId)
         repeat(markers.length()) { index ->
             val marker = markers.optJSONObject(index) ?: return@repeat
             if (marker.optString("id") == markerId) {
@@ -129,45 +134,40 @@ class MarkerDetailStateLoader(
         }
     }
 
-    private fun String.toPhotoStatus(): MarkerDetailPhotoStatus =
-        when (uppercase()) {
-            "ATTACHING", "PENDING" -> MarkerDetailPhotoStatus.Attaching
-            "DELETING" -> MarkerDetailPhotoStatus.Deleting
-            "FAILED", "FAILED_FINAL", "FAILED_RETRYABLE" -> MarkerDetailPhotoStatus.Failed
-            else -> MarkerDetailPhotoStatus.Attached
-        }
+    private fun String.toPhotoStatus(): MarkerDetailPhotoStatus = when (uppercase()) {
+        "ATTACHING", "PENDING" -> MarkerDetailPhotoStatus.Attaching
+        "DELETING" -> MarkerDetailPhotoStatus.Deleting
+        "FAILED", "FAILED_FINAL", "FAILED_RETRYABLE" -> MarkerDetailPhotoStatus.Failed
+        else -> MarkerDetailPhotoStatus.Attached
+    }
 }
 
-private fun String.toSafeAccountLabel(): String =
-    if (isBlank()) {
-        "기록자 미확인"
-    } else if (startsWith("acct-", ignoreCase = true) || isUuidLike()) {
-        "현장 요원"
-    } else {
-        this
-    }
+private fun String.toSafeAccountLabel(): String = if (isBlank()) {
+    "기록자 미확인"
+} else if (startsWith("acct-", ignoreCase = true) || isUuidLike()) {
+    "현장 요원"
+} else {
+    this
+}
 
 private fun String.isUuidLike(): Boolean =
     matches(Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"))
 
-private fun Long.toVersionLabel(): String =
-    if (this > 0L) {
-        "수정 이력 ${this}회"
-    } else {
-        "수정 이력 없음"
-    }
+private fun Long.toVersionLabel(): String = if (this > 0L) {
+    "수정 이력 ${this}회"
+} else {
+    "수정 이력 없음"
+}
 
-private fun String.toMarkerSyncLabel(): String =
-    when (uppercase()) {
-        "ACTIVE", "ACKED", "SYNCED" -> "동기화"
-        "PENDING", "PENDING_SYNC" -> "전송 대기"
-        "FAILED", "FAILED_RETRYABLE", "FAILED_FINAL" -> "전송 확인 필요"
-        else -> ifBlank { "조회됨" }
-    }
+private fun String.toMarkerSyncLabel(): String = when (uppercase()) {
+    "ACTIVE", "ACKED", "SYNCED" -> "동기화"
+    "PENDING", "PENDING_SYNC" -> "전송 대기"
+    "FAILED", "FAILED_RETRYABLE", "FAILED_FINAL" -> "전송 확인 필요"
+    else -> ifBlank { "조회됨" }
+}
 
-private fun JSONObject.optLongOrNull(name: String): Long? =
-    if (has(name) && !isNull(name)) {
-        optLong(name)
-    } else {
-        null
-    }
+private fun JSONObject.optLongOrNull(name: String): Long? = if (has(name) && !isNull(name)) {
+    optLong(name)
+} else {
+    null
+}

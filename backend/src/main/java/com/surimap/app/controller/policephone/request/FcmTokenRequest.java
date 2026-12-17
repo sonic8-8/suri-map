@@ -4,22 +4,22 @@ import jakarta.validation.constraints.NotBlank;
 
 public class FcmTokenRequest {
 
-  @NotBlank private String appInstanceId;
-  @NotBlank private String token;
+    @NotBlank private String appInstanceId;
+    @NotBlank private String token;
 
-  public String getAppInstanceId() {
-    return appInstanceId;
-  }
+    public String getAppInstanceId() {
+        return appInstanceId;
+    }
 
-  public void setAppInstanceId(String appInstanceId) {
-    this.appInstanceId = appInstanceId;
-  }
+    public void setAppInstanceId(String appInstanceId) {
+        this.appInstanceId = appInstanceId;
+    }
 
-  public String getToken() {
-    return token;
-  }
+    public String getToken() {
+        return token;
+    }
 
-  public void setToken(String token) {
-    this.token = token;
-  }
+    public void setToken(String token) {
+        this.token = token;
+    }
 }

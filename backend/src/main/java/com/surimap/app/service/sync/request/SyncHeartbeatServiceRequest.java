@@ -9,7 +9,7 @@ import lombok.Getter;
 @Builder
 public class SyncHeartbeatServiceRequest {
 
-  private final UUID accountId;
-  private final UUID policePhoneId;
-  private final Instant lastSyncAt;
+    private final UUID accountId;
+    private final UUID policePhoneId;
+    private final Instant lastSyncAt;
 }

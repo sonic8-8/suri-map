@@ -34,10 +34,8 @@ interface FcmRegistrationStateStore {
     fun clearRegistration()
 }
 
-class SharedPreferencesFcmRegistrationStateStore(
-    context: Context,
-    preferencesName: String = PREFERENCES_NAME
-) : FcmRegistrationStateStore {
+class SharedPreferencesFcmRegistrationStateStore(context: Context, preferencesName: String = PREFERENCES_NAME) :
+    FcmRegistrationStateStore {
     private val preferences =
         context.getSharedPreferences(preferencesName, Context.MODE_PRIVATE)
 
@@ -53,8 +51,7 @@ class SharedPreferencesFcmRegistrationStateStore(
         return generated
     }
 
-    override fun pendingToken(): String? =
-        preferences.getString(KEY_PENDING_TOKEN, null)?.takeIf(String::isNotBlank)
+    override fun pendingToken(): String? = preferences.getString(KEY_PENDING_TOKEN, null)?.takeIf(String::isNotBlank)
 
     override fun savePendingToken(token: String) {
         val normalizedToken = token.takeIf(String::isNotBlank) ?: return
@@ -196,8 +193,5 @@ sealed interface FcmRegistrationResult {
     object Skipped : FcmRegistrationResult
     object Registered : FcmRegistrationResult
 
-    data class Failed(
-        val statusCode: Int?,
-        val errorCode: String?
-    ) : FcmRegistrationResult
+    data class Failed(val statusCode: Int?, val errorCode: String?) : FcmRegistrationResult
 }

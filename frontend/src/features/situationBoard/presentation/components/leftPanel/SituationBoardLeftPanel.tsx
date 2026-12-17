@@ -149,7 +149,7 @@ export function SituationBoardLeftPanel({
   const selectedSearchArea =
     selectedSearchAreaId === null
       ? null
-      : flattenSearchAreaTree(board.searchAreaTree).find((area) => area.id === selectedSearchAreaId) ?? null;
+      : (flattenSearchAreaTree(board.searchAreaTree).find((area) => area.id === selectedSearchAreaId) ?? null);
   const isSelectedAreaAssignable = isAssignableLeafArea(selectedSearchArea);
   const selectedAssigneeAccountIds =
     selectedSearchArea && assignmentDraft?.areaId === selectedSearchArea.id
@@ -257,21 +257,21 @@ export function SituationBoardLeftPanel({
         {/* 희수의 피땀눈물로만든 필터 묘지 */}
         {shouldShowLegacyFilterPanel ? (
           <div className={`${styles.page} ${styles.filterPage}`} hidden={activePage !== 'filter'}>
-          <div className={`${styles.scroll} ${styles.filterScroll}`}>
-            <LayerTogglePanel
-              layerOptions={board.layerOptions}
-              selectedLayerIds={selectedLayerIds}
-              onToggleLayer={onToggleLayer}
-            />
-            <MarkerTypeFilter
-              markerTypes={board.markerTypes}
-              supportMarkerTypes={board.supportMarkerTypes}
-              selectedMarkerTypes={selectedMarkerTypes}
-              selectedSupportRequestTypes={selectedSupportRequestTypes}
-              disabled={!isMarkerLayerEnabled}
-              onToggleMarkerType={onToggleMarkerType}
-            />
-          </div>
+            <div className={`${styles.scroll} ${styles.filterScroll}`}>
+              <LayerTogglePanel
+                layerOptions={board.layerOptions}
+                selectedLayerIds={selectedLayerIds}
+                onToggleLayer={onToggleLayer}
+              />
+              <MarkerTypeFilter
+                markerTypes={board.markerTypes}
+                supportMarkerTypes={board.supportMarkerTypes}
+                selectedMarkerTypes={selectedMarkerTypes}
+                selectedSupportRequestTypes={selectedSupportRequestTypes}
+                disabled={!isMarkerLayerEnabled}
+                onToggleMarkerType={onToggleMarkerType}
+              />
+            </div>
           </div>
         ) : null}
         <div className={styles.page} hidden={activePage !== 'area'}>
@@ -286,53 +286,57 @@ export function SituationBoardLeftPanel({
                 onSelectSearchArea={onSelectSearchArea}
               />
             ) : (
-            <section className={styles.assignmentPanel} aria-label="수색 구역 담당 계정 배정">
-              <header className={styles.assignmentHeader}>
-                <strong>담당 계정 배정</strong>
-                <span>{selectedSearchArea ? selectedSearchArea.name : '구역을 선택하세요'}</span>
-              </header>
-              <button type="button" className={styles.assignmentBackButton} onClick={() => onAreaModeChange('tree')}>
-                구역 목록
-              </button>
-              {selectedSearchArea && !isSelectedAreaAssignable ? (
-                <p className={styles.assignmentNotice}>자식이 없는 활성 수색 구역에만 담당 계정을 배정할 수 있습니다.</p>
-              ) : null}
-              {!selectedSearchArea ? (
-                <p className={styles.assignmentNotice}>지도나 구역 목록에서 최종 수색 구역을 선택하세요.</p>
-              ) : null}
-              {selectedSearchArea && isSelectedAreaAssignable ? (
-                <>
-                  {assignmentCandidates.length > 0 ? (
-                    <div className={styles.assignmentList}>
-                      {assignmentCandidates.map((candidate) => (
-                        <label key={candidate.accountId} className={styles.assignmentItem}>
-                          <input
-                            type="checkbox"
-                            checked={selectedAssigneeAccountIds.has(candidate.accountId)}
-                            onChange={() => handleToggleAssignee(candidate.accountId)}
-                          />
-                          <span className={styles.assignmentText}>
-                            <strong>{formatAccountDisplayName(candidate)}</strong>
-                            <span>{formatAccountMeta(candidate)}</span>
-                          </span>
-                        </label>
-                      ))}
-                    </div>
-                  ) : (
-                    <p className={styles.assignmentNotice}>사건에 배정된 계정이 없습니다.</p>
-                  )}
-                  <button
-                    type="button"
-                    className={styles.assignmentSaveButton}
-                    disabled={assignmentCandidates.length === 0 || selectedAssigneeAccountIds.size === 0 || isSavingAssignment}
-                    onClick={handleSaveAssignment}
-                  >
-                    {isSavingAssignment ? '배정 저장 중' : '배정 저장'}
-                  </button>
-                </>
-              ) : null}
-              {assignmentStatusMessage ? <p className={styles.assignmentStatus}>{assignmentStatusMessage}</p> : null}
-            </section>
+              <section className={styles.assignmentPanel} aria-label="수색 구역 담당 계정 배정">
+                <header className={styles.assignmentHeader}>
+                  <strong>담당 계정 배정</strong>
+                  <span>{selectedSearchArea ? selectedSearchArea.name : '구역을 선택하세요'}</span>
+                </header>
+                <button type="button" className={styles.assignmentBackButton} onClick={() => onAreaModeChange('tree')}>
+                  구역 목록
+                </button>
+                {selectedSearchArea && !isSelectedAreaAssignable ? (
+                  <p className={styles.assignmentNotice}>
+                    자식이 없는 활성 수색 구역에만 담당 계정을 배정할 수 있습니다.
+                  </p>
+                ) : null}
+                {!selectedSearchArea ? (
+                  <p className={styles.assignmentNotice}>지도나 구역 목록에서 최종 수색 구역을 선택하세요.</p>
+                ) : null}
+                {selectedSearchArea && isSelectedAreaAssignable ? (
+                  <>
+                    {assignmentCandidates.length > 0 ? (
+                      <div className={styles.assignmentList}>
+                        {assignmentCandidates.map((candidate) => (
+                          <label key={candidate.accountId} className={styles.assignmentItem}>
+                            <input
+                              type="checkbox"
+                              checked={selectedAssigneeAccountIds.has(candidate.accountId)}
+                              onChange={() => handleToggleAssignee(candidate.accountId)}
+                            />
+                            <span className={styles.assignmentText}>
+                              <strong>{formatAccountDisplayName(candidate)}</strong>
+                              <span>{formatAccountMeta(candidate)}</span>
+                            </span>
+                          </label>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className={styles.assignmentNotice}>사건에 배정된 계정이 없습니다.</p>
+                    )}
+                    <button
+                      type="button"
+                      className={styles.assignmentSaveButton}
+                      disabled={
+                        assignmentCandidates.length === 0 || selectedAssigneeAccountIds.size === 0 || isSavingAssignment
+                      }
+                      onClick={handleSaveAssignment}
+                    >
+                      {isSavingAssignment ? '배정 저장 중' : '배정 저장'}
+                    </button>
+                  </>
+                ) : null}
+                {assignmentStatusMessage ? <p className={styles.assignmentStatus}>{assignmentStatusMessage}</p> : null}
+              </section>
             )}
           </div>
         </div>

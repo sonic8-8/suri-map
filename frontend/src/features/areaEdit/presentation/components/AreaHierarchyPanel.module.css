@@ -333,7 +333,7 @@
   left: 9px;
   width: 1px;
   background: color-mix(in srgb, var(--suri-board-fg-muted) 62%, var(--suri-board-border));
-  content: "";
+  content: '';
 }
 
 .unitNode {
@@ -349,7 +349,7 @@
   width: 17px;
   height: 1px;
   background: color-mix(in srgb, var(--suri-board-fg-muted) 62%, var(--suri-board-border));
-  content: "";
+  content: '';
 }
 
 .unitNode::before {
@@ -424,7 +424,7 @@
   left: 9px;
   width: 1px;
   background: color-mix(in srgb, var(--suri-board-fg-muted) 62%, var(--suri-board-border));
-  content: "";
+  content: '';
 }
 
 .teamNode::before {

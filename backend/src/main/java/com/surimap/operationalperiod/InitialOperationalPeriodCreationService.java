@@ -16,75 +16,80 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class InitialOperationalPeriodCreationService {
 
-  private static final String OP1_REASON = "INITIAL";
-  private static final String ACTIVE_STATUS = "ACTIVE";
-  private static final long INITIAL_VERSION = 1L;
-  private static final int OP1_SEQUENCE = 1;
-  private static final UUID PRECINCT_FIRST_INCIDENT_ID =
-      UUID.fromString("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaa0001");
-  private static final UUID PRECINCT_FIRST_OP1_ID =
-      UUID.fromString("88888888-8888-8888-8888-888888880001");
+    private static final String OP1_REASON = "INITIAL";
+    private static final String ACTIVE_STATUS = "ACTIVE";
+    private static final long INITIAL_VERSION = 1L;
+    private static final int OP1_SEQUENCE = 1;
+    private static final UUID PRECINCT_FIRST_INCIDENT_ID =
+            UUID.fromString("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaa0001");
+    private static final UUID PRECINCT_FIRST_OP1_ID =
+            UUID.fromString("88888888-8888-8888-8888-888888880001");
 
-  private final OperationalPeriodMapper mapper;
-  private final EventPublisherPort eventPublisher;
+    private final OperationalPeriodMapper mapper;
+    private final EventPublisherPort eventPublisher;
 
-  public InitialOperationalPeriodCreationService(
-      OperationalPeriodMapper mapper, EventPublisherPort eventPublisher) {
-    this.mapper = mapper;
-    this.eventPublisher = eventPublisher;
-  }
-
-  @Transactional
-  public Op1CreationResult createOp1(UUID incidentId) {
-    Optional<OperationalPeriod> existing =
-        mapper.findByIncidentAndSequence(incidentId, OP1_SEQUENCE);
-    if (existing.isPresent()) {
-      OperationalPeriod op = existing.get();
-      return new Op1CreationResult(
-          false, op.getId(), incidentId, op.getSequenceNumber(), op.getStatus(), op.getVersion());
+    public InitialOperationalPeriodCreationService(
+            OperationalPeriodMapper mapper, EventPublisherPort eventPublisher) {
+        this.mapper = mapper;
+        this.eventPublisher = eventPublisher;
     }
 
-    Instant now = Instant.now();
-    UUID opId = op1IdFor(incidentId);
-    OperationalPeriod op =
-        new OperationalPeriod(
-            opId,
-            incidentId,
-            OP1_SEQUENCE,
-            ACTIVE_STATUS,
-            OP1_REASON,
-            null,
-            null,
-            null,
-            now,
-            null,
-            INITIAL_VERSION,
-            now,
-            now);
+    @Transactional
+    public Op1CreationResult createOp1(UUID incidentId) {
+        Optional<OperationalPeriod> existing =
+                mapper.findByIncidentAndSequence(incidentId, OP1_SEQUENCE);
+        if (existing.isPresent()) {
+            OperationalPeriod op = existing.get();
+            return new Op1CreationResult(
+                    false,
+                    op.getId(),
+                    incidentId,
+                    op.getSequenceNumber(),
+                    op.getStatus(),
+                    op.getVersion());
+        }
 
-    mapper.insert(op);
+        Instant now = Instant.now();
+        UUID opId = op1IdFor(incidentId);
+        OperationalPeriod op =
+                new OperationalPeriod(
+                        opId,
+                        incidentId,
+                        OP1_SEQUENCE,
+                        ACTIVE_STATUS,
+                        OP1_REASON,
+                        null,
+                        null,
+                        null,
+                        now,
+                        null,
+                        INITIAL_VERSION,
+                        now,
+                        now);
 
-    eventPublisher.publish(
-        OpTransitionedPublishRequest.op1Bootstrap(
-            opId, incidentId, ACTIVE_STATUS, INITIAL_VERSION, OP1_SEQUENCE));
+        mapper.insert(op);
 
-    return new Op1CreationResult(
-        true, opId, incidentId, OP1_SEQUENCE, ACTIVE_STATUS, INITIAL_VERSION);
-  }
+        eventPublisher.publish(
+                OpTransitionedPublishRequest.op1Bootstrap(
+                        opId, incidentId, ACTIVE_STATUS, INITIAL_VERSION, OP1_SEQUENCE));
 
-  private UUID op1IdFor(UUID incidentId) {
-    if (PRECINCT_FIRST_INCIDENT_ID.equals(incidentId)) {
-      return PRECINCT_FIRST_OP1_ID;
+        return new Op1CreationResult(
+                true, opId, incidentId, OP1_SEQUENCE, ACTIVE_STATUS, INITIAL_VERSION);
     }
-    return UUID.randomUUID();
-  }
 
-  /** OP1 생성 결과. */
-  public record Op1CreationResult(
-      boolean created,
-      UUID opId,
-      UUID incidentId,
-      int sequenceNumber,
-      String status,
-      long version) {}
+    private UUID op1IdFor(UUID incidentId) {
+        if (PRECINCT_FIRST_INCIDENT_ID.equals(incidentId)) {
+            return PRECINCT_FIRST_OP1_ID;
+        }
+        return UUID.randomUUID();
+    }
+
+    /** OP1 생성 결과. */
+    public record Op1CreationResult(
+            boolean created,
+            UUID opId,
+            UUID incidentId,
+            int sequenceNumber,
+            String status,
+            long version) {}
 }

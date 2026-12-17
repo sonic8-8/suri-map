@@ -13,7 +13,6 @@
   overflow: hidden;
 }
 
-
 .mapToolbar,
 .legend,
 .zoomControls {
@@ -64,7 +63,6 @@
 .zoomControls button + button {
   border-top: 1px solid var(--suri-board-border);
 }
-
 
 .legend {
   right: 16px;
@@ -213,7 +211,7 @@
 .infoMessage {
   border-color: color-mix(in srgb, #d9480f 78%, var(--suri-board-border));
   color: #fff4e6;
-  background: color-mix(in srgb, #3A3A3AFF 88%, transparent);
+  background: color-mix(in srgb, #3a3a3aff 88%, transparent);
 }
 
 .overallSwatch {

@@ -18,49 +18,48 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 public class SearchPathSegmentsQueryRequest {
-  @NotNull private List<@NotNull UUID> opIds;
-  @NotNull @Valid private List<@NotNull Path> paths;
-  private UUID nextSearchPathId;
+    @NotNull private List<@NotNull UUID> opIds;
+    @NotNull @Valid private List<@NotNull Path> paths;
+    private UUID nextSearchPathId;
 
-  public SearchPathPageServiceRequest toServiceRequest(
-      UUID incidentId, SuriMapAuthentication authentication) {
-    return SearchPathPageServiceRequest.builder()
-        .incidentId(incidentId)
-        .authentication(authentication)
-        .opIds(opIds)
-        .paths(paths.stream().map(Path::toServiceProgress).toList())
-        .nextSearchPathId(nextSearchPathId)
-        .build();
-  }
-
-  @Getter
-  @Builder
-  @NoArgsConstructor
-  @AllArgsConstructor
-  public static class Path {
-    @NotNull private UUID id;
-    @Valid private Progress segmentsProgress;
-
-    public PathProgress toServiceProgress() {
-      PathProgress.PathProgressBuilder builder = PathProgress.builder().id(id);
-      if (segmentsProgress != null) {
-        builder
-            .beforeStartPointOrder(segmentsProgress.getBeforeStartPointOrder())
-            .completed(segmentsProgress.getCompleted());
-      }
-      return builder.build();
+    public SearchPathPageServiceRequest toServiceRequest(
+            UUID incidentId, SuriMapAuthentication authentication) {
+        return SearchPathPageServiceRequest.builder()
+                .incidentId(incidentId)
+                .authentication(authentication)
+                .opIds(opIds)
+                .paths(paths.stream().map(Path::toServiceProgress).toList())
+                .nextSearchPathId(nextSearchPathId)
+                .build();
     }
-  }
 
-  @Getter
-  @Builder
-  @NoArgsConstructor
-  @AllArgsConstructor
-  public static class Progress {
-    @JsonDeserialize(using = SearchPathQueryDeserializers.PointOrder.class)
-    @PositiveOrZero
-    private Integer beforeStartPointOrder;
+    @Getter
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class Path {
+        @NotNull private UUID id;
+        @Valid private Progress segmentsProgress;
 
-    @NotNull private Boolean completed;
-  }
+        public PathProgress toServiceProgress() {
+            PathProgress.PathProgressBuilder builder = PathProgress.builder().id(id);
+            if (segmentsProgress != null) {
+                builder.beforeStartPointOrder(segmentsProgress.getBeforeStartPointOrder())
+                        .completed(segmentsProgress.getCompleted());
+            }
+            return builder.build();
+        }
+    }
+
+    @Getter
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class Progress {
+        @JsonDeserialize(using = SearchPathQueryDeserializers.PointOrder.class)
+        @PositiveOrZero
+        private Integer beforeStartPointOrder;
+
+        @NotNull private Boolean completed;
+    }
 }

@@ -28,11 +28,7 @@ import com.surimap.ui.theme.PoliFgMuted
 import com.surimap.ui.theme.PoliWarning
 import com.surimap.ui.theme.SuriMapTheme
 
-enum class BlockedOutboxReason(
-    val errorCode: String,
-    val title: String,
-    val actionGuide: String
-) {
+enum class BlockedOutboxReason(val errorCode: String, val title: String, val actionGuide: String) {
     IncidentClosed(
         errorCode = "incident_closed",
         title = "종료된 사건 전송 차단",
@@ -81,11 +77,7 @@ data class BlockedOutboxItemUiState(
     val retryActionLabel: String? = if (retryable) "지금 재시도" else null
 }
 
-data class PendingOutboxSummaryUiState(
-    val count: Int,
-    val detailLabel: String,
-    val oldestAgeLabel: String
-) {
+data class PendingOutboxSummaryUiState(val count: Int, val detailLabel: String, val oldestAgeLabel: String) {
     val title: String = "자동 처리 대기 ${count}건"
     val message: String = "$detailLabel · 가장 오래된 항목 $oldestAgeLabel · 사용자 조치 불요"
 }
@@ -101,80 +93,77 @@ data class BlockedOutboxUiState(
     val headerLabel: String = if (canEnterDiagnostic) "처리 불가 ${blockedCount}건" else "처리 불가 없음"
     val supportActionLabel: String = "문의 안내 보기"
 
-    fun visibleText(): List<String> =
-        buildList {
-            add(title)
-            add(subtitle)
-            if (canEnterDiagnostic) {
-                add(headerLabel)
-                add(supportActionLabel)
-            }
-            blockedItems.forEach { item ->
-                add(item.title)
-                add(item.timestampLabel)
-                add(item.subtitle)
-                add(item.reason.actionGuide)
-                item.retryActionLabel?.let(::add)
-            }
-            pendingSummary?.let { pending ->
-                add(pending.title)
-                add(pending.message)
-            }
+    fun visibleText(): List<String> = buildList {
+        add(title)
+        add(subtitle)
+        if (canEnterDiagnostic) {
+            add(headerLabel)
+            add(supportActionLabel)
         }
+        blockedItems.forEach { item ->
+            add(item.title)
+            add(item.timestampLabel)
+            add(item.subtitle)
+            add(item.reason.actionGuide)
+            item.retryActionLabel?.let(::add)
+        }
+        pendingSummary?.let { pending ->
+            add(pending.title)
+            add(pending.message)
+        }
+    }
 
     companion object {
-        fun blockedFixture(): BlockedOutboxUiState =
-            BlockedOutboxUiState(
-                title = "미전송 기록",
-                subtitle = "현재 사건 · 단말 기록",
-                blockedItems =
-                listOf(
-                    BlockedOutboxItemUiState(
-                        operationId = "op-path-001",
-                        title = "경로 기록",
-                        timestampLabel = "14:18 ~ 14:22",
-                        reason = BlockedOutboxReason.IncidentClosed
-                    ),
-                    BlockedOutboxItemUiState(
-                        operationId = "op-package-001",
-                        title = "지도 데이터 상태",
-                        timestampLabel = "14:08",
-                        reason = BlockedOutboxReason.PolicePhoneNotAssigned
-                    ),
-                    BlockedOutboxItemUiState(
-                        operationId = "op-photo-001",
-                        title = "사진 첨부",
-                        timestampLabel = "14:02",
-                        reason = BlockedOutboxReason.RetryExhausted,
-                        retryable = true
-                    ),
-                    BlockedOutboxItemUiState(
-                        operationId = "op-marker-001",
-                        title = "마커 수정",
-                        timestampLabel = "13:58",
-                        reason = BlockedOutboxReason.PayloadValidationFailure
-                    )
+        fun blockedFixture(): BlockedOutboxUiState = BlockedOutboxUiState(
+            title = "미전송 기록",
+            subtitle = "현재 사건 · 단말 기록",
+            blockedItems =
+            listOf(
+                BlockedOutboxItemUiState(
+                    operationId = "op-path-001",
+                    title = "경로 기록",
+                    timestampLabel = "14:18 ~ 14:22",
+                    reason = BlockedOutboxReason.IncidentClosed
                 ),
-                pendingSummary =
-                PendingOutboxSummaryUiState(
-                    count = 10,
-                    detailLabel = "경로 6 · 마커 2 · 사진 2",
-                    oldestAgeLabel = "8분 전"
+                BlockedOutboxItemUiState(
+                    operationId = "op-package-001",
+                    title = "지도 데이터 상태",
+                    timestampLabel = "14:08",
+                    reason = BlockedOutboxReason.PolicePhoneNotAssigned
+                ),
+                BlockedOutboxItemUiState(
+                    operationId = "op-photo-001",
+                    title = "사진 첨부",
+                    timestampLabel = "14:02",
+                    reason = BlockedOutboxReason.RetryExhausted,
+                    retryable = true
+                ),
+                BlockedOutboxItemUiState(
+                    operationId = "op-marker-001",
+                    title = "마커 수정",
+                    timestampLabel = "13:58",
+                    reason = BlockedOutboxReason.PayloadValidationFailure
                 )
+            ),
+            pendingSummary =
+            PendingOutboxSummaryUiState(
+                count = 10,
+                detailLabel = "경로 6 · 마커 2 · 사진 2",
+                oldestAgeLabel = "8분 전"
             )
+        )
 
-        fun normalPendingFixture(): BlockedOutboxUiState =
-            BlockedOutboxUiState(
-                title = "미전송 기록",
-                subtitle = "현재 사건 · 단말 기록",
-                blockedItems = emptyList(),
-                pendingSummary =
-                PendingOutboxSummaryUiState(
-                    count = 12,
-                    detailLabel = "경로 8 · 마커 2 · 사진 2",
-                    oldestAgeLabel = "8분 전"
-                )
+        fun normalPendingFixture(): BlockedOutboxUiState = BlockedOutboxUiState(
+            title = "미전송 기록",
+            subtitle = "현재 사건 · 단말 기록",
+            blockedItems = emptyList(),
+            pendingSummary =
+            PendingOutboxSummaryUiState(
+                count = 12,
+                detailLabel = "경로 8 · 마커 2 · 사진 2",
+                oldestAgeLabel = "8분 전"
             )
+        )
     }
 }
 
@@ -257,7 +246,11 @@ fun BlockedOutboxScreen(
 @Composable
 private fun BlockedGroup(state: BlockedOutboxUiState, onRetry: (BlockedOutboxItemUiState) -> Unit) {
     PoliCard(strong = true) {
-        Text(text = "${state.headerLabel} - IT 부서 문의", style = MaterialTheme.typography.titleMedium, color = PoliWarning)
+        Text(
+            text = "${state.headerLabel} - IT 부서 문의",
+            style = MaterialTheme.typography.titleMedium,
+            color = PoliWarning
+        )
         Text(
             text = "자동 처리로 해결되지 않는 항목입니다. 사유별 안내를 확인하세요.",
             style = MaterialTheme.typography.bodyMedium,

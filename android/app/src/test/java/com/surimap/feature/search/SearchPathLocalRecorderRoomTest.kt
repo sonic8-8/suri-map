@@ -6,8 +6,8 @@ import com.surimap.core.sync.RoomSyncClient
 import com.surimap.feature.search.data.SearchPathLocalRecorder
 import com.surimap.feature.search.data.SearchPathWriteContext
 import com.surimap.testing.incidentIdFixture
-import com.surimap.testing.operationIdFixture
 import com.surimap.testing.opIdFixture
+import com.surimap.testing.operationIdFixture
 import com.surimap.testing.pathIdFixture
 import com.surimap.testing.policePhoneIdFixture
 import java.time.Instant
@@ -234,21 +234,19 @@ class SearchPathLocalRecorderRoomTest {
         assertEquals(0, tableRowCount("local_write_draft"))
     }
 
-    private fun tableRowCount(tableName: String): Int =
-        database.openHelper.readableDatabase
-            .query("SELECT COUNT(*) FROM $tableName")
-            .use { cursor ->
-                cursor.moveToFirst()
-                cursor.getInt(0)
-            }
+    private fun tableRowCount(tableName: String): Int = database.openHelper.readableDatabase
+        .query("SELECT COUNT(*) FROM $tableName")
+        .use { cursor ->
+            cursor.moveToFirst()
+            cursor.getInt(0)
+        }
 
-    private fun searchPathWriteContext(): SearchPathWriteContext =
-        SearchPathWriteContext(
-            incidentId = INCIDENT_ID,
-            opId = OP_ID,
-            accountId = ACCOUNT_ID,
-            policePhoneId = POLICE_PHONE_ID
-        )
+    private fun searchPathWriteContext(): SearchPathWriteContext = SearchPathWriteContext(
+        incidentId = INCIDENT_ID,
+        opId = OP_ID,
+        accountId = ACCOUNT_ID,
+        policePhoneId = POLICE_PHONE_ID
+    )
 
     private companion object {
         val INCIDENT_ID = incidentIdFixture("precinct-first-001")

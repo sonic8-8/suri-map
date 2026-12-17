@@ -27,9 +27,7 @@ const sizeClassNames: Record<StatusBadgeSize, string> = {
 };
 
 export function StatusBadge({ status, tone = 'neutral', size = 'sm', className, ...spanProps }: StatusBadgeProps) {
-  const rootClassName = [styles.badge, toneClassNames[tone], sizeClassNames[size], className]
-    .filter(Boolean)
-    .join(' ');
+  const rootClassName = [styles.badge, toneClassNames[tone], sizeClassNames[size], className].filter(Boolean).join(' ');
 
   return (
     <span {...spanProps} className={rootClassName}>

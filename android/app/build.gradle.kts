@@ -6,8 +6,7 @@ plugins {
     alias(libs.plugins.google.services) apply false
 }
 
-fun String.quotedBuildConfig(): String =
-    "\"" + replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+fun String.quotedBuildConfig(): String = "\"" + replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 
 val debugBootstrapPolicePhoneId = providers
     .gradleProperty("suriMapDebugBootstrapPolicePhoneId")
@@ -153,17 +152,49 @@ android {
             buildConfigField("String", "SURI_MAP_KEYCLOAK_ISSUER_URL", keycloakIssuerUrl.quotedBuildConfig())
             buildConfigField("String", "SURI_MAP_KEYCLOAK_CLIENT_ID", keycloakClientId.quotedBuildConfig())
             buildConfigField("String", "SURI_MAP_KEYCLOAK_REDIRECT_URI", "\"com.surimap://auth/callback\"")
-            buildConfigField("String", "SURI_MAP_DEBUG_BOOTSTRAP_POLICE_PHONE_ID", debugBootstrapPolicePhoneId.quotedBuildConfig())
+            buildConfigField(
+                "String",
+                "SURI_MAP_DEBUG_BOOTSTRAP_POLICE_PHONE_ID",
+                debugBootstrapPolicePhoneId.quotedBuildConfig()
+            )
             buildConfigField("boolean", "SURI_MAP_DEBUG_SHOWCASE", debugShowcase)
             buildConfigField("boolean", "SURI_MAP_DEBUG_MAP_ONLY", debugMapOnly)
-            buildConfigField("String", "SURI_MAP_DEBUG_MAP_ONLY_ACCESS_TOKEN", debugMapOnlyAccessToken.quotedBuildConfig())
-            buildConfigField("String", "SURI_MAP_DEBUG_MAP_ONLY_POLICE_PHONE_ID", debugMapOnlyPolicePhoneId.quotedBuildConfig())
-            buildConfigField("String", "SURI_MAP_DEBUG_MAP_ONLY_INCIDENT_ID", debugMapOnlyIncidentId.quotedBuildConfig())
+            buildConfigField(
+                "String",
+                "SURI_MAP_DEBUG_MAP_ONLY_ACCESS_TOKEN",
+                debugMapOnlyAccessToken.quotedBuildConfig()
+            )
+            buildConfigField(
+                "String",
+                "SURI_MAP_DEBUG_MAP_ONLY_POLICE_PHONE_ID",
+                debugMapOnlyPolicePhoneId.quotedBuildConfig()
+            )
+            buildConfigField(
+                "String",
+                "SURI_MAP_DEBUG_MAP_ONLY_INCIDENT_ID",
+                debugMapOnlyIncidentId.quotedBuildConfig()
+            )
             buildConfigField("String", "SURI_MAP_DEBUG_MAP_ONLY_OP_ID", debugMapOnlyOpId.quotedBuildConfig())
-            buildConfigField("String", "SURI_MAP_DEBUG_MAP_ONLY_DUTY_SHIFT_ID", debugMapOnlyDutyShiftId.quotedBuildConfig())
-            buildConfigField("String", "SURI_MAP_DEBUG_CURRENT_LOCATION_LON", debugCurrentLocationLon.quotedBuildConfig())
-            buildConfigField("String", "SURI_MAP_DEBUG_CURRENT_LOCATION_LAT", debugCurrentLocationLat.quotedBuildConfig())
-            buildConfigField("String", "SURI_MAP_DEBUG_CURRENT_LOCATION_BEARING_DEGREES", debugCurrentLocationBearingDegrees.quotedBuildConfig())
+            buildConfigField(
+                "String",
+                "SURI_MAP_DEBUG_MAP_ONLY_DUTY_SHIFT_ID",
+                debugMapOnlyDutyShiftId.quotedBuildConfig()
+            )
+            buildConfigField(
+                "String",
+                "SURI_MAP_DEBUG_CURRENT_LOCATION_LON",
+                debugCurrentLocationLon.quotedBuildConfig()
+            )
+            buildConfigField(
+                "String",
+                "SURI_MAP_DEBUG_CURRENT_LOCATION_LAT",
+                debugCurrentLocationLat.quotedBuildConfig()
+            )
+            buildConfigField(
+                "String",
+                "SURI_MAP_DEBUG_CURRENT_LOCATION_BEARING_DEGREES",
+                debugCurrentLocationBearingDegrees.quotedBuildConfig()
+            )
             buildConfigField("long", "SURI_MAP_LOCATION_SAMPLE_INTERVAL_MS", "${debugLocationSampleIntervalMs}L")
         }
         release {

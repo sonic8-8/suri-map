@@ -86,11 +86,7 @@ class OfflinePackageDownloadSchedulerTest {
         assertEquals(first.uniqueWorkName, second.uniqueWorkName)
     }
 
-    private data class EnqueuedWork(
-        val name: String,
-        val policy: ExistingWorkPolicy,
-        val request: OneTimeWorkRequest
-    )
+    private data class EnqueuedWork(val name: String, val policy: ExistingWorkPolicy, val request: OneTimeWorkRequest)
 
     private companion object {
         val INCIDENT_ID = incidentIdFixture("precinct-first-001")

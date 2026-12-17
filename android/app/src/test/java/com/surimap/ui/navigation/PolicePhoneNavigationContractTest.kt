@@ -52,7 +52,9 @@ class PolicePhoneNavigationContractTest {
         assertFalse(PolicePhoneBottomNavigation.shouldShow(PolicePhoneRoute.AuthBootstrap, incidentScreensOpen = true))
         assertFalse(PolicePhoneBottomNavigation.shouldShow(PolicePhoneRoute.IncidentList, incidentScreensOpen = true))
         assertFalse(PolicePhoneBottomNavigation.shouldShow(PolicePhoneRoute.SearchMap, incidentScreensOpen = false))
-        assertFalse(PolicePhoneBottomNavigation.shouldShow(PolicePhoneRoute.OfflinePackage, incidentScreensOpen = false))
+        assertFalse(
+            PolicePhoneBottomNavigation.shouldShow(PolicePhoneRoute.OfflinePackage, incidentScreensOpen = false)
+        )
         assertTrue(PolicePhoneBottomNavigation.shouldShow(PolicePhoneRoute.SearchMap, incidentScreensOpen = true))
         assertTrue(PolicePhoneBottomNavigation.shouldShow(PolicePhoneRoute.WorkStatus, incidentScreensOpen = true))
         assertTrue(PolicePhoneBottomNavigation.shouldShow(PolicePhoneRoute.HandoverMemo, incidentScreensOpen = true))
@@ -88,9 +90,15 @@ class PolicePhoneNavigationContractTest {
     @Test
     fun incidentListPreparationAndEntryUseRefreshedTokenOffMainThread() {
         val source = File("src/main/java/com/surimap/ui/SuriMapApp.kt").readText()
-        val entry = source.section("private fun rememberIncidentEntryCoordinator(", "private fun rememberIncidentSessionContextResolver(")
+        val entry = source.section(
+            "private fun rememberIncidentEntryCoordinator(",
+            "private fun rememberIncidentSessionContextResolver("
+        )
         val preparation = source.section("private fun OfflinePackageRoute(", "onOpenSearchMap = ")
-        val incidentList = source.section("private fun IncidentListRoute(", "private fun ManagedPolicePhoneConfig.toPolicePhoneContext(")
+        val incidentList = source.section(
+            "private fun IncidentListRoute(",
+            "private fun ManagedPolicePhoneConfig.toPolicePhoneContext("
+        )
 
         listOf(entry, preparation, incidentList).forEach { section ->
             assertTrue(section.contains("remember(context) { EntryCheckAccessTokenProvider(context) }"))
@@ -99,8 +107,12 @@ class PolicePhoneNavigationContractTest {
         assertTrue(entry.contains("apiClient = slowManifestApiClient(apiBaseUrl)"))
         assertTrue(preparation.contains("withContext(Dispatchers.IO) { loader?.load() }"))
         assertTrue(incidentList.contains("withContext(Dispatchers.IO) { loader.load() }"))
-        assertTrue(incidentList.contains("rememberIncidentSessionContextResolver(policePhoneContext, accessTokenProvider)"))
-        assertTrue(Regex("""withContext\(Dispatchers\.IO\) \{\s+contextResolver\.resolve\(""").containsMatchIn(incidentList))
+        assertTrue(
+            incidentList.contains("rememberIncidentSessionContextResolver(policePhoneContext, accessTokenProvider)")
+        )
+        assertTrue(
+            Regex("""withContext\(Dispatchers\.IO\) \{\s+contextResolver\.resolve\(""").containsMatchIn(incidentList)
+        )
     }
 
     @Test
@@ -174,11 +186,17 @@ class PolicePhoneNavigationContractTest {
         assertTrue(source.contains("currentRoute == PolicePhoneRoute.HandoverSummary"))
         assertTrue(source.contains("currentRoute == PolicePhoneRoute.WorkStatus"))
         assertTrue(source.contains("currentRoute == PolicePhoneRoute.BlockedOutbox"))
-        assertTrue(source.contains("onIncidentSupportTabBack = { navController.navigateToIncidentTopLevel(PolicePhoneRoute.SearchMap) }"))
+        assertTrue(
+            source.contains(
+                "onIncidentSupportTabBack = { navController.navigateToIncidentTopLevel(PolicePhoneRoute.SearchMap) }"
+            )
+        )
         assertTrue(source.contains("else -> onRequestIncidentExit()"))
         assertFalse(source.contains("navigateToIncidentHomeRoot()\n    navigateToSingleTop(route)"))
         assertFalse(source.contains("onBack = { navController.navigateToSingleTop(PolicePhoneRoute.IncidentHome) }"))
-        assertFalse(source.contains("onOpenSearchMap = { navController.navigateToSingleTop(PolicePhoneRoute.SearchMap) }"))
+        assertFalse(
+            source.contains("onOpenSearchMap = { navController.navigateToSingleTop(PolicePhoneRoute.SearchMap) }")
+        )
     }
 
     @Test

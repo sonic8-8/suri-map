@@ -10,23 +10,23 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 public class SearchPathExcludedPointServiceResponse {
 
-  private String pointId;
-  private String reason;
-  private OffsetDateTime clientTs;
+    private String pointId;
+    private String reason;
+    private OffsetDateTime clientTs;
 
-  @Builder
-  private SearchPathExcludedPointServiceResponse(
-      String pointId, String reason, OffsetDateTime clientTs) {
-    this.pointId = pointId;
-    this.reason = reason;
-    this.clientTs = clientTs;
-  }
+    @Builder
+    private SearchPathExcludedPointServiceResponse(
+            String pointId, String reason, OffsetDateTime clientTs) {
+        this.pointId = pointId;
+        this.reason = reason;
+        this.clientTs = clientTs;
+    }
 
-  public static SearchPathExcludedPointServiceResponse from(SearchPathExcludedPoint point) {
-    return SearchPathExcludedPointServiceResponse.builder()
-        .pointId(point.getPointId())
-        .reason(point.getReason())
-        .clientTs(point.getClientTs())
-        .build();
-  }
+    public static SearchPathExcludedPointServiceResponse from(SearchPathExcludedPoint point) {
+        return SearchPathExcludedPointServiceResponse.builder()
+                .pointId(point.getPointId())
+                .reason(point.getReason())
+                .clientTs(point.getClientTs())
+                .build();
+    }
 }

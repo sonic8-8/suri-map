@@ -9,33 +9,33 @@ import org.locationtech.jts.geom.Polygon;
 @Mapper
 public interface JtsGeometryTypeHandlerTestMapper {
 
-  void insert(
-      @Param("id") UUID id,
-      @Param("incidentId") UUID incidentId,
-      @Param("opId") UUID opId,
-      @Param("accountId") UUID accountId,
-      @Param("geometry") Polygon geometry);
+    void insert(
+            @Param("id") UUID id,
+            @Param("incidentId") UUID incidentId,
+            @Param("opId") UUID opId,
+            @Param("accountId") UUID accountId,
+            @Param("geometry") Polygon geometry);
 
-  GeometryProbeRow findById(@Param("id") UUID id);
+    GeometryProbeRow findById(@Param("id") UUID id);
 
-  class GeometryProbeRow {
-    private UUID id;
-    private Polygon geometry;
+    class GeometryProbeRow {
+        private UUID id;
+        private Polygon geometry;
 
-    public UUID getId() {
-      return id;
+        public UUID getId() {
+            return id;
+        }
+
+        public void setId(UUID id) {
+            this.id = id;
+        }
+
+        public Polygon getGeometry() {
+            return geometry;
+        }
+
+        public void setGeometry(Polygon geometry) {
+            this.geometry = geometry;
+        }
     }
-
-    public void setId(UUID id) {
-      this.id = id;
-    }
-
-    public Polygon getGeometry() {
-      return geometry;
-    }
-
-    public void setGeometry(Polygon geometry) {
-      this.geometry = geometry;
-    }
-  }
 }

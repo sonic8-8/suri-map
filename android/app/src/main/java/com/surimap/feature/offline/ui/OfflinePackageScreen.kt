@@ -29,8 +29,8 @@ import com.surimap.ui.components.PoliButtonVariant
 import com.surimap.ui.components.PoliCard
 import com.surimap.ui.components.PoliChip
 import com.surimap.ui.components.PoliChipVariant
-import com.surimap.ui.components.PoliPullToRefresh
 import com.surimap.ui.components.PoliProgress
+import com.surimap.ui.components.PoliPullToRefresh
 import com.surimap.ui.components.PoliRow
 import com.surimap.ui.theme.PoliDimens
 import com.surimap.ui.theme.PoliEmphasis
@@ -95,52 +95,49 @@ data class OfflinePackageUiState(
             else -> "지도 데이터 버전 $knownManifestRevision -> $manifestRevision"
         }
 
-    fun visibleText(): List<String> =
-        buildList {
-            add(incidentTitle)
-            add(mapDataRevisionLabel)
-            add(mapDataRevisionComparisonLabel)
-            add(message)
-            add(progressLabel)
-            retryLabel?.let(::add)
-            packageItems.forEach { item ->
-                add(item.label)
-                add(item.statusLabel)
-            }
-            if (canOpenSearchMap) {
-                add("현장 기록 열기")
-            }
-            if (canManualRetry) {
-                add("실패 항목 다시 받기")
-            }
+    fun visibleText(): List<String> = buildList {
+        add(incidentTitle)
+        add(mapDataRevisionLabel)
+        add(mapDataRevisionComparisonLabel)
+        add(message)
+        add(progressLabel)
+        retryLabel?.let(::add)
+        packageItems.forEach { item ->
+            add(item.label)
+            add(item.statusLabel)
         }
+        if (canOpenSearchMap) {
+            add("현장 기록 열기")
+        }
+        if (canManualRetry) {
+            add("실패 항목 다시 받기")
+        }
+    }
 
     companion object {
-        fun defaultPackageItems(): List<OfflinePackageItemUiState> =
-            listOf(
-                OfflinePackageItemUiState(label = "사건 정보", progress = 0f),
-                OfflinePackageItemUiState(label = "실종자 정보", progress = 0f),
-                OfflinePackageItemUiState(label = "수색 차수", progress = 0f),
-                OfflinePackageItemUiState(label = "담당 구역", progress = 0f),
-                OfflinePackageItemUiState(label = "마커", progress = 0f),
-                OfflinePackageItemUiState(label = "전체 수색 구역", progress = 0f),
-                OfflinePackageItemUiState(label = "타일", progress = 0f)
-            )
+        fun defaultPackageItems(): List<OfflinePackageItemUiState> = listOf(
+            OfflinePackageItemUiState(label = "사건 정보", progress = 0f),
+            OfflinePackageItemUiState(label = "실종자 정보", progress = 0f),
+            OfflinePackageItemUiState(label = "수색 차수", progress = 0f),
+            OfflinePackageItemUiState(label = "담당 구역", progress = 0f),
+            OfflinePackageItemUiState(label = "마커", progress = 0f),
+            OfflinePackageItemUiState(label = "전체 수색 구역", progress = 0f),
+            OfflinePackageItemUiState(label = "타일", progress = 0f)
+        )
 
-        fun loading(incidentTitle: String = "선택한 사건"): OfflinePackageUiState =
-            OfflinePackageUiState(
-                incidentTitle = incidentTitle,
-                manifestRevision = 0,
-                knownManifestRevision = null,
-                status = OfflinePackageDownloadStatus.Downloading,
-                packageItems = defaultPackageItems(),
-                readyForOfflineUse = false,
-                autoOpenSearchMap = false,
-                shouldDownloadPackage = false,
-                canManualRetry = false,
-                retryLabel = null,
-                message = "지도 데이터를 확인하고 있습니다."
-            )
+        fun loading(incidentTitle: String = "선택한 사건"): OfflinePackageUiState = OfflinePackageUiState(
+            incidentTitle = incidentTitle,
+            manifestRevision = 0,
+            knownManifestRevision = null,
+            status = OfflinePackageDownloadStatus.Downloading,
+            packageItems = defaultPackageItems(),
+            readyForOfflineUse = false,
+            autoOpenSearchMap = false,
+            shouldDownloadPackage = false,
+            canManualRetry = false,
+            retryLabel = null,
+            message = "지도 데이터를 확인하고 있습니다."
+        )
 
         fun manifestLoaded(
             incidentTitle: String,
@@ -183,10 +180,7 @@ data class OfflinePackageUiState(
             )
         }
 
-        fun offline(
-            incidentTitle: String = "선택한 사건",
-            canOpenSearchMap: Boolean = false
-        ): OfflinePackageUiState =
+        fun offline(incidentTitle: String = "선택한 사건", canOpenSearchMap: Boolean = false): OfflinePackageUiState =
             OfflinePackageUiState(
                 incidentTitle = incidentTitle,
                 manifestRevision = 0,
@@ -204,108 +198,98 @@ data class OfflinePackageUiState(
                 canOpenSearchMap = canOpenSearchMap
             )
 
-        private fun uncheckedManifestGuide(canOpenSearchMap: Boolean): String =
-            if (canOpenSearchMap) {
-                "이미 받아 둔 지도 데이터로 사건에 들어갈 수 있습니다."
-            } else {
-                "지도 데이터를 모두 받아야 사건에 들어갈 수 있습니다."
-            }
+        private fun uncheckedManifestGuide(canOpenSearchMap: Boolean): String = if (canOpenSearchMap) {
+            "이미 받아 둔 지도 데이터로 사건에 들어갈 수 있습니다."
+        } else {
+            "지도 데이터를 모두 받아야 사건에 들어갈 수 있습니다."
+        }
 
-        fun searchAreaPending(incidentTitle: String = "선택한 사건"): OfflinePackageUiState =
-            OfflinePackageUiState(
-                incidentTitle = incidentTitle,
-                manifestRevision = 0,
-                knownManifestRevision = null,
-                status = OfflinePackageDownloadStatus.SearchAreaPending,
-                packageItems = defaultPackageItems(),
-                readyForOfflineUse = false,
-                autoOpenSearchMap = false,
-                shouldDownloadPackage = false,
-                canManualRetry = false,
-                retryLabel = null,
-                message = "전체 수색구역 지정 전입니다.\n전체 수색 구역이 지정되고 지도 데이터를 모두 받아야 사건에 들어갈 수 있습니다."
-            )
+        fun searchAreaPending(incidentTitle: String = "선택한 사건"): OfflinePackageUiState = OfflinePackageUiState(
+            incidentTitle = incidentTitle,
+            manifestRevision = 0,
+            knownManifestRevision = null,
+            status = OfflinePackageDownloadStatus.SearchAreaPending,
+            packageItems = defaultPackageItems(),
+            readyForOfflineUse = false,
+            autoOpenSearchMap = false,
+            shouldDownloadPackage = false,
+            canManualRetry = false,
+            retryLabel = null,
+            message = "전체 수색구역 지정 전입니다.\n전체 수색 구역이 지정되고 지도 데이터를 모두 받아야 사건에 들어갈 수 있습니다."
+        )
 
-        fun permissionDenied(incidentTitle: String = "선택한 사건"): OfflinePackageUiState =
-            OfflinePackageUiState(
-                incidentTitle = incidentTitle,
-                manifestRevision = 0,
-                knownManifestRevision = null,
-                status = OfflinePackageDownloadStatus.PermissionDenied,
-                packageItems = defaultPackageItems(),
-                readyForOfflineUse = false,
-                autoOpenSearchMap = false,
-                shouldDownloadPackage = false,
-                canManualRetry = false,
-                retryLabel = null,
-                message = "단말 배정 정보를 확인할 수 없어 지도 데이터를 받을 수 없습니다."
-            )
+        fun permissionDenied(incidentTitle: String = "선택한 사건"): OfflinePackageUiState = OfflinePackageUiState(
+            incidentTitle = incidentTitle,
+            manifestRevision = 0,
+            knownManifestRevision = null,
+            status = OfflinePackageDownloadStatus.PermissionDenied,
+            packageItems = defaultPackageItems(),
+            readyForOfflineUse = false,
+            autoOpenSearchMap = false,
+            shouldDownloadPackage = false,
+            canManualRetry = false,
+            retryLabel = null,
+            message = "단말 배정 정보를 확인할 수 없어 지도 데이터를 받을 수 없습니다."
+        )
 
         fun unavailable(
             incidentTitle: String = "선택한 사건",
             manifestRevision: Int = 0,
             canOpenSearchMap: Boolean = false
-        ): OfflinePackageUiState =
-            OfflinePackageUiState(
-                incidentTitle = incidentTitle,
-                manifestRevision = manifestRevision,
-                knownManifestRevision = null,
-                status = OfflinePackageDownloadStatus.AutoRetryExhausted,
-                packageItems = defaultPackageItems(),
-                readyForOfflineUse = false,
-                autoOpenSearchMap = false,
-                shouldDownloadPackage = false,
-                canManualRetry = true,
-                retryLabel = null,
-                message =
-                "지도 데이터 목록을 불러오지 못했습니다. " + uncheckedManifestGuide(canOpenSearchMap),
-                canOpenSearchMap = canOpenSearchMap
-            )
+        ): OfflinePackageUiState = OfflinePackageUiState(
+            incidentTitle = incidentTitle,
+            manifestRevision = manifestRevision,
+            knownManifestRevision = null,
+            status = OfflinePackageDownloadStatus.AutoRetryExhausted,
+            packageItems = defaultPackageItems(),
+            readyForOfflineUse = false,
+            autoOpenSearchMap = false,
+            shouldDownloadPackage = false,
+            canManualRetry = true,
+            retryLabel = null,
+            message =
+            "지도 데이터 목록을 불러오지 못했습니다. " + uncheckedManifestGuide(canOpenSearchMap),
+            canOpenSearchMap = canOpenSearchMap
+        )
 
         fun manifestCurrent(
             incidentTitle: String,
             manifestRevision: Int,
             knownManifestRevision: Int
-        ): OfflinePackageUiState =
-            OfflinePackageUiState(
-                incidentTitle = incidentTitle,
-                manifestRevision = manifestRevision,
-                knownManifestRevision = knownManifestRevision,
-                status = OfflinePackageDownloadStatus.ManifestCurrent,
-                packageItems = completeItems(),
-                readyForOfflineUse = true,
-                autoOpenSearchMap = false,
-                shouldDownloadPackage = false,
-                canManualRetry = false,
-                retryLabel = null,
-                message = "오프라인 데이터가 최신 상태입니다.",
-                canOpenSearchMap = true
-            )
+        ): OfflinePackageUiState = OfflinePackageUiState(
+            incidentTitle = incidentTitle,
+            manifestRevision = manifestRevision,
+            knownManifestRevision = knownManifestRevision,
+            status = OfflinePackageDownloadStatus.ManifestCurrent,
+            packageItems = completeItems(),
+            readyForOfflineUse = true,
+            autoOpenSearchMap = false,
+            shouldDownloadPackage = false,
+            canManualRetry = false,
+            retryLabel = null,
+            message = "오프라인 데이터가 최신 상태입니다.",
+            canOpenSearchMap = true
+        )
 
         fun manifestChanged(
             incidentTitle: String,
             manifestRevision: Int,
             knownManifestRevision: Int
-        ): OfflinePackageUiState =
-            OfflinePackageUiState(
-                incidentTitle = incidentTitle,
-                manifestRevision = manifestRevision,
-                knownManifestRevision = knownManifestRevision,
-                status = OfflinePackageDownloadStatus.ManifestChanged,
-                packageItems = defaultPackageItems(),
-                readyForOfflineUse = false,
-                autoOpenSearchMap = false,
-                shouldDownloadPackage = true,
-                canManualRetry = false,
-                retryLabel = null,
-                message = "지도 데이터 버전 $knownManifestRevision -> $manifestRevision 변경을 확인했습니다. 지도 데이터를 다시 받습니다."
-            )
+        ): OfflinePackageUiState = OfflinePackageUiState(
+            incidentTitle = incidentTitle,
+            manifestRevision = manifestRevision,
+            knownManifestRevision = knownManifestRevision,
+            status = OfflinePackageDownloadStatus.ManifestChanged,
+            packageItems = defaultPackageItems(),
+            readyForOfflineUse = false,
+            autoOpenSearchMap = false,
+            shouldDownloadPackage = true,
+            canManualRetry = false,
+            retryLabel = null,
+            message = "지도 데이터 버전 $knownManifestRevision -> $manifestRevision 변경을 확인했습니다. 지도 데이터를 다시 받습니다."
+        )
 
-        fun downloading(
-            incidentTitle: String,
-            manifestRevision: Int,
-            completedItems: Int = 3
-        ): OfflinePackageUiState {
+        fun downloading(incidentTitle: String, manifestRevision: Int, completedItems: Int = 3): OfflinePackageUiState {
             val items = defaultPackageItems().mapIndexed { index, item ->
                 when {
                     index < completedItems -> item.copy(progress = 1f, statusLabel = "완료")
@@ -328,27 +312,22 @@ data class OfflinePackageUiState(
             )
         }
 
-        fun ready(incidentTitle: String, manifestRevision: Int): OfflinePackageUiState =
-            OfflinePackageUiState(
-                incidentTitle = incidentTitle,
-                manifestRevision = manifestRevision,
-                knownManifestRevision = manifestRevision,
-                status = OfflinePackageDownloadStatus.Ready,
-                packageItems = completeItems(),
-                readyForOfflineUse = true,
-                autoOpenSearchMap = false,
-                shouldDownloadPackage = false,
-                canManualRetry = false,
-                retryLabel = null,
-                message = "오프라인 사용 준비가 완료되었습니다.",
-                canOpenSearchMap = true
-            )
+        fun ready(incidentTitle: String, manifestRevision: Int): OfflinePackageUiState = OfflinePackageUiState(
+            incidentTitle = incidentTitle,
+            manifestRevision = manifestRevision,
+            knownManifestRevision = manifestRevision,
+            status = OfflinePackageDownloadStatus.Ready,
+            packageItems = completeItems(),
+            readyForOfflineUse = true,
+            autoOpenSearchMap = false,
+            shouldDownloadPackage = false,
+            canManualRetry = false,
+            retryLabel = null,
+            message = "오프라인 사용 준비가 완료되었습니다.",
+            canOpenSearchMap = true
+        )
 
-        fun partial(
-            incidentTitle: String,
-            manifestRevision: Int,
-            failedItemLabel: String
-        ): OfflinePackageUiState =
+        fun partial(incidentTitle: String, manifestRevision: Int, failedItemLabel: String): OfflinePackageUiState =
             OfflinePackageUiState(
                 incidentTitle = incidentTitle,
                 manifestRevision = manifestRevision,
@@ -363,11 +342,7 @@ data class OfflinePackageUiState(
                 message = "오프라인 지도 준비가 완료되지 않았습니다. 실패 항목이 남아 오프라인 사용 준비 완료로 표시하지 않습니다."
             )
 
-        fun autoRetry(
-            incidentTitle: String,
-            manifestRevision: Int,
-            retryAttempt: Int
-        ): OfflinePackageUiState =
+        fun autoRetry(incidentTitle: String, manifestRevision: Int, retryAttempt: Int): OfflinePackageUiState =
             OfflinePackageUiState(
                 incidentTitle = incidentTitle,
                 manifestRevision = manifestRevision,
@@ -382,35 +357,33 @@ data class OfflinePackageUiState(
                 message = "네트워크 복구를 기다리며 실패 항목만 자동 재시도합니다."
             )
 
-        fun retryExhausted(incidentTitle: String, manifestRevision: Int): OfflinePackageUiState =
-            OfflinePackageUiState(
-                incidentTitle = incidentTitle,
-                manifestRevision = manifestRevision,
-                knownManifestRevision = manifestRevision,
-                status = OfflinePackageDownloadStatus.AutoRetryExhausted,
-                packageItems = itemsWithFailure("타일"),
-                readyForOfflineUse = false,
-                autoOpenSearchMap = false,
-                shouldDownloadPackage = true,
-                canManualRetry = true,
-                retryLabel = null,
-                message = "자동 재시도 3회가 모두 실패했습니다. 실패 항목을 다시 받아야 사건에 들어갈 수 있습니다."
-            )
+        fun retryExhausted(incidentTitle: String, manifestRevision: Int): OfflinePackageUiState = OfflinePackageUiState(
+            incidentTitle = incidentTitle,
+            manifestRevision = manifestRevision,
+            knownManifestRevision = manifestRevision,
+            status = OfflinePackageDownloadStatus.AutoRetryExhausted,
+            packageItems = itemsWithFailure("타일"),
+            readyForOfflineUse = false,
+            autoOpenSearchMap = false,
+            shouldDownloadPackage = true,
+            canManualRetry = true,
+            retryLabel = null,
+            message = "자동 재시도 3회가 모두 실패했습니다. 실패 항목을 다시 받아야 사건에 들어갈 수 있습니다."
+        )
 
-        fun stale(incidentTitle: String, manifestRevision: Int): OfflinePackageUiState =
-            OfflinePackageUiState(
-                incidentTitle = incidentTitle,
-                manifestRevision = manifestRevision,
-                knownManifestRevision = manifestRevision - 1,
-                status = OfflinePackageDownloadStatus.Stale,
-                packageItems = defaultPackageItems(),
-                readyForOfflineUse = false,
-                autoOpenSearchMap = false,
-                shouldDownloadPackage = true,
-                canManualRetry = true,
-                retryLabel = null,
-                message = "전체 수색 구역이 변경되었습니다. 오프라인 지도를 다시 다운로드해야 합니다."
-            )
+        fun stale(incidentTitle: String, manifestRevision: Int): OfflinePackageUiState = OfflinePackageUiState(
+            incidentTitle = incidentTitle,
+            manifestRevision = manifestRevision,
+            knownManifestRevision = manifestRevision - 1,
+            status = OfflinePackageDownloadStatus.Stale,
+            packageItems = defaultPackageItems(),
+            readyForOfflineUse = false,
+            autoOpenSearchMap = false,
+            shouldDownloadPackage = true,
+            canManualRetry = true,
+            retryLabel = null,
+            message = "전체 수색 구역이 변경되었습니다. 오프라인 지도를 다시 다운로드해야 합니다."
+        )
 
         private fun completeItems(): List<OfflinePackageItemUiState> =
             defaultPackageItems().map { it.copy(progress = 1f, statusLabel = "완료") }
@@ -518,7 +491,11 @@ private fun ProgressCard(state: OfflinePackageUiState) {
 
 @Composable
 private fun MapDataRevisionNotice(state: OfflinePackageUiState) {
-    Text(text = state.mapDataRevisionComparisonLabel, style = MaterialTheme.typography.bodyMedium, color = PoliFgSecondary)
+    Text(
+        text = state.mapDataRevisionComparisonLabel,
+        style = MaterialTheme.typography.bodyMedium,
+        color = PoliFgSecondary
+    )
 }
 
 @Composable
@@ -613,12 +590,11 @@ private val OfflinePackageUiState.statusVariant: PoliChipVariant
             OfflinePackageDownloadStatus.PermissionDenied -> PoliChipVariant.Bad
         }
 
-fun sampleOfflinePackageState(): OfflinePackageUiState =
-    OfflinePackageUiState.downloading(
-        incidentTitle = "광주 북구 산악 실종",
-        manifestRevision = 18,
-        completedItems = 4
-    )
+fun sampleOfflinePackageState(): OfflinePackageUiState = OfflinePackageUiState.downloading(
+    incidentTitle = "광주 북구 산악 실종",
+    manifestRevision = 18,
+    completedItems = 4
+)
 
 @Preview(widthDp = 412, heightDp = 892)
 @Composable
@@ -635,10 +611,10 @@ private fun OfflinePackageScreenPreview() {
 
 private val MdOutlineCheckCircleOutline: ImageVector
     get() {
-        if (_mdOutlineCheckCircleOutline != null) {
-            return _mdOutlineCheckCircleOutline!!
+        if (cachedMdOutlineCheckCircleOutline != null) {
+            return cachedMdOutlineCheckCircleOutline!!
         }
-        _mdOutlineCheckCircleOutline = ImageVector.Builder(
+        cachedMdOutlineCheckCircleOutline = ImageVector.Builder(
             name = "MdOutlineCheckCircleOutline",
             defaultWidth = 24.dp,
             defaultHeight = 24.dp,
@@ -668,7 +644,7 @@ private val MdOutlineCheckCircleOutline: ImageVector
                 close()
             }
         }.build()
-        return _mdOutlineCheckCircleOutline!!
+        return cachedMdOutlineCheckCircleOutline!!
     }
 
-private var _mdOutlineCheckCircleOutline: ImageVector? = null
+private var cachedMdOutlineCheckCircleOutline: ImageVector? = null

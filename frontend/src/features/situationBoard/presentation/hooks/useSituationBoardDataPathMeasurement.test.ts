@@ -37,7 +37,9 @@ test.each([
   '새 구간 알림 뒤 조회 상태가 React에 $label 발생한 idle은, 변경분을 받기 전이라 끝 시점으로 기록하지 않는다',
   async ({ waitForReact }) => {
     // given: 상황판 열기를 누르고 최초 이력과 변경분을 모두 받아 source도 반영했다. 첫 idle은 아직이다.
-    const client = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity, staleTime: Infinity, retry: false } } });
+    const client = new QueryClient({
+      defaultOptions: { queries: { gcTime: Infinity, staleTime: Infinity, retry: false } },
+    });
     vi.spyOn(apiClient, 'get').mockResolvedValue({
       incidentId: 'incident-1',
       boardResponseVersion: 1,
@@ -135,7 +137,9 @@ test.each([
   '변경분 응답이 $response 이고 React 알림을 기다림이 $waitForReact 일 때, 그 응답을 반영하지 않은 source의 idle은 끝 시점으로 기록하지 않는다',
   async ({ response, waitForReact }) => {
     // given: 상황판 열기를 누르고 경로 하나의 최초 이력과 변경분을 모두 받아 source에 반영했다. 첫 idle은 아직이다.
-    const client = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity, staleTime: Infinity, retry: false } } });
+    const client = new QueryClient({
+      defaultOptions: { queries: { gcTime: Infinity, staleTime: Infinity, retry: false } },
+    });
     const key = searchPathPagesKey('incident-1', ['op-1']);
     vi.spyOn(apiClient, 'get').mockResolvedValue({
       incidentId: 'incident-1',
@@ -176,7 +180,10 @@ test.each([
       segmentsProgress: { beforeStartPointOrder: null, completed: true },
     };
     const empty = { paths: [], nextSearchPathId: null, hasMore: false };
-    const post = vi.spyOn(apiClient, 'post').mockResolvedValueOnce({ ...empty, paths: [row] }).mockResolvedValue(empty);
+    const post = vi
+      .spyOn(apiClient, 'post')
+      .mockResolvedValueOnce({ ...empty, paths: [row] })
+      .mockResolvedValue(empty);
     const sourceListeners = new Map<string, (event: { sourceDataType?: string }) => void>();
     const idleListeners: Array<() => void> = [];
     let loaded = true;
@@ -397,7 +404,10 @@ test.each([
       segmentsProgress: { beforeStartPointOrder: null, completed: true },
     };
     const empty = { paths: [], nextSearchPathId: null, hasMore: false };
-    const post = vi.spyOn(apiClient, 'post').mockResolvedValueOnce({ ...empty, paths: [row] }).mockResolvedValue(empty);
+    const post = vi
+      .spyOn(apiClient, 'post')
+      .mockResolvedValueOnce({ ...empty, paths: [row] })
+      .mockResolvedValue(empty);
     let harness = createSourceMap();
     let view: ReturnType<typeof useSituationBoardData> | undefined;
     function MapPaths({ paths }: { paths: ReturnType<typeof useSituationBoardData>['board']['movementPaths'] }) {

@@ -7,9 +7,9 @@ package com.surimap.operationalperiod.command;
  */
 public interface ManualOpTransitionCommand {
 
-  /**
-   * @param request 전환 요청 (incidentId, reason, reasonMemo, handoverMemo, idempotencyKey)
-   * @return 전환 결과 (새 ACTIVE OP row, ENDED 이전 OP row, 발행된 OP_TRANSITIONED event)
-   */
-  ManualOpTransitionResult transition(ManualOpTransitionRequest request);
+    /**
+     * @param request 전환 요청 (incidentId, reason, reasonMemo, handoverMemo, idempotencyKey)
+     * @return 전환 결과 (새 ACTIVE OP row, ENDED 이전 OP row, 발행된 OP_TRANSITIONED event)
+     */
+    ManualOpTransitionResult transition(ManualOpTransitionRequest request);
 }

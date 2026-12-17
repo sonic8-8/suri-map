@@ -68,11 +68,7 @@ class AccountSessionHarness(
 
     fun switchAccount() = accountSessions.switchAccount()
 
-    suspend fun record(
-        authorAccountId: String?,
-        idempotencyKey: String,
-        incidentId: String = INCIDENT_ID
-    ): String =
+    suspend fun record(authorAccountId: String?, idempotencyKey: String, incidentId: String = INCIDENT_ID): String =
         enqueue(
             authorAccountId = authorAccountId,
             idempotencyKey = idempotencyKey,
@@ -83,27 +79,25 @@ class AccountSessionHarness(
             payload = "{}"
         )
 
-    suspend fun recordDutyShiftStart(authorAccountId: String, idempotencyKey: String): String =
-        enqueue(
-            authorAccountId = authorAccountId,
-            idempotencyKey = idempotencyKey,
-            incidentId = INCIDENT_ID,
-            dependencyGroup = DependencyGroup.DUTY_SHIFT,
-            method = "POST",
-            endpoint = "/api/duty-shifts",
-            payload = "{}"
-        )
+    suspend fun recordDutyShiftStart(authorAccountId: String, idempotencyKey: String): String = enqueue(
+        authorAccountId = authorAccountId,
+        idempotencyKey = idempotencyKey,
+        incidentId = INCIDENT_ID,
+        dependencyGroup = DependencyGroup.DUTY_SHIFT,
+        method = "POST",
+        endpoint = "/api/duty-shifts",
+        payload = "{}"
+    )
 
-    suspend fun recordDutyShiftEnd(authorAccountId: String, idempotencyKey: String): String =
-        enqueue(
-            authorAccountId = authorAccountId,
-            idempotencyKey = idempotencyKey,
-            incidentId = INCIDENT_ID,
-            dependencyGroup = DependencyGroup.DUTY_SHIFT,
-            method = "PATCH",
-            endpoint = "/api/duty-shifts/${dutyShiftIdFixture(authorAccountId)}",
-            payload = """{"action":"END"}"""
-        )
+    suspend fun recordDutyShiftEnd(authorAccountId: String, idempotencyKey: String): String = enqueue(
+        authorAccountId = authorAccountId,
+        idempotencyKey = idempotencyKey,
+        incidentId = INCIDENT_ID,
+        dependencyGroup = DependencyGroup.DUTY_SHIFT,
+        method = "PATCH",
+        endpoint = "/api/duty-shifts/${dutyShiftIdFixture(authorAccountId)}",
+        payload = """{"action":"END"}"""
+    )
 
     private suspend fun enqueue(
         authorAccountId: String?,
@@ -155,28 +149,27 @@ class AccountSessionHarness(
         return RoomOutboxReplay(
             outboxDao = database.outboxDao(),
             senderForAuthor =
-                authorOutboxSenders(accessTokens::accessTokenFor) { accessToken ->
-                    OutboxSender { row ->
-                        sent += SentRecord(row.idempotencyKey, accessToken.accountIdClaim())
-                        SendResult.ACKED
-                    }
+            authorOutboxSenders(accessTokens::accessTokenFor) { accessToken ->
+                OutboxSender { row ->
+                    sent += SentRecord(row.idempotencyKey, accessToken.accountIdClaim())
+                    SendResult.ACKED
                 }
+            }
         ).flushPending(policePhoneId = policePhoneId, incidentId = incidentId)
     }
 
     // 가짜 Keycloak과 같은 시각으로 ID token의 만료 시각과 발급 시각을 검증한다.
     fun keycloakClient(): KeycloakTokenClient = KeycloakTokenClient(callFactory = keycloak, nowMillis = { nowMillis })
 
-    suspend fun revokeTokensWithoutUnsentRecords(): Boolean =
-        OfflineTokenRevocation(
-            offlineTokens = OfflineTokenStore(preferences(OFFLINE_TOKEN_PREFS)),
-            screenSessions = OidcSessionStateStore(preferences(SCREEN_SESSION_PREFS)),
-            unsentRecordCount = database.outboxDao()::countUnsentRowsByAuthor,
-            keycloak = keycloakClient(),
-            revocationRejected = revocationRejected,
-            fcmCleanupInProgress = fcmCleanupInProgress,
-            nowMillis = { nowMillis }
-        ).revokeTokensWithoutUnsentRecords()
+    suspend fun revokeTokensWithoutUnsentRecords(): Boolean = OfflineTokenRevocation(
+        offlineTokens = OfflineTokenStore(preferences(OFFLINE_TOKEN_PREFS)),
+        screenSessions = OidcSessionStateStore(preferences(SCREEN_SESSION_PREFS)),
+        unsentRecordCount = database.outboxDao()::countUnsentRowsByAuthor,
+        keycloak = keycloakClient(),
+        revocationRejected = revocationRejected,
+        fcmCleanupInProgress = fcmCleanupInProgress,
+        nowMillis = { nowMillis }
+    ).revokeTokensWithoutUnsentRecords()
 
     // 앱 프로세스를 다시 띄운 경우다. 철회가 거절된 계정 목록은 메모리에만 있어서 비워진다.
     fun restartApp() {
@@ -187,7 +180,8 @@ class AccountSessionHarness(
         database.close()
     }
 
-    private fun preferences(name: String): SharedPreferences = application.getSharedPreferences(name, Context.MODE_PRIVATE)
+    private fun preferences(name: String): SharedPreferences =
+        application.getSharedPreferences(name, Context.MODE_PRIVATE)
 
     companion object {
         private const val SCREEN_SESSION_PREFS = "test_screen_session"

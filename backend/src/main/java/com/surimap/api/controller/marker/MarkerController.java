@@ -32,66 +32,69 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/markers")
 public class MarkerController {
 
-  private final MarkerService markerService;
-  private final MarkerAuthenticationResolver markerAuthenticationResolver;
+    private final MarkerService markerService;
+    private final MarkerAuthenticationResolver markerAuthenticationResolver;
 
-  public MarkerController(
-      MarkerService markerService, MarkerAuthenticationResolver markerAuthenticationResolver) {
-    this.markerService = markerService;
-    this.markerAuthenticationResolver = markerAuthenticationResolver;
-  }
-
-  @GetMapping
-  @RequireChannel({Channel.APP, Channel.WEB})
-  @RequireIncidentAccess
-  @RecordLocationAccess(accessPurpose = "MARKER_READ")
-  public ResponseEntity<MarkersResponse> list(
-      @RequestParam UUID incidentId,
-      @RequestParam(required = false) UUID opId,
-      @RequestParam(required = false) String type,
-      @RequestParam(required = false) String status) {
-    return ResponseEntity.ok(
-        MarkersResponse.from(markerService.list(incidentId, opId, type, status)));
-  }
-
-  // APP는 AppMarkerController로 보낸다. 헤더 누락·오류는 기존 guard와 resolver에서 거부한다.
-  @PatchMapping(value = "/{markerId}", headers = "X-Client-Channel!=APP")
-  @RequireChannel({Channel.APP, Channel.WEB})
-  public ResponseEntity<MarkerMutationResponse> update(
-      @PathVariable UUID markerId,
-      @RequestHeader(value = "Authorization", required = false) String authorization,
-      @RequestHeader(value = "X-Client-Channel", required = false) String channel,
-      @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
-      @Valid @RequestBody(required = false) MarkerUpdateRequest request,
-      BindingResult validation) {
-    SuriMapAuthentication authentication =
-        markerAuthenticationResolver.resolveForAppOrWebWrite(
-            authorization, channel, idempotencyKey);
-    if (request == null || validation.hasErrors()) {
-      throw new BusinessException(ErrorCode.WRITE_CONFLICT);
+    public MarkerController(
+            MarkerService markerService,
+            MarkerAuthenticationResolver markerAuthenticationResolver) {
+        this.markerService = markerService;
+        this.markerAuthenticationResolver = markerAuthenticationResolver;
     }
-    MarkerMutationServiceResponse response =
-        markerService.update(request.toServiceRequest(markerId, authentication, idempotencyKey));
-    return ResponseEntity.ok(MarkerMutationResponse.from(response));
-  }
 
-  @DeleteMapping(value = "/{markerId}", headers = "X-Client-Channel!=APP")
-  @RequireChannel({Channel.APP, Channel.WEB})
-  public ResponseEntity<MarkerMutationResponse> delete(
-      @PathVariable UUID markerId,
-      @RequestHeader(value = "Authorization", required = false) String authorization,
-      @RequestHeader(value = "X-Client-Channel", required = false) String channel,
-      @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
-      @Valid @RequestBody(required = false) MarkerDeleteRequest request,
-      BindingResult validation) {
-    SuriMapAuthentication authentication =
-        markerAuthenticationResolver.resolveForAppOrWebWrite(
-            authorization, channel, idempotencyKey);
-    if (request == null || validation.hasErrors()) {
-      throw new BusinessException(ErrorCode.WRITE_CONFLICT);
+    @GetMapping
+    @RequireChannel({Channel.APP, Channel.WEB})
+    @RequireIncidentAccess
+    @RecordLocationAccess(accessPurpose = "MARKER_READ")
+    public ResponseEntity<MarkersResponse> list(
+            @RequestParam UUID incidentId,
+            @RequestParam(required = false) UUID opId,
+            @RequestParam(required = false) String type,
+            @RequestParam(required = false) String status) {
+        return ResponseEntity.ok(
+                MarkersResponse.from(markerService.list(incidentId, opId, type, status)));
     }
-    MarkerMutationServiceResponse response =
-        markerService.delete(request.toServiceRequest(markerId, authentication, idempotencyKey));
-    return ResponseEntity.ok(MarkerMutationResponse.from(response));
-  }
+
+    // APP는 AppMarkerController로 보낸다. 헤더 누락과 오류는 기존 guard와 resolver에서 거부한다.
+    @PatchMapping(value = "/{markerId}", headers = "X-Client-Channel!=APP")
+    @RequireChannel({Channel.APP, Channel.WEB})
+    public ResponseEntity<MarkerMutationResponse> update(
+            @PathVariable UUID markerId,
+            @RequestHeader(value = "Authorization", required = false) String authorization,
+            @RequestHeader(value = "X-Client-Channel", required = false) String channel,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+            @Valid @RequestBody(required = false) MarkerUpdateRequest request,
+            BindingResult validation) {
+        SuriMapAuthentication authentication =
+                markerAuthenticationResolver.resolveForAppOrWebWrite(
+                        authorization, channel, idempotencyKey);
+        if (request == null || validation.hasErrors()) {
+            throw new BusinessException(ErrorCode.WRITE_CONFLICT);
+        }
+        MarkerMutationServiceResponse response =
+                markerService.update(
+                        request.toServiceRequest(markerId, authentication, idempotencyKey));
+        return ResponseEntity.ok(MarkerMutationResponse.from(response));
+    }
+
+    @DeleteMapping(value = "/{markerId}", headers = "X-Client-Channel!=APP")
+    @RequireChannel({Channel.APP, Channel.WEB})
+    public ResponseEntity<MarkerMutationResponse> delete(
+            @PathVariable UUID markerId,
+            @RequestHeader(value = "Authorization", required = false) String authorization,
+            @RequestHeader(value = "X-Client-Channel", required = false) String channel,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+            @Valid @RequestBody(required = false) MarkerDeleteRequest request,
+            BindingResult validation) {
+        SuriMapAuthentication authentication =
+                markerAuthenticationResolver.resolveForAppOrWebWrite(
+                        authorization, channel, idempotencyKey);
+        if (request == null || validation.hasErrors()) {
+            throw new BusinessException(ErrorCode.WRITE_CONFLICT);
+        }
+        MarkerMutationServiceResponse response =
+                markerService.delete(
+                        request.toServiceRequest(markerId, authentication, idempotencyKey));
+        return ResponseEntity.ok(MarkerMutationResponse.from(response));
+    }
 }

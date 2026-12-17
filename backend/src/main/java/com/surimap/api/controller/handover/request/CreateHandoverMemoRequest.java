@@ -6,9 +6,9 @@ import java.time.OffsetDateTime;
 import java.util.UUID;
 
 public record CreateHandoverMemoRequest(
-    @NotNull UUID incidentId,
-    @NotNull UUID opId,
-    @NotNull String memoTargetType,
-    UUID memoTargetId,
-    @NotBlank String content,
-    @NotNull OffsetDateTime clientTs) {}
+        @NotNull UUID incidentId,
+        @NotNull UUID opId,
+        @NotNull String memoTargetType,
+        UUID memoTargetId,
+        @NotBlank String content,
+        @NotNull OffsetDateTime clientTs) {}

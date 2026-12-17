@@ -10,17 +10,17 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 public class SearchPathQueryServiceRequest {
 
-  private UUID incidentId;
-  private UUID opId;
-  private UUID accountId;
-  private SuriMapAuthentication authentication;
+    private UUID incidentId;
+    private UUID opId;
+    private UUID accountId;
+    private SuriMapAuthentication authentication;
 
-  @Builder
-  private SearchPathQueryServiceRequest(
-      UUID incidentId, UUID opId, UUID accountId, SuriMapAuthentication authentication) {
-    this.incidentId = incidentId;
-    this.opId = opId;
-    this.accountId = accountId;
-    this.authentication = authentication;
-  }
+    @Builder
+    private SearchPathQueryServiceRequest(
+            UUID incidentId, UUID opId, UUID accountId, SuriMapAuthentication authentication) {
+        this.incidentId = incidentId;
+        this.opId = opId;
+        this.accountId = accountId;
+        this.authentication = authentication;
+    }
 }

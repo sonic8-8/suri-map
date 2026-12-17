@@ -15,7 +15,13 @@ import org.robolectric.annotation.Config
 class SignedInAccountTest {
     @Test
     fun normalClaimsShowFirstLetterOfPersonNameAndOrganization() {
-        val account = SignedInAccountUiModel.fromIdToken(idToken(PERSON_NAME to "홍길동", DISPLAY_NAME to "광산지구대 경사 홍길동", ORGANIZATION_NAME to "광산지구대"))
+        val account = SignedInAccountUiModel.fromIdToken(
+            idToken(
+                PERSON_NAME to "홍길동",
+                DISPLAY_NAME to "광산지구대 경사 홍길동",
+                ORGANIZATION_NAME to "광산지구대"
+            )
+        )
 
         assertEquals("홍", account.buttonInitial)
         assertEquals("홍길동", account.name)
@@ -24,7 +30,13 @@ class SignedInAccountTest {
 
     @Test
     fun blankPersonNameFallsBackToDisplayNameAndShowsPersonIcon() {
-        val account = SignedInAccountUiModel.fromIdToken(idToken(PERSON_NAME to "  ", DISPLAY_NAME to "광산지구대 경사 홍길동", ORGANIZATION_NAME to " "))
+        val account = SignedInAccountUiModel.fromIdToken(
+            idToken(
+                PERSON_NAME to "  ",
+                DISPLAY_NAME to "광산지구대 경사 홍길동",
+                ORGANIZATION_NAME to " "
+            )
+        )
 
         assertNull(account.buttonInitial)
         assertEquals("광산지구대 경사 홍길동", account.name)
@@ -33,7 +45,13 @@ class SignedInAccountTest {
 
     @Test
     fun blankPersonNameAndDisplayNameShowSignedInUser() {
-        val account = SignedInAccountUiModel.fromIdToken(idToken(PERSON_NAME to "", DISPLAY_NAME to " ", ORGANIZATION_NAME to ""))
+        val account = SignedInAccountUiModel.fromIdToken(
+            idToken(
+                PERSON_NAME to "",
+                DISPLAY_NAME to " ",
+                ORGANIZATION_NAME to ""
+            )
+        )
 
         assertNull(account.buttonInitial)
         assertEquals("로그인한 사용자", account.name)
@@ -51,7 +69,12 @@ class SignedInAccountTest {
 
     @Test
     fun missingPersonNameDoesNotUseDisplayNameForButton() {
-        val account = SignedInAccountUiModel.fromIdToken(idToken(DISPLAY_NAME to "광산지구대 경사 홍길동", ORGANIZATION_NAME to "광산지구대"))
+        val account = SignedInAccountUiModel.fromIdToken(
+            idToken(
+                DISPLAY_NAME to "광산지구대 경사 홍길동",
+                ORGANIZATION_NAME to "광산지구대"
+            )
+        )
 
         assertNull(account.buttonInitial)
         assertEquals("광산지구대 경사 홍길동", account.name)

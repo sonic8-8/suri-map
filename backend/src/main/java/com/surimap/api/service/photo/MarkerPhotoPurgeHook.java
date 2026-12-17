@@ -8,6 +8,6 @@ import java.util.UUID;
 @FunctionalInterface
 public interface MarkerPhotoPurgeHook {
 
-  PurgeHookResult purgeIncidentMarkerPhotos(
-      UUID incidentId, UUID purgeRunId, Instant closedAt, Instant purgeDeadlineTs);
+    PurgeHookResult purgeIncidentMarkerPhotos(
+            UUID incidentId, UUID purgeRunId, Instant closedAt, Instant purgeDeadlineTs);
 }

@@ -11,43 +11,45 @@ import org.springframework.stereotype.Service;
 @Service
 public class OperationalPeriodQueryService implements OperationalPeriodQuery {
 
-  private final OperationalPeriodMapper mapper;
+    private final OperationalPeriodMapper mapper;
 
-  public OperationalPeriodQueryService(OperationalPeriodMapper mapper) {
-    this.mapper = mapper;
-  }
+    public OperationalPeriodQueryService(OperationalPeriodMapper mapper) {
+        this.mapper = mapper;
+    }
 
-  @Override
-  public Optional<CurrentOpResult> current(UUID incidentId) {
-    return mapper.findActiveByIncident(incidentId).map(this::toCurrentOpResult);
-  }
+    @Override
+    public Optional<CurrentOpResult> current(UUID incidentId) {
+        return mapper.findActiveByIncident(incidentId).map(this::toCurrentOpResult);
+    }
 
-  @Override
-  public List<OperationalPeriodRow> list(UUID incidentId) {
-    return mapper.findAllByIncidentOrderBySequence(incidentId).stream().map(this::toRow).toList();
-  }
+    @Override
+    public List<OperationalPeriodRow> list(UUID incidentId) {
+        return mapper.findAllByIncidentOrderBySequence(incidentId).stream()
+                .map(this::toRow)
+                .toList();
+    }
 
-  private CurrentOpResult toCurrentOpResult(OperationalPeriod op) {
-    return new CurrentOpResult(
-        op.getId(),
-        op.getIncidentId(),
-        op.getStatus(),
-        op.getSequenceNumber(),
-        op.getStartedAt(),
-        op.getEndedAt(),
-        op.getReason(),
-        op.getVersion());
-  }
+    private CurrentOpResult toCurrentOpResult(OperationalPeriod op) {
+        return new CurrentOpResult(
+                op.getId(),
+                op.getIncidentId(),
+                op.getStatus(),
+                op.getSequenceNumber(),
+                op.getStartedAt(),
+                op.getEndedAt(),
+                op.getReason(),
+                op.getVersion());
+    }
 
-  private OperationalPeriodRow toRow(OperationalPeriod op) {
-    return new OperationalPeriodRow(
-        op.getId(),
-        op.getIncidentId(),
-        op.getStatus(),
-        op.getSequenceNumber(),
-        op.getStartedAt(),
-        op.getEndedAt(),
-        op.getReason(),
-        op.getVersion());
-  }
+    private OperationalPeriodRow toRow(OperationalPeriod op) {
+        return new OperationalPeriodRow(
+                op.getId(),
+                op.getIncidentId(),
+                op.getStatus(),
+                op.getSequenceNumber(),
+                op.getStartedAt(),
+                op.getEndedAt(),
+                op.getReason(),
+                op.getVersion());
+    }
 }

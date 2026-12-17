@@ -10,11 +10,7 @@ import com.surimap.feature.outbox.ui.BlockedOutboxUiState
 import com.surimap.feature.outbox.ui.PendingOutboxSummaryUiState
 import java.time.Instant
 
-data class BlockedOutboxQuery(
-    val incidentId: String?,
-    val policePhoneId: String?,
-    val accountId: String?
-)
+data class BlockedOutboxQuery(val incidentId: String?, val policePhoneId: String?, val accountId: String?)
 
 class BlockedOutboxStateLoader(
     private val rowsByIncident: suspend (String, String?) -> List<OutboxEntity> = { _, _ -> emptyList() },
@@ -42,13 +38,12 @@ class BlockedOutboxStateLoader(
         )
     }
 
-    private fun fallback(incidentId: String?, policePhoneId: String?): BlockedOutboxUiState =
-        BlockedOutboxUiState(
-            title = "미전송 기록",
-            subtitle = listOfNotNull(policePhoneId, incidentId).joinToString(" · ").ifBlank { "사건 선택 필요" },
-            blockedItems = emptyList(),
-            pendingSummary = null
-        )
+    private fun fallback(incidentId: String?, policePhoneId: String?): BlockedOutboxUiState = BlockedOutboxUiState(
+        title = "미전송 기록",
+        subtitle = listOfNotNull(policePhoneId, incidentId).joinToString(" · ").ifBlank { "사건 선택 필요" },
+        blockedItems = emptyList(),
+        pendingSummary = null
+    )
 
     private fun blockedItem(row: OutboxEntity): BlockedOutboxItemUiState? {
         val diagnostic = OutboxDiagnosticsClassifier.classify(row)
@@ -82,24 +77,22 @@ class BlockedOutboxStateLoader(
         )
     }
 
-    private fun OutboxEntity.title(): String =
-        when (dependencyGroup) {
-            "PATH" -> "경로 기록"
-            "MARKER" -> "마커 기록"
-            "PHOTO" -> "사진 첨부"
-            "HANDOVER_MEMO" -> "인수인계 메모"
-            "DUTY_SHIFT" -> "근무 기록"
-            "PACKAGE_INSTALLATION" -> "지도 데이터 상태"
-            else -> requestPath
-        }
+    private fun OutboxEntity.title(): String = when (dependencyGroup) {
+        "PATH" -> "경로 기록"
+        "MARKER" -> "마커 기록"
+        "PHOTO" -> "사진 첨부"
+        "HANDOVER_MEMO" -> "인수인계 메모"
+        "DUTY_SHIFT" -> "근무 기록"
+        "PACKAGE_INSTALLATION" -> "지도 데이터 상태"
+        else -> requestPath
+    }
 
-    private fun String.toReason(): BlockedOutboxReason =
-        when (this) {
-            "CLOCK_RESYNC_REQUIRED" -> BlockedOutboxReason.ClockResyncRequired
-            "RETRYABLE_NETWORK" -> BlockedOutboxReason.RetryableNetwork
-            "CLOSED_NO_RETRY" -> BlockedOutboxReason.IncidentClosed
-            "POLICE_PHONE_ACCESS_REQUIRED" -> BlockedOutboxReason.PolicePhoneAccessRequired
-            "NON_RETRYABLE_CONFLICT" -> BlockedOutboxReason.PayloadValidationFailure
-            else -> BlockedOutboxReason.PayloadValidationFailure
-        }
+    private fun String.toReason(): BlockedOutboxReason = when (this) {
+        "CLOCK_RESYNC_REQUIRED" -> BlockedOutboxReason.ClockResyncRequired
+        "RETRYABLE_NETWORK" -> BlockedOutboxReason.RetryableNetwork
+        "CLOSED_NO_RETRY" -> BlockedOutboxReason.IncidentClosed
+        "POLICE_PHONE_ACCESS_REQUIRED" -> BlockedOutboxReason.PolicePhoneAccessRequired
+        "NON_RETRYABLE_CONFLICT" -> BlockedOutboxReason.PayloadValidationFailure
+        else -> BlockedOutboxReason.PayloadValidationFailure
+    }
 }

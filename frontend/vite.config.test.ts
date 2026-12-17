@@ -30,8 +30,6 @@ describe('vite dev proxy targets', () => {
   });
 
   test('routes the default remote Keycloak URL to the remote origin', () => {
-    expect(resolveKeycloakProxyTarget('https://k14c106.p.ssafy.io/keycloak')).toBe(
-      'https://k14c106.p.ssafy.io',
-    );
+    expect(resolveKeycloakProxyTarget('https://k14c106.p.ssafy.io/keycloak')).toBe('https://k14c106.p.ssafy.io');
   });
 });

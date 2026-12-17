@@ -15,19 +15,12 @@ data class HandoverWriteContext(
     val accountId: String? = null
 )
 
-data class HandoverMemoInput(
-    val memoTargetType: String?,
-    val memoTargetId: String?,
-    val content: String?
-)
+data class HandoverMemoInput(val memoTargetType: String?, val memoTargetId: String?, val content: String?)
 
 sealed interface HandoverWriteResult {
     data object Blocked : HandoverWriteResult
 
-    data class Enqueued(
-        val operationId: String,
-        val outboxId: String
-    ) : HandoverWriteResult
+    data class Enqueued(val operationId: String, val outboxId: String) : HandoverWriteResult
 }
 
 class HandoverMemoLocalRecorder(
@@ -40,10 +33,7 @@ class HandoverMemoLocalRecorder(
 ) {
     private val repository = HandoverMemoRepository(syncClient = syncClient)
 
-    suspend fun createMemo(
-        context: HandoverWriteContext,
-        input: HandoverMemoInput
-    ): HandoverWriteResult {
+    suspend fun createMemo(context: HandoverWriteContext, input: HandoverMemoInput): HandoverWriteResult {
         val valid = context.valid() ?: return HandoverWriteResult.Blocked
         val targetType = input.memoTargetType?.takeIf(String::isNotBlank) ?: return HandoverWriteResult.Blocked
         if (targetType !in SUPPORTED_TARGET_TYPES) {
@@ -84,17 +74,12 @@ class HandoverMemoLocalRecorder(
         )
     }
 
-    private fun EnqueueResult.enqueued(): HandoverWriteResult.Enqueued =
-        HandoverWriteResult.Enqueued(
-            operationId = operationId,
-            outboxId = outboxId
-        )
-
-    private data class RequiredHandoverWriteContext(
-        val incidentId: String,
-        val opId: String,
-        val policePhoneId: String
+    private fun EnqueueResult.enqueued(): HandoverWriteResult.Enqueued = HandoverWriteResult.Enqueued(
+        operationId = operationId,
+        outboxId = outboxId
     )
+
+    private data class RequiredHandoverWriteContext(val incidentId: String, val opId: String, val policePhoneId: String)
 
     private companion object {
         val SUPPORTED_TARGET_TYPES =

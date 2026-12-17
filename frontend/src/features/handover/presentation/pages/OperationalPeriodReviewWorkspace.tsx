@@ -18,10 +18,7 @@ import {
 } from '../../../../shared/ui';
 import type { LoginAccount } from '../../../login/presentation/types/login';
 import type { IncidentAssignmentSummary } from '../../../incident/api/incidentReadApi';
-import {
-  type IncidentBoardResponse,
-  type SituationBoardResponseDto,
-} from '../../../board/api/incidentBoardApi';
+import { type IncidentBoardResponse, type SituationBoardResponseDto } from '../../../board/api/incidentBoardApi';
 import { refreshSituationBoards } from '../../../../app/board/refreshSituationBoards';
 import { usePagedIncidentBoardQuery } from '../../../../app/board/usePagedIncidentBoardQuery';
 import { useIncidentBoardEvents } from '../../../../app/board/useIncidentBoardEvents';
@@ -218,20 +215,21 @@ export function OperationalPeriodReviewWorkspace({
     () => uniqueNonEmptyStrings([...activeSelectedOpIds, ...(activeFocusedOpId ? [activeFocusedOpId] : [])]),
     [activeFocusedOpId, activeSelectedOpIds],
   );
-  const boardQuery = usePagedIncidentBoardQuery({
-    incidentId,
-    opIds: isOpSelectionHydrated || requestedBoardOpIds.length > 0 ? requestedBoardOpIds : undefined,
-  }, currentBoardSnapshot as unknown as IncidentBoardResponse | null);
+  const boardQuery = usePagedIncidentBoardQuery(
+    {
+      incidentId,
+      opIds: isOpSelectionHydrated || requestedBoardOpIds.length > 0 ? requestedBoardOpIds : undefined,
+    },
+    currentBoardSnapshot as unknown as IncidentBoardResponse | null,
+  );
   const currentBoard = useMemo<IncidentBoardResponse | null>(() => {
     const data = (boardQuery.data ?? null) as unknown as IncidentBoardResponse | null;
     return data && data.incidentId === incidentId ? data : null;
   }, [boardQuery.data, incidentId]);
   const board = useMemo<IncidentBoardResponse | null>(() => {
-    const mergedBoard = boardQuery.isLocationRestricted ? currentBoard : mergeWithPreviousCriticalSlots(
-      currentBoard,
-      stableBoardRef.current,
-      ['path'],
-    );
+    const mergedBoard = boardQuery.isLocationRestricted
+      ? currentBoard
+      : mergeWithPreviousCriticalSlots(currentBoard, stableBoardRef.current, ['path']);
 
     if (mergedBoard) {
       stableBoardRef.current = mergedBoard;
@@ -253,7 +251,10 @@ export function OperationalPeriodReviewWorkspace({
     return initialSelectedOpId ? [initialSelectedOpId] : [];
   }, [activeSelectedOpIds, board?.activeOpId, currentOpId, isOpSelectionHydrated]);
   // 상황판 안에서는 부모 구독을 공유하고, 단독 화면에서만 직접 구독한다.
-  useIncidentBoardEvents(incidentId, !embedded && !currentBoardSnapshot && Boolean(board) && !boardQuery.isLocationRestricted);
+  useIncidentBoardEvents(
+    incidentId,
+    !embedded && !currentBoardSnapshot && Boolean(board) && !boardQuery.isLocationRestricted,
+  );
   const focusedOpEvidenceIds = useMemo(
     () => (activeFocusedOpId ? [activeFocusedOpId] : effectiveSelectedOpIds.slice(0, 1)),
     [activeFocusedOpId, effectiveSelectedOpIds],
@@ -432,17 +433,19 @@ export function OperationalPeriodReviewWorkspace({
       ? formatOperationalPeriodLabel(currentOperationalPeriod)
       : null,
   });
-  const syncStatus = boardQuery.pathSyncStatus ?? createHandoverSyncStatus({
-    boardHasData: board !== null,
-    boardIsError: boardQuery.isError,
-    boardIsFetching: boardQuery.isFetching,
-    hasMemoError: Boolean(memoErrorMessage),
-    hasOpError: Boolean(opErrorMessage),
-    hasSummaryError: isSearchHistoryView && summaryQuery.isError,
-    isLoadingMemos,
-    isLoadingOps,
-    isLoadingSummary: isSearchHistoryView && isLoadingSummary,
-  });
+  const syncStatus =
+    boardQuery.pathSyncStatus ??
+    createHandoverSyncStatus({
+      boardHasData: board !== null,
+      boardIsError: boardQuery.isError,
+      boardIsFetching: boardQuery.isFetching,
+      hasMemoError: Boolean(memoErrorMessage),
+      hasOpError: Boolean(opErrorMessage),
+      hasSummaryError: isSearchHistoryView && summaryQuery.isError,
+      isLoadingMemos,
+      isLoadingOps,
+      isLoadingSummary: isSearchHistoryView && isLoadingSummary,
+    });
   const canCreateOperationalPeriod = hasOperationalPeriodCommandPermission(currentUserAccount);
   const canSubmitNewOp =
     canCreateOperationalPeriod && !isCreatingOp && (newOpReason !== 'OTHER' || newOpReasonMemo.trim().length > 0);

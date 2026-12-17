@@ -98,9 +98,7 @@ class OfflinePackageInstallationProgressReporterTest {
         assertEquals(false, aggregate.readyForOfflineUse)
     }
 
-    private fun progressCommand(
-        items: List<OfflinePackageItemStatus>
-    ): OfflinePackageInstallationProgressCommand =
+    private fun progressCommand(items: List<OfflinePackageItemStatus>): OfflinePackageInstallationProgressCommand =
         OfflinePackageInstallationProgressCommand(
             operationId = operationIdFixture("package-install-001"),
             incidentId = INCIDENT_ID,
@@ -122,20 +120,19 @@ class OfflinePackageInstallationProgressReporterTest {
         status: String,
         bytesTotal: Long? = null,
         bytesDownloaded: Long? = null
-    ): OfflinePackageItemStatus =
-        OfflinePackageItemStatus(
-            incidentId = INCIDENT_ID,
-            policePhoneId = POLICE_PHONE_ID,
-            manifestId = MANIFEST_ID,
-            manifestVersion = 18,
-            itemKey = itemKey,
-            itemType = itemType,
-            status = status,
-            sourceVersion = 18,
-            sourceHash = "sha256:$itemKey",
-            bytesTotal = bytesTotal,
-            bytesDownloaded = bytesDownloaded
-        )
+    ): OfflinePackageItemStatus = OfflinePackageItemStatus(
+        incidentId = INCIDENT_ID,
+        policePhoneId = POLICE_PHONE_ID,
+        manifestId = MANIFEST_ID,
+        manifestVersion = 18,
+        itemKey = itemKey,
+        itemType = itemType,
+        status = status,
+        sourceVersion = 18,
+        sourceHash = "sha256:$itemKey",
+        bytesTotal = bytesTotal,
+        bytesDownloaded = bytesDownloaded
+    )
 
     private class CapturingSyncClient : SyncClient {
         var lastOperation: LocalWriteOperation? = null

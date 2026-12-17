@@ -9,40 +9,40 @@ import java.util.UUID;
  */
 public interface SearchHistorySummaryPort {
 
-  /**
-   * Generate a search history summary for the given operational period.
-   *
-   * <p>On success, returns a {@link SummaryResult} with status READY and non-null summaryText. On
-   * any failure (timeout, schema invalid, HTTP error), returns a {@link SummaryResult} with status
-   * FAILED and null summaryText. The caller is responsible for persisting the FAILED state and
-   * publishing SEARCH_HISTORY_SUMMARY_CHANGED.
-   *
-   * @param request minimized evidence from OP/path/marker/area/memo; must not contain raw location
-   *     stream or PII beyond what is recorded in internal tables
-   * @return SummaryResult with READY or FAILED status
-   */
-  SummaryResult generate(SummaryRequest request);
+    /**
+     * Generate a search history summary for the given operational period.
+     *
+     * <p>On success, returns a {@link SummaryResult} with status READY and non-null summaryText. On
+     * any failure (timeout, schema invalid, HTTP error), returns a {@link SummaryResult} with
+     * status FAILED and null summaryText. The caller is responsible for persisting the FAILED state
+     * and publishing SEARCH_HISTORY_SUMMARY_CHANGED.
+     *
+     * @param request minimized evidence from OP/path/marker/area/memo; must not contain raw
+     *     location stream or PII beyond what is recorded in internal tables
+     * @return SummaryResult with READY or FAILED status
+     */
+    SummaryResult generate(SummaryRequest request);
 
-  record SummaryRequest(UUID summaryId, UUID operationalPeriodId, UUID incidentId, String evidence) {
-  }
+    record SummaryRequest(
+            UUID summaryId, UUID operationalPeriodId, UUID incidentId, String evidence) {}
 
-  record SummaryResult(GenerationStatus status, String summaryText) {
-    public static SummaryResult ready(String summaryText) {
-      return new SummaryResult(GenerationStatus.READY, summaryText);
+    record SummaryResult(GenerationStatus status, String summaryText) {
+        public static SummaryResult ready(String summaryText) {
+            return new SummaryResult(GenerationStatus.READY, summaryText);
+        }
+
+        public static SummaryResult failed() {
+            return new SummaryResult(GenerationStatus.FAILED, null);
+        }
+
+        public boolean isFailed() {
+            return status == GenerationStatus.FAILED;
+        }
     }
 
-    public static SummaryResult failed() {
-      return new SummaryResult(GenerationStatus.FAILED, null);
+    enum GenerationStatus {
+        GENERATING,
+        READY,
+        FAILED
     }
-
-    public boolean isFailed() {
-      return status == GenerationStatus.FAILED;
-    }
-  }
-
-  enum GenerationStatus {
-    GENERATING,
-    READY,
-    FAILED
-  }
 }

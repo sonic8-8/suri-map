@@ -1,8 +1,5 @@
 import { areaColorTokens } from '../../../../shared/constants/areaColorTokens';
-import {
-  applyRouteColorsByAssignee,
-  createRouteColorAssigneeKey,
-} from '../../../../shared/model/boardMapFeatures';
+import { applyRouteColorsByAssignee, createRouteColorAssigneeKey } from '../../../../shared/model/boardMapFeatures';
 import { createBoardMapMarkers, createBoardMovementPaths } from '../../../../shared/model/boardMapSlots';
 import { isRecord, readSlotRows, readString } from '../../../../shared/model/boardSlotRows';
 import type { AreaEditBoardResponseDto } from '../../data/getAreaEditBoard';
@@ -32,10 +29,7 @@ export function createAssignedAccountCountsByAreaId(board: AreaEditBoardResponse
   return countsByAreaId;
 }
 
-function createAreaEditRouteColorsByAssignee(
-  board: AreaEditBoardResponseDto,
-  completedDrafts: CompletedAreaDraft[],
-) {
+function createAreaEditRouteColorsByAssignee(board: AreaEditBoardResponseDto, completedDrafts: CompletedAreaDraft[]) {
   const colorTokensByAreaId = new Map(completedDrafts.map((draft) => [draft.areaId, draft.colorToken]));
   const routeColorsByAccountId = new Map<string, string>();
   const routeColorsByAccountOpId = new Map<string, string>();
@@ -75,13 +69,9 @@ export function createAreaEditMovementPaths(
 ): AreaEditMovementPath[] {
   if (!board) return [];
   const routeColorsByAssignee = createAreaEditRouteColorsByAssignee(board, completedDrafts);
-  return applyRouteColorsByAssignee(
-    createBoardMovementPaths(board),
-    routeColorsByAssignee.accountId,
-    {
-      accountId: routeColorsByAssignee.accountOpId,
-    },
-  );
+  return applyRouteColorsByAssignee(createBoardMovementPaths(board), routeColorsByAssignee.accountId, {
+    accountId: routeColorsByAssignee.accountOpId,
+  });
 }
 
 export function createAreaEditMapMarkers(board: AreaEditBoardResponseDto | null): AreaEditMapMarker[] {

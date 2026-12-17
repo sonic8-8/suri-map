@@ -2,16 +2,16 @@ package com.surimap.feature.bootstrap
 
 import com.surimap.core.network.AccessTokenProvider
 import com.surimap.core.network.SuriMapApiClient
+import com.surimap.feature.bootstrap.data.AndroidManagedConfigurationReader
 import com.surimap.feature.bootstrap.data.AuthBootstrapCoordinator
 import com.surimap.feature.bootstrap.data.AuthBootstrapEnvironmentCheck
 import com.surimap.feature.bootstrap.data.AuthBootstrapServerCheck
-import com.surimap.feature.bootstrap.data.AndroidManagedConfigurationReader
 import com.surimap.feature.bootstrap.data.DebugManagedConfigurationOverrideProvider
 import com.surimap.feature.bootstrap.data.ManagedPolicePhoneConfig
 import com.surimap.feature.bootstrap.data.NetworkAuthBootstrapEnvironmentCheck
 import com.surimap.feature.bootstrap.data.NetworkPolicePhoneBootstrapServerCheck
-import com.surimap.feature.bootstrap.data.OidcLoginSession
 import com.surimap.feature.bootstrap.data.OidcBootstrapSessionDecision
+import com.surimap.feature.bootstrap.data.OidcLoginSession
 import com.surimap.feature.bootstrap.data.OidcSessionRefreshResult
 import com.surimap.feature.bootstrap.data.classifyOidcRefreshFailure
 import com.surimap.feature.bootstrap.data.decideBootstrapOidcSession
@@ -27,6 +27,7 @@ import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
 import javax.xml.parsers.DocumentBuilderFactory
+import kotlin.reflect.KClass
 import kotlinx.coroutines.runBlocking
 import net.openid.appauth.AuthorizationException
 import okhttp3.Call
@@ -42,10 +43,9 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.robolectric.RuntimeEnvironment
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
-import kotlin.reflect.KClass
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -90,12 +90,14 @@ class AuthBootstrapContractTest {
 
         assertEquals(1, managedConfigNodes.size)
         assertEquals("@xml/app_restrictions", managedConfigNodes.single().getNamedItem("android:resource").nodeValue)
-        assertFalse((0 until metadata.length).any { index ->
-            metadata.item(index).attributes
-                .getNamedItem("android:name")
-                ?.nodeValue
-                ?.contains("knox", ignoreCase = true) == true
-        })
+        assertFalse(
+            (0 until metadata.length).any { index ->
+                metadata.item(index).attributes
+                    .getNamedItem("android:name")
+                    ?.nodeValue
+                    ?.contains("knox", ignoreCase = true) == true
+            }
+        )
     }
 
     @Test
@@ -278,7 +280,8 @@ class AuthBootstrapContractTest {
             mapOf(
                 AuthBootstrapFailureReason.NotManagedPhone to "관리 단말이 아닙니다.\nIT 부서로 문의 바랍니다.",
                 AuthBootstrapFailureReason.InternalNetworkUnavailable to "내부망 연결을 확인하세요.",
-                AuthBootstrapFailureReason.ServerRejectedPhone to "해당 폴리폰으로 접속할 수 없습니다.\n단말 등록 또는 사건 배정 상태를 확인하세요.\n계속되면 IT 부서로 문의 바랍니다.",
+                AuthBootstrapFailureReason.ServerRejectedPhone to
+                    "해당 폴리폰으로 접속할 수 없습니다.\n단말 등록 또는 사건 배정 상태를 확인하세요.\n계속되면 IT 부서로 문의 바랍니다.",
                 AuthBootstrapFailureReason.ManagedConfigMissing to "관리 설정이 없습니다.\nIT 부서로 문의 바랍니다."
             )
 
@@ -370,8 +373,12 @@ class AuthBootstrapContractTest {
     @Test
     fun keycloakLoginThemeUsesAndroidSpecificFieldAppCopy() {
         val loginTemplate = File("../../infra/docker/keycloak/themes/suri-map/login/login.ftl").readText()
-        val koreanMessages = File("../../infra/docker/keycloak/themes/suri-map/login/messages/messages_ko.properties").readText()
-        val englishMessages = File("../../infra/docker/keycloak/themes/suri-map/login/messages/messages_en.properties").readText()
+        val koreanMessages = File(
+            "../../infra/docker/keycloak/themes/suri-map/login/messages/messages_ko.properties"
+        ).readText()
+        val englishMessages = File(
+            "../../infra/docker/keycloak/themes/suri-map/login/messages/messages_en.properties"
+        ).readText()
 
         assertTrue(loginTemplate.contains("suri-map-android"))
         assertTrue(loginTemplate.contains("loginAccountTitleAndroid"))
@@ -382,7 +389,10 @@ class AuthBootstrapContractTest {
         assertTrue(englishMessages.contains("suriLoginHelpAndroid=등록된 수리맵 계정으로 현장 앱에 접속합니다."))
         assertFalse(
             koreanMessages.lineSequence()
-                .filter { line -> line.startsWith("loginAccountTitleAndroid=") || line.startsWith("suriLoginHelpAndroid=") }
+                .filter { line ->
+                    line.startsWith("loginAccountTitleAndroid=") ||
+                        line.startsWith("suriLoginHelpAndroid=")
+                }
                 .any { line -> line.contains("지휘 상황판") || line.contains("지휘 계정") }
         )
     }
@@ -742,10 +752,12 @@ class AuthBootstrapContractTest {
             "true",
             applications.item(0).attributes.getNamedItem("android:usesCleartextTraffic").nodeValue
         )
-        assertTrue((0 until activities.length).any { index ->
-            activities.item(index).attributes.getNamedItem("android:name")?.nodeValue ==
-                ".ui.qa.DeviceQaActivity"
-        })
+        assertTrue(
+            (0 until activities.length).any { index ->
+                activities.item(index).attributes.getNamedItem("android:name")?.nodeValue ==
+                    ".ui.qa.DeviceQaActivity"
+            }
+        )
     }
 
     private companion object {
@@ -754,9 +766,7 @@ class AuthBootstrapContractTest {
         const val ACCOUNT_ID = "11111111-1111-1111-1111-111111110002"
     }
 
-    private class CapturingCallFactory(
-        private val responses: List<Response>
-    ) : Call.Factory {
+    private class CapturingCallFactory(private val responses: List<Response>) : Call.Factory {
         constructor(response: Response) : this(listOf(response))
 
         var lastRequest: Request? = null
@@ -776,10 +786,7 @@ class AuthBootstrapContractTest {
         override fun newCall(request: Request): Call = FailingCall(request)
     }
 
-    private class CapturingCall(
-        private val request: Request,
-        private val response: Response
-    ) : Call {
+    private class CapturingCall(private val request: Request, private val response: Response) : Call {
         override fun request(): Request = request
         override fun execute(): Response = response.newBuilder().request(request).build()
         override fun enqueue(responseCallback: Callback) = error("async calls are not used")
@@ -794,9 +801,7 @@ class AuthBootstrapContractTest {
         override fun clone(): Call = CapturingCall(request, response)
     }
 
-    private class FailingCall(
-        private val request: Request
-    ) : Call {
+    private class FailingCall(private val request: Request) : Call {
         override fun request(): Request = request
         override fun execute(): Response = throw IOException("network unavailable")
         override fun enqueue(responseCallback: Callback) = error("async calls are not used")
@@ -812,15 +817,13 @@ class AuthBootstrapContractTest {
     }
 }
 
-private fun response(statusCode: Int, body: String): Response {
-    return Response.Builder()
-        .request(Request.Builder().url("https://suri-map.internal/placeholder").build())
-        .protocol(Protocol.HTTP_1_1)
-        .code(statusCode)
-        .message("test")
-        .body(body.toResponseBody())
-        .build()
-}
+private fun response(statusCode: Int, body: String): Response = Response.Builder()
+    .request(Request.Builder().url("https://suri-map.internal/placeholder").build())
+    .protocol(Protocol.HTTP_1_1)
+    .code(statusCode)
+    .message("test")
+    .body(body.toResponseBody())
+    .build()
 
 private fun readRequestBody(request: Request): String {
     val buffer = okio.Buffer()
@@ -828,9 +831,8 @@ private fun readRequestBody(request: Request): String {
     return buffer.readUtf8()
 }
 
-private fun File.requireXml() =
-    DocumentBuilderFactory
-        .newInstance()
-        .apply { isNamespaceAware = false }
-        .newDocumentBuilder()
-        .parse(this)
+private fun File.requireXml() = DocumentBuilderFactory
+    .newInstance()
+    .apply { isNamespaceAware = false }
+    .newDocumentBuilder()
+    .parse(this)

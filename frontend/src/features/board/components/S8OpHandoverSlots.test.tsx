@@ -14,11 +14,7 @@ describe('L6-T04A S8 OP comparison and handover board slots', () => {
 
     render(
       <>
-        <OpToggleSlot
-          currentOpId={OP2_ID}
-          selectedOpIds={[OP1_ID, OP2_ID]}
-          rows={opToggleRows}
-        />
+        <OpToggleSlot currentOpId={OP2_ID} selectedOpIds={[OP1_ID, OP2_ID]} rows={opToggleRows} />
         <OpHistorySlot rows={opHistoryRows} />
       </>,
     );
@@ -71,11 +67,7 @@ describe('L6-T04A S8 OP comparison and handover board slots', () => {
 
     render(
       <>
-        <OpToggleSlot
-          currentOpId={OP2_ID}
-          selectedOpIds={[OP1_ID, OP2_ID]}
-          rows={createOpToggleRows()}
-        />
+        <OpToggleSlot currentOpId={OP2_ID} selectedOpIds={[OP1_ID, OP2_ID]} rows={createOpToggleRows()} />
         <HandoverMemoSlot rows={memoRows} />
         <HandoverStatusSlot row={statusRow} />
       </>,
@@ -131,11 +123,7 @@ describe('L6-T04A S8 OP comparison and handover board slots', () => {
     const { HandoverMemoSlot, HandoverStatusSlot, OpToggleSlot } = await loadS8SlotRenderers();
     const { rerender } = render(
       <>
-        <OpToggleSlot
-          currentOpId={OP2_ID}
-          selectedOpIds={[OP1_ID, OP2_ID]}
-          rows={createOpToggleRows()}
-        />
+        <OpToggleSlot currentOpId={OP2_ID} selectedOpIds={[OP1_ID, OP2_ID]} rows={createOpToggleRows()} />
         <HandoverMemoSlot
           loadState={{
             kind: 'unavailable',
@@ -153,11 +141,7 @@ describe('L6-T04A S8 OP comparison and handover board slots', () => {
 
     rerender(
       <>
-        <OpToggleSlot
-          currentOpId={OP2_ID}
-          selectedOpIds={[OP1_ID, OP2_ID]}
-          rows={createOpToggleRows()}
-        />
+        <OpToggleSlot currentOpId={OP2_ID} selectedOpIds={[OP1_ID, OP2_ID]} rows={createOpToggleRows()} />
         <HandoverStatusSlot
           loadState={{
             kind: 'stale',

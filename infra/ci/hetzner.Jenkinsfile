@@ -77,6 +77,7 @@ pipeline {
     APP_HOST = '167.233.204.148'
     APP_DIR = '/srv/apps/suri-map'
     DISCORD_CREDENTIAL_ID = 'discord-suri-map-webhook-url'
+    BACKEND_FORMAT_IMAGE = 'suri-map-backend-format:jenkins'
     BACKEND_TEST_IMAGE = 'suri-map-backend-test:jenkins'
     BACKEND_TEST_ARTIFACT_DIR = "ci-artifacts/backend-test/${BUILD_NUMBER}"
     BACKEND_TEST_RESULT_DIR = "${BACKEND_TEST_ARTIFACT_DIR}/test-results"
@@ -93,6 +94,23 @@ pipeline {
         script { env.FAILED_STAGE = 'Checkout' }
         checkout([$class: 'GitSCM', branches: [[name: env.BRANCH]], userRemoteConfigs: [[url: env.REPO_URL]]])
         sh 'git log -1 --oneline'
+      }
+    }
+
+    stage('Format Check CI') {
+      steps {
+        script { env.FAILED_STAGE = 'Format Check CI' }
+        // ESLint joins after #85 fixes its existing violations; Android ktlint runs only in the pre-commit hook.
+        sh '''
+set -eu
+git archive HEAD | docker build --target source -t "${BACKEND_FORMAT_IMAGE}" -f backend/Dockerfile -
+# Spotless downloads google-java-format on first use, so this container keeps the default network.
+docker run --rm "${BACKEND_FORMAT_IMAGE}" ./gradlew --no-daemon --console=plain spotlessCheck
+
+# The test image layers are reused by Frontend Test CI.
+git archive HEAD:frontend | docker build --target tester -t "${FRONTEND_TEST_IMAGE}" -f Dockerfile -
+docker run --rm --network none "${FRONTEND_TEST_IMAGE}" npm run format:check
+        '''
       }
     }
 

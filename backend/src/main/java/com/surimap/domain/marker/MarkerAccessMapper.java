@@ -7,8 +7,8 @@ import org.apache.ibatis.annotations.Param;
 @Mapper
 public interface MarkerAccessMapper {
 
-  MarkerWriteAccessData findWriteAccessData(
-      @Param("incidentId") UUID incidentId,
-      @Param("opId") UUID opId,
-      @Param("accountId") UUID accountId);
+    MarkerWriteAccessData findWriteAccessData(
+            @Param("incidentId") UUID incidentId,
+            @Param("opId") UUID opId,
+            @Param("accountId") UUID accountId);
 }

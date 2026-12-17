@@ -8,15 +8,33 @@ import { assignRouteColorsToMovementPaths, createMovementPathMapper, toMovementP
 
 describe('createMovementPathMapper', () => {
   const segment = (id: string, start: number) => ({
-    id, startPointOrder: start, endPointOrder: start + 1, movementType: 'FOOT',
-    geometry: { type: 'LineString', coordinates: [[127 + start / 1000, 37], [127 + (start + 1) / 1000, 37]] },
-    startedAt: '2026-10-07T00:00:00Z', endedAt: '2026-10-07T00:01:00Z',
+    id,
+    startPointOrder: start,
+    endPointOrder: start + 1,
+    movementType: 'FOOT',
+    geometry: {
+      type: 'LineString',
+      coordinates: [
+        [127 + start / 1000, 37],
+        [127 + (start + 1) / 1000, 37],
+      ],
+    },
+    startedAt: '2026-10-07T00:00:00Z',
+    endedAt: '2026-10-07T00:01:00Z',
   });
   const first = { id: 'path-a', accountId: 'account-a', opId: OP_ID, version: '1', segments: [segment('a-2', 2)] };
   const second = { id: 'path-b', accountId: 'account-b', opId: OP_ID, version: '1', segments: [segment('b-2', 2)] };
   const board = (rows: unknown[]): SituationBoardResponseDto => ({
-    incidentId: 'incident-a', boardResponseVersion: 1, serverTs: '2026-10-07T00:00:00Z', activeOpId: OP_ID,
-    selectedOpIds: [OP_ID], slots: { path: rows }, sourceVersions: {}, geometryHash: null, sourceHashes: {}, slotSources: {},
+    incidentId: 'incident-a',
+    boardResponseVersion: 1,
+    serverTs: '2026-10-07T00:00:00Z',
+    activeOpId: OP_ID,
+    selectedOpIds: [OP_ID],
+    slots: { path: rows },
+    sourceVersions: {},
+    geometryHash: null,
+    sourceHashes: {},
+    slotSources: {},
   });
 
   test('한 경로에 과거 구간을 추가하면, 다른 경로는 재사용하고 이웃 연결선은 다시 계산한다', () => {
@@ -34,7 +52,11 @@ describe('createMovementPathMapper', () => {
     expect(next).toEqual(assignRouteColorsToMovementPaths(toMovementPaths(nextBoard), tree, []));
     expect(next[2]).toBe(previous[1]);
     expect(next[2].label).toBe('Path 2');
-    expect(next[1].coordinates).toEqual([[127.001, 37], [127.002, 37], [127.003, 37]]);
+    expect(next[1].coordinates).toEqual([
+      [127.001, 37],
+      [127.002, 37],
+      [127.003, 37],
+    ]);
   });
 
   test('구간을 수정하거나 삭제하면, 좌표·버전과 이웃 연결선에 이전 값이 남지 않는다', () => {
@@ -45,10 +67,24 @@ describe('createMovementPathMapper', () => {
     mapPaths(board([withHistory, second]), OP_ID, tree, []);
 
     // when: 첫 구간의 끝 좌표와 이동 유형, 경로 버전을 수정한다.
-    const corrected = { ...withHistory, version: '2', segments: [
-      { ...segment('a-0', 0), movementType: 'VEHICLE', geometry: { type: 'LineString', coordinates: [[127, 37], [127.0015, 37]] } },
-      ...first.segments,
-    ] };
+    const corrected = {
+      ...withHistory,
+      version: '2',
+      segments: [
+        {
+          ...segment('a-0', 0),
+          movementType: 'VEHICLE',
+          geometry: {
+            type: 'LineString',
+            coordinates: [
+              [127, 37],
+              [127.0015, 37],
+            ],
+          },
+        },
+        ...first.segments,
+      ],
+    };
     const correctedBoard = board([corrected, second]);
     const actual = mapPaths(correctedBoard, OP_ID, tree, []);
 
@@ -68,9 +104,13 @@ describe('createMovementPathMapper', () => {
 
     // when: 배정 색상과 업무폰 최신성을 바꾼다.
     const coloredTree = { ...tree, colorToken: 'AREA_ROSE_01' as const };
-    const nextBoard = { ...board([first]), slots: { path: [first], connection_status: [
-      { accountId: 'account-a', status: 'LOST', lastHeartbeatAt: '2026-10-07T00:00:00Z' },
-    ] } };
+    const nextBoard = {
+      ...board([first]),
+      slots: {
+        path: [first],
+        connection_status: [{ accountId: 'account-a', status: 'LOST', lastHeartbeatAt: '2026-10-07T00:00:00Z' }],
+      },
+    };
     const changed = mapPaths(nextBoard, OP_ID, coloredTree, []);
 
     // then: 색상·상태는 갱신하고 차수 제외·사건 전환 시 이전 결과를 재사용하지 않는다.
@@ -95,7 +135,7 @@ describe('createMovementPathMapper', () => {
 
     // then: 부분 배열의 인덱스를 기본 이름으로 잘못 사용하지 않는다.
     expect(actual).toEqual(assignRouteColorsToMovementPaths(toMovementPaths(reordered), tree, []));
-    expect(actual.map(path => path.label)).toEqual(['Path 1', 'Path 2']);
+    expect(actual.map((path) => path.label)).toEqual(['Path 1', 'Path 2']);
   });
 });
 

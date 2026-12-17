@@ -61,11 +61,7 @@ describe('search path API', () => {
     const api = createSearchPathApi(client);
 
     await expect(
-      api.correctSegment(
-        SEGMENT_ID,
-        { movementType: 'FOOT', reason: 'manual correction' },
-        'idem-segment-001',
-      ),
+      api.correctSegment(SEGMENT_ID, { movementType: 'FOOT', reason: 'manual correction' }, 'idem-segment-001'),
     ).resolves.toBe(response);
 
     expect(client.patch).toHaveBeenCalledWith(
@@ -88,9 +84,7 @@ describe('search path API', () => {
       list: vi.fn(async () => ({ paths: [] })),
       correctSegment: vi.fn(),
     };
-    const { result } = renderQueryHook(() =>
-      useSearchPathListQuery({ incidentId: INCIDENT_ID }, searchPathApi),
-    );
+    const { result } = renderQueryHook(() => useSearchPathListQuery({ incidentId: INCIDENT_ID }, searchPathApi));
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(searchPathApi.list).toHaveBeenCalledWith({ incidentId: INCIDENT_ID });
@@ -109,9 +103,7 @@ describe('search path API', () => {
         version: 4,
       })),
     };
-    const { result, invalidateQueries } = renderMutationHook(() =>
-      useCorrectSearchPathSegmentMutation(searchPathApi),
-    );
+    const { result, invalidateQueries } = renderMutationHook(() => useCorrectSearchPathSegmentMutation(searchPathApi));
 
     result.current.mutate({
       searchPathSegmentId: SEGMENT_ID,

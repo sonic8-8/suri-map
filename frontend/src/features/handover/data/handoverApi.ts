@@ -59,19 +59,21 @@ export type CreateHandoverMemoResponseDto = {
 };
 
 export function getOperationalPeriods(incidentId: string) {
-  return operationalPeriodApi.list(incidentId).then((response): OperationalPeriodsResponseDto => ({
-    currentOpId: response.currentOpId,
-    items: readReadonlyArray(response.items).map((period) => ({
-      opId: period.id,
-      incidentId,
-      status: period.status,
-      sequenceNo: period.sequenceNumber,
-      startedAt: period.openedAt,
-      endedAt: period.endedAt,
-      reason: period.reason,
-      version: period.version,
-    })),
-  }));
+  return operationalPeriodApi.list(incidentId).then(
+    (response): OperationalPeriodsResponseDto => ({
+      currentOpId: response.currentOpId,
+      items: readReadonlyArray(response.items).map((period) => ({
+        opId: period.id,
+        incidentId,
+        status: period.status,
+        sequenceNo: period.sequenceNumber,
+        startedAt: period.openedAt,
+        endedAt: period.endedAt,
+        reason: period.reason,
+        version: period.version,
+      })),
+    }),
+  );
 }
 
 export function createOperationalPeriod(request: CreateOperationalPeriodRequestDto) {
@@ -84,19 +86,21 @@ export function getHandoverMemos(params: {
   memoTargetType?: HandoverMemoTargetType;
   memoTargetId?: string;
 }) {
-  return handoverApi.listHandoverMemos(params).then((response): HandoverMemosResponseDto => ({
-    items: readReadonlyArray(response.items).map((memo) => ({
-      memoId: memo.id,
-      incidentId: memo.incidentId,
-      opId: memo.opId,
-      targetType: memo.memoTargetType,
-      targetId: memo.memoTargetId,
-      content: memo.content,
-      createdByAccountId: memo.createdByAccountId,
-      createdAt: memo.createdAt,
-      version: memo.version,
-    })),
-  }));
+  return handoverApi.listHandoverMemos(params).then(
+    (response): HandoverMemosResponseDto => ({
+      items: readReadonlyArray(response.items).map((memo) => ({
+        memoId: memo.id,
+        incidentId: memo.incidentId,
+        opId: memo.opId,
+        targetType: memo.memoTargetType,
+        targetId: memo.memoTargetId,
+        content: memo.content,
+        createdByAccountId: memo.createdByAccountId,
+        createdAt: memo.createdAt,
+        version: memo.version,
+      })),
+    }),
+  );
 }
 
 export function createHandoverMemo(request: CreateHandoverMemoRequestDto) {

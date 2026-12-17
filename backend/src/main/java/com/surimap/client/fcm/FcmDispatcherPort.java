@@ -13,29 +13,29 @@ import java.util.Map;
  */
 public interface FcmDispatcherPort {
 
-  /**
-   * FCM 메시지를 전송한다.
-   *
-   * @param recipients FCM token 목록 또는 mock recipient 목록
-   * @param payload FCM data payload (type, incidentId, status, version, policePhoneId 등)
-   * @param eventId 이벤트 추적용 ID
-   * @return 전송 결과
-   */
-  DispatchResult send(List<String> recipients, Map<String, Object> payload, String eventId);
+    /**
+     * FCM 메시지를 전송한다.
+     *
+     * @param recipients FCM token 목록 또는 mock recipient 목록
+     * @param payload FCM data payload (type, incidentId, status, version, policePhoneId 등)
+     * @param eventId 이벤트 추적용 ID
+     * @return 전송 결과
+     */
+    DispatchResult send(List<String> recipients, Map<String, Object> payload, String eventId);
 
-  /** FCM 전송 결과. */
-  record DispatchResult(
-      String eventId, int successCount, int failureCount, List<String> failedRecipients) {
-    public static DispatchResult allSuccess(String eventId, int count) {
-      return new DispatchResult(eventId, count, 0, List.of());
-    }
+    /** FCM 전송 결과. */
+    record DispatchResult(
+            String eventId, int successCount, int failureCount, List<String> failedRecipients) {
+        public static DispatchResult allSuccess(String eventId, int count) {
+            return new DispatchResult(eventId, count, 0, List.of());
+        }
 
-    public static DispatchResult allFailed(String eventId, List<String> recipients) {
-      return new DispatchResult(eventId, 0, recipients.size(), recipients);
-    }
+        public static DispatchResult allFailed(String eventId, List<String> recipients) {
+            return new DispatchResult(eventId, 0, recipients.size(), recipients);
+        }
 
-    public boolean isFullySuccessful() {
-      return failureCount == 0;
+        public boolean isFullySuccessful() {
+            return failureCount == 0;
+        }
     }
-  }
 }

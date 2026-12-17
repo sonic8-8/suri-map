@@ -151,21 +151,24 @@ class IncidentSessionContextResolverTest {
                 operationalPeriods = { SuriMapApiResponse(statusCode = 503, body = null, errorCode = null) }
             )
 
-        val resolved = resolver.resolve(currentContext = stored, policePhoneId = POLICE_PHONE_ID, accountId = ACCOUNT_ID)
+        val resolved = resolver.resolve(
+            currentContext = stored,
+            policePhoneId = POLICE_PHONE_ID,
+            accountId = ACCOUNT_ID
+        )
 
         assertFalse(resolved.operationalPeriodChanged)
         assertEquals(stored, resolved.context)
     }
 
-    private fun incident(currentOpId: String?): AssignedIncidentUiModel =
-        AssignedIncidentUiModel(
-            incidentId = INCIDENT_ID,
-            currentOpId = currentOpId,
-            currentDutyShiftId = null,
-            title = "광주 무등산 실종 신고",
-            summary = "상태 OPEN",
-            packageStatus = IncidentPackageStatus.NotInstalled
-        )
+    private fun incident(currentOpId: String?): AssignedIncidentUiModel = AssignedIncidentUiModel(
+        incidentId = INCIDENT_ID,
+        currentOpId = currentOpId,
+        currentDutyShiftId = null,
+        title = "광주 무등산 실종 신고",
+        summary = "상태 OPEN",
+        packageStatus = IncidentPackageStatus.NotInstalled
+    )
 
     private companion object {
         val INCIDENT_ID = incidentIdFixture("precinct-first-001")

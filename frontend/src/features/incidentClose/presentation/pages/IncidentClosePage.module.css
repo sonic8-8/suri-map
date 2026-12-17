@@ -1,6 +1,6 @@
 /* 사건 종료 페이지 전체 레이아웃 */
 /* .page 스타일 */
-.page{
+.page {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   height: 100%;
@@ -11,7 +11,7 @@
 
 /* 상단 고정 헤더 묶음 */
 /* .header 스타일 */
-.header{
+.header {
   position: sticky;
   top: 0;
   z-index: 30;
@@ -22,7 +22,7 @@
 
 /* 제품 브랜드와 화면 제목을 담는 상단 바 */
 /* .productNav 스타일 */
-.productNav{
+.productNav {
   position: relative;
   display: flex;
   align-items: center;
@@ -37,7 +37,7 @@
 
 /* 좌측 브랜드 표식 */
 /* .brand 스타일 */
-.brand{
+.brand {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -50,7 +50,7 @@
 
 /* 브랜드 아이콘 크기 */
 /* .brand svg 스타일 */
-.brand svg{
+.brand svg {
   flex: 0 0 auto;
   width: 26px;
   height: 26px;
@@ -59,13 +59,13 @@
 
 /* 브랜드 아이콘 채움색 */
 /* .brandMark 스타일 */
-.brandMark{
+.brandMark {
   fill: var(--suri-board-primary);
 }
 
 /* 상단 가운데 화면 제목 */
 /* .headerCenterTitle 스타일 */
-.headerCenterTitle{
+.headerCenterTitle {
   position: absolute;
   left: 50%;
   color: var(--suri-board-fg-primary);
@@ -78,7 +78,7 @@
 
 /* 우측 메타 정보 영역 */
 /* .meta 스타일 */
-.meta{
+.meta {
   position: relative;
   z-index: 1;
   display: flex;
@@ -93,14 +93,14 @@
 
 /* 메타 정보 안의 강조 숫자 */
 /* .meta b 스타일 */
-.meta b{
+.meta b {
   color: var(--suri-board-fg-primary);
   font-weight: 700;
 }
 
 /* 메타 항목 구분선 */
 /* .metaDivider 스타일 */
-.metaDivider{
+.metaDivider {
   width: 1px;
   height: 20px;
   background: var(--suri-board-border);
@@ -109,7 +109,7 @@
 /* 상단 우측 버튼 공통 스타일 */
 .logoutButton,
 /* .secondaryButton 스타일 */
-.secondaryButton{
+.secondaryButton {
   min-height: 32px;
   padding: 0 12px;
   border: 1px solid color-mix(in srgb, var(--suri-board-fg-muted) 34%, transparent);
@@ -125,7 +125,7 @@
 /* 상단 버튼과 보조 버튼의 hover 상태 */
 .logoutButton:hover,
 /* .secondaryButton:hover 스타일 */
-.secondaryButton:hover{
+.secondaryButton:hover {
   border-color: color-mix(in srgb, var(--suri-board-primary-hi) 42%, var(--suri-board-fg-muted));
   color: var(--suri-board-fg-primary);
   background: var(--suri-board-panel-surface);
@@ -134,20 +134,20 @@
 /* 사건 요약과 액션을 보여주는 두 번째 헤더 줄 */
 /* .contextBar 스타일 */
 .actionRow .secondaryButton,
-.modalActions .secondaryButton{
+.modalActions .secondaryButton {
   border-color: color-mix(in srgb, var(--color-border-strong) 72%, var(--color-border-default));
   color: var(--color-fg-primary);
   background: #f2f7fc;
 }
 
 .actionRow .secondaryButton:hover,
-.modalActions .secondaryButton:hover{
+.modalActions .secondaryButton:hover {
   border-color: color-mix(in srgb, var(--suri-board-primary-hi) 28%, var(--color-border-strong));
   color: var(--color-fg-primary);
   background: #e7eef7;
 }
 
-.contextBar{
+.contextBar {
   display: flex;
   align-items: center;
   min-height: 64px;
@@ -155,14 +155,12 @@
   gap: 16px;
   padding: 0 20px;
   border-bottom: 1px solid #c1d6ec;
-  background:
-    linear-gradient(180deg, #b4c3d3 0%, #dae3ee 100%),
-    #c3cfdd;
+  background: linear-gradient(180deg, #b4c3d3 0%, #dae3ee 100%), #c3cfdd;
 }
 
 /* 좌측 사건 식별 정보 묶음 */
 /* .contextMain 스타일 */
-.contextMain{
+.contextMain {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -171,7 +169,7 @@
 
 /* 사건명과 ID를 세로로 쌓는 영역 */
 /* .contextTitle 스타일 */
-.contextTitle{
+.contextTitle {
   display: grid;
   gap: 2px;
   min-width: 0;
@@ -179,7 +177,7 @@
 
 /* 사건 제목 텍스트 */
 /* .contextTitle strong 스타일 */
-.contextTitle strong{
+.contextTitle strong {
   overflow: hidden;
   color: var(--color-fg-primary);
   font-size: 20px;
@@ -191,14 +189,14 @@
 /* 보조 라벨과 메타 라벨 */
 .contextTitle span,
 /* .contextMetrics span 스타일 */
-.contextMetrics span{
+.contextMetrics span {
   color: var(--color-fg-muted);
   font-size: 12px;
 }
 
 /* 중간 구분선 */
 /* .contextDivider 스타일 */
-.contextDivider{
+.contextDivider {
   width: 1px;
   height: 32px;
   flex: 0 0 auto;
@@ -207,7 +205,7 @@
 
 /* 사건 상태 수치를 가로로 나열 */
 /* .contextMetrics 스타일 */
-.contextMetrics{
+.contextMetrics {
   display: flex;
   align-items: center;
   gap: 24px;
@@ -218,7 +216,7 @@
 
 /* 각 수치 묶음 */
 /* .contextMetrics > div 스타일 */
-.contextMetrics > div{
+.contextMetrics > div {
   display: grid;
   gap: 2px;
   min-width: 0;
@@ -226,7 +224,7 @@
 
 /* 수치 강조 텍스트 */
 /* .contextMetrics strong 스타일 */
-.contextMetrics strong{
+.contextMetrics strong {
   overflow: hidden;
   color: var(--color-fg-primary);
   font-size: 14px;
@@ -237,7 +235,7 @@
 
 /* 우측 종료 목록 버튼 영역 */
 /* .contextActions 스타일 */
-.contextActions{
+.contextActions {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -247,7 +245,7 @@
 
 /* 컨텍스트 바 안에서 더 크게 쓰는 버튼 */
 /* .contextActions .secondaryButton 스타일 */
-.contextActions .secondaryButton{
+.contextActions .secondaryButton {
   min-height: 44px;
   padding: 0 18px;
   border-color: #4f7198;
@@ -260,7 +258,7 @@
 
 /* 본문 스크롤 영역 */
 /* .content 스타일 */
-.content{
+.content {
   min-height: 0;
   overflow: auto;
   background: #f4f6f8;
@@ -271,13 +269,13 @@
 
 /* 본문 스크롤바 폭 */
 /* .content::-webkit-scrollbar 스타일 */
-.content::-webkit-scrollbar{
+.content::-webkit-scrollbar {
   width: 10px;
 }
 
 /* 본문 스크롤바 손잡이 */
 /* .content::-webkit-scrollbar-thumb 스타일 */
-.content::-webkit-scrollbar-thumb{
+.content::-webkit-scrollbar-thumb {
   border: 2px solid transparent;
   border-radius: 999px;
   background: var(--suri-board-left-scrollbar-thumb);
@@ -286,7 +284,7 @@
 
 /* 본문 카드의 최대 폭과 상단 여백 */
 /* .contentInner 스타일 */
-.contentInner{
+.contentInner {
   display: grid;
   width: min(960px, 100%);
   margin: 0 auto;
@@ -296,7 +294,7 @@
 /* 종료 전/후 카드의 공통 표면 */
 .closePanel,
 /* .tombstonePanel 스타일 */
-.tombstonePanel{
+.tombstonePanel {
   display: grid;
   gap: 18px;
   padding: 18px;
@@ -309,12 +307,12 @@
 
 /* 종료 후 배경을 더 중립적으로 낮춘 카드 */
 /* .tombstonePanel 스타일 */
-.tombstonePanel{
+.tombstonePanel {
   background: #eef1f4;
 }
 
 /* 조회 중/오류 상태 패널 */
-.statePanel{
+.statePanel {
   display: grid;
   gap: 8px;
   padding: 18px;
@@ -325,19 +323,19 @@
   box-shadow: 0 4px 12px rgb(0 0 0 / 6%);
 }
 
-.statePanel strong{
+.statePanel strong {
   font-size: 16px;
   font-weight: 800;
 }
 
-.statePanel span{
+.statePanel span {
   color: var(--color-fg-secondary);
   font-size: 14px;
 }
 
 /* 카드 상단 제목과 상태 배지 행 */
 /* .panelHeader 스타일 */
-.panelHeader{
+.panelHeader {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -349,7 +347,7 @@
 
 /* 카드 메인 제목 */
 /* .panelHeader h1 스타일 */
-.panelHeader h1{
+.panelHeader h1 {
   margin: 0;
   color: var(--color-fg-primary);
   font-size: 23px;
@@ -359,7 +357,7 @@
 
 /* 보조 문구 라벨 */
 /* .eyebrow 스타일 */
-.eyebrow{
+.eyebrow {
   margin: 0 0 4px;
   color: var(--color-fg-muted);
   font-size: 12px;
@@ -369,7 +367,7 @@
 
 /* tombstone의 종료 스탬프 */
 /* .stamp 스타일 */
-.stamp{
+.stamp {
   justify-self: start;
   border: 1px solid color-mix(in srgb, var(--color-border-strong) 58%, var(--color-border-default));
   border-radius: 4px;
@@ -382,7 +380,7 @@
 
 /* 사건 요약을 2열로 보여주는 메타 그리드 */
 /* .summaryGrid 스타일 */
-.summaryGrid{
+.summaryGrid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px 16px;
@@ -391,7 +389,7 @@
 
 /* 요약 행 단위 정렬 */
 /* .summaryGrid div 스타일 */
-.summaryGrid div{
+.summaryGrid div {
   display: grid;
   grid-template-columns: 112px minmax(0, 1fr);
   align-items: baseline;
@@ -403,7 +401,7 @@
 
 /* 요약 항목 라벨 */
 /* .summaryGrid dt 스타일 */
-.summaryGrid dt{
+.summaryGrid dt {
   color: var(--color-fg-muted);
   font-size: 13px;
   font-weight: 700;
@@ -412,7 +410,7 @@
 
 /* 요약 항목 값 */
 /* .summaryGrid dd 스타일 */
-.summaryGrid dd{
+.summaryGrid dd {
   overflow: hidden;
   margin: 0;
   color: var(--color-fg-primary);
@@ -425,14 +423,14 @@
 
 /* 전체 폭을 써야 하는 요약 항목 */
 /* .wideSummaryItem 스타일 */
-.wideSummaryItem{
+.wideSummaryItem {
   grid-column: 1 / -1;
 }
 
 /* 종료 전 경고와 종료 후 안내 박스 */
 .warningBox,
 /* .neutralNotice 스타일 */
-.neutralNotice{
+.neutralNotice {
   display: grid;
   gap: 6px;
   padding: 14px 16px;
@@ -443,13 +441,13 @@
 
 /* 종료 전 위험 안내 */
 /* .warningBox 스타일 */
-.warningBox{
+.warningBox {
   border: 1px solid color-mix(in srgb, #d63a3a 62%, var(--color-border-default));
   color: var(--color-fg-primary);
   background: #fce9e9;
 }
 
-.errorBanner{
+.errorBanner {
   padding: 12px 14px;
   border: 1px solid color-mix(in srgb, #d63a3a 62%, var(--color-border-default));
   border-radius: 7px;
@@ -462,7 +460,7 @@
 
 /* 경고 문장 강조 */
 /* .warningBox strong 스타일 */
-.warningBox strong{
+.warningBox strong {
   color: #b22f2f;
   font-size: 17px;
   line-height: 1.6;
@@ -470,7 +468,7 @@
 
 /* 종료 후 중립 안내 */
 /* .neutralNotice 스타일 */
-.neutralNotice{
+.neutralNotice {
   border: 1px solid var(--color-border-strong);
   color: var(--color-fg-secondary);
   background: #f8f8f8;
@@ -479,7 +477,7 @@
 /* 본문 하단과 모달의 버튼 묶음 */
 .actionRow,
 /* .modalActions 스타일 */
-.modalActions{
+.modalActions {
   display: flex;
   justify-content: flex-end;
   gap: 10px;
@@ -487,7 +485,7 @@
 
 /* 사건 종료 같은 파괴적 액션 버튼 */
 /* .dangerButton 스타일 */
-.dangerButton{
+.dangerButton {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -505,14 +503,14 @@
 
 /* 위험 버튼 hover */
 /* .dangerButton:hover:not(:disabled) 스타일 */
-.dangerButton:hover:not(:disabled){
+.dangerButton:hover:not(:disabled) {
   border-color: #9f2828;
   background: #b22f2f;
 }
 
 /* 위험 버튼 비활성 상태 */
 /* .dangerButton:disabled 스타일 */
-.dangerButton:disabled{
+.dangerButton:disabled {
   border-color: var(--color-border-strong);
   color: var(--color-fg-muted);
   background: #d8d8d8;
@@ -521,14 +519,14 @@
 
 /* 종료 후 파기 상태 목록 */
 /* .purgeSection 스타일 */
-.purgeSection{
+.purgeSection {
   display: grid;
   gap: 10px;
 }
 
 /* 파기 상태 섹션 제목 */
 /* .purgeSection h2 스타일 */
-.purgeSection h2{
+.purgeSection h2 {
   margin: 0;
   color: var(--color-fg-primary);
   font-size: 15px;
@@ -537,7 +535,7 @@
 
 /* 파기 항목 리스트 */
 /* .purgeList 스타일 */
-.purgeList{
+.purgeList {
   display: grid;
   gap: 0;
   margin: 0;
@@ -547,7 +545,7 @@
 
 /* 파기 항목 한 줄 */
 /* .purgeList li 스타일 */
-.purgeList li{
+.purgeList li {
   display: grid;
   grid-template-columns: 52px minmax(0, 1fr);
   align-items: center;
@@ -562,14 +560,14 @@
 
 /* 리스트 마지막 항목의 구분선 제거 */
 /* .purgeList li:last-child 스타일 */
-.purgeList li:last-child{
+.purgeList li:last-child {
   border-bottom: 0;
 }
 
 /* 파기 상태 칩 공통 */
 .purgeCompleted,
 /* .purgePending 스타일 */
-.purgePending{
+.purgePending {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -581,7 +579,7 @@
 
 /* 완료 상태 칩 */
 /* .purgeCompleted 스타일 */
-.purgeCompleted{
+.purgeCompleted {
   border: 1px solid color-mix(in srgb, var(--suri-board-success) 42%, var(--color-border-default));
   color: #1f8754;
   background: #e5f4ec;
@@ -589,7 +587,7 @@
 
 /* 대기 상태 칩 */
 /* .purgePending 스타일 */
-.purgePending{
+.purgePending {
   border: 1px solid color-mix(in srgb, var(--krds-ops-warning) 42%, var(--color-border-default));
   color: #b86b00;
   background: #fcf1e2;
@@ -597,7 +595,7 @@
 
 /* 종료 확인 모달 배경 */
 /* .modalOverlay 스타일 */
-.modalOverlay{
+.modalOverlay {
   position: fixed;
   inset: 0;
   z-index: 100;
@@ -609,7 +607,7 @@
 
 /* 종료 확정 다이얼로그 본체 */
 /* .modal 스타일 */
-.modal{
+.modal {
   display: grid;
   gap: 16px;
   width: min(440px, 100%);
@@ -623,7 +621,7 @@
 
 /* 모달 제목 */
 /* .modal h2 스타일 */
-.modal h2{
+.modal h2 {
   margin: 0;
   color: #b22f2f;
   font-size: 18px;
@@ -632,7 +630,7 @@
 
 /* 모달 안내 문단 */
 /* .modal p 스타일 */
-.modal p{
+.modal p {
   margin: 0;
   color: var(--color-fg-secondary);
   font-size: 14px;
@@ -641,13 +639,13 @@
 
 /* 모달 안의 강조 텍스트 */
 /* .modal b 스타일 */
-.modal b{
+.modal b {
   color: var(--color-fg-primary);
 }
 
 /* 모달 입력 라벨 */
 /* .confirmLabel 스타일 */
-.confirmLabel{
+.confirmLabel {
   display: grid;
   gap: 6px;
   color: var(--color-fg-secondary);
@@ -657,7 +655,7 @@
 
 /* 종료 확인 문자열 입력 필드 */
 /* .confirmLabel input 스타일 */
-.confirmLabel input{
+.confirmLabel input {
   width: 100%;
   min-height: 40px;
   padding: 0 12px;
@@ -669,70 +667,70 @@
 
 /* 입력 필드 포커스 표시 */
 /* .confirmLabel input:focus 스타일 */
-.confirmLabel input:focus{
+.confirmLabel input:focus {
   outline: 2px solid color-mix(in srgb, var(--color-primary) 45%, transparent);
   outline-offset: 2px;
 }
 
 /* 태블릿 이하에서는 상단 메타를 압축 */
 /* @media (max-width: 960px) 스타일 */
-@media (max-width: 960px){
+@media (max-width: 960px) {
   /* .productNav 스타일 */
-  .productNav{
+  .productNav {
     justify-content: space-between;
   }
 
   /* .headerCenterTitle 스타일 */
 
-  .headerCenterTitle{
+  .headerCenterTitle {
     position: static;
     transform: none;
   }
 
   .meta,
   /* .contextMetrics 스타일 */
-  .contextMetrics{
+  .contextMetrics {
     display: none;
   }
 }
 
 /* 모바일에서는 카드 배치와 여백을 다시 줄임 */
 /* @media (max-width: 640px) 스타일 */
-@media (max-width: 640px){
+@media (max-width: 640px) {
   /* .contextBar 스타일 */
-  .contextBar{
+  .contextBar {
     gap: 10px;
     padding: 10px 12px;
   }
 
   .contextDivider,
   /* .contextActions 스타일 */
-  .contextActions{
+  .contextActions {
     display: none;
   }
 
   /* .contentInner 스타일 */
 
-  .contentInner{
+  .contentInner {
     padding: 24px 12px 12px;
   }
 
   /* .summaryGrid 스타일 */
 
-  .summaryGrid{
+  .summaryGrid {
     grid-template-columns: 1fr;
   }
 
   /* .summaryGrid div 스타일 */
 
-  .summaryGrid div{
+  .summaryGrid div {
     grid-template-columns: 96px minmax(0, 1fr);
   }
 
   .panelHeader,
   .actionRow,
   /* .modalActions 스타일 */
-  .modalActions{
+  .modalActions {
     align-items: stretch;
     flex-direction: column;
   }

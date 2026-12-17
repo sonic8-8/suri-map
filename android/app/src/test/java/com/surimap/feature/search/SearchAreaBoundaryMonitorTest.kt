@@ -71,15 +71,14 @@ class SearchAreaBoundaryMonitorTest {
         )
     }
 
-    private fun boundary(): AssignedSearchAreaBoundary =
-        AssignedSearchAreaBoundary(
-            searchAreaId = "area-team-001",
-            label = "기동대 1부대 A팀 담당 구역",
-            geoJson = """
+    private fun boundary(): AssignedSearchAreaBoundary = AssignedSearchAreaBoundary(
+        searchAreaId = "area-team-001",
+        label = "기동대 1부대 A팀 담당 구역",
+        geoJson = """
                 {
                   "type": "Polygon",
                   "coordinates": [[[126.0,35.0],[126.2,35.0],[126.2,35.2],[126.0,35.2],[126.0,35.0]]]
                 }
-            """.trimIndent()
-        )
+        """.trimIndent()
+    )
 }

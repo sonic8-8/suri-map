@@ -8,8 +8,8 @@ import java.util.List;
 import java.util.UUID;
 
 public record SplitSearchAreaRequest(
-    @NotNull UUID opId,
-    @NotNull @Size(min = 2) List<GeoJsonPolygon> children,
-    String memo,
-    @NotNull Long expectedVersion,
-    @NotNull OffsetDateTime clientTs) {}
+        @NotNull UUID opId,
+        @NotNull @Size(min = 2) List<GeoJsonPolygon> children,
+        String memo,
+        @NotNull Long expectedVersion,
+        @NotNull OffsetDateTime clientTs) {}

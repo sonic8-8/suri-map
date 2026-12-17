@@ -475,14 +475,14 @@ export function IncidentListPage({ onOpenSituationBoard, onOpenLogin, currentUse
                       <span className={styles.importedBadge}>배정 사건</span>
                     </div>
                     <div
-        style={{
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'flex-end',
-          gap: '12px',
-          minWidth: 0,
-        }}
-      >
+                      style={{
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'flex-end',
+                        gap: '12px',
+                        minWidth: 0,
+                      }}
+                    >
                       <StatusBadge
                         status={incident.status}
                         tone={getStatusTone(incident.status)}
@@ -505,27 +505,39 @@ export function IncidentListPage({ onOpenSituationBoard, onOpenLogin, currentUse
                   <div className={styles.cardMetaGrid}>
                     <div className={styles.metaRow}>
                       <span>마지막 확인 장소</span>
-                      <strong><TruncatedTooltipText value={incident.lastSeenLocationLabel} /></strong>
+                      <strong>
+                        <TruncatedTooltipText value={incident.lastSeenLocationLabel} />
+                      </strong>
                     </div>
                     <div className={styles.metaRow}>
                       <span>마지막 확인 시각</span>
-                      <strong><TruncatedTooltipText value={incident.lastSeenAtLabel} /></strong>
+                      <strong>
+                        <TruncatedTooltipText value={incident.lastSeenAtLabel} />
+                      </strong>
                     </div>
                     <div className={styles.metaRow}>
                       <span>{incident.timeKind}</span>
-                      <strong><TruncatedTooltipText value={incident.timeLabel} /></strong>
+                      <strong>
+                        <TruncatedTooltipText value={incident.timeLabel} />
+                      </strong>
                     </div>
                     <div className={styles.metaRow}>
                       <span>상세</span>
-                      <strong><TruncatedTooltipText value={incident.currentPhase} /></strong>
+                      <strong>
+                        <TruncatedTooltipText value={incident.currentPhase} />
+                      </strong>
                     </div>
                     <div className={styles.metaRow}>
                       <span>조직</span>
-                      <strong><TruncatedTooltipText value={incident.assignedOrganization} /></strong>
+                      <strong>
+                        <TruncatedTooltipText value={incident.assignedOrganization} />
+                      </strong>
                     </div>
                     <div className={styles.metaRow}>
                       <span>배정</span>
-                      <strong><TruncatedTooltipText value={incident.assignedTeam} /></strong>
+                      <strong>
+                        <TruncatedTooltipText value={incident.assignedTeam} />
+                      </strong>
                     </div>
                   </div>
                 </article>

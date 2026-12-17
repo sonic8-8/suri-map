@@ -123,12 +123,12 @@ fun AccountButton(account: SignedInAccountUiModel, onClick: () -> Unit) {
         contentColor = PoliFgPrimary,
         border = BorderStroke(1.dp, PoliBorder),
         modifier =
-            Modifier
-                .size(PoliDimens.TouchMin)
-                .semantics {
-                    contentDescription = "계정"
-                    role = Role.Button
-                }
+        Modifier
+            .size(PoliDimens.TouchMin)
+            .semantics {
+                contentDescription = "계정"
+                role = Role.Button
+            }
     ) {
         Box(contentAlignment = Alignment.Center) {
             if (account.buttonInitial != null) {
@@ -153,14 +153,14 @@ fun AccountMenuOverlay(account: SignedInAccountUiModel, menu: AccountMenuState) 
         ) {
             Box(
                 modifier =
-                    Modifier
-                        .fillMaxSize()
-                        .background(PoliOverlayDim)
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = menu::closeSheet
-                        ),
+                Modifier
+                    .fillMaxSize()
+                    .background(PoliOverlayDim)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = menu::closeSheet
+                    ),
                 contentAlignment = Alignment.BottomCenter
             ) {
                 PoliBottomSheet(modifier = Modifier.navigationBarsPadding().padding(PoliDimens.Space3)) {
@@ -170,7 +170,11 @@ fun AccountMenuOverlay(account: SignedInAccountUiModel, menu: AccountMenuState) 
                     ) {
                         Text(text = account.name, style = MaterialTheme.typography.titleMedium, color = PoliFgPrimary)
                         if (account.organizationName != null) {
-                            Text(text = account.organizationName, style = MaterialTheme.typography.bodyMedium, color = PoliFgMuted)
+                            Text(
+                                text = account.organizationName,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = PoliFgMuted
+                            )
                         }
                     }
                     PoliButton(

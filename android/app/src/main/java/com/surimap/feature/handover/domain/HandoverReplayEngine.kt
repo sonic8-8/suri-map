@@ -2,16 +2,9 @@ package com.surimap.feature.handover.domain
 
 import kotlin.math.roundToLong
 
-data class HandoverReplayPoint(
-    val sourceElapsedMs: Long,
-    val lat: Double,
-    val lon: Double
-)
+data class HandoverReplayPoint(val sourceElapsedMs: Long, val lat: Double, val lon: Double)
 
-data class HandoverReplayPosition(
-    val lat: Double,
-    val lon: Double
-)
+data class HandoverReplayPosition(val lat: Double, val lon: Double)
 
 data class HandoverReplaySnapshot(
     val displayElapsedMs: Long,
@@ -30,22 +23,20 @@ data class HandoverReplayPlaybackState(
     val displayPlayheadMs: Long = 0L,
     val speed: HandoverReplaySpeed = HandoverReplaySpeed.X1
 ) {
-    fun withSpeed(speed: HandoverReplaySpeed): HandoverReplayPlaybackState =
-        copy(speed = speed)
+    fun withSpeed(speed: HandoverReplaySpeed): HandoverReplayPlaybackState = copy(speed = speed)
 
     fun advanceBy(realElapsedMs: Long, engine: HandoverReplayEngine): HandoverReplayPlaybackState {
         val scaledDeltaMs = realElapsedMs.coerceAtLeast(0L) * speed.multiplier
         return copy(displayPlayheadMs = (displayPlayheadMs + scaledDeltaMs).coerceIn(0L, engine.displayDurationMs))
     }
 
-    fun snapshot(engine: HandoverReplayEngine): HandoverReplaySnapshot =
-        engine.snapshotAt(displayPlayheadMs)
+    fun snapshot(engine: HandoverReplayEngine): HandoverReplaySnapshot = engine.snapshotAt(displayPlayheadMs)
 }
 
 class HandoverReplayEngine(
     points: List<HandoverReplayPoint>,
-    gapCompressionThresholdMs: Long = DefaultGapCompressionThresholdMs,
-    compressedGapMs: Long = DefaultCompressedGapMs
+    gapCompressionThresholdMs: Long = DEFAULT_GAP_COMPRESSION_THRESHOLD_MS,
+    compressedGapMs: Long = DEFAULT_COMPRESSED_GAP_MS
 ) {
     private val sourcePoints: List<HandoverReplayPoint> =
         points
@@ -136,16 +127,12 @@ class HandoverReplayEngine(
         )
     }
 
-    private fun HandoverReplayPoint.toPosition(): HandoverReplayPosition =
-        HandoverReplayPosition(lat = lat, lon = lon)
+    private fun HandoverReplayPoint.toPosition(): HandoverReplayPosition = HandoverReplayPosition(lat = lat, lon = lon)
 
-    private data class TimelinePoint(
-        val sourceElapsedMs: Long,
-        val displayElapsedMs: Long
-    )
+    private data class TimelinePoint(val sourceElapsedMs: Long, val displayElapsedMs: Long)
 
     private companion object {
-        const val DefaultGapCompressionThresholdMs = 10 * 60 * 1_000L
-        const val DefaultCompressedGapMs = 60 * 1_000L
+        const val DEFAULT_GAP_COMPRESSION_THRESHOLD_MS = 10 * 60 * 1_000L
+        const val DEFAULT_COMPRESSED_GAP_MS = 60 * 1_000L
     }
 }

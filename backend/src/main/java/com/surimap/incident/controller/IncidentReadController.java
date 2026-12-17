@@ -24,43 +24,44 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping("/api/incidents")
 public class IncidentReadController {
 
-  private final IncidentReadQueryService incidentReadQueryService;
-  private final MissingPersonPhotoUrl missingPersonPhotoUrl;
+    private final IncidentReadQueryService incidentReadQueryService;
+    private final MissingPersonPhotoUrl missingPersonPhotoUrl;
 
-  public IncidentReadController(
-      IncidentReadQueryService incidentReadQueryService, MissingPersonPhotoUrl missingPersonPhotoUrl) {
-    this.incidentReadQueryService = incidentReadQueryService;
-    this.missingPersonPhotoUrl = missingPersonPhotoUrl;
-  }
-
-  @GetMapping
-  @RequireChannel({Channel.APP, Channel.WEB})
-  public ResponseEntity<IncidentListResponse> listActiveIncidents(
-      @RequestParam(value = "status", required = false) String status) {
-    var auth = currentAuthentication();
-    return ResponseEntity.ok(
-        IncidentListResponse.from(
-            incidentReadQueryService.findActiveIncidents(auth, status)));
-  }
-
-  @GetMapping("/{incidentId}")
-  @RequireChannel({Channel.APP, Channel.WEB})
-  @RequireIncidentAccess
-  public ResponseEntity<IncidentDetailResponse> getIncidentDetail(@PathVariable UUID incidentId) {
-    var auth = currentAuthentication();
-    // 접근 범위는 service SQL의 incident_assignment 필터로 좁히고, CLOSED는 sanitized DTO만 반환한다.
-    return incidentReadQueryService
-        .findIncidentDetail(incidentId, auth)
-        .map(detail -> IncidentDetailResponse.from(detail, missingPersonPhotoUrl))
-        .map(ResponseEntity::ok)
-        .orElseGet(() -> ResponseEntity.notFound().build());
-  }
-
-  private SuriMapAuthentication currentAuthentication() {
-    var authentication = SecurityContextHolder.getContext().getAuthentication();
-    if (authentication instanceof SuriMapAuthentication suriMapAuthentication) {
-      return suriMapAuthentication;
+    public IncidentReadController(
+            IncidentReadQueryService incidentReadQueryService,
+            MissingPersonPhotoUrl missingPersonPhotoUrl) {
+        this.incidentReadQueryService = incidentReadQueryService;
+        this.missingPersonPhotoUrl = missingPersonPhotoUrl;
     }
-    throw new ResponseStatusException(HttpStatus.FORBIDDEN);
-  }
+
+    @GetMapping
+    @RequireChannel({Channel.APP, Channel.WEB})
+    public ResponseEntity<IncidentListResponse> listActiveIncidents(
+            @RequestParam(value = "status", required = false) String status) {
+        var auth = currentAuthentication();
+        return ResponseEntity.ok(
+                IncidentListResponse.from(
+                        incidentReadQueryService.findActiveIncidents(auth, status)));
+    }
+
+    @GetMapping("/{incidentId}")
+    @RequireChannel({Channel.APP, Channel.WEB})
+    @RequireIncidentAccess
+    public ResponseEntity<IncidentDetailResponse> getIncidentDetail(@PathVariable UUID incidentId) {
+        var auth = currentAuthentication();
+        // 접근 범위는 service SQL의 incident_assignment 필터로 좁히고, CLOSED는 sanitized DTO만 반환한다.
+        return incidentReadQueryService
+                .findIncidentDetail(incidentId, auth)
+                .map(detail -> IncidentDetailResponse.from(detail, missingPersonPhotoUrl))
+                .map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.notFound().build());
+    }
+
+    private SuriMapAuthentication currentAuthentication() {
+        var authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication instanceof SuriMapAuthentication suriMapAuthentication) {
+            return suriMapAuthentication;
+        }
+        throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+    }
 }

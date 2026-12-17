@@ -325,7 +325,9 @@ class FcmRegistrationCoordinatorTest {
 
         val logout = coordinator.startLogoutCleanup(this, POLICE_PHONE_ID) { null }
         val registration =
-            launch(start = CoroutineStart.UNDISPATCHED) { coordinator.registerCurrentToken(ACCOUNT_B_ID, POLICE_PHONE_ID) }
+            launch(start = CoroutineStart.UNDISPATCHED) {
+                coordinator.registerCurrentToken(ACCOUNT_B_ID, POLICE_PHONE_ID)
+            }
         logout.join()
         registration.join()
 
@@ -340,18 +342,15 @@ class FcmRegistrationCoordinatorTest {
             response(statusCode = 200)
         },
         revokeToken: suspend (String, String?) -> SuriMapApiResponse = { _, _ -> response(statusCode = 204) }
-    ): FcmRegistrationCoordinator =
-        FcmRegistrationCoordinator(
-            firebaseMessagingEnabled = firebaseMessagingEnabled,
-            tokenProvider = tokenProvider,
-            stateStore = stateStore,
-            registerToken = registerToken,
-            revokeToken = revokeToken
-        )
+    ): FcmRegistrationCoordinator = FcmRegistrationCoordinator(
+        firebaseMessagingEnabled = firebaseMessagingEnabled,
+        tokenProvider = tokenProvider,
+        stateStore = stateStore,
+        registerToken = registerToken,
+        revokeToken = revokeToken
+    )
 
-    private class RecordingFcmTokenProvider(
-        private val calls: MutableList<String>
-    ) : FcmTokenProvider {
+    private class RecordingFcmTokenProvider(private val calls: MutableList<String>) : FcmTokenProvider {
         override suspend fun currentToken(): String = "fcm-token-001"
 
         override suspend fun deleteToken() {
@@ -406,12 +405,8 @@ class FcmRegistrationCoordinatorTest {
     }
 }
 
-private fun response(
-    statusCode: Int,
-    errorCode: String? = null
-): SuriMapApiResponse =
-    SuriMapApiResponse(
-        statusCode = statusCode,
-        body = null,
-        errorCode = errorCode
-    )
+private fun response(statusCode: Int, errorCode: String? = null): SuriMapApiResponse = SuriMapApiResponse(
+    statusCode = statusCode,
+    body = null,
+    errorCode = errorCode
+)

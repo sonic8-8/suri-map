@@ -19,13 +19,13 @@ import com.surimap.ui.components.PoliButtonSize
 import com.surimap.ui.components.PoliButtonVariant
 import com.surimap.ui.components.PoliChip
 import com.surimap.ui.components.PoliChipVariant
+import com.surimap.ui.navigation.SearchMapDeepLink
 import com.surimap.ui.theme.PoliBgSurface
 import com.surimap.ui.theme.PoliDimens
 import com.surimap.ui.theme.PoliEmphasis
 import com.surimap.ui.theme.PoliFgMuted
 import com.surimap.ui.theme.PoliWarning
 import com.surimap.ui.theme.SuriMapTheme
-import com.surimap.ui.navigation.SearchMapDeepLink
 
 enum class IncidentAlertType {
     PERSON_FOUND,
@@ -44,38 +44,35 @@ data class IncidentAlertUiState(
     val confirmActionLabel: String = "확인"
     val mapActionLabel: String = "지도 열기"
 
-    fun visibleText(): List<String> =
-        listOf(
-            title,
-            subtitle,
-            body,
-            confirmActionLabel,
-            mapActionLabel,
-            focusMarkerId
-        )
+    fun visibleText(): List<String> = listOf(
+        title,
+        subtitle,
+        body,
+        confirmActionLabel,
+        mapActionLabel,
+        focusMarkerId
+    )
 
     companion object {
-        fun personFound(markerId: String): IncidentAlertUiState =
-            IncidentAlertUiState(
-                type = IncidentAlertType.PERSON_FOUND,
-                eventId = "evt-person-found-001",
-                incidentId = "inc-precinct-first-001",
-                focusMarkerId = markerId,
-                title = "실종자 발견",
-                subtitle = "기동대 1부대 A팀 · 14:23",
-                body = "북측 능선에서 실종자 발견 마커가 생성되었습니다."
-            )
+        fun personFound(markerId: String): IncidentAlertUiState = IncidentAlertUiState(
+            type = IncidentAlertType.PERSON_FOUND,
+            eventId = "evt-person-found-001",
+            incidentId = "inc-precinct-first-001",
+            focusMarkerId = markerId,
+            title = "실종자 발견",
+            subtitle = "기동대 1부대 A팀 · 14:23",
+            body = "북측 능선에서 실종자 발견 마커가 생성되었습니다."
+        )
 
-        fun supportRequest(markerId: String): IncidentAlertUiState =
-            IncidentAlertUiState(
-                type = IncidentAlertType.SUPPORT_REQUEST,
-                eventId = "evt-support-request-001",
-                incidentId = "inc-precinct-first-001",
-                focusMarkerId = markerId,
-                title = "지원 요청",
-                subtitle = "기동대 1부대 A팀 · 14:23",
-                body = "북측 능선 진입 불가로 드론 지원 요청이 생성되었습니다."
-            )
+        fun supportRequest(markerId: String): IncidentAlertUiState = IncidentAlertUiState(
+            type = IncidentAlertType.SUPPORT_REQUEST,
+            eventId = "evt-support-request-001",
+            incidentId = "inc-precinct-first-001",
+            focusMarkerId = markerId,
+            title = "지원 요청",
+            subtitle = "기동대 1부대 A팀 · 14:23",
+            body = "북측 능선 진입 불가로 드론 지원 요청이 생성되었습니다."
+        )
 
         fun fromMarkerNotification(
             type: IncidentAlertType,
@@ -130,27 +127,23 @@ sealed interface IncidentFcmRoute {
         val alert: IncidentAlertUiState
     ) : Alert
 
-    data class IncidentClosed(
-        val eventId: String,
-        val incidentId: String
-    ) : IncidentFcmRoute
+    data class IncidentClosed(val eventId: String, val incidentId: String) : IncidentFcmRoute
 
     data object Ignore : IncidentFcmRoute
 }
 
 object IncidentFcmRouteMapper {
-    fun route(payload: IncidentFcmPayload): IncidentFcmRoute =
-        when (payload.type) {
-            "PERSON_FOUND" -> payload.toMarkerFocus(IncidentAlertType.PERSON_FOUND)
-            "SUPPORT_REQUEST",
-            "SUPPORT_REQUEST_CREATED" -> payload.toMarkerFocus(IncidentAlertType.SUPPORT_REQUEST)
-            "INCIDENT_CLOSED" ->
-                IncidentFcmRoute.IncidentClosed(
-                    eventId = payload.eventId,
-                    incidentId = payload.incidentId
-                )
-            else -> IncidentFcmRoute.Ignore
-        }
+    fun route(payload: IncidentFcmPayload): IncidentFcmRoute = when (payload.type) {
+        "PERSON_FOUND" -> payload.toMarkerFocus(IncidentAlertType.PERSON_FOUND)
+        "SUPPORT_REQUEST",
+        "SUPPORT_REQUEST_CREATED" -> payload.toMarkerFocus(IncidentAlertType.SUPPORT_REQUEST)
+        "INCIDENT_CLOSED" ->
+            IncidentFcmRoute.IncidentClosed(
+                eventId = payload.eventId,
+                incidentId = payload.incidentId
+            )
+        else -> IncidentFcmRoute.Ignore
+    }
 
     private fun IncidentFcmPayload.toMarkerFocus(type: IncidentAlertType): IncidentFcmRoute {
         val markerId = markerId ?: return IncidentFcmRoute.Ignore
@@ -194,7 +187,13 @@ fun IncidentAlertBanner(
         ) {
             PoliChip(
                 text = if (state.type == IncidentAlertType.PERSON_FOUND) "발견" else "지원",
-                variant = if (state.type == IncidentAlertType.PERSON_FOUND) PoliChipVariant.Bad else PoliChipVariant.Warn
+                variant = if (state.type ==
+                    IncidentAlertType.PERSON_FOUND
+                ) {
+                    PoliChipVariant.Bad
+                } else {
+                    PoliChipVariant.Warn
+                }
             )
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(PoliDimens.Space1)) {
                 Text(text = state.title, style = MaterialTheme.typography.titleMedium)

@@ -19,10 +19,7 @@ data class DutyShiftWriteContext(
 sealed interface DutyShiftWriteResult {
     data object Blocked : DutyShiftWriteResult
 
-    data class Enqueued(
-        val operationId: String,
-        val outboxId: String
-    ) : DutyShiftWriteResult
+    data class Enqueued(val operationId: String, val outboxId: String) : DutyShiftWriteResult
 }
 
 class DutyShiftLocalRecorder(
@@ -105,11 +102,10 @@ class DutyShiftLocalRecorder(
         )
     }
 
-    private fun EnqueueResult.enqueued(): DutyShiftWriteResult.Enqueued =
-        DutyShiftWriteResult.Enqueued(
-            operationId = operationId,
-            outboxId = outboxId
-        )
+    private fun EnqueueResult.enqueued(): DutyShiftWriteResult.Enqueued = DutyShiftWriteResult.Enqueued(
+        operationId = operationId,
+        outboxId = outboxId
+    )
 
     private data class RequiredDutyShiftStartContext(
         val incidentId: String,

@@ -9,4 +9,4 @@ import java.util.UUID;
  * <p>sourceVersion은 결과 내 area.version의 최댓값이다.
  */
 public record SearchAreaCollection(
-    UUID incidentId, long sourceVersion, List<SearchAreaRow> areas) {}
+        UUID incidentId, long sourceVersion, List<SearchAreaRow> areas) {}

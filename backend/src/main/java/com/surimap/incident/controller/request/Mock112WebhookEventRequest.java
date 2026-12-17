@@ -4,8 +4,8 @@ import java.time.OffsetDateTime;
 import java.util.UUID;
 
 public record Mock112WebhookEventRequest(
-    String eventId,
-    String eventType,
-    UUID sourceIncidentId,
-    OffsetDateTime occurredAt,
-    String closeReason) {}
+        String eventId,
+        String eventType,
+        UUID sourceIncidentId,
+        OffsetDateTime occurredAt,
+        String closeReason) {}

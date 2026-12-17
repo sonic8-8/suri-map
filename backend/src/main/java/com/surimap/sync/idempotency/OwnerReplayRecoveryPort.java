@@ -4,5 +4,5 @@ import java.util.Optional;
 
 public interface OwnerReplayRecoveryPort {
 
-  Optional<IdempotentWriteResponse> recover(String endpoint, String operationId, String entityId);
+    Optional<IdempotentWriteResponse> recover(String endpoint, String operationId, String entityId);
 }

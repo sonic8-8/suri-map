@@ -12,25 +12,28 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class AppSyncHeartbeatService {
 
-  private final AccountConnectionStatusMapper mapper;
-  private final AccountHeartbeatEventPublisher eventPublisher;
-  private final Clock clock;
+    private final AccountConnectionStatusMapper mapper;
+    private final AccountHeartbeatEventPublisher eventPublisher;
+    private final Clock clock;
 
-  public AppSyncHeartbeatService(
-      AccountConnectionStatusMapper mapper,
-      AccountHeartbeatEventPublisher eventPublisher,
-      Clock clock) {
-    this.mapper = mapper;
-    this.eventPublisher = eventPublisher;
-    this.clock = clock;
-  }
+    public AppSyncHeartbeatService(
+            AccountConnectionStatusMapper mapper,
+            AccountHeartbeatEventPublisher eventPublisher,
+            Clock clock) {
+        this.mapper = mapper;
+        this.eventPublisher = eventPublisher;
+        this.clock = clock;
+    }
 
-  @Transactional
-  public SyncHeartbeatServiceResponse heartbeat(SyncHeartbeatServiceRequest request) {
-    mapper.upsertHeartbeat(
-        request.getAccountId(), request.getPolicePhoneId(), clock.instant(), request.getLastSyncAt());
-    AccountConnectionStatus status = mapper.findByAccountId(request.getAccountId());
-    eventPublisher.publish(status, mapper.findOpenIncidentIdsByAccount(request.getAccountId()));
-    return SyncHeartbeatServiceResponse.from(status);
-  }
+    @Transactional
+    public SyncHeartbeatServiceResponse heartbeat(SyncHeartbeatServiceRequest request) {
+        mapper.upsertHeartbeat(
+                request.getAccountId(),
+                request.getPolicePhoneId(),
+                clock.instant(),
+                request.getLastSyncAt());
+        AccountConnectionStatus status = mapper.findByAccountId(request.getAccountId());
+        eventPublisher.publish(status, mapper.findOpenIncidentIdsByAccount(request.getAccountId()));
+        return SyncHeartbeatServiceResponse.from(status);
+    }
 }

@@ -156,9 +156,9 @@ class SearchMapStateLoaderRoomTest {
                     SuriMapApiResponse(
                         statusCode = 200,
                         body =
-                            """
+                        """
                             {"sources":[{"source":"search_paths","revision":"paths-revision-1"}]}
-                            """.trimIndent(),
+                        """.trimIndent(),
                         errorCode = null
                     )
                 },
@@ -232,7 +232,12 @@ class SearchMapStateLoaderRoomTest {
 
         val state = loader.load(sessionContext())
 
-        assertEquals(listOf("marker-001"), state.layers.filter { it.kind == SearchLayerKind.Marker }.map { it.overlayId })
+        assertEquals(
+            listOf("marker-001"),
+            state.layers.filter {
+                it.kind == SearchLayerKind.Marker
+            }.map { it.overlayId }
+        )
     }
 
     @Test
@@ -422,22 +427,21 @@ class SearchMapStateLoaderRoomTest {
         opSearchAreas: SuriMapApiResponse = notFoundResponse(),
         searchPaths: SuriMapApiResponse = notFoundResponse(),
         initialMarkers: () -> SuriMapApiResponse = ::notFoundResponse
-    ): SearchMapStateLoader =
-        SearchMapStateLoader(
-            incidentDetail = { notFoundResponse() },
-            overallSearchArea = { overallSearchArea },
-            opSearchAreas = { _, _ -> opSearchAreas },
-            searchPaths = { searchPaths },
-            mapRevisions = {
-                okResponse(
-                    revisions.entries.joinToString(",", """{"sources":[""", "]}") { (source, revision) ->
-                        """{"source":"$source","revision":"$revision"}"""
-                    }
-                )
-            },
-            initialMarkers = { _, _ -> initialMarkers() },
-            responseCache = cache()
-        )
+    ): SearchMapStateLoader = SearchMapStateLoader(
+        incidentDetail = { notFoundResponse() },
+        overallSearchArea = { overallSearchArea },
+        opSearchAreas = { _, _ -> opSearchAreas },
+        searchPaths = { searchPaths },
+        mapRevisions = {
+            okResponse(
+                revisions.entries.joinToString(",", """{"sources":[""", "]}") { (source, revision) ->
+                    """{"source":"$source","revision":"$revision"}"""
+                }
+            )
+        },
+        initialMarkers = { _, _ -> initialMarkers() },
+        responseCache = cache()
+    )
 
     private fun okResponse(body: String): SuriMapApiResponse =
         SuriMapApiResponse(statusCode = 200, body = body, errorCode = null)
@@ -463,41 +467,38 @@ class SearchMapStateLoaderRoomTest {
         searchPaths: suspend (com.surimap.core.path.SearchPathQuery) -> SuriMapApiResponse = {
             SuriMapApiResponse(statusCode = 200, body = body, errorCode = null)
         }
-    ): SearchMapStateLoader =
-        SearchMapStateLoader(
-            incidentDetail = { notFoundResponse() },
-            overallSearchArea = { notFoundResponse() },
-            opSearchAreas = { _, _ -> notFoundResponse() },
-            searchPaths = searchPaths,
-            mapRevisions = mapRevisions,
-            responseCache = responseCache,
-            recordingStateStore =
-                RoomSearchRecordingStateStore(
-                    database = database,
-                    nowMillis = { UPDATED_AT_MS }
-                )
+    ): SearchMapStateLoader = SearchMapStateLoader(
+        incidentDetail = { notFoundResponse() },
+        overallSearchArea = { notFoundResponse() },
+        opSearchAreas = { _, _ -> notFoundResponse() },
+        searchPaths = searchPaths,
+        mapRevisions = mapRevisions,
+        responseCache = responseCache,
+        recordingStateStore =
+        RoomSearchRecordingStateStore(
+            database = database,
+            nowMillis = { UPDATED_AT_MS }
         )
+    )
 
-    private fun sessionContext(): SearchMapSessionContext =
-        SearchMapSessionContext(
-            incidentId = INCIDENT_ID,
-            currentOpId = OP_ID,
-            currentDutyShiftId = null,
-            policePhoneId = POLICE_PHONE_ID,
-            accountId = ACCOUNT_ID
-        )
+    private fun sessionContext(): SearchMapSessionContext = SearchMapSessionContext(
+        incidentId = INCIDENT_ID,
+        currentOpId = OP_ID,
+        currentDutyShiftId = null,
+        policePhoneId = POLICE_PHONE_ID,
+        accountId = ACCOUNT_ID
+    )
 
-    private fun activeRecordingState(): SearchRecordingStateEntity =
-        SearchRecordingStateEntity(
-            accountId = ACCOUNT_ID,
-            incidentId = INCIDENT_ID,
-            opId = OP_ID,
-            searchPathId = PATH_ID,
-            lifecycleStatus = "ACTIVE",
-            activeStartedAt = STARTED_AT_MS,
-            accumulatedElapsed = 0L,
-            updatedAt = 1L
-        )
+    private fun activeRecordingState(): SearchRecordingStateEntity = SearchRecordingStateEntity(
+        accountId = ACCOUNT_ID,
+        incidentId = INCIDENT_ID,
+        opId = OP_ID,
+        searchPathId = PATH_ID,
+        lifecycleStatus = "ACTIVE",
+        activeStartedAt = STARTED_AT_MS,
+        accumulatedElapsed = 0L,
+        updatedAt = 1L
+    )
 
     private fun recordingPathBody(status: String = "RECORDING"): String =
         """

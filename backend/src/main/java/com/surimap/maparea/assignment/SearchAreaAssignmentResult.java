@@ -8,5 +8,4 @@ import com.surimap.maparea.query.SearchAreaAssignmentRow;
  * <p>newAssignment row와 발행된 이벤트를 함께 반환한다.
  */
 public record SearchAreaAssignmentResult(
-    SearchAreaAssignmentRow newAssignment,
-    SearchAreaAssignmentChangedEvent publishedEvent) {}
+        SearchAreaAssignmentRow newAssignment, SearchAreaAssignmentChangedEvent publishedEvent) {}

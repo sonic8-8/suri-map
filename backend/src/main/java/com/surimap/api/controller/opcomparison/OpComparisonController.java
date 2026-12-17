@@ -21,32 +21,32 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 public class OpComparisonController {
 
-  private final OpComparisonApiService service;
+    private final OpComparisonApiService service;
 
-  public OpComparisonController(OpComparisonApiService service) {
-    this.service = service;
-  }
-
-  @PostMapping("/api/operational-periods/comparisons")
-  @RequireChannel(Channel.WEB)
-  @RequireRole
-  @RequireIncidentAccess
-  public ResponseEntity<OpComparisonResponse> create(
-      @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
-      @Valid @RequestBody CreateOpComparisonRequest request) {
-    return ResponseEntity.status(HttpStatus.ACCEPTED)
-        .body(service.create(request, idempotencyKey, actorAccountId()));
-  }
-
-  private UUID actorAccountId() {
-    var authentication = SecurityContextHolder.getContext().getAuthentication();
-    if (authentication instanceof SuriMapAuthentication suriMapAuthentication) {
-      try {
-        return UUID.fromString(suriMapAuthentication.getAccountId());
-      } catch (IllegalArgumentException ignored) {
-        return null;
-      }
+    public OpComparisonController(OpComparisonApiService service) {
+        this.service = service;
     }
-    return null;
-  }
+
+    @PostMapping("/api/operational-periods/comparisons")
+    @RequireChannel(Channel.WEB)
+    @RequireRole
+    @RequireIncidentAccess
+    public ResponseEntity<OpComparisonResponse> create(
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+            @Valid @RequestBody CreateOpComparisonRequest request) {
+        return ResponseEntity.status(HttpStatus.ACCEPTED)
+                .body(service.create(request, idempotencyKey, actorAccountId()));
+    }
+
+    private UUID actorAccountId() {
+        var authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication instanceof SuriMapAuthentication suriMapAuthentication) {
+            try {
+                return UUID.fromString(suriMapAuthentication.getAccountId());
+            } catch (IllegalArgumentException ignored) {
+                return null;
+            }
+        }
+        return null;
+    }
 }

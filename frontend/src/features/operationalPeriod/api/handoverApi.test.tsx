@@ -128,18 +128,15 @@ describe('handover API', () => {
         memoTargetId: OP_ID,
       },
     });
-    expect(client.get).toHaveBeenCalledWith(
-      `/operational-periods/${OP_ID}/search-history-summaries`,
-      {
-        query: {
-          incidentId: INCIDENT_ID,
-          scopeType: 'OP',
-          scopeId: OP_ID,
-          dutyShiftId: undefined,
-          status: 'READY',
-        },
+    expect(client.get).toHaveBeenCalledWith(`/operational-periods/${OP_ID}/search-history-summaries`, {
+      query: {
+        incidentId: INCIDENT_ID,
+        scopeType: 'OP',
+        scopeId: OP_ID,
+        dutyShiftId: undefined,
+        status: 'READY',
       },
-    );
+    });
     expect('createSearchHistorySummary' in api).toBe(false);
   });
 

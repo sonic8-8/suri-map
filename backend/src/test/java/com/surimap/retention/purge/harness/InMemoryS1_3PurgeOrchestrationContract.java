@@ -15,38 +15,39 @@ import com.surimap.retention.purge.testdouble.MockPurgeHookRegistry;
  */
 public final class InMemoryS1_3PurgeOrchestrationContract implements PurgeOrchestrationContract {
 
-  private final MockPurgeHookRegistry registry;
-  private CapturingEventPublisher eventHub;
-  private InMemoryIncidentDataPurgeStore store;
-  private PurgeCoordinator coordinator;
+    private final MockPurgeHookRegistry registry;
+    private CapturingEventPublisher eventHub;
+    private InMemoryIncidentDataPurgeStore store;
+    private PurgeCoordinator coordinator;
 
-  public InMemoryS1_3PurgeOrchestrationContract() {
-    this.registry = new MockPurgeHookRegistry();
-    this.eventHub = new CapturingEventPublisher();
-    this.store = new InMemoryIncidentDataPurgeStore();
-    this.coordinator = new PurgeCoordinator(store, registry.hooks(), eventHub);
-  }
+    public InMemoryS1_3PurgeOrchestrationContract() {
+        this.registry = new MockPurgeHookRegistry();
+        this.eventHub = new CapturingEventPublisher();
+        this.store = new InMemoryIncidentDataPurgeStore();
+        this.coordinator = new PurgeCoordinator(store, registry.hooks(), eventHub);
+    }
 
-  @Override
-  public PurgeOrchestrationHarnessFixtures.PurgeEvidence closeAndPurge(
-      PurgeOrchestrationHarnessFixtures.HarnessFixture fixture) {
-    IncidentDataPurgeRun run =
-        coordinator.closeIncident(
-            fixture.incidentId(), fixture.closedAt(), fixture.environmentPolicy());
+    @Override
+    public PurgeOrchestrationHarnessFixtures.PurgeEvidence closeAndPurge(
+            PurgeOrchestrationHarnessFixtures.HarnessFixture fixture) {
+        IncidentDataPurgeRun run =
+                coordinator.closeIncident(
+                        fixture.incidentId(), fixture.closedAt(), fixture.environmentPolicy());
 
-    IncidentDataPurgeRun completed = coordinator.purgeIncident(run.incidentId(), run.purgeRunId());
+        IncidentDataPurgeRun completed =
+                coordinator.purgeIncident(run.incidentId(), run.purgeRunId());
 
-    int count = eventHub.findByType(IncidentPurgedPublishRequest.TYPE).size();
+        int count = eventHub.findByType(IncidentPurgedPublishRequest.TYPE).size();
 
-    return new PurgeOrchestrationHarnessFixtures.PurgeEvidence(
-        completed.incidentId(), completed.purgeRunId(), completed.status(), count);
-  }
+        return new PurgeOrchestrationHarnessFixtures.PurgeEvidence(
+                completed.incidentId(), completed.purgeRunId(), completed.status(), count);
+    }
 
-  @Override
-  public void reset() {
-    eventHub.reset();
-    registry.resetObservations();
-    store = new InMemoryIncidentDataPurgeStore();
-    coordinator = new PurgeCoordinator(store, registry.hooks(), eventHub);
-  }
+    @Override
+    public void reset() {
+        eventHub.reset();
+        registry.resetObservations();
+        store = new InMemoryIncidentDataPurgeStore();
+        coordinator = new PurgeCoordinator(store, registry.hooks(), eventHub);
+    }
 }

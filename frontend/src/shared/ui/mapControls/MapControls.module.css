@@ -36,7 +36,11 @@
 }
 
 .button:hover {
-  border-color: color-mix(in srgb, var(--suri-board-primary-hi, #38bdf8) 28%, var(--suri-board-border, rgba(148, 163, 184, 0.2)));
+  border-color: color-mix(
+    in srgb,
+    var(--suri-board-primary-hi, #38bdf8) 28%,
+    var(--suri-board-border, rgba(148, 163, 184, 0.2))
+  );
   color: var(--suri-board-fg-primary, #f8fafc);
   background: var(--suri-board-panel-muted-bg, rgba(13, 33, 58, 0.92));
   transform: translateX(1px);
@@ -48,7 +52,11 @@
 }
 
 .buttonActive {
-  border-color: color-mix(in srgb, var(--suri-board-primary-hi, #38bdf8) 44%, var(--suri-board-border, rgba(148, 163, 184, 0.2)));
+  border-color: color-mix(
+    in srgb,
+    var(--suri-board-primary-hi, #38bdf8) 44%,
+    var(--suri-board-border, rgba(148, 163, 184, 0.2))
+  );
   color: #dcecff;
   background: rgba(10, 34, 61, 0.96);
   box-shadow:

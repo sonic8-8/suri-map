@@ -26,232 +26,242 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class IncidentCloseService {
 
-  private static final String CLOSE_REQUEST_METHOD = "POST";
-  private static final String WRITE_DISABLED_REASON = "incident_closed";
+    private static final String CLOSE_REQUEST_METHOD = "POST";
+    private static final String WRITE_DISABLED_REASON = "incident_closed";
 
-  private final IncidentMapper incidentMapper;
-  private final IncidentLifecycleGuard incidentLifecycleGuard;
-  private final IncidentEventPublisher incidentEventPublisher;
-  private final Clock clock;
+    private final IncidentMapper incidentMapper;
+    private final IncidentLifecycleGuard incidentLifecycleGuard;
+    private final IncidentEventPublisher incidentEventPublisher;
+    private final Clock clock;
 
-  public IncidentCloseService(
-      IncidentMapper incidentMapper,
-      IncidentLifecycleGuard incidentLifecycleGuard,
-      IncidentEventPublisher incidentEventPublisher,
-      Clock clock) {
-    this.incidentMapper = incidentMapper;
-    this.incidentLifecycleGuard = incidentLifecycleGuard;
-    this.incidentEventPublisher = incidentEventPublisher;
-    this.clock = clock;
-  }
-
-  @Transactional
-  public IncidentCloseResult closeIncident(IncidentCloseCommand command) {
-    requireMissingTeamCommander(command.authentication());
-    requireIdempotencyKey(command.idempotencyKey());
-    // confirm=false 요청은 close 의사결정이 아직 끝나지 않은 상태이므로 DB 예약도 만들지 않는다.
-    requireConfirmed(command.confirmPersonalDataRemoval());
-
-    Instant now = clock.instant();
-    String requestPath = closeRequestPath(command.incidentId());
-    String requestBodyHash =
-        requestBodyHash(command.closeReason(), command.confirmPersonalDataRemoval());
-
-    // 같은 Idempotency-Key replay는 이미 CLOSED가 된 뒤에도 같은 200 응답을 돌려줘야 하므로
-    // lifecycle guard보다 먼저 cache를 확인한다. 새 key로 닫힌 사건에 쓰면 아래 guard가 incident_closed를 낸다.
-    var replay = replayIfCompleted(command.idempotencyKey(), requestPath, requestBodyHash);
-    if (replay != null) {
-      return replay;
+    public IncidentCloseService(
+            IncidentMapper incidentMapper,
+            IncidentLifecycleGuard incidentLifecycleGuard,
+            IncidentEventPublisher incidentEventPublisher,
+            Clock clock) {
+        this.incidentMapper = incidentMapper;
+        this.incidentLifecycleGuard = incidentLifecycleGuard;
+        this.incidentEventPublisher = incidentEventPublisher;
+        this.clock = clock;
     }
 
-    incidentMapper.insertImportIdempotencyRecord(
-        idempotencyRecordId(requestPath, command.idempotencyKey()),
-        command.idempotencyKey(),
-        requestBodyHash,
-        requestPath,
-        CLOSE_REQUEST_METHOD,
-        "RESERVED",
-        now);
+    @Transactional
+    public IncidentCloseResult closeIncident(IncidentCloseCommand command) {
+        requireMissingTeamCommander(command.authentication());
+        requireIdempotencyKey(command.idempotencyKey());
+        // confirm=false 요청은 close 의사결정이 아직 끝나지 않은 상태이므로 DB 예약도 만들지 않는다.
+        requireConfirmed(command.confirmPersonalDataRemoval());
 
-    IncidentCloseResult result =
-        closeOpenIncident(command.incidentId(), closedByAccountId(command.authentication()), now);
+        Instant now = clock.instant();
+        String requestPath = closeRequestPath(command.incidentId());
+        String requestBodyHash =
+                requestBodyHash(command.closeReason(), command.confirmPersonalDataRemoval());
 
-    incidentMapper.completeImportIdempotencyRecord(
-        command.idempotencyKey(),
-        requestPath,
-        CLOSE_REQUEST_METHOD,
-        200,
-        responseBodyJson(result),
-        result.id(),
-        result.status(),
-        result.version(),
-        now);
-    return result;
-  }
+        // 같은 Idempotency-Key replay는 이미 CLOSED가 된 뒤에도 같은 200 응답을 돌려줘야 하므로
+        // lifecycle guard보다 먼저 cache를 확인한다. 새 key로 닫힌 사건에 쓰면 아래 guard가 incident_closed를 낸다.
+        var replay = replayIfCompleted(command.idempotencyKey(), requestPath, requestBodyHash);
+        if (replay != null) {
+            return replay;
+        }
 
-  @Transactional
-  public IncidentCloseResult closeIncidentFromMock112(UUID sourceIncidentId, String closeReason) {
-    if (sourceIncidentId == null) {
-      throw new IncidentApiException("mock112_event_invalid", HttpStatus.CONFLICT);
-    }
-    IncidentRecord incident =
-        incidentMapper
-            .findBySourceIncidentId(sourceIncidentId)
-            .orElseThrow(
-                () -> new IncidentApiException("mock112_event_invalid", HttpStatus.CONFLICT));
-    return closeOpenIncident(incident.getId(), null, clock.instant());
-  }
+        incidentMapper.insertImportIdempotencyRecord(
+                idempotencyRecordId(requestPath, command.idempotencyKey()),
+                command.idempotencyKey(),
+                requestBodyHash,
+                requestPath,
+                CLOSE_REQUEST_METHOD,
+                "RESERVED",
+                now);
 
-  private IncidentCloseResult closeOpenIncident(
-      UUID incidentId, UUID closedByAccountId, Instant closedAt) {
-    incidentLifecycleGuard.requireOpen(incidentId);
-    int updated = incidentMapper.closeIncident(incidentId, closedByAccountId, closedAt);
-    if (updated == 0) {
-      incidentLifecycleGuard.requireOpen(incidentId);
-      throw new IncidentApiException("write_conflict", HttpStatus.CONFLICT);
-    }
-    // SC-12 purge order: S1-1은 active DB의 실종자 PII와 photo pointer를 close 트랜잭션에서 즉시 제거한다.
-    incidentMapper.deleteMissingPersonByIncidentId(incidentId);
+        IncidentCloseResult result =
+                closeOpenIncident(
+                        command.incidentId(), closedByAccountId(command.authentication()), now);
 
-    IncidentCloseResult result =
-        incidentMapper
-            .findByIncidentId(incidentId)
-            .map(this::toResult)
-            .orElseThrow(() -> new IncidentApiException("write_conflict", HttpStatus.CONFLICT));
-
-    // S1-1은 S1-3 purge coordinator를 직접 호출하지 않는다. INCIDENT_CLOSED publish 요청이 handoff 경계다.
-    incidentEventPublisher.publishIncidentClosed(
-        new IncidentClosedEvent(
-            result.id(),
-            result.status(),
-            result.version(),
-            result.closedAt(),
-            result.writeDisabledReason()));
-    return result;
-  }
-
-  private IncidentCloseResult replayIfCompleted(
-      String idempotencyKey, String requestPath, String requestBodyHash) {
-    var existing =
-        incidentMapper.findImportIdempotencyRecord(
-            idempotencyKey, requestPath, CLOSE_REQUEST_METHOD);
-    if (existing.isEmpty()) {
-      return null;
+        incidentMapper.completeImportIdempotencyRecord(
+                command.idempotencyKey(),
+                requestPath,
+                CLOSE_REQUEST_METHOD,
+                200,
+                responseBodyJson(result),
+                result.id(),
+                result.status(),
+                result.version(),
+                now);
+        return result;
     }
 
-    requireSameRequestBody(existing.get(), requestBodyHash);
-    if (!"COMPLETED".equals(existing.get().getIdempotencyStatus())) {
-      throw new IncidentApiException("write_conflict", HttpStatus.CONFLICT);
+    @Transactional
+    public IncidentCloseResult closeIncidentFromMock112(UUID sourceIncidentId, String closeReason) {
+        if (sourceIncidentId == null) {
+            throw new IncidentApiException("mock112_event_invalid", HttpStatus.CONFLICT);
+        }
+        IncidentRecord incident =
+                incidentMapper
+                        .findBySourceIncidentId(sourceIncidentId)
+                        .orElseThrow(
+                                () ->
+                                        new IncidentApiException(
+                                                "mock112_event_invalid", HttpStatus.CONFLICT));
+        return closeOpenIncident(incident.getId(), null, clock.instant());
     }
 
-    return incidentMapper
-        .findByIncidentId(existing.get().getResultEntityId())
-        .map(this::toResult)
-        .orElseThrow(() -> new IncidentApiException("write_conflict", HttpStatus.CONFLICT));
-  }
+    private IncidentCloseResult closeOpenIncident(
+            UUID incidentId, UUID closedByAccountId, Instant closedAt) {
+        incidentLifecycleGuard.requireOpen(incidentId);
+        int updated = incidentMapper.closeIncident(incidentId, closedByAccountId, closedAt);
+        if (updated == 0) {
+            incidentLifecycleGuard.requireOpen(incidentId);
+            throw new IncidentApiException("write_conflict", HttpStatus.CONFLICT);
+        }
+        // SC-12 purge order: S1-1은 active DB의 실종자 PII와 photo pointer를 close 트랜잭션에서 즉시 제거한다.
+        incidentMapper.deleteMissingPersonByIncidentId(incidentId);
 
-  private void requireIdempotencyKey(String idempotencyKey) {
-    if (idempotencyKey != null && !idempotencyKey.isBlank()) {
-      return;
+        IncidentCloseResult result =
+                incidentMapper
+                        .findByIncidentId(incidentId)
+                        .map(this::toResult)
+                        .orElseThrow(
+                                () ->
+                                        new IncidentApiException(
+                                                "write_conflict", HttpStatus.CONFLICT));
+
+        // S1-1은 S1-3 purge coordinator를 직접 호출하지 않는다. INCIDENT_CLOSED publish 요청이 handoff 경계다.
+        incidentEventPublisher.publishIncidentClosed(
+                new IncidentClosedEvent(
+                        result.id(),
+                        result.status(),
+                        result.version(),
+                        result.closedAt(),
+                        result.writeDisabledReason()));
+        return result;
     }
-    throw new IncidentApiException("write_conflict", HttpStatus.CONFLICT);
-  }
 
-  private void requireConfirmed(Boolean confirmPersonalDataRemoval) {
-    if (Boolean.TRUE.equals(confirmPersonalDataRemoval)) {
-      return;
+    private IncidentCloseResult replayIfCompleted(
+            String idempotencyKey, String requestPath, String requestBodyHash) {
+        var existing =
+                incidentMapper.findImportIdempotencyRecord(
+                        idempotencyKey, requestPath, CLOSE_REQUEST_METHOD);
+        if (existing.isEmpty()) {
+            return null;
+        }
+
+        requireSameRequestBody(existing.get(), requestBodyHash);
+        if (!"COMPLETED".equals(existing.get().getIdempotencyStatus())) {
+            throw new IncidentApiException("write_conflict", HttpStatus.CONFLICT);
+        }
+
+        return incidentMapper
+                .findByIncidentId(existing.get().getResultEntityId())
+                .map(this::toResult)
+                .orElseThrow(() -> new IncidentApiException("write_conflict", HttpStatus.CONFLICT));
     }
-    throw new IncidentApiException("write_conflict", HttpStatus.CONFLICT);
-  }
 
-  private void requireSameRequestBody(
-      IncidentImportIdempotencyRecord existing, String requestBodyHash) {
-    if (requestBodyHash.equals(existing.getRequestBodyHash())) {
-      return;
+    private void requireIdempotencyKey(String idempotencyKey) {
+        if (idempotencyKey != null && !idempotencyKey.isBlank()) {
+            return;
+        }
+        throw new IncidentApiException("write_conflict", HttpStatus.CONFLICT);
     }
-    throw new IncidentApiException("idempotency_mismatch", HttpStatus.CONFLICT);
-  }
 
-  private void requireMissingTeamCommander(Authentication authentication) {
-    if (!(authentication instanceof SuriMapAuthentication auth)) {
-      throw new IncidentApiException("channel_not_allowed", HttpStatus.FORBIDDEN);
+    private void requireConfirmed(Boolean confirmPersonalDataRemoval) {
+        if (Boolean.TRUE.equals(confirmPersonalDataRemoval)) {
+            return;
+        }
+        throw new IncidentApiException("write_conflict", HttpStatus.CONFLICT);
     }
-    boolean allowed =
-        auth.getAuthorities().stream()
-            .anyMatch(
-                authority -> Role.MISSING_TEAM_COMMANDER.name().equals(authority.getAuthority()));
-    if (!allowed) {
-      throw new IncidentApiException("role_denied", HttpStatus.FORBIDDEN);
+
+    private void requireSameRequestBody(
+            IncidentImportIdempotencyRecord existing, String requestBodyHash) {
+        if (requestBodyHash.equals(existing.getRequestBodyHash())) {
+            return;
+        }
+        throw new IncidentApiException("idempotency_mismatch", HttpStatus.CONFLICT);
     }
-  }
 
-  private IncidentCloseResult toResult(IncidentRecord incident) {
-    return new IncidentCloseResult(
-        incident.getId(),
-        incident.getId(),
-        IncidentStatus.CLOSED.name(),
-        incident.getVersion(),
-        incident.getClosedAt(),
-        WRITE_DISABLED_REASON);
-  }
-
-  private UUID closedByAccountId(Authentication authentication) {
-    if (!(authentication instanceof SuriMapAuthentication auth)) {
-      throw new IncidentApiException("channel_not_allowed", HttpStatus.FORBIDDEN);
+    private void requireMissingTeamCommander(Authentication authentication) {
+        if (!(authentication instanceof SuriMapAuthentication auth)) {
+            throw new IncidentApiException("channel_not_allowed", HttpStatus.FORBIDDEN);
+        }
+        boolean allowed =
+                auth.getAuthorities().stream()
+                        .anyMatch(
+                                authority ->
+                                        Role.MISSING_TEAM_COMMANDER
+                                                .name()
+                                                .equals(authority.getAuthority()));
+        if (!allowed) {
+            throw new IncidentApiException("role_denied", HttpStatus.FORBIDDEN);
+        }
     }
-    try {
-      return UUID.fromString(auth.getAccountId());
-    } catch (IllegalArgumentException exception) {
-      // closed_by_account_id는 DB UUID 컬럼이다. fixture 계정명이 문자열이면 public close 계약 밖이므로 NULL로 둔다.
-      return null;
+
+    private IncidentCloseResult toResult(IncidentRecord incident) {
+        return new IncidentCloseResult(
+                incident.getId(),
+                incident.getId(),
+                IncidentStatus.CLOSED.name(),
+                incident.getVersion(),
+                incident.getClosedAt(),
+                WRITE_DISABLED_REASON);
     }
-  }
 
-  private String closeRequestPath(UUID incidentId) {
-    return "/api/incidents/" + incidentId + "/close";
-  }
-
-  private UUID idempotencyRecordId(String requestPath, String idempotencyKey) {
-    return UUID.nameUUIDFromBytes(
-        ("idempotency:" + requestPath + ":" + idempotencyKey).getBytes(StandardCharsets.UTF_8));
-  }
-
-  private String requestBodyHash(String closeReason, Boolean confirmPersonalDataRemoval) {
-    String canonicalBody =
-        "{\"closeReason\":\""
-            + escapeJson(closeReason)
-            + "\",\"confirmPersonalDataRemoval\":"
-            + Boolean.TRUE.equals(confirmPersonalDataRemoval)
-            + "}";
-    try {
-      MessageDigest digest = MessageDigest.getInstance("SHA-256");
-      return HexFormat.of()
-          .formatHex(digest.digest(canonicalBody.getBytes(StandardCharsets.UTF_8)));
-    } catch (NoSuchAlgorithmException exception) {
-      throw new IllegalStateException("SHA-256 digest is unavailable", exception);
+    private UUID closedByAccountId(Authentication authentication) {
+        if (!(authentication instanceof SuriMapAuthentication auth)) {
+            throw new IncidentApiException("channel_not_allowed", HttpStatus.FORBIDDEN);
+        }
+        try {
+            return UUID.fromString(auth.getAccountId());
+        } catch (IllegalArgumentException exception) {
+            // closed_by_account_id는 DB UUID 컬럼이다. fixture 계정명이 문자열이면 public close 계약 밖이므로 NULL로 둔다.
+            return null;
+        }
     }
-  }
 
-  private String responseBodyJson(IncidentCloseResult result) {
-    return "{\"id\":\""
-        + result.id()
-        + "\",\"incidentId\":\""
-        + result.incidentId()
-        + "\",\"status\":\""
-        + result.status()
-        + "\",\"version\":"
-        + result.version()
-        + ",\"closedAt\":\""
-        + result.closedAt()
-        + "\",\"writeDisabledReason\":\""
-        + result.writeDisabledReason()
-        + "\"}";
-  }
-
-  private String escapeJson(String value) {
-    if (value == null) {
-      return "";
+    private String closeRequestPath(UUID incidentId) {
+        return "/api/incidents/" + incidentId + "/close";
     }
-    return value.replace("\\", "\\\\").replace("\"", "\\\"");
-  }
+
+    private UUID idempotencyRecordId(String requestPath, String idempotencyKey) {
+        return UUID.nameUUIDFromBytes(
+                ("idempotency:" + requestPath + ":" + idempotencyKey)
+                        .getBytes(StandardCharsets.UTF_8));
+    }
+
+    private String requestBodyHash(String closeReason, Boolean confirmPersonalDataRemoval) {
+        String canonicalBody =
+                "{\"closeReason\":\""
+                        + escapeJson(closeReason)
+                        + "\",\"confirmPersonalDataRemoval\":"
+                        + Boolean.TRUE.equals(confirmPersonalDataRemoval)
+                        + "}";
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            return HexFormat.of()
+                    .formatHex(digest.digest(canonicalBody.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException exception) {
+            throw new IllegalStateException("SHA-256 digest is unavailable", exception);
+        }
+    }
+
+    private String responseBodyJson(IncidentCloseResult result) {
+        return "{\"id\":\""
+                + result.id()
+                + "\",\"incidentId\":\""
+                + result.incidentId()
+                + "\",\"status\":\""
+                + result.status()
+                + "\",\"version\":"
+                + result.version()
+                + ",\"closedAt\":\""
+                + result.closedAt()
+                + "\",\"writeDisabledReason\":\""
+                + result.writeDisabledReason()
+                + "\"}";
+    }
+
+    private String escapeJson(String value) {
+        if (value == null) {
+            return "";
+        }
+        return value.replace("\\", "\\\\").replace("\"", "\\\"");
+    }
 }

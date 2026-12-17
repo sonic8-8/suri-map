@@ -8,13 +8,13 @@ import com.surimap.core.operationalperiod.HandoverTimelineQuery
 import com.surimap.core.operationalperiod.SearchHistorySummaryQuery
 import com.surimap.feature.handover.ui.DutyHandoverUiState
 import com.surimap.feature.handover.ui.HandoverDutyShiftOption
+import com.surimap.feature.handover.ui.HandoverMetric
+import com.surimap.feature.handover.ui.HandoverRecord
 import com.surimap.feature.handover.ui.HandoverRecordScope
 import com.surimap.feature.handover.ui.HandoverReplayControlUiState
 import com.surimap.feature.handover.ui.HandoverReplayMarker
 import com.surimap.feature.handover.ui.HandoverReplayPathSegment
 import com.surimap.feature.handover.ui.HandoverReplayPointUi
-import com.surimap.feature.handover.ui.HandoverMetric
-import com.surimap.feature.handover.ui.HandoverRecord
 import com.surimap.feature.handover.ui.SearchHistorySummaryStatus
 import com.surimap.feature.handover.ui.SummarySourceReadiness
 import java.time.Duration
@@ -51,10 +51,7 @@ class DutyHandoverStateLoader(
         notFoundResponse()
     }
 ) {
-    suspend fun load(
-        context: HandoverSessionContext,
-        selectedDutyShiftId: String? = null
-    ): DutyHandoverUiState {
+    suspend fun load(context: HandoverSessionContext, selectedDutyShiftId: String? = null): DutyHandoverUiState {
         val valid = context.valid() ?: return emptyState(context)
         return try {
             val dutyShiftOptions = loadDutyShiftOptions(valid, context)
@@ -145,17 +142,16 @@ class DutyHandoverStateLoader(
         }
     }
 
-    fun fallback(context: HandoverSessionContext): DutyHandoverUiState =
-        if (context.valid() == null) {
-            emptyState(context)
-        } else {
-            DutyHandoverUiState.generating().copy(
-                title = TITLE,
-                subtitle = context.subtitle(),
-                records = emptyList(),
-                metrics = emptyList()
-            )
-        }
+    fun fallback(context: HandoverSessionContext): DutyHandoverUiState = if (context.valid() == null) {
+        emptyState(context)
+    } else {
+        DutyHandoverUiState.generating().copy(
+            title = TITLE,
+            subtitle = context.subtitle(),
+            records = emptyList(),
+            metrics = emptyList()
+        )
+    }
 
     private fun SummaryReadModel.toUiState(
         context: HandoverSessionContext,
@@ -168,60 +164,57 @@ class DutyHandoverStateLoader(
         replayMarkers: List<HandoverReplayMarker> = emptyList(),
         replayPoints: List<HandoverReplayPointUi> = emptyList(),
         replayDurationMs: Long = 0L
-    ): DutyHandoverUiState =
-        DutyHandoverUiState(
-            title = recordScope.title(selectedDutyShift),
-            subtitle = context.subtitle(recordScope, selectedDutyShift),
-            recordScope = recordScope,
-            summaryStatus = status,
-            generatedAtLabel = generatedAtLabel,
-            summary = content,
-            sourceReadiness = sourceReadiness,
-            metrics = metrics,
-            records = records,
-            dutyShiftOptions = dutyShiftOptions,
-            replayPathSegments = replayPathSegments,
-            replayMarkers = replayMarkers,
-            replayPoints = replayPoints,
-            replayControl = HandoverReplayControlUiState(displayDurationMs = replayDurationMs),
-            canRequestSummaryGeneration = false
-        )
+    ): DutyHandoverUiState = DutyHandoverUiState(
+        title = recordScope.title(selectedDutyShift),
+        subtitle = context.subtitle(recordScope, selectedDutyShift),
+        recordScope = recordScope,
+        summaryStatus = status,
+        generatedAtLabel = generatedAtLabel,
+        summary = content,
+        sourceReadiness = sourceReadiness,
+        metrics = metrics,
+        records = records,
+        dutyShiftOptions = dutyShiftOptions,
+        replayPathSegments = replayPathSegments,
+        replayMarkers = replayMarkers,
+        replayPoints = replayPoints,
+        replayControl = HandoverReplayControlUiState(displayDurationMs = replayDurationMs),
+        canRequestSummaryGeneration = false
+    )
 
     private suspend fun loadDutyShiftSummary(
         valid: RequiredHandoverSessionContext,
         dutyShiftId: String
-    ): SummaryReadModel =
-        parseSummary(
-            searchHistorySummaries(
-                valid.opId,
-                SearchHistorySummaryQuery(
-                    incidentId = valid.incidentId,
-                    scopeType = "DUTY_SHIFT",
-                    scopeId = dutyShiftId,
-                    dutyShiftId = dutyShiftId
-                )
+    ): SummaryReadModel = parseSummary(
+        searchHistorySummaries(
+            valid.opId,
+            SearchHistorySummaryQuery(
+                incidentId = valid.incidentId,
+                scopeType = "DUTY_SHIFT",
+                scopeId = dutyShiftId,
+                dutyShiftId = dutyShiftId
             )
         )
+    )
 
     private suspend fun loadDutyTimeline(
         valid: RequiredHandoverSessionContext,
         dutyShiftId: String?
-    ): TimelineReadModel =
-        if (dutyShiftId == null) {
-            TimelineReadModel.unavailable()
-        } else {
-            parseTimeline(
-                handoverTimeline(
-                    valid.opId,
-                    HandoverTimelineQuery(
-                        incidentId = valid.incidentId,
-                        scopeType = "DUTY_SHIFT",
-                        dutyShiftId = dutyShiftId,
-                        includeOtherActors = false
-                    )
+    ): TimelineReadModel = if (dutyShiftId == null) {
+        TimelineReadModel.unavailable()
+    } else {
+        parseTimeline(
+            handoverTimeline(
+                valid.opId,
+                HandoverTimelineQuery(
+                    incidentId = valid.incidentId,
+                    scopeType = "DUTY_SHIFT",
+                    dutyShiftId = dutyShiftId,
+                    includeOtherActors = false
                 )
             )
-        }
+        )
+    }
 
     private suspend fun DutyTimelineSelection.withReplayFallback(
         valid: RequiredHandoverSessionContext,
@@ -400,15 +393,14 @@ class DutyHandoverStateLoader(
         )
     }
 
-    private fun parseActors(items: JSONArray): Map<String, String> =
-        buildMap {
-            repeat(items.length()) { index ->
-                val item = items.optJSONObject(index) ?: return@repeat
-                val actorId = item.optString("actorId").takeIf(String::isNotBlank) ?: return@repeat
-                val displayName = item.optString("displayName").ifBlank { "현장 기록자" }
-                put(actorId, displayName)
-            }
+    private fun parseActors(items: JSONArray): Map<String, String> = buildMap {
+        repeat(items.length()) { index ->
+            val item = items.optJSONObject(index) ?: return@repeat
+            val actorId = item.optString("actorId").takeIf(String::isNotBlank) ?: return@repeat
+            val displayName = item.optString("displayName").ifBlank { "현장 기록자" }
+            put(actorId, displayName)
         }
+    }
 
     private fun firstReplayInstant(paths: JSONArray): Instant? {
         val timedPoints = mutableListOf<TimedReplayPoint>()
@@ -435,7 +427,9 @@ class DutyHandoverStateLoader(
         repeat(paths.length()) { pathIndex ->
             val path = paths.optJSONObject(pathIndex) ?: return@repeat
             parsePathPoints(path, origin).forEach { point ->
-                timedPoints.add(TimedReplayPoint(at = origin.plusMillis(point.elapsedMs), lat = point.lat, lng = point.lng))
+                timedPoints.add(
+                    TimedReplayPoint(at = origin.plusMillis(point.elapsedMs), lat = point.lat, lng = point.lng)
+                )
             }
         }
         return timedPoints
@@ -453,119 +447,114 @@ class DutyHandoverStateLoader(
         paths: JSONArray,
         actors: Map<String, String>,
         firstAt: Instant?
-    ): List<HandoverReplayPathSegment> =
-        buildList {
-            val origin = firstAt ?: return@buildList
-            repeat(paths.length()) { index ->
-                val path = paths.optJSONObject(index) ?: return@repeat
-                val actor = actors[path.optString("actorId")] ?: "현장 기록자"
-                val mode = path.optString("mode").ifBlank { "UNKNOWN" }
-                val points = path.optJSONArray("points") ?: JSONArray()
-                val replayPoints = parsePathPoints(path, origin)
-                add(
-                    HandoverReplayPathSegment(
-                        label = "$actor · ${mode.toMovementLabel()} 경로",
-                        timeRangeLabel = timeRangeLabel(path.optString("startedAt"), path.optString("endedAt")),
-                        distanceLabel = "GPS ${points.length()}점",
-                        modeLabel = mode.toMovementLabel(),
-                        sourceKey = path.optString("pathId").ifBlank { "handover-path-$index" },
-                        points = replayPoints
-                    )
+    ): List<HandoverReplayPathSegment> = buildList {
+        val origin = firstAt ?: return@buildList
+        repeat(paths.length()) { index ->
+            val path = paths.optJSONObject(index) ?: return@repeat
+            val actor = actors[path.optString("actorId")] ?: "현장 기록자"
+            val mode = path.optString("mode").ifBlank { "UNKNOWN" }
+            val points = path.optJSONArray("points") ?: JSONArray()
+            val replayPoints = parsePathPoints(path, origin)
+            add(
+                HandoverReplayPathSegment(
+                    label = "$actor · ${mode.toMovementLabel()} 경로",
+                    timeRangeLabel = timeRangeLabel(path.optString("startedAt"), path.optString("endedAt")),
+                    distanceLabel = "GPS ${points.length()}점",
+                    modeLabel = mode.toMovementLabel(),
+                    sourceKey = path.optString("pathId").ifBlank { "handover-path-$index" },
+                    points = replayPoints
                 )
-            }
+            )
         }
+    }
 
-    private fun parsePathPoints(path: JSONObject, firstAt: Instant): List<HandoverReplayPointUi> =
-        buildList {
-            val points = path.optJSONArray("points") ?: return@buildList
-            repeat(points.length()) { pointIndex ->
-                val point = points.optJSONObject(pointIndex) ?: return@repeat
-                val at = point.optString("at").toInstantOrNull() ?: return@repeat
-                val lat = point.optDouble("lat", Double.NaN)
-                val lng = point.optDouble("lng", Double.NaN)
-                if (!lat.isFinite() || !lng.isFinite()) {
-                    return@repeat
+    private fun parsePathPoints(path: JSONObject, firstAt: Instant): List<HandoverReplayPointUi> = buildList {
+        val points = path.optJSONArray("points") ?: return@buildList
+        repeat(points.length()) { pointIndex ->
+            val point = points.optJSONObject(pointIndex) ?: return@repeat
+            val at = point.optString("at").toInstantOrNull() ?: return@repeat
+            val lat = point.optDouble("lat", Double.NaN)
+            val lng = point.optDouble("lng", Double.NaN)
+            if (!lat.isFinite() || !lng.isFinite()) {
+                return@repeat
+            }
+            add(
+                HandoverReplayPointUi(
+                    elapsedMs = Duration.between(firstAt, at).toMillis().coerceAtLeast(0L),
+                    lat = lat,
+                    lng = lng
+                )
+            )
+        }
+    }.sortedBy(HandoverReplayPointUi::elapsedMs)
+
+    private fun parseReplayMarkers(events: JSONArray, firstAt: Instant?): List<HandoverReplayMarker> = buildList {
+        repeat(events.length()) { index ->
+            val event = events.optJSONObject(index) ?: return@repeat
+            if (event.optString("type") != "MARKER") {
+                return@repeat
+            }
+            val detail = event.optJSONObject("detail") ?: JSONObject()
+            val location = detail.optJSONObject("location")
+            val markerType = detail.optString("markerType").ifBlank { "NOTE" }
+            val memo = detail.optString("memo").takeIf(String::isNotBlank)
+            val photoCount = detail.optInt("photoCount", 0).coerceAtLeast(0)
+            val elapsedMs =
+                firstAt?.let { origin ->
+                    event.optString("occurredAt")
+                        .toInstantOrNull()
+                        ?.let { occurredAt -> Duration.between(origin, occurredAt).toMillis().coerceAtLeast(0L) }
                 }
-                add(
-                    HandoverReplayPointUi(
-                        elapsedMs = Duration.between(firstAt, at).toMillis().coerceAtLeast(0L),
-                        lat = lat,
-                        lng = lng
-                    )
-                )
-            }
-        }.sortedBy(HandoverReplayPointUi::elapsedMs)
-
-    private fun parseReplayMarkers(events: JSONArray, firstAt: Instant?): List<HandoverReplayMarker> =
-        buildList {
-            repeat(events.length()) { index ->
-                val event = events.optJSONObject(index) ?: return@repeat
-                if (event.optString("type") != "MARKER") {
-                    return@repeat
+            add(
+                HandoverReplayMarker(
+                    title = "${markerType.toMarkerTypeLabel()} 마커",
+                    timeLabel = event.optString("occurredAt").toTimeLabel(),
+                    typeLabel = markerType.toMarkerTypeLabel(),
+                    photoCountLabel = "사진 ${photoCount}장",
+                    elapsedMs = elapsedMs,
+                    lat = location?.optDouble("lat", Double.NaN)?.takeIf(Double::isFinite),
+                    lng = location?.optDouble("lng", Double.NaN)?.takeIf(Double::isFinite)
+                ).let { marker ->
+                    if (memo.isNullOrBlank()) marker else marker.copy(title = "${marker.title} · $memo")
                 }
-                val detail = event.optJSONObject("detail") ?: JSONObject()
-                val location = detail.optJSONObject("location")
-                val markerType = detail.optString("markerType").ifBlank { "NOTE" }
-                val memo = detail.optString("memo").takeIf(String::isNotBlank)
-                val photoCount = detail.optInt("photoCount", 0).coerceAtLeast(0)
-                val elapsedMs =
-                    firstAt?.let { origin ->
-                        event.optString("occurredAt")
-                            .toInstantOrNull()
-                            ?.let { occurredAt -> Duration.between(origin, occurredAt).toMillis().coerceAtLeast(0L) }
-                    }
-                add(
-                    HandoverReplayMarker(
-                        title = "${markerType.toMarkerTypeLabel()} 마커",
-                        timeLabel = event.optString("occurredAt").toTimeLabel(),
-                        typeLabel = markerType.toMarkerTypeLabel(),
-                        photoCountLabel = "사진 ${photoCount}장",
-                        elapsedMs = elapsedMs,
-                        lat = location?.optDouble("lat", Double.NaN)?.takeIf(Double::isFinite),
-                        lng = location?.optDouble("lng", Double.NaN)?.takeIf(Double::isFinite)
-                    ).let { marker ->
-                        if (memo.isNullOrBlank()) marker else marker.copy(title = "${marker.title} · $memo")
-                    }
-                )
-            }
+            )
         }
+    }
 
-    private fun parseTimelineRecords(
-        events: JSONArray,
-        actors: Map<String, String>
-    ): List<HandoverRecord> =
-        buildList {
-            repeat(events.length()) { index ->
-                val event = events.optJSONObject(index) ?: return@repeat
-                val eventId = event.optString("eventId").ifBlank { "timeline-event-$index" }
-                val type = event.optString("type")
-                val label = event.optString("label").ifBlank { type.toTimelineLabel() }
-                val actor = actors[event.optString("actorId")] ?: "현장 기록자"
-                val detail = event.optJSONObject("detail") ?: JSONObject()
-                val title =
-                    if (type == "HANDOVER_MEMO") {
-                        detail.optString("targetType").toHandoverMemoTitle(label)
-                    } else {
-                        label
+    private fun parseTimelineRecords(events: JSONArray, actors: Map<String, String>): List<HandoverRecord> = buildList {
+        repeat(events.length()) { index ->
+            val event = events.optJSONObject(index) ?: return@repeat
+            val eventId = event.optString("eventId").ifBlank { "timeline-event-$index" }
+            val type = event.optString("type")
+            val label = event.optString("label").ifBlank { type.toTimelineLabel() }
+            val actor = actors[event.optString("actorId")] ?: "현장 기록자"
+            val detail = event.optJSONObject("detail") ?: JSONObject()
+            val title =
+                if (type == "HANDOVER_MEMO") {
+                    detail.optString("targetType").toHandoverMemoTitle(label)
+                } else {
+                    label
+                }
+            val subtitle =
+                when (type) {
+                    "HANDOVER_MEMO" -> detail.optString("content").ifBlank {
+                        "${event.optString("occurredAt").toTimeLabel()} · $actor"
                     }
-                val subtitle =
-                    when (type) {
-                        "HANDOVER_MEMO" -> detail.optString("content").ifBlank { "${event.optString("occurredAt").toTimeLabel()} · $actor" }
-                        "MARKER" -> markerSubtitle(event, detail, actor)
-                        else -> "${event.optString("occurredAt").toTimeLabel()} · $actor"
-                    }
-                val details = timelineRecordDetails(event, detail, actor)
-                add(
-                    HandoverRecord(
-                        title = title,
-                        subtitle = subtitle,
-                        actionLabel = "보기",
-                        sourceKey = eventId,
-                        detailLines = details
-                    )
+                    "MARKER" -> markerSubtitle(event, detail, actor)
+                    else -> "${event.optString("occurredAt").toTimeLabel()} · $actor"
+                }
+            val details = timelineRecordDetails(event, detail, actor)
+            add(
+                HandoverRecord(
+                    title = title,
+                    subtitle = subtitle,
+                    actionLabel = "보기",
+                    sourceKey = eventId,
+                    detailLines = details
                 )
-            }
+            )
         }
+    }
 
     private fun timelineRecordDetails(event: JSONObject, detail: JSONObject, actor: String): List<String> {
         val type = event.optString("type").uppercase()
@@ -645,14 +634,13 @@ class DutyHandoverStateLoader(
         )
     }
 
-    private fun HandoverMemoReadModel.toRecord(): HandoverRecord =
-        HandoverRecord(
-            title = "운영 메모 · ${targetType.toHandoverTargetLabel()}",
-            subtitle = content,
-            actionLabel = "열기",
-            sourceKey = sourceKey,
-            detailLines = listOf("대상: ${targetType.toHandoverTargetLabel()}", "내용: $content")
-        )
+    private fun HandoverMemoReadModel.toRecord(): HandoverRecord = HandoverRecord(
+        title = "운영 메모 · ${targetType.toHandoverTargetLabel()}",
+        subtitle = content,
+        actionLabel = "열기",
+        sourceKey = sourceKey,
+        detailLines = listOf("대상: ${targetType.toHandoverTargetLabel()}", "내용: $content")
+    )
 
     private fun HandoverSessionContext.valid(): RequiredHandoverSessionContext? {
         val incidentId = incidentId?.takeIf(String::isNotBlank) ?: return null
@@ -666,30 +654,27 @@ class DutyHandoverStateLoader(
     private fun emptyState(
         context: HandoverSessionContext,
         recordScope: HandoverRecordScope = HandoverRecordScope.DutyShift
-    ): DutyHandoverUiState =
-        DutyHandoverUiState.empty().copy(
-            title = recordScope.title(),
-            subtitle = context.subtitle(recordScope),
-            recordScope = recordScope
-        )
+    ): DutyHandoverUiState = DutyHandoverUiState.empty().copy(
+        title = recordScope.title(),
+        subtitle = context.subtitle(recordScope),
+        recordScope = recordScope
+    )
 
     private fun unavailableState(
         context: HandoverSessionContext,
         recordScope: HandoverRecordScope = HandoverRecordScope.DutyShift
-    ): DutyHandoverUiState =
-        DutyHandoverUiState.unavailable().copy(
-            title = recordScope.title(),
-            subtitle = context.subtitle(recordScope),
-            recordScope = recordScope,
-            records = emptyList(),
-            metrics = emptyList()
-        )
+    ): DutyHandoverUiState = DutyHandoverUiState.unavailable().copy(
+        title = recordScope.title(),
+        subtitle = context.subtitle(recordScope),
+        recordScope = recordScope,
+        records = emptyList(),
+        metrics = emptyList()
+    )
 
     private fun HandoverSessionContext.subtitle(
         recordScope: HandoverRecordScope = HandoverRecordScope.DutyShift,
         selectedDutyShift: DutyShiftOptionReadModel? = null
-    ): String =
-        "$displayOpLabel · ${selectedDutyShift?.contextLabel ?: "교대 인수인계"}"
+    ): String = "$displayOpLabel · ${selectedDutyShift?.contextLabel ?: "교대 인수인계"}"
 
     private fun HandoverRecordScope.title(selectedDutyShift: DutyShiftOptionReadModel? = null): String =
         if (this == HandoverRecordScope.DutyShift && selectedDutyShift != null) {
@@ -759,117 +744,105 @@ class DutyHandoverStateLoader(
         }
     }
 
-    private fun List<DutyShiftOptionReadModel>.markSelected(selectedDutyShiftId: String?): List<HandoverDutyShiftOption> =
-        map { option ->
-            HandoverDutyShiftOption(
-                dutyShiftId = option.dutyShiftId,
-                label = option.label,
-                subtitle = option.subtitle,
-                selected = selectedDutyShiftId != null && option.dutyShiftId == selectedDutyShiftId
-            )
-        }
+    private fun List<DutyShiftOptionReadModel>.markSelected(
+        selectedDutyShiftId: String?
+    ): List<HandoverDutyShiftOption> = map { option ->
+        HandoverDutyShiftOption(
+            dutyShiftId = option.dutyShiftId,
+            label = option.label,
+            subtitle = option.subtitle,
+            selected = selectedDutyShiftId != null && option.dutyShiftId == selectedDutyShiftId
+        )
+    }
 
-    private fun String.toSummaryStatus(): SearchHistorySummaryStatus =
-        when (uppercase()) {
-            "READY" -> SearchHistorySummaryStatus.Ready
-            "GENERATING", "PENDING", "PROCESSING" -> SearchHistorySummaryStatus.Generating
-            "NEEDS_SUMMARY", "NEEDS_REGENERATION", "STALE" -> SearchHistorySummaryStatus.NeedsSummary
-            "FAILED", "SUMMARY_UNAVAILABLE", "UNAVAILABLE" -> SearchHistorySummaryStatus.Unavailable
-            else -> SearchHistorySummaryStatus.Empty
-        }
+    private fun String.toSummaryStatus(): SearchHistorySummaryStatus = when (uppercase()) {
+        "READY" -> SearchHistorySummaryStatus.Ready
+        "GENERATING", "PENDING", "PROCESSING" -> SearchHistorySummaryStatus.Generating
+        "NEEDS_SUMMARY", "NEEDS_REGENERATION", "STALE" -> SearchHistorySummaryStatus.NeedsSummary
+        "FAILED", "SUMMARY_UNAVAILABLE", "UNAVAILABLE" -> SearchHistorySummaryStatus.Unavailable
+        else -> SearchHistorySummaryStatus.Empty
+    }
 
-    private fun String.toSourceReadiness(): SummarySourceReadiness =
-        when (uppercase()) {
-            "PENDING_SYNC" -> SummarySourceReadiness.PendingSync
-            "STALE" -> SummarySourceReadiness.Stale
-            else -> SummarySourceReadiness.Ready
-        }
+    private fun String.toSourceReadiness(): SummarySourceReadiness = when (uppercase()) {
+        "PENDING_SYNC" -> SummarySourceReadiness.PendingSync
+        "STALE" -> SummarySourceReadiness.Stale
+        else -> SummarySourceReadiness.Ready
+    }
 
-    private fun JSONObject?.optSyncStatus(): String =
-        this?.optString("syncStatus").orEmpty()
+    private fun JSONObject?.optSyncStatus(): String = this?.optString("syncStatus").orEmpty()
 
-    private fun String.toMovementLabel(): String =
-        when (uppercase()) {
-            "FOOT" -> "도보"
-            "VEHICLE" -> "차량"
-            "MIXED" -> "혼합"
-            else -> "이동"
-        }
+    private fun String.toMovementLabel(): String = when (uppercase()) {
+        "FOOT" -> "도보"
+        "VEHICLE" -> "차량"
+        "MIXED" -> "혼합"
+        else -> "이동"
+    }
 
-    private fun String.toDutyShiftStatusLabel(): String =
-        when (uppercase()) {
-            "ACTIVE" -> "진행 중"
-            "ENDED", "END" -> "종료"
-            else -> ""
-        }
+    private fun String.toDutyShiftStatusLabel(): String = when (uppercase()) {
+        "ACTIVE" -> "진행 중"
+        "ENDED", "END" -> "종료"
+        else -> ""
+    }
 
-    private fun String.toMarkerTypeLabel(): String =
-        when (uppercase()) {
-            "CLUE" -> "단서"
-            "PERSON_FOUND" -> "발견"
-            "FIELD_CONDITION" -> "현장 상태"
-            "SUPPORT_REQUEST" -> "지원 요청"
-            "NOTE" -> "메모"
-            else -> "기록"
-        }
+    private fun String.toMarkerTypeLabel(): String = when (uppercase()) {
+        "CLUE" -> "단서"
+        "PERSON_FOUND" -> "발견"
+        "FIELD_CONDITION" -> "현장 상태"
+        "SUPPORT_REQUEST" -> "지원 요청"
+        "NOTE" -> "메모"
+        else -> "기록"
+    }
 
-    private fun String.toTimelineLabel(): String =
-        when (uppercase()) {
-            "PATH_START" -> "경로 시작"
-            "PATH_SEGMENT" -> "이동 구간"
-            "PATH_END" -> "경로 종료"
-            "MARKER" -> "마커 기록"
-            "HANDOVER_MEMO" -> "인수인계 메모"
-            else -> "타임라인 기록"
-        }
+    private fun String.toTimelineLabel(): String = when (uppercase()) {
+        "PATH_START" -> "경로 시작"
+        "PATH_SEGMENT" -> "이동 구간"
+        "PATH_END" -> "경로 종료"
+        "MARKER" -> "마커 기록"
+        "HANDOVER_MEMO" -> "인수인계 메모"
+        else -> "타임라인 기록"
+    }
 
-    private fun String.toHandoverTargetLabel(): String =
-        when (uppercase()) {
-            "OPERATIONAL_PERIOD", "OP" -> "OP"
-            "DUTY_SHIFT" -> "근무"
-            "SEARCH_PATH", "PATH" -> "경로"
-            "SEARCH_AREA", "AREA" -> "구역"
-            "MARKER" -> "마커"
-            else -> this
-        }
+    private fun String.toHandoverTargetLabel(): String = when (uppercase()) {
+        "OPERATIONAL_PERIOD", "OP" -> "OP"
+        "DUTY_SHIFT" -> "근무"
+        "SEARCH_PATH", "PATH" -> "경로"
+        "SEARCH_AREA", "AREA" -> "구역"
+        "MARKER" -> "마커"
+        else -> this
+    }
 
-    private fun String.toHandoverMemoTitle(defaultTitle: String): String =
-        when (toHandoverTargetLabel()) {
-            "OP" -> "OP 메모"
-            "근무" -> "근무 메모"
-            "경로" -> "경로 메모"
-            "구역" -> "구역 메모"
-            "마커" -> "마커 메모"
-            else -> defaultTitle
-        }
+    private fun String.toHandoverMemoTitle(defaultTitle: String): String = when (toHandoverTargetLabel()) {
+        "OP" -> "OP 메모"
+        "근무" -> "근무 메모"
+        "경로" -> "경로 메모"
+        "구역" -> "구역 메모"
+        "마커" -> "마커 메모"
+        else -> defaultTitle
+    }
 
-    private fun Long.toDistanceLabel(): String =
-        if (this >= 1_000L) {
-            "%.1fkm".format(this / 1_000.0)
-        } else {
-            "${coerceAtLeast(0L)}m"
-        }
+    private fun Long.toDistanceLabel(): String = if (this >= 1_000L) {
+        "%.1fkm".format(this / 1_000.0)
+    } else {
+        "${coerceAtLeast(0L)}m"
+    }
 
-    private fun JSONObject.optionalLongMetric(name: String): Long? =
-        if (has(name) && !isNull(name)) {
-            optLong(name, 0L).coerceAtLeast(0L)
-        } else {
-            null
-        }
+    private fun JSONObject.optionalLongMetric(name: String): Long? = if (has(name) && !isNull(name)) {
+        optLong(name, 0L).coerceAtLeast(0L)
+    } else {
+        null
+    }
 
-    private fun JSONObject.optionalIntMetric(name: String): Int? =
-        if (has(name) && !isNull(name)) {
-            optInt(name, 0).coerceAtLeast(0)
-        } else {
-            null
-        }
+    private fun JSONObject.optionalIntMetric(name: String): Int? = if (has(name) && !isNull(name)) {
+        optInt(name, 0).coerceAtLeast(0)
+    } else {
+        null
+    }
 
-    private fun JSONObject.optionalDoubleMetric(name: String): Double? =
-        if (has(name) && !isNull(name)) {
-            optDouble(name, Double.NaN).takeIf(Double::isFinite)?.coerceAtLeast(0.0)
-        } else {
-            null
-        }
+    private fun JSONObject.optionalDoubleMetric(name: String): Double? = if (has(name) && !isNull(name)) {
+        optDouble(name, Double.NaN).takeIf(Double::isFinite)?.coerceAtLeast(0.0)
+    } else {
+        null
+    }
 
     private fun JSONObject.toLocationLabel(): String? {
         val lat = optDouble("lat", Double.NaN)
@@ -892,15 +865,13 @@ class DutyHandoverStateLoader(
         }
     }
 
-    private fun dutyShiftLabel(current: Boolean, endedAt: Instant?, status: String): String =
-        when {
-            current -> "현재 근무"
-            endedAt != null || status.isEndedStatus() -> "이전 근무"
-            else -> "근무"
-        }
+    private fun dutyShiftLabel(current: Boolean, endedAt: Instant?, status: String): String = when {
+        current -> "현재 근무"
+        endedAt != null || status.isEndedStatus() -> "이전 근무"
+        else -> "근무"
+    }
 
-    private fun String.isEndedStatus(): Boolean =
-        uppercase() in setOf("ENDED", "END")
+    private fun String.isEndedStatus(): Boolean = uppercase() in setOf("ENDED", "END")
 
     private fun dutyShiftSubtitle(
         dutyShiftId: String,
@@ -908,35 +879,25 @@ class DutyHandoverStateLoader(
         endedAt: Instant?,
         status: String,
         dutyLabel: String
-    ): String =
-        listOf(
-            dutyLabel,
-            timeRangeLabel(startedAt?.toString().orEmpty(), endedAt?.toString().orEmpty()),
-            status.toDutyShiftStatusLabel()
-        ).filter { it.isNotBlank() && it != "시간 없음" }
-            .joinToString(" · ")
-            .ifBlank { dutyShiftId }
+    ): String = listOf(
+        dutyLabel,
+        timeRangeLabel(startedAt?.toString().orEmpty(), endedAt?.toString().orEmpty()),
+        status.toDutyShiftStatusLabel()
+    ).filter { it.isNotBlank() && it != "시간 없음" }
+        .joinToString(" · ")
+        .ifBlank { dutyShiftId }
 
     private fun JSONObject.dutyShiftActorLabel(): String? =
         optString("accountDisplayName").trim().takeIf(String::isNotBlank)
 
-    private fun String.toTimeLabel(): String =
-        toInstantOrNull()?.let(TimeFormatter::format) ?: "시간 없음"
+    private fun String.toTimeLabel(): String = toInstantOrNull()?.let(TimeFormatter::format) ?: "시간 없음"
 
-    private fun String.toInstantOrNull(): Instant? =
-        takeIf(String::isNotBlank)
-            ?.let { value -> runCatching { Instant.parse(value) }.getOrNull() }
+    private fun String.toInstantOrNull(): Instant? = takeIf(String::isNotBlank)
+        ?.let { value -> runCatching { Instant.parse(value) }.getOrNull() }
 
-    private data class RequiredHandoverSessionContext(
-        val incidentId: String,
-        val opId: String
-    )
+    private data class RequiredHandoverSessionContext(val incidentId: String, val opId: String)
 
-    private data class TimedReplayPoint(
-        val at: Instant,
-        val lat: Double,
-        val lng: Double
-    )
+    private data class TimedReplayPoint(val at: Instant, val lat: Double, val lng: Double)
 
     private data class TimelineReadModel(
         val available: Boolean,
@@ -949,17 +910,16 @@ class DutyHandoverStateLoader(
         val replayDurationMs: Long
     ) {
         companion object {
-            fun unavailable(): TimelineReadModel =
-                TimelineReadModel(
-                    available = false,
-                    summary = null,
-                    metrics = emptyList(),
-                    records = emptyList(),
-                    replayPathSegments = emptyList(),
-                    replayMarkers = emptyList(),
-                    replayPoints = emptyList(),
-                    replayDurationMs = 0L
-                )
+            fun unavailable(): TimelineReadModel = TimelineReadModel(
+                available = false,
+                summary = null,
+                metrics = emptyList(),
+                records = emptyList(),
+                replayPathSegments = emptyList(),
+                replayMarkers = emptyList(),
+                replayPoints = emptyList(),
+                replayDurationMs = 0L
+            )
         }
     }
 
@@ -994,11 +954,7 @@ class DutyHandoverStateLoader(
                         replayPathSegments.any { segment -> segment.points.size >= 2 }
                     )
 
-    private data class HandoverMemoReadModel(
-        val targetType: String,
-        val content: String,
-        val sourceKey: String
-    )
+    private data class HandoverMemoReadModel(val targetType: String, val content: String, val sourceKey: String)
 
     private data class DutyShiftOptionReadModel(
         val dutyShiftId: String,
@@ -1025,21 +981,19 @@ class DutyHandoverStateLoader(
         val sourceReadiness: SummarySourceReadiness
     ) {
         companion object {
-            fun empty(): SummaryReadModel =
-                SummaryReadModel(
-                    status = SearchHistorySummaryStatus.Empty,
-                    generatedAtLabel = "이전 기록 없음",
-                    content = null,
-                    sourceReadiness = SummarySourceReadiness.Ready
-                )
+            fun empty(): SummaryReadModel = SummaryReadModel(
+                status = SearchHistorySummaryStatus.Empty,
+                generatedAtLabel = "이전 기록 없음",
+                content = null,
+                sourceReadiness = SummarySourceReadiness.Ready
+            )
 
-            fun unavailable(): SummaryReadModel =
-                SummaryReadModel(
-                    status = SearchHistorySummaryStatus.Unavailable,
-                    generatedAtLabel = "요약을 불러오지 못했습니다 · 원본 기록 유지",
-                    content = null,
-                    sourceReadiness = SummarySourceReadiness.Ready
-                )
+            fun unavailable(): SummaryReadModel = SummaryReadModel(
+                status = SearchHistorySummaryStatus.Unavailable,
+                generatedAtLabel = "요약을 불러오지 못했습니다 · 원본 기록 유지",
+                content = null,
+                sourceReadiness = SummarySourceReadiness.Ready
+            )
         }
     }
 
@@ -1048,7 +1002,6 @@ class DutyHandoverStateLoader(
         val TimeFormatter: DateTimeFormatter =
             DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneId.of("Asia/Seoul"))
 
-        fun notFoundResponse(): SuriMapApiResponse =
-            SuriMapApiResponse(statusCode = 404, body = null, errorCode = null)
+        fun notFoundResponse(): SuriMapApiResponse = SuriMapApiResponse(statusCode = 404, body = null, errorCode = null)
     }
 }

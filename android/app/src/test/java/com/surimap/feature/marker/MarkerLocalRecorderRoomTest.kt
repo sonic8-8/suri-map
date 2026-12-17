@@ -10,17 +10,17 @@ import com.surimap.core.sync.RoomOutboxReplay
 import com.surimap.core.sync.RoomSyncClient
 import com.surimap.core.sync.SendResult
 import com.surimap.core.sync.SyncClient
+import com.surimap.feature.marker.data.MarkerLocalRecorder
 import com.surimap.feature.marker.data.MarkerLocation
 import com.surimap.feature.marker.data.MarkerPhotoAttachInput
 import com.surimap.feature.marker.data.MarkerPhotoUploadUrlInput
+import com.surimap.feature.marker.data.MarkerUpsertInput
 import com.surimap.feature.marker.data.MarkerWriteContext
 import com.surimap.feature.marker.data.MarkerWriteResult
-import com.surimap.feature.marker.data.MarkerLocalRecorder
-import com.surimap.feature.marker.data.MarkerUpsertInput
 import com.surimap.testing.incidentIdFixture
 import com.surimap.testing.markerIdFixture
-import com.surimap.testing.operationIdFixture
 import com.surimap.testing.opIdFixture
+import com.surimap.testing.operationIdFixture
 import com.surimap.testing.photoIdFixture
 import com.surimap.testing.policePhoneIdFixture
 import java.time.Instant
@@ -166,7 +166,11 @@ class MarkerLocalRecorderRoomTest {
         assertEquals(create.operationId, draft.operationId)
         assertTrue(draft.payload.contains("\"type\":\"CLUE\""))
 
-        val pendingMarkers = database.localMarkerDao().findPendingByIncidentAndPolicePhone(INCIDENT_ID, POLICE_PHONE_ID, accountId = null)
+        val pendingMarkers = database.localMarkerDao().findPendingByIncidentAndPolicePhone(
+            INCIDENT_ID,
+            POLICE_PHONE_ID,
+            accountId = null
+        )
         assertEquals(1, pendingMarkers.size)
         assertEquals(create.operationId, pendingMarkers.single().localMarkerId)
         assertEquals("CLUE", pendingMarkers.single().type)
@@ -208,7 +212,11 @@ class MarkerLocalRecorderRoomTest {
         }
 
         val rows = database.outboxDao().findByIncidentId(INCIDENT_ID)
-        val pendingMarkers = database.localMarkerDao().findPendingByIncidentAndPolicePhone(INCIDENT_ID, POLICE_PHONE_ID, accountId = null)
+        val pendingMarkers = database.localMarkerDao().findPendingByIncidentAndPolicePhone(
+            INCIDENT_ID,
+            POLICE_PHONE_ID,
+            accountId = null
+        )
         val pendingByType = pendingMarkers.associateBy { it.type }
 
         assertEquals(5, rows.size)
@@ -246,7 +254,13 @@ class MarkerLocalRecorderRoomTest {
         assertEquals("ACKED", row.idempotencyStatus)
         assertEquals("SYNCED", row.localMirrorStatus)
         assertEquals("SYNCED", database.localMarkerDao().findById(create.operationId)!!.syncStatus)
-        assertTrue(database.localMarkerDao().findPendingByIncidentAndPolicePhone(INCIDENT_ID, POLICE_PHONE_ID, accountId = null).isEmpty())
+        assertTrue(
+            database.localMarkerDao().findPendingByIncidentAndPolicePhone(
+                INCIDENT_ID,
+                POLICE_PHONE_ID,
+                accountId = null
+            ).isEmpty()
+        )
     }
 
     @Test
@@ -283,7 +297,13 @@ class MarkerLocalRecorderRoomTest {
         assertEquals("ACKED", row.idempotencyStatus)
         assertEquals("SYNCED", row.localMirrorStatus)
         assertEquals("SYNCED", database.localMarkerDao().findById(create.operationId)!!.syncStatus)
-        assertTrue(database.localMarkerDao().findPendingByIncidentAndPolicePhone(INCIDENT_ID, POLICE_PHONE_ID, accountId = null).isEmpty())
+        assertTrue(
+            database.localMarkerDao().findPendingByIncidentAndPolicePhone(
+                INCIDENT_ID,
+                POLICE_PHONE_ID,
+                accountId = null
+            ).isEmpty()
+        )
     }
 
     private fun sequenceSource(first: Long): () -> Long {
@@ -293,7 +313,9 @@ class MarkerLocalRecorderRoomTest {
 
     private fun idFactory(): (String) -> String {
         var next = 1
-        return { prefix -> operationIdFixture("${prefix.removePrefix("op-")}-${next.toString().padStart(3, '0')}").also { next++ } }
+        return { prefix ->
+            operationIdFixture("${prefix.removePrefix("op-")}-${next.toString().padStart(3, '0')}").also { next++ }
+        }
     }
 
     private companion object {

@@ -1,6 +1,6 @@
 @font-face {
-  font-family: "Pretendard GOV";
-  src: url("../assets/fonts/PretendardGOVVariable.woff2") format("woff2");
+  font-family: 'Pretendard GOV';
+  src: url('../assets/fonts/PretendardGOVVariable.woff2') format('woff2');
   font-weight: 100 900;
   font-style: normal;
   font-display: swap;
@@ -50,11 +50,7 @@
   --suri-board-header-nav-font-weight: 700;
   --suri-board-header-nav-button-height: 42px;
   --suri-board-option-default-bg: var(--suri-board-panel-muted-bg);
-  --suri-board-option-default-border: color-mix(
-    in srgb,
-    var(--suri-board-border) 0%,
-    var(--suri-board-fg-muted)
-  );
+  --suri-board-option-default-border: color-mix(in srgb, var(--suri-board-border) 0%, var(--suri-board-fg-muted));
   --suri-board-option-default-fg: var(--suri-board-fg-secondary);
   --suri-board-left-scrollbar-track: transparent;
   --suri-board-left-scrollbar-thumb: color-mix(in srgb, var(--suri-board-fg-muted) 40%, transparent);
@@ -147,7 +143,7 @@
 
   color: var(--krds-ops-fg-primary);
   background: var(--suri-board-page-bg);
-  font-family: "Pretendard GOV";
+  font-family: 'Pretendard GOV';
   font-synthesis: none;
   text-rendering: optimizeLegibility;
 }
@@ -173,7 +169,7 @@ input {
   font: inherit;
 }
 
-input[type="checkbox"] {
+input[type='checkbox'] {
   display: inline-grid;
   place-content: center;
   width: 14px;
@@ -191,12 +187,12 @@ input[type="checkbox"] {
     box-shadow 120ms ease;
 }
 
-input[type="checkbox"]::before {
+input[type='checkbox']::before {
   width: 8px;
   height: 8px;
   background: currentColor;
   clip-path: polygon(14% 44%, 0 60%, 38% 100%, 100% 18%, 84% 4%, 36% 68%);
-  content: "";
+  content: '';
   opacity: 0;
   transform: scale(0.85);
   transition:
@@ -204,29 +200,29 @@ input[type="checkbox"]::before {
     transform 120ms ease;
 }
 
-input[type="checkbox"]:hover {
+input[type='checkbox']:hover {
   border-color: var(--suri-board-fg-secondary);
   background: color-mix(in srgb, var(--suri-board-panel-muted-bg) 64%, var(--suri-board-panel-surface));
 }
 
-input[type="checkbox"]:checked {
+input[type='checkbox']:checked {
   border-color: var(--suri-board-primary);
   background: var(--suri-board-primary-hi);
 }
 
-input[type="checkbox"]:checked::before {
+input[type='checkbox']:checked::before {
   opacity: 1;
   transform: scale(1);
 }
 
-input[type="checkbox"]:focus-visible {
+input[type='checkbox']:focus-visible {
   outline: none;
   box-shadow:
     0 0 0 2px var(--suri-board-page-bg),
     0 0 0 4px color-mix(in srgb, var(--suri-board-primary-hi) 72%, transparent);
 }
 
-input[type="checkbox"]:disabled {
+input[type='checkbox']:disabled {
   border-color: var(--suri-board-border-soft);
   color: var(--suri-board-fg-muted);
   background: color-mix(in srgb, var(--suri-board-panel-surface) 56%, transparent);

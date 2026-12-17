@@ -37,7 +37,13 @@ function movementPaths(properties: Record<string, string>[]): BoardMapFeatureCol
     features: properties.map((featureProperties) => ({
       type: 'Feature',
       properties: featureProperties,
-      geometry: { type: 'LineString', coordinates: [[127, 37], [127.001, 37.001]] },
+      geometry: {
+        type: 'LineString',
+        coordinates: [
+          [127, 37],
+          [127.001, 37.001],
+        ],
+      },
     })),
   };
 }

@@ -97,8 +97,10 @@ class AndroidLocationUpdates(
     }
 
     private fun hasLocationPermission(): Boolean =
-        ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
-            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) ==
+            PackageManager.PERMISSION_GRANTED ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) ==
+            PackageManager.PERMISSION_GRANTED
 
     private fun activeProviders(locationManager: LocationManager): List<String> =
         listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
@@ -109,14 +111,13 @@ class AndroidLocationUpdates(
     }
 }
 
-private fun Location.toGpsLocationFix(now: () -> Instant): GpsLocationFix =
-    GpsLocationFix(
-        lon = longitude,
-        lat = latitude,
-        bearingDegrees = if (hasBearing()) bearing.toDouble() else null,
-        speedMps = if (hasSpeed()) speed.toDouble() else null,
-        horizontalAccuracyM = if (hasAccuracy()) accuracy.toInt() else null,
-        capturedAt = time.takeIf { it > 0L }?.let(Instant::ofEpochMilli) ?: now(),
-        locationProvider = provider,
-        elapsedRealtimeNanos = elapsedRealtimeNanos
-    )
+private fun Location.toGpsLocationFix(now: () -> Instant): GpsLocationFix = GpsLocationFix(
+    lon = longitude,
+    lat = latitude,
+    bearingDegrees = if (hasBearing()) bearing.toDouble() else null,
+    speedMps = if (hasSpeed()) speed.toDouble() else null,
+    horizontalAccuracyM = if (hasAccuracy()) accuracy.toInt() else null,
+    capturedAt = time.takeIf { it > 0L }?.let(Instant::ofEpochMilli) ?: now(),
+    locationProvider = provider,
+    elapsedRealtimeNanos = elapsedRealtimeNanos
+)

@@ -9,18 +9,18 @@ import org.apache.ibatis.annotations.Param;
 @Mapper
 public interface OpComparisonRegionFactMapper {
 
-  default List<OpComparisonRegionFact> findRegionFacts(
-      List<UUID> opIds, BigDecimal bufferMeters, BigDecimal minimumAreaSquareMeters) {
-    if (opIds == null || opIds.size() < 2) {
-      return List.of();
+    default List<OpComparisonRegionFact> findRegionFacts(
+            List<UUID> opIds, BigDecimal bufferMeters, BigDecimal minimumAreaSquareMeters) {
+        if (opIds == null || opIds.size() < 2) {
+            return List.of();
+        }
+        return findRegionFactRows(opIds, bufferMeters, minimumAreaSquareMeters).stream()
+                .map(OpComparisonRegionFactRow::toFact)
+                .toList();
     }
-    return findRegionFactRows(opIds, bufferMeters, minimumAreaSquareMeters).stream()
-        .map(OpComparisonRegionFactRow::toFact)
-        .toList();
-  }
 
-  List<OpComparisonRegionFactRow> findRegionFactRows(
-      @Param("opIds") List<UUID> opIds,
-      @Param("bufferMeters") BigDecimal bufferMeters,
-      @Param("minimumAreaSquareMeters") BigDecimal minimumAreaSquareMeters);
+    List<OpComparisonRegionFactRow> findRegionFactRows(
+            @Param("opIds") List<UUID> opIds,
+            @Param("bufferMeters") BigDecimal bufferMeters,
+            @Param("minimumAreaSquareMeters") BigDecimal minimumAreaSquareMeters);
 }

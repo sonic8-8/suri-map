@@ -2,6 +2,7 @@ package com.surimap.core.network
 
 import com.surimap.testing.policePhoneIdFixture
 import java.io.IOException
+import kotlin.reflect.KClass
 import kotlinx.coroutines.runBlocking
 import okhttp3.Call
 import okhttp3.Callback
@@ -14,7 +15,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import kotlin.reflect.KClass
 
 class SuriMapApiClientTest {
 
@@ -159,15 +159,13 @@ class SuriMapApiClientTest {
     }
 }
 
-private fun response(statusCode: Int, body: String): Response {
-    return Response.Builder()
-        .request(Request.Builder().url("https://suri-map.example.com/placeholder").build())
-        .protocol(Protocol.HTTP_1_1)
-        .code(statusCode)
-        .message("test")
-        .body(body.toResponseBody())
-        .build()
-}
+private fun response(statusCode: Int, body: String): Response = Response.Builder()
+    .request(Request.Builder().url("https://suri-map.example.com/placeholder").build())
+    .protocol(Protocol.HTTP_1_1)
+    .code(statusCode)
+    .message("test")
+    .body(body.toResponseBody())
+    .build()
 
 private fun readRequestBody(request: Request): String {
     val buffer = okio.Buffer()

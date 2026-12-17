@@ -7,8 +7,8 @@ import java.util.List;
 import java.util.UUID;
 
 public record AssignSearchAreaRequest(
-    @NotNull UUID incidentId,
-    @NotNull UUID opId,
-    @NotNull @Size(min = 1) List<UUID> assigneeAccountIds,
-    String memo,
-    @NotNull OffsetDateTime clientTs) {}
+        @NotNull UUID incidentId,
+        @NotNull UUID opId,
+        @NotNull @Size(min = 1) List<UUID> assigneeAccountIds,
+        String memo,
+        @NotNull OffsetDateTime clientTs) {}

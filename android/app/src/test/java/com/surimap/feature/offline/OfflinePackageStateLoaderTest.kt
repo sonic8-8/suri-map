@@ -15,6 +15,7 @@ import com.surimap.testing.incidentIdFixture
 import com.surimap.testing.manifestIdFixture
 import com.surimap.testing.policePhoneIdFixture
 import java.io.IOException
+import kotlin.reflect.KClass
 import kotlinx.coroutines.runBlocking
 import okhttp3.Call
 import okhttp3.Callback
@@ -29,7 +30,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import kotlin.reflect.KClass
 
 @RunWith(RobolectricTestRunner::class)
 class OfflinePackageStateLoaderTest {
@@ -404,17 +404,16 @@ class OfflinePackageStateLoaderTest {
         callFactory: Call.Factory,
         installation: OfflinePackageInstallationStatus,
         accessTokenProvider: AccessTokenProvider = NoAccessTokenProvider
-    ): OfflinePackageStateLoader =
-        OfflinePackageStateLoader(
-            repository =
-            OfflinePackageRepository(
-                apiClient = SuriMapApiClient(baseUrl = "https://suri-map.internal", callFactory = callFactory),
-                accessTokenProvider = accessTokenProvider
-            ),
-            incidentId = INCIDENT_ID,
-            policePhoneId = POLICE_PHONE_ID,
-            localInstallationStatus = { installation }
-        )
+    ): OfflinePackageStateLoader = OfflinePackageStateLoader(
+        repository =
+        OfflinePackageRepository(
+            apiClient = SuriMapApiClient(baseUrl = "https://suri-map.internal", callFactory = callFactory),
+            accessTokenProvider = accessTokenProvider
+        ),
+        incidentId = INCIDENT_ID,
+        policePhoneId = POLICE_PHONE_ID,
+        localInstallationStatus = { installation }
+    )
 
     @Test
     fun localPackageItemProgressOverridesManifestItemProgress() = runBlocking {
@@ -594,24 +593,20 @@ class OfflinePackageStateLoaderTest {
         assertTrue(source.contains("upsertAll"))
     }
 
-    private fun loaderFor(response: Response): OfflinePackageStateLoader {
-        return OfflinePackageStateLoader(
-            repository =
-            OfflinePackageRepository(
-                apiClient =
-                SuriMapApiClient(
-                    baseUrl = "https://suri-map.internal",
-                    callFactory = CapturingCallFactory(response)
-                )
-            ),
-            incidentId = INCIDENT_ID,
-            policePhoneId = POLICE_PHONE_ID
-        )
-    }
+    private fun loaderFor(response: Response): OfflinePackageStateLoader = OfflinePackageStateLoader(
+        repository =
+        OfflinePackageRepository(
+            apiClient =
+            SuriMapApiClient(
+                baseUrl = "https://suri-map.internal",
+                callFactory = CapturingCallFactory(response)
+            )
+        ),
+        incidentId = INCIDENT_ID,
+        policePhoneId = POLICE_PHONE_ID
+    )
 
-    private class CapturingCallFactory(
-        private val response: Response
-    ) : Call.Factory {
+    private class CapturingCallFactory(private val response: Response) : Call.Factory {
         var lastRequest: Request? = null
 
         override fun newCall(request: Request): Call {
@@ -624,10 +619,7 @@ class OfflinePackageStateLoaderTest {
         override fun newCall(request: Request): Call = FailingCall(request)
     }
 
-    private class CapturingCall(
-        private val request: Request,
-        private val response: Response
-    ) : Call {
+    private class CapturingCall(private val request: Request, private val response: Response) : Call {
         override fun request(): Request = request
         override fun execute(): Response = response.newBuilder().request(request).build()
         override fun enqueue(responseCallback: Callback) = error("async calls are not used")
@@ -642,9 +634,7 @@ class OfflinePackageStateLoaderTest {
         override fun clone(): Call = CapturingCall(request, response)
     }
 
-    private class FailingCall(
-        private val request: Request
-    ) : Call {
+    private class FailingCall(private val request: Request) : Call {
         override fun request(): Request = request
         override fun execute(): Response = throw IOException("network unavailable")
         override fun enqueue(responseCallback: Callback) = error("async calls are not used")
@@ -659,15 +649,13 @@ class OfflinePackageStateLoaderTest {
         override fun clone(): Call = FailingCall(request)
     }
 
-    private fun response(statusCode: Int, body: String): Response {
-        return Response.Builder()
-            .request(Request.Builder().url("https://suri-map.internal/placeholder").build())
-            .protocol(Protocol.HTTP_1_1)
-            .code(statusCode)
-            .message("test")
-            .body(body.toResponseBody())
-            .build()
-    }
+    private fun response(statusCode: Int, body: String): Response = Response.Builder()
+        .request(Request.Builder().url("https://suri-map.internal/placeholder").build())
+        .protocol(Protocol.HTTP_1_1)
+        .code(statusCode)
+        .message("test")
+        .body(body.toResponseBody())
+        .build()
 
     private companion object {
         val INCIDENT_ID = incidentIdFixture("precinct-first-001")

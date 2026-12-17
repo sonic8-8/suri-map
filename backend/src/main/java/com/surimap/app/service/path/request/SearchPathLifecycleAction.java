@@ -1,7 +1,7 @@
 package com.surimap.app.service.path.request;
 
 public enum SearchPathLifecycleAction {
-  PAUSE,
-  RESUME,
-  END
+    PAUSE,
+    RESUME,
+    END
 }

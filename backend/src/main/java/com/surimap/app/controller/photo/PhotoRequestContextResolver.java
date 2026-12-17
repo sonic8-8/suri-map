@@ -10,42 +10,43 @@ import org.springframework.stereotype.Component;
 @Component
 public class PhotoRequestContextResolver {
 
-  private final SuriMapAuthenticationResolver authenticationResolver;
+    private final SuriMapAuthenticationResolver authenticationResolver;
 
-  public PhotoRequestContextResolver(SuriMapAuthenticationResolver authenticationResolver) {
-    this.authenticationResolver = authenticationResolver;
-  }
-
-  public PhotoRequestContext resolve(
-      String authorization, String channel, String idempotencyKey) {
-    requireAppChannel(channel);
-    requireIdempotencyKey(idempotencyKey);
-    requireAuthorization(authorization);
-
-    SuriMapAuthentication authentication = authenticationResolver.resolve(authorization, channel);
-    requireAppChannel(authentication.channel());
-
-    return new PhotoRequestContext(authentication, idempotencyKey);
-  }
-
-  private void requireAppChannel(String channel) {
-    if ("APP".equals(channel)) {
-      return;
+    public PhotoRequestContextResolver(SuriMapAuthenticationResolver authenticationResolver) {
+        this.authenticationResolver = authenticationResolver;
     }
-    throw new BusinessException(ErrorCode.CHANNEL_NOT_ALLOWED);
-  }
 
-  private void requireIdempotencyKey(String idempotencyKey) {
-    if (idempotencyKey != null && !idempotencyKey.isBlank()) {
-      return;
-    }
-    throw new BusinessException(ErrorCode.WRITE_CONFLICT);
-  }
+    public PhotoRequestContext resolve(
+            String authorization, String channel, String idempotencyKey) {
+        requireAppChannel(channel);
+        requireIdempotencyKey(idempotencyKey);
+        requireAuthorization(authorization);
 
-  private void requireAuthorization(String authorization) {
-    if (authorization != null && !authorization.isBlank()) {
-      return;
+        SuriMapAuthentication authentication =
+                authenticationResolver.resolve(authorization, channel);
+        requireAppChannel(authentication.channel());
+
+        return new PhotoRequestContext(authentication, idempotencyKey);
     }
-    throw new BusinessException(ErrorCode.INCIDENT_ACCESS_DENIED);
-  }
+
+    private void requireAppChannel(String channel) {
+        if ("APP".equals(channel)) {
+            return;
+        }
+        throw new BusinessException(ErrorCode.CHANNEL_NOT_ALLOWED);
+    }
+
+    private void requireIdempotencyKey(String idempotencyKey) {
+        if (idempotencyKey != null && !idempotencyKey.isBlank()) {
+            return;
+        }
+        throw new BusinessException(ErrorCode.WRITE_CONFLICT);
+    }
+
+    private void requireAuthorization(String authorization) {
+        if (authorization != null && !authorization.isBlank()) {
+            return;
+        }
+        throw new BusinessException(ErrorCode.INCIDENT_ACCESS_DENIED);
+    }
 }

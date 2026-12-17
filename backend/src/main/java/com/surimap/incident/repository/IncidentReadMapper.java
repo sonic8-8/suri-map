@@ -16,34 +16,36 @@ import org.apache.ibatis.annotations.Param;
 @Mapper
 public interface IncidentReadMapper {
 
-  List<ListRow> findActiveListByAccountId(
-      @Param("accountId") UUID accountId, @Param("status") String status);
+    List<ListRow> findActiveListByAccountId(
+            @Param("accountId") UUID accountId, @Param("status") String status);
 
-  List<ListRow> findActiveListByOrganizationType(
-      @Param("organizationType") String organizationType, @Param("status") String status);
+    List<ListRow> findActiveListByOrganizationType(
+            @Param("organizationType") String organizationType, @Param("status") String status);
 
-  Optional<DetailRow> findActiveDetailByIncidentIdAndAccountId(
-      @Param("incidentId") UUID incidentId, @Param("accountId") UUID accountId);
+    Optional<DetailRow> findActiveDetailByIncidentIdAndAccountId(
+            @Param("incidentId") UUID incidentId, @Param("accountId") UUID accountId);
 
-  Optional<DetailRow> findActiveDetailByIncidentIdAndOrganizationType(
-      @Param("incidentId") UUID incidentId, @Param("organizationType") String organizationType);
+    Optional<DetailRow> findActiveDetailByIncidentIdAndOrganizationType(
+            @Param("incidentId") UUID incidentId,
+            @Param("organizationType") String organizationType);
 
-  Optional<TerminalDetailRow> findTerminalDetailByIncidentIdAndAccountId(
-      @Param("incidentId") UUID incidentId, @Param("accountId") UUID accountId);
+    Optional<TerminalDetailRow> findTerminalDetailByIncidentIdAndAccountId(
+            @Param("incidentId") UUID incidentId, @Param("accountId") UUID accountId);
 
-  Optional<TerminalDetailRow> findTerminalDetailByIncidentIdAndOrganizationType(
-      @Param("incidentId") UUID incidentId, @Param("organizationType") String organizationType);
+    Optional<TerminalDetailRow> findTerminalDetailByIncidentIdAndOrganizationType(
+            @Param("incidentId") UUID incidentId,
+            @Param("organizationType") String organizationType);
 
-  int countIncidentById(@Param("incidentId") UUID incidentId);
+    int countIncidentById(@Param("incidentId") UUID incidentId);
 
-  int countActiveAssignmentsByAccountId(@Param("accountId") UUID accountId);
+    int countActiveAssignmentsByAccountId(@Param("accountId") UUID accountId);
 
-  Optional<MissingPersonRow> findMissingPersonByIncidentId(@Param("incidentId") UUID incidentId);
+    Optional<MissingPersonRow> findMissingPersonByIncidentId(@Param("incidentId") UUID incidentId);
 
-  List<AssignmentRow> findActiveAssignmentsByIncidentId(@Param("incidentId") UUID incidentId);
+    List<AssignmentRow> findActiveAssignmentsByIncidentId(@Param("incidentId") UUID incidentId);
 
-  List<AssignmentRow> findAssignedAccountsByIncidentId(@Param("incidentId") UUID incidentId);
+    List<AssignmentRow> findAssignedAccountsByIncidentId(@Param("incidentId") UUID incidentId);
 
-  List<AssignmentTargetRow> findActiveAssignmentTargetsByIncidentId(
-      @Param("incidentId") UUID incidentId);
+    List<AssignmentTargetRow> findActiveAssignmentTargetsByIncidentId(
+            @Param("incidentId") UUID incidentId);
 }

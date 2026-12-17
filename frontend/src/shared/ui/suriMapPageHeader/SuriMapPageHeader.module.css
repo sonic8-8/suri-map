@@ -411,7 +411,9 @@
   border: 1px solid color-mix(in srgb, #d63a3a 42%, var(--suri-board-border));
   border-radius: 8px;
   background: color-mix(in srgb, var(--suri-board-panel-bg) 96%, transparent);
-  box-shadow: 0 16px 34px rgb(0 0 0 / 24%), 0 0 0 1px rgb(255 255 255 / 4%) inset;
+  box-shadow:
+    0 16px 34px rgb(0 0 0 / 24%),
+    0 0 0 1px rgb(255 255 255 / 4%) inset;
   font-family: Pretendard, sans-serif;
   transform: translate(-50%, -50%);
   backdrop-filter: blur(8px);

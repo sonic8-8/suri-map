@@ -60,7 +60,7 @@ function createActiveOperationalPeriodLabel(board: AreaEditBoardResponseDto | nu
   const opRow = readSlotRows(board, 'op_toggle').find(
     (row) => readString(row, 'opId') === board.activeOpId || readString(row, 'id') === board.activeOpId,
   );
-  const sequence = opRow ? readNumber(opRow, 'sequenceNumber') ?? readNumber(opRow, 'sequence') : null;
+  const sequence = opRow ? (readNumber(opRow, 'sequenceNumber') ?? readNumber(opRow, 'sequence')) : null;
 
   return sequence ? `OP ${sequence}차` : 'OP 정보 있음';
 }
@@ -74,7 +74,10 @@ export function createIncidentContext(
   const assignments = incidentDetail && 'assignments' in incidentDetail ? incidentDetail.assignments : [];
   const status = incidentDetail?.status ?? 'OPEN';
   const displayName = missingPerson?.displayName?.trim() || null;
-  const lastSeenLabel = createLastSeenLabel(missingPerson?.lastSeenAt ?? null, missingPerson?.lastSeenLocationText ?? null);
+  const lastSeenLabel = createLastSeenLabel(
+    missingPerson?.lastSeenAt ?? null,
+    missingPerson?.lastSeenLocationText ?? null,
+  );
   const assignmentLabel = assignments.length > 0 ? `${assignments.length}개 계정` : '배정 계정 없음';
   const activeOperationalPeriodLabel = createActiveOperationalPeriodLabel(board);
 

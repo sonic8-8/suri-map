@@ -11,8 +11,8 @@ import org.springframework.context.annotation.Configuration;
 @MapperScan(basePackages = "com.surimap", annotationClass = Mapper.class)
 public class MyBatisConfig {
 
-  @Bean
-  public ConfigurationCustomizer configureObjectFactory() {
-    return configuration -> configuration.setObjectFactory(new MyBatisObjectFactory());
-  }
+    @Bean
+    public ConfigurationCustomizer configureObjectFactory() {
+        return configuration -> configuration.setObjectFactory(new MyBatisObjectFactory());
+    }
 }

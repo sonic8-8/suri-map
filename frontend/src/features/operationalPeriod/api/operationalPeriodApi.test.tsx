@@ -37,9 +37,7 @@ describe('operational period API', () => {
 
     await expect(api.list(INCIDENT_ID)).resolves.toBe(response);
 
-    expect(client.get).toHaveBeenCalledWith(
-      `/incidents/${INCIDENT_ID}/operational-periods`,
-    );
+    expect(client.get).toHaveBeenCalledWith(`/incidents/${INCIDENT_ID}/operational-periods`);
   });
 
   test('creates operational period with idempotency key', async () => {
@@ -69,11 +67,7 @@ describe('operational period API', () => {
   });
 
   test('query and mutation hooks use stable keys', async () => {
-    expect(operationalPeriodQueryKeys.list(INCIDENT_ID)).toEqual([
-      'operationalPeriods',
-      'list',
-      INCIDENT_ID,
-    ]);
+    expect(operationalPeriodQueryKeys.list(INCIDENT_ID)).toEqual(['operationalPeriods', 'list', INCIDENT_ID]);
 
     const operationalPeriodApi = {
       list: vi.fn(async () => ({

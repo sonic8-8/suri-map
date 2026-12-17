@@ -14,29 +14,29 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 public class MarkerUpdateRequest {
 
-  @NotNull @Positive private Long version;
-  private GeoJsonPoint location;
-  private String memo;
-  private String type;
+    @NotNull @Positive private Long version;
+    private GeoJsonPoint location;
+    private String memo;
+    private String type;
 
-  @Builder
-  private MarkerUpdateRequest(Long version, GeoJsonPoint location, String memo, String type) {
-    this.version = version;
-    this.location = location;
-    this.memo = memo;
-    this.type = type;
-  }
+    @Builder
+    private MarkerUpdateRequest(Long version, GeoJsonPoint location, String memo, String type) {
+        this.version = version;
+        this.location = location;
+        this.memo = memo;
+        this.type = type;
+    }
 
-  public MarkerUpdateServiceRequest toServiceRequest(
-      UUID markerId, SuriMapAuthentication authentication, String idempotencyKey) {
-    return MarkerUpdateServiceRequest.builder()
-        .markerId(markerId)
-        .version(version)
-        .location(location)
-        .memo(memo)
-        .type(type)
-        .authentication(authentication)
-        .idempotencyKey(idempotencyKey)
-        .build();
-  }
+    public MarkerUpdateServiceRequest toServiceRequest(
+            UUID markerId, SuriMapAuthentication authentication, String idempotencyKey) {
+        return MarkerUpdateServiceRequest.builder()
+                .markerId(markerId)
+                .version(version)
+                .location(location)
+                .memo(memo)
+                .type(type)
+                .authentication(authentication)
+                .idempotencyKey(idempotencyKey)
+                .build();
+    }
 }

@@ -110,10 +110,7 @@ describe('search area API', () => {
       version: 3,
     };
     const client = fakeApiClient(updateResponse);
-    const postOverride: ApiClient['post'] = async function <TResponse, TBody = unknown>(
-      path: string,
-      body: TBody,
-    ) {
+    const postOverride: ApiClient['post'] = async function <TResponse, TBody = unknown>(path: string, body: TBody) {
       void body;
       return (path.endsWith('/split') ? splitResponse : assignmentResponse) as TResponse;
     };

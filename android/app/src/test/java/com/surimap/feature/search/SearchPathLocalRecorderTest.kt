@@ -137,21 +137,19 @@ class SearchPathLocalRecorderTest {
         }
     }
 
-    private fun points(): List<PathPoint> =
-        listOf(
-            pathPoint(0),
-            pathPoint(1)
-        )
+    private fun points(): List<PathPoint> = listOf(
+        pathPoint(0),
+        pathPoint(1)
+    )
 
-    private fun pathPoint(index: Int): PathPoint =
-        PathPoint(
-            pointId = "pt-${(index + 1).toString().padStart(3, '0')}",
-            lon = 126.969123 + (index * 0.0001),
-            lat = 37.579123 + (index * 0.0001),
-            speedMps = 1.4,
-            horizontalAccuracyM = 5,
-            clientTs = CLIENT_TS.plusSeconds(index * 5L)
-        )
+    private fun pathPoint(index: Int): PathPoint = PathPoint(
+        pointId = "pt-${(index + 1).toString().padStart(3, '0')}",
+        lon = 126.969123 + (index * 0.0001),
+        lat = 37.579123 + (index * 0.0001),
+        speedMps = 1.4,
+        horizontalAccuracyM = 5,
+        clientTs = CLIENT_TS.plusSeconds(index * 5L)
+    )
 
     private fun sequenceSource(first: Long): () -> Long {
         var next = first

@@ -216,21 +216,21 @@ class MarkerRepository(
         return enqueue(
             command.toOperation(
                 method = "POST",
-                endpoint = "/api/markers/${encodePathSegment(command.markerId)}/photos/${encodePathSegment(command.photoId)}/attach",
+                endpoint = "/api/markers/${encodePathSegment(
+                    command.markerId
+                )}/photos/${encodePathSegment(command.photoId)}/attach",
                 payload = payload
             )
         )
     }
 
-    suspend fun listMarkers(query: MarkerReadQuery): SuriMapApiResponse {
-        return apiClient.execute(
-            SuriMapApiRequest(
-                method = "GET",
-                path = markerReadQueryPath(query),
-                accessToken = accessTokenProvider.accessToken()
-            )
+    suspend fun listMarkers(query: MarkerReadQuery): SuriMapApiResponse = apiClient.execute(
+        SuriMapApiRequest(
+            method = "GET",
+            path = markerReadQueryPath(query),
+            accessToken = accessTokenProvider.accessToken()
         )
-    }
+    )
 
     private suspend fun enqueue(operation: LocalWriteOperation): EnqueueResult {
         val client = requireNotNull(syncClient) { "SyncClient is required for marker writes" }
@@ -244,114 +244,102 @@ class MarkerRepository(
         payload: String,
         entityId: String?,
         entityType: String
-    ): LocalWriteOperation {
-        return LocalWriteOperation(
-            operationId = operationId,
-            incidentId = incidentId,
-            policePhoneId = policePhoneId,
-            dependencyGroup = dependencyGroup,
-            sequence = sequence,
-            method = method,
-            endpoint = endpoint,
-            payload = payload,
-            bodyHash = canonicalBodyHash(payload),
-            idempotencyKey = idempotencyKey,
-            clientTs = clientTs,
-            clockOffsetMs = clockOffsetMs,
-            clockSyncedAt = clockSyncedAt,
-            opId = opId,
-            entityId = entityId,
-            entityType = entityType,
-            accountId = accountId
-        )
-    }
+    ): LocalWriteOperation = LocalWriteOperation(
+        operationId = operationId,
+        incidentId = incidentId,
+        policePhoneId = policePhoneId,
+        dependencyGroup = dependencyGroup,
+        sequence = sequence,
+        method = method,
+        endpoint = endpoint,
+        payload = payload,
+        bodyHash = canonicalBodyHash(payload),
+        idempotencyKey = idempotencyKey,
+        clientTs = clientTs,
+        clockOffsetMs = clockOffsetMs,
+        clockSyncedAt = clockSyncedAt,
+        opId = opId,
+        entityId = entityId,
+        entityType = entityType,
+        accountId = accountId
+    )
 
     private fun UpdateMarkerCommand.toOperation(
         method: String,
         endpoint: String,
         payload: String
-    ): LocalWriteOperation {
-        return LocalWriteOperation(
-            operationId = operationId,
-            incidentId = incidentId,
-            policePhoneId = policePhoneId,
-            dependencyGroup = DependencyGroup.MARKER,
-            sequence = sequence,
-            method = method,
-            endpoint = endpoint,
-            payload = payload,
-            bodyHash = canonicalBodyHash(payload),
-            idempotencyKey = idempotencyKey,
-            clientTs = clientTs,
-            clockOffsetMs = clockOffsetMs,
-            clockSyncedAt = clockSyncedAt,
-            opId = opId,
-            entityId = markerId,
-            entityType = "marker",
-            accountId = accountId
-        )
-    }
+    ): LocalWriteOperation = LocalWriteOperation(
+        operationId = operationId,
+        incidentId = incidentId,
+        policePhoneId = policePhoneId,
+        dependencyGroup = DependencyGroup.MARKER,
+        sequence = sequence,
+        method = method,
+        endpoint = endpoint,
+        payload = payload,
+        bodyHash = canonicalBodyHash(payload),
+        idempotencyKey = idempotencyKey,
+        clientTs = clientTs,
+        clockOffsetMs = clockOffsetMs,
+        clockSyncedAt = clockSyncedAt,
+        opId = opId,
+        entityId = markerId,
+        entityType = "marker",
+        accountId = accountId
+    )
 
     private fun DeleteMarkerCommand.toOperation(
         method: String,
         endpoint: String,
         payload: String
-    ): LocalWriteOperation {
-        return LocalWriteOperation(
-            operationId = operationId,
-            incidentId = incidentId,
-            policePhoneId = policePhoneId,
-            dependencyGroup = DependencyGroup.MARKER,
-            sequence = sequence,
-            method = method,
-            endpoint = endpoint,
-            payload = payload,
-            bodyHash = canonicalBodyHash(payload),
-            idempotencyKey = idempotencyKey,
-            clientTs = clientTs,
-            clockOffsetMs = clockOffsetMs,
-            clockSyncedAt = clockSyncedAt,
-            opId = opId,
-            entityId = markerId,
-            entityType = "marker",
-            accountId = accountId
-        )
-    }
+    ): LocalWriteOperation = LocalWriteOperation(
+        operationId = operationId,
+        incidentId = incidentId,
+        policePhoneId = policePhoneId,
+        dependencyGroup = DependencyGroup.MARKER,
+        sequence = sequence,
+        method = method,
+        endpoint = endpoint,
+        payload = payload,
+        bodyHash = canonicalBodyHash(payload),
+        idempotencyKey = idempotencyKey,
+        clientTs = clientTs,
+        clockOffsetMs = clockOffsetMs,
+        clockSyncedAt = clockSyncedAt,
+        opId = opId,
+        entityId = markerId,
+        entityType = "marker",
+        accountId = accountId
+    )
 
     private fun PhotoUploadUrlCommand.toOperation(
         method: String,
         endpoint: String,
         payload: String,
         entityId: String
-    ): LocalWriteOperation {
-        return LocalWriteOperation(
-            operationId = operationId,
-            incidentId = incidentId,
-            policePhoneId = policePhoneId,
-            dependencyGroup = DependencyGroup.PHOTO,
-            sequence = sequence,
-            method = method,
-            endpoint = endpoint,
-            payload = payload,
-            bodyHash = canonicalBodyHash(payload),
-            idempotencyKey = idempotencyKey,
-            clientTs = clientTs,
-            clockOffsetMs = clockOffsetMs,
-            clockSyncedAt = clockSyncedAt,
-            opId = opId,
-            entityId = entityId,
-            entityType = "marker_photo",
-            parentOperationId = parentOperationId,
-            accountId = accountId
-        )
-    }
+    ): LocalWriteOperation = LocalWriteOperation(
+        operationId = operationId,
+        incidentId = incidentId,
+        policePhoneId = policePhoneId,
+        dependencyGroup = DependencyGroup.PHOTO,
+        sequence = sequence,
+        method = method,
+        endpoint = endpoint,
+        payload = payload,
+        bodyHash = canonicalBodyHash(payload),
+        idempotencyKey = idempotencyKey,
+        clientTs = clientTs,
+        clockOffsetMs = clockOffsetMs,
+        clockSyncedAt = clockSyncedAt,
+        opId = opId,
+        entityId = entityId,
+        entityType = "marker_photo",
+        parentOperationId = parentOperationId,
+        accountId = accountId
+    )
 
-    private fun PhotoAttachCommand.toOperation(
-        method: String,
-        endpoint: String,
-        payload: String
-    ): LocalWriteOperation {
-        return LocalWriteOperation(
+    private fun PhotoAttachCommand.toOperation(method: String, endpoint: String, payload: String): LocalWriteOperation =
+        LocalWriteOperation(
             operationId = operationId,
             incidentId = incidentId,
             policePhoneId = policePhoneId,
@@ -371,7 +359,6 @@ class MarkerRepository(
             parentOperationId = parentOperationId,
             accountId = accountId
         )
-    }
 
     private fun markerReadQueryPath(query: MarkerReadQuery): String {
         val queryPairs = listOfNotNull(
@@ -393,29 +380,24 @@ private fun markerLocation(lon: Double?, lat: Double?): String? {
     return geoJsonPoint(lon, lat)
 }
 
-private fun createMarkerPhotos(photos: List<CreateMarkerPhotoCommand>): String =
-    jsonArray(
-        photos.map { photo ->
-            jsonObject(
-                "photoId" to jsonString(photo.photoId),
-                "sizeBytes" to jsonNumber(photo.sizeBytes),
-                "contentType" to jsonString(photo.contentType),
-                "width" to photo.width?.let(::jsonNumber),
-                "height" to photo.height?.let(::jsonNumber),
-                "checksumSha256" to photo.checksumSha256?.let(::jsonString)
-            )
-        }
-    )
+private fun createMarkerPhotos(photos: List<CreateMarkerPhotoCommand>): String = jsonArray(
+    photos.map { photo ->
+        jsonObject(
+            "photoId" to jsonString(photo.photoId),
+            "sizeBytes" to jsonNumber(photo.sizeBytes),
+            "contentType" to jsonString(photo.contentType),
+            "width" to photo.width?.let(::jsonNumber),
+            "height" to photo.height?.let(::jsonNumber),
+            "checksumSha256" to photo.checksumSha256?.let(::jsonString)
+        )
+    }
+)
 
-private fun geoJsonPoint(lon: Double, lat: Double): String {
-    return jsonObject(
-        "type" to jsonString("Point"),
-        "coordinates" to jsonArray(listOf(jsonNumber(lon), jsonNumber(lat)))
-    )
-}
+private fun geoJsonPoint(lon: Double, lat: Double): String = jsonObject(
+    "type" to jsonString("Point"),
+    "coordinates" to jsonArray(listOf(jsonNumber(lon), jsonNumber(lat)))
+)
 
 private fun encodePathSegment(value: String): String = encodeQueryValue(value).replace("+", "%20")
 
-private fun encodeQueryValue(value: String): String {
-    return URLEncoder.encode(value, StandardCharsets.UTF_8.toString())
-}
+private fun encodeQueryValue(value: String): String = URLEncoder.encode(value, StandardCharsets.UTF_8.toString())

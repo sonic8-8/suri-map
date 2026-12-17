@@ -7,10 +7,7 @@ import {
 import type { CompletedAreaDraft } from '../../../../../shared/model/areaDraft';
 import { areaColorTokens, type AreaColorToken } from '../../../../../shared/constants/areaColorTokens';
 import { getAreaColorToken } from '../../../../../shared/model/areaColorRegistry';
-import type {
-  SearchAreaAssignedAccount,
-  SearchAreaTreeNode,
-} from '../../constants/mockSituationBoard';
+import type { SearchAreaAssignedAccount, SearchAreaTreeNode } from '../../constants/mockSituationBoard';
 import type { SituationBoardResponseDto } from '../../../data/getSituationBoard';
 import {
   isRecord,
@@ -55,9 +52,7 @@ export function toSearchAreaRows(board: SituationBoardResponseDto): BoardSearchA
         id,
         opId: readString(row, 'opId') ?? readString(row, 'operationalPeriodId'),
         parentAreaId:
-          readString(row, 'parentAreaId') ??
-          readString(row, 'parentSearchAreaId') ??
-          readString(row, 'parentId'),
+          readString(row, 'parentAreaId') ?? readString(row, 'parentSearchAreaId') ?? readString(row, 'parentId'),
         areaLevel,
         status: readSearchAreaStatus(row),
         name: readString(row, 'name') ?? areaLevel,
@@ -210,7 +205,7 @@ function enrichAreaOrganizationLabels(area: SearchAreaTreeNode): SearchAreaTreeN
   const unitLabel = isGenericAreaName(area.name) ? derivedUnitLabel : normalizeDisplayLabel(area.name);
   return {
     ...area,
-    name: isGenericAreaName(area.name) ? unitLabel ?? area.name : area.name,
+    name: isGenericAreaName(area.name) ? (unitLabel ?? area.name) : area.name,
     children: unitLabel ? children.map((child) => stripUnitLabelFromArea(child, unitLabel)) : children,
   };
 }
@@ -247,10 +242,7 @@ function stripUnitLabelFromArea(area: SearchAreaTreeNode, unitLabel: string): Se
 }
 
 function deriveTeamAreaLabel(area: SearchAreaTreeNode, unitLabel: string) {
-  const labels = [
-    area.name,
-    ...(area.assignedAccounts ?? []).map((account) => account.displayName),
-  ]
+  const labels = [area.name, ...(area.assignedAccounts ?? []).map((account) => account.displayName)]
     .map(normalizeDisplayLabel)
     .filter(Boolean);
 
@@ -267,7 +259,10 @@ function stripUnitPrefix(label: string, unitLabel: string) {
   const normalizedUnitLabel = normalizeDisplayLabel(unitLabel);
   if (!normalizedLabel.startsWith(normalizedUnitLabel)) return null;
 
-  const strippedLabel = normalizedLabel.slice(normalizedUnitLabel.length).replace(/^[\s·/-]+/, '').trim();
+  const strippedLabel = normalizedLabel
+    .slice(normalizedUnitLabel.length)
+    .replace(/^[\s·/-]+/, '')
+    .trim();
   return strippedLabel && strippedLabel !== normalizedLabel ? strippedLabel : null;
 }
 

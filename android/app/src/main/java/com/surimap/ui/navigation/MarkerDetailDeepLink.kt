@@ -5,8 +5,8 @@ import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 
 object MarkerDetailDeepLink {
-    const val MarkerIdArg: String = "markerId"
-    val RoutePattern: String = "${PolicePhoneRoute.MarkerDetail.route}/{$MarkerIdArg}"
+    const val MARKER_ID_ARG: String = "markerId"
+    val RoutePattern: String = "${PolicePhoneRoute.MarkerDetail.route}/{$MARKER_ID_ARG}"
 
     fun route(markerId: String): String {
         val id = markerId.takeIf(String::isNotBlank) ?: return PolicePhoneRoute.MarkerDetail.route
@@ -24,6 +24,5 @@ object MarkerDetailDeepLink {
     private fun encode(value: String): String =
         URLEncoder.encode(value, StandardCharsets.UTF_8.toString()).replace("+", "%20")
 
-    private fun decode(value: String): String =
-        URLDecoder.decode(value, StandardCharsets.UTF_8.toString())
+    private fun decode(value: String): String = URLDecoder.decode(value, StandardCharsets.UTF_8.toString())
 }

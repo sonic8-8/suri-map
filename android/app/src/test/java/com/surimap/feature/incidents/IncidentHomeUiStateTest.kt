@@ -1,8 +1,8 @@
 package com.surimap.feature.incidents
 
+import com.surimap.feature.incidents.ui.IncidentAssignmentUiState
 import com.surimap.feature.incidents.ui.IncidentHomeMapDataStatus
 import com.surimap.feature.incidents.ui.IncidentHomeUiState
-import com.surimap.feature.incidents.ui.IncidentAssignmentUiState
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test

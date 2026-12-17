@@ -12,6 +12,6 @@ import lombok.NoArgsConstructor;
 @Builder
 public class PhotoRequestContext {
 
-  private SuriMapAuthentication authentication;
-  private String idempotencyKey;
+    private SuriMapAuthentication authentication;
+    private String idempotencyKey;
 }

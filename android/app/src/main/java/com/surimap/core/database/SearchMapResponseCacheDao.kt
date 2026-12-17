@@ -20,12 +20,7 @@ interface SearchMapResponseCacheDao {
         LIMIT 1
         """
     )
-    suspend fun find(
-        incidentId: String,
-        opId: String,
-        accountId: String,
-        source: String
-    ): SearchMapResponseCacheEntity?
+    suspend fun find(incidentId: String, opId: String, accountId: String, source: String): SearchMapResponseCacheEntity?
 
     @Query(
         """
@@ -35,11 +30,7 @@ interface SearchMapResponseCacheDao {
           AND account_id = :accountId
         """
     )
-    suspend fun findVersions(
-        incidentId: String,
-        opId: String,
-        accountId: String
-    ): List<SearchMapResponseCacheVersion>
+    suspend fun findVersions(incidentId: String, opId: String, accountId: String): List<SearchMapResponseCacheVersion>
 
     @Query(
         """
@@ -50,10 +41,5 @@ interface SearchMapResponseCacheDao {
           AND source = :source
         """
     )
-    suspend fun delete(
-        incidentId: String,
-        opId: String,
-        accountId: String,
-        source: String
-    )
+    suspend fun delete(incidentId: String, opId: String, accountId: String, source: String)
 }

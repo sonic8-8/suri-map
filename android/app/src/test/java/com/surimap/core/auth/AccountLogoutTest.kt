@@ -159,7 +159,9 @@ class AccountLogoutTest {
     @Test
     fun expiredAccessTokenLogoutRevokesFcmWithRefreshedTokenOfLoggingOutAccount() = runBlocking {
         phone.logIn(ACCOUNT_A)
-        val expiredAccessToken = AndroidOidcLoginClient.sessionFromAuthStateJson(phone.screenSessions.load())!!.accessToken
+        val expiredAccessToken = AndroidOidcLoginClient.sessionFromAuthStateJson(
+            phone.screenSessions.load()
+        )!!.accessToken
         val fcm = FcmFixture()
 
         logout(startFcmCleanup = fcm.startCleanup(this)).logOut()
@@ -206,7 +208,9 @@ class AccountLogoutTest {
     @Test
     fun refreshBodyReadFailureStillCompletesFcmCleanupWithScreenSessionToken() = runBlocking {
         phone.logIn(ACCOUNT_A)
-        val screenAccessToken = AndroidOidcLoginClient.sessionFromAuthStateJson(phone.screenSessions.load())!!.accessToken
+        val screenAccessToken = AndroidOidcLoginClient.sessionFromAuthStateJson(
+            phone.screenSessions.load()
+        )!!.accessToken
         phone.keycloak.refreshBodyReadFails = true
         val fcm = FcmFixture()
 
@@ -344,39 +348,39 @@ class AccountLogoutTest {
             coordinator().startLogoutCleanup(scope, POLICE_PHONE_ID, accessToken).also { cleanup = it }
         }
 
-        fun coordinator(): FcmRegistrationCoordinator =
-            FcmRegistrationCoordinator(
-                firebaseMessagingEnabled = true,
-                tokenProvider =
-                    object : FcmTokenProvider {
-                        override suspend fun currentToken(): String = "fcm-token-a"
+        fun coordinator(): FcmRegistrationCoordinator = FcmRegistrationCoordinator(
+            firebaseMessagingEnabled = true,
+            tokenProvider =
+            object : FcmTokenProvider {
+                override suspend fun currentToken(): String = "fcm-token-a"
 
-                        override suspend fun deleteToken() {
-                            calls += "deleteToken"
-                        }
-                    },
-                stateStore = stateStore,
-                registerToken = {
-                    calls += "register"
-                    SuriMapApiResponse(statusCode = 200, body = null, errorCode = null)
-                },
-                revokeToken = { _, accessToken ->
-                    calls += "revoke"
-                    revokedWith += accessToken
-                    revoke()
-                    SuriMapApiResponse(statusCode = 204, body = null, errorCode = null)
+                override suspend fun deleteToken() {
+                    calls += "deleteToken"
                 }
-            )
+            },
+            stateStore = stateStore,
+            registerToken = {
+                calls += "register"
+                SuriMapApiResponse(statusCode = 200, body = null, errorCode = null)
+            },
+            revokeToken = { _, accessToken ->
+                calls += "revoke"
+                revokedWith += accessToken
+                revoke()
+                SuriMapApiResponse(statusCode = 204, body = null, errorCode = null)
+            }
+        )
     }
 
-    private fun logout(startFcmCleanup: (suspend () -> String?) -> Job = { _ ->
-        steps += "fcmCleanup"
-        Job().apply { complete() }
-    }): AccountLogout =
-        AccountLogout(
-            screenSessions = phone.screenSessions,
-            accountSessions = phone.accountSessions,
-            keycloak = phone.keycloakClient(),
-            startFcmCleanup = startFcmCleanup
-        )
+    private fun logout(
+        startFcmCleanup: (suspend () -> String?) -> Job = { _ ->
+            steps += "fcmCleanup"
+            Job().apply { complete() }
+        }
+    ): AccountLogout = AccountLogout(
+        screenSessions = phone.screenSessions,
+        accountSessions = phone.accountSessions,
+        keycloak = phone.keycloakClient(),
+        startFcmCleanup = startFcmCleanup
+    )
 }

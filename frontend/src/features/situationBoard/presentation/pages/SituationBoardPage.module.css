@@ -44,9 +44,7 @@
 }
 
 .page :global(.situation-board-loading-screen) {
-  background:
-    radial-gradient(circle at 50% 42%, rgba(56, 189, 248, 0.16), transparent 28%),
-    #07111f;
+  background: radial-gradient(circle at 50% 42%, rgba(56, 189, 248, 0.16), transparent 28%), #07111f;
 }
 
 .page :global(.situation-board-loading-spinner) {

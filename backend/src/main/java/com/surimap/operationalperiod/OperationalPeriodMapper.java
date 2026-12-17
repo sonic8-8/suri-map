@@ -10,20 +10,20 @@ import org.apache.ibatis.annotations.Param;
 @Mapper
 public interface OperationalPeriodMapper {
 
-  void insert(OperationalPeriod op);
+    void insert(OperationalPeriod op);
 
-  Optional<OperationalPeriod> findByIncidentAndSequence(
-      @Param("incidentId") UUID incidentId, @Param("sequenceNumber") int sequenceNumber);
+    Optional<OperationalPeriod> findByIncidentAndSequence(
+            @Param("incidentId") UUID incidentId, @Param("sequenceNumber") int sequenceNumber);
 
-  Integer lockIncidentForTransition(@Param("incidentId") UUID incidentId);
+    Integer lockIncidentForTransition(@Param("incidentId") UUID incidentId);
 
-  Optional<OperationalPeriod> findActiveByIncident(@Param("incidentId") UUID incidentId);
+    Optional<OperationalPeriod> findActiveByIncident(@Param("incidentId") UUID incidentId);
 
-  List<OperationalPeriod> findAllByIncidentOrderBySequence(@Param("incidentId") UUID incidentId);
+    List<OperationalPeriod> findAllByIncidentOrderBySequence(@Param("incidentId") UUID incidentId);
 
-  void endActive(
-      @Param("id") UUID id,
-      @Param("endedByAccountId") UUID endedByAccountId,
-      @Param("endedAt") java.time.Instant endedAt,
-      @Param("version") long version);
+    void endActive(
+            @Param("id") UUID id,
+            @Param("endedByAccountId") UUID endedByAccountId,
+            @Param("endedAt") java.time.Instant endedAt,
+            @Param("version") long version);
 }

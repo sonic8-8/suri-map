@@ -13,8 +13,8 @@ import com.surimap.core.searcharea.SearchAreaReadRepository
 import com.surimap.feature.search.ui.SearchLayerKind
 import com.surimap.feature.search.ui.SearchLifecycleStatus
 import com.surimap.feature.search.ui.SearchMapAssignmentUiState
-import com.surimap.feature.search.ui.SearchMapLayerVisualStyle
 import com.surimap.feature.search.ui.SearchMapLayerUiState
+import com.surimap.feature.search.ui.SearchMapLayerVisualStyle
 import com.surimap.feature.search.ui.SearchMapSyncStatus
 import com.surimap.feature.search.ui.SearchMapUiState
 import com.surimap.feature.search.ui.SearchMapViewportBounds
@@ -143,14 +143,10 @@ class SearchMapStateLoader(
 
     fun fallbackForRemember(context: SearchMapSessionContext): SearchMapUiState = fallbackState(context, summary = null)
 
-    suspend fun fallback(context: SearchMapSessionContext): SearchMapUiState {
-        return fallbackState(context, summary = context.outboxSummaryOrNull())
-    }
+    suspend fun fallback(context: SearchMapSessionContext): SearchMapUiState =
+        fallbackState(context, summary = context.outboxSummaryOrNull())
 
-    private fun fallbackState(
-        context: SearchMapSessionContext,
-        summary: OutboxStatusSummary?
-    ): SearchMapUiState {
+    private fun fallbackState(context: SearchMapSessionContext, summary: OutboxStatusSummary?): SearchMapUiState {
         val incidentTitle = context.incidentId?.takeIf(String::isNotBlank) ?: "선택한 사건"
         val hasCurrentOp = !context.currentOpId.isNullOrBlank()
         val normalUnsentCount = summary?.normalUnsentCount ?: 0
@@ -230,13 +226,13 @@ class SearchMapStateLoader(
                     overlayId = area.optString("id").ifBlank { "overall-search-area" },
                     geoJson = geometry.toString(),
                     visualStyle =
-                            searchAreaVisualStyle(
-                                areaId = area.optString("id").ifBlank { "overall-search-area" },
-                                colorToken = area.areaColorToken(),
-                                kind = SearchLayerKind.Overall,
-                                highlighted = false,
-                                areaColorRegistry = areaColorRegistry
-                        )
+                    searchAreaVisualStyle(
+                        areaId = area.optString("id").ifBlank { "overall-search-area" },
+                        colorToken = area.areaColorToken(),
+                        kind = SearchLayerKind.Overall,
+                        highlighted = false,
+                        areaColorRegistry = areaColorRegistry
+                    )
                 )
             ) + fallback.layers.filterNot { layer ->
                 layer.kind == SearchLayerKind.Overall ||
@@ -276,11 +272,11 @@ class SearchMapStateLoader(
         return state.copy(
             assignmentLabel = opLayers.assignmentLabel() ?: state.assignmentLabel,
             layers =
-                state.layers
-                    .filterNot { layer ->
-                        layer.kind in setOf(SearchLayerKind.Unit, SearchLayerKind.Team) ||
-                            (layer.kind != SearchLayerKind.Overall && layer.geoJson == null)
-                    } + opLayers
+            state.layers
+                .filterNot { layer ->
+                    layer.kind in setOf(SearchLayerKind.Unit, SearchLayerKind.Team) ||
+                        (layer.kind != SearchLayerKind.Overall && layer.geoJson == null)
+                } + opLayers
         )
     }
 
@@ -384,10 +380,7 @@ class SearchMapStateLoader(
             .toString()
     }
 
-    private fun withInitialMarkersBody(
-        state: SearchMapUiState,
-        body: String
-    ): SearchMapUiState {
+    private fun withInitialMarkersBody(state: SearchMapUiState, body: String): SearchMapUiState {
         val assignedAreaIds = assignedAreaIds(body)
         val areaState =
             state.withAssignedAreas(assignedAreaIds).let { assignedState ->
@@ -484,10 +477,7 @@ class SearchMapStateLoader(
         }
     }
 
-    private fun withLiveMarkersBody(
-        state: SearchMapUiState,
-        body: String
-    ): LiveMarkerLoadResult {
+    private fun withLiveMarkersBody(state: SearchMapUiState, body: String): LiveMarkerLoadResult {
         val markerLayers = liveMarkerLayers(body)
         return LiveMarkerLoadResult(
             state.copy(layers = state.layers.withoutMarkerLayers() + markerLayers)
@@ -568,12 +558,11 @@ class SearchMapStateLoader(
             .joinToString(" · ")
     }
 
-    private fun missingPersonDisplayName(missingPerson: JSONObject?): String? =
-        missingPerson
-            ?.optString("displayName")
-            ?.ifBlank { missingPerson.optString("name") }
-            ?.withoutMissingPersonCode()
-            ?.takeIf(String::isNotBlank)
+    private fun missingPersonDisplayName(missingPerson: JSONObject?): String? = missingPerson
+        ?.optString("displayName")
+        ?.ifBlank { missingPerson.optString("name") }
+        ?.withoutMissingPersonCode()
+        ?.takeIf(String::isNotBlank)
 
     private fun JSONObject?.photoUrl(resourceBaseUrl: String?): String? {
         val rawUrl = this?.optString("photoUrl")?.takeIf(String::isNotBlank) ?: return null
@@ -635,21 +624,19 @@ class SearchMapStateLoader(
         )
     }
 
-    private fun String.toIncidentRoleLabel(): String =
-        when (this) {
-            "INCIDENT_COMMANDER" -> "사건 지휘"
-            "FIELD_COMMANDER" -> "현장 지휘"
-            "MEMBER" -> "수색 대원"
-            else -> "참여 계정"
-        }
+    private fun String.toIncidentRoleLabel(): String = when (this) {
+        "INCIDENT_COMMANDER" -> "사건 지휘"
+        "FIELD_COMMANDER" -> "현장 지휘"
+        "MEMBER" -> "수색 대원"
+        else -> "참여 계정"
+    }
 
-    private fun String.assignmentRolePriority(): Int =
-        when (this) {
-            "사건 지휘" -> 0
-            "현장 지휘" -> 1
-            "수색 대원" -> 2
-            else -> 3
-        }
+    private fun String.assignmentRolePriority(): Int = when (this) {
+        "사건 지휘" -> 0
+        "현장 지휘" -> 1
+        "수색 대원" -> 2
+        else -> 3
+    }
 
     private fun JSONObject.displayName(role: String): String {
         optString("accountDisplayName").takeIf(String::isNotBlank)?.let { return it }
@@ -664,34 +651,30 @@ class SearchMapStateLoader(
         return fallback.ifBlank { "참여 계정" }
     }
 
-    private fun String.toAccountTypeLabel(): String? =
-        when (uppercase()) {
-            "TEAM" -> "팀"
-            "PATROL_CAR" -> "순찰차"
-            "COMMAND" -> "지휘"
-            "" -> null
-            else -> "기타 계정"
-        }
+    private fun String.toAccountTypeLabel(): String? = when (uppercase()) {
+        "TEAM" -> "팀"
+        "PATROL_CAR" -> "순찰차"
+        "COMMAND" -> "지휘"
+        "" -> null
+        else -> "기타 계정"
+    }
 
-    private fun String.toOrganizationTypeLabel(): String? =
-        when (uppercase()) {
-            "MISSING_TEAM" -> "실종팀"
-            "SUPPORT_UNIT" -> "지원부대"
-            "POLICE_SUBSTATION" -> "파출소"
-            "" -> null
-            else -> "기타 조직"
-        }
+    private fun String.toOrganizationTypeLabel(): String? = when (uppercase()) {
+        "MISSING_TEAM" -> "실종팀"
+        "SUPPORT_UNIT" -> "지원부대"
+        "POLICE_SUBSTATION" -> "파출소"
+        "" -> null
+        else -> "기타 조직"
+    }
 
-    private fun String.toIncidentStatusLabel(): String =
-        when (uppercase()) {
-            "CLOSED" -> "종료"
-            "OPEN" -> "진행 중"
-            else -> takeIf(String::isNotBlank) ?: "진행 상태 확인 중"
-        }
+    private fun String.toIncidentStatusLabel(): String = when (uppercase()) {
+        "CLOSED" -> "종료"
+        "OPEN" -> "진행 중"
+        else -> takeIf(String::isNotBlank) ?: "진행 상태 확인 중"
+    }
 
-    private fun String?.toKstDateTimeLabel(): String? =
-        this?.takeIf(String::isNotBlank)
-            ?.let { value -> runCatching { KstDateTimeFormatter.format(Instant.parse(value)) }.getOrNull() }
+    private fun String?.toKstDateTimeLabel(): String? = this?.takeIf(String::isNotBlank)
+        ?.let { value -> runCatching { KstDateTimeFormatter.format(Instant.parse(value)) }.getOrNull() }
 
     private suspend fun SearchMapSessionContext.outboxSummaryOrNull(): OutboxStatusSummary? {
         val incidentId = incidentId?.takeIf(String::isNotBlank) ?: return null
@@ -699,14 +682,10 @@ class SearchMapStateLoader(
         return runCatching { outboxSummary(incidentId, policePhoneId, accountId) }.getOrNull()
     }
 
-    private fun oldestPendingMinutes(clientRequestedAt: Long): Int {
-        return ((nowMs() - clientRequestedAt).coerceAtLeast(0L) / MILLIS_PER_MINUTE).toInt()
-    }
+    private fun oldestPendingMinutes(clientRequestedAt: Long): Int =
+        ((nowMs() - clientRequestedAt).coerceAtLeast(0L) / MILLIS_PER_MINUTE).toInt()
 
-    private fun searchAreaLayers(
-        body: String,
-        areaColorRegistry: WebAreaColorRegistry
-    ): List<SearchMapLayerUiState> {
+    private fun searchAreaLayers(body: String, areaColorRegistry: WebAreaColorRegistry): List<SearchMapLayerUiState> {
         val root = runCatching { JSONObject(body) }.getOrNull() ?: return emptyList()
         val areas = root.optJSONArray("areas") ?: root.optJSONArray("items") ?: return emptyList()
         return buildList {
@@ -724,13 +703,13 @@ class SearchMapStateLoader(
                         overlayId = id,
                         geoJson = geometry.toString(),
                         visualStyle =
-                            searchAreaVisualStyle(
-                                areaId = id,
-                                colorToken = area.areaColorToken(),
-                                kind = kind,
-                                highlighted = highlighted,
-                                areaColorRegistry = areaColorRegistry
-                            )
+                        searchAreaVisualStyle(
+                            areaId = id,
+                            colorToken = area.areaColorToken(),
+                            kind = kind,
+                            highlighted = highlighted,
+                            areaColorRegistry = areaColorRegistry
+                        )
                     )
                 )
             }
@@ -835,17 +814,16 @@ class SearchMapStateLoader(
         }
     }
 
-    private fun List<LocalMarkerEntity>.pendingMarkerLayers(): List<SearchMapLayerUiState> =
-        map { marker ->
-            SearchMapLayerUiState(
-                label = "${marker.type.markerTypeLabel()} · 전송 대기",
-                kind = SearchLayerKind.Marker,
-                overlayId = marker.localMarkerId,
-                geoJson = """{"type":"Point","coordinates":[${marker.lon},${marker.lat}]}""",
-                markerType = marker.type,
-                supportRequestType = marker.supportRequestType
-            )
-        }
+    private fun List<LocalMarkerEntity>.pendingMarkerLayers(): List<SearchMapLayerUiState> = map { marker ->
+        SearchMapLayerUiState(
+            label = "${marker.type.markerTypeLabel()} · 전송 대기",
+            kind = SearchLayerKind.Marker,
+            overlayId = marker.localMarkerId,
+            geoJson = """{"type":"Point","coordinates":[${marker.lon},${marker.lat}]}""",
+            markerType = marker.type,
+            supportRequestType = marker.supportRequestType
+        )
+    }
 
     private fun List<SearchMapLayerUiState>.assignmentLabel(): String? =
         firstOrNull { layer -> layer.kind == SearchLayerKind.Team }
@@ -992,20 +970,14 @@ class SearchMapStateLoader(
         )
     }
 
-    private fun searchPathVisualStyle(
-        routeColor: String,
-        highlighted: Boolean
-    ): SearchMapLayerVisualStyle =
+    private fun searchPathVisualStyle(routeColor: String, highlighted: Boolean): SearchMapLayerVisualStyle =
         SearchMapLayerVisualStyle(
             lineColor = routeColor,
             lineWidth = if (highlighted) 4.6f else 3.4f,
             lineOpacity = if (highlighted) 0.98f else 0.86f
         )
 
-    private fun currentLocationVisualStyle(
-        routeColor: String,
-        highlighted: Boolean
-    ): SearchMapLayerVisualStyle =
+    private fun currentLocationVisualStyle(routeColor: String, highlighted: Boolean): SearchMapLayerVisualStyle =
         SearchMapLayerVisualStyle(
             fillColor = routeColor,
             lineColor = routeColor,
@@ -1037,10 +1009,9 @@ class SearchMapStateLoader(
         return routeFallbackColor(routeKey)
     }
 
-    private fun JSONObject.areaColorToken(): String? =
-        optString("colorToken")
-            .ifBlank { optString("color_token") }
-            .takeIf(String::isNotBlank)
+    private fun JSONObject.areaColorToken(): String? = optString("colorToken")
+        .ifBlank { optString("color_token") }
+        .takeIf(String::isNotBlank)
 
     private fun SearchMapUiState.routeAreaColorCandidates(): List<RouteAreaColorCandidate> =
         layers.mapNotNull { layer ->
@@ -1076,7 +1047,10 @@ class SearchMapStateLoader(
             } else {
                 areaCandidates.filter { candidate -> candidate.opId == null || candidate.opId == routeOpId }
             }
-        val nonOverallCandidates = matchingAreaCandidates.filter { candidate -> candidate.kind != SearchLayerKind.Overall }
+        val nonOverallCandidates = matchingAreaCandidates.filter { candidate ->
+            candidate.kind !=
+                SearchLayerKind.Overall
+        }
         val candidatesToScore = nonOverallCandidates.ifEmpty { matchingAreaCandidates }
         return candidatesToScore
             .mapNotNull { candidate ->
@@ -1104,15 +1078,14 @@ class SearchMapStateLoader(
             ?.lineColor
     }
 
-    private fun createLineSamples(coordinates: List<Pair<Double, Double>>): List<Pair<Double, Double>> =
-        buildList {
-            addAll(coordinates)
-            for (index in 0 until coordinates.lastIndex) {
-                val current = coordinates[index]
-                val next = coordinates[index + 1]
-                add((current.first + next.first) / 2.0 to (current.second + next.second) / 2.0)
-            }
+    private fun createLineSamples(coordinates: List<Pair<Double, Double>>): List<Pair<Double, Double>> = buildList {
+        addAll(coordinates)
+        for (index in 0 until coordinates.lastIndex) {
+            val current = coordinates[index]
+            val next = coordinates[index + 1]
+            add((current.first + next.first) / 2.0 to (current.second + next.second) / 2.0)
         }
+    }
 
     private fun Pair<Double, Double>.isInPolygon(polygon: List<Pair<Double, Double>>): Boolean {
         var inside = false
@@ -1167,11 +1140,10 @@ class SearchMapStateLoader(
         return dotProduct <= segmentLengthSquared
     }
 
-    private fun List<Pair<Double, Double>>.polygonArea(): Double =
-        foldIndexed(0.0) { index, area, current ->
-            val next = this[(index + 1) % size]
-            area + current.first * next.second - next.first * current.second
-        } / 2.0
+    private fun List<Pair<Double, Double>>.polygonArea(): Double = foldIndexed(0.0) { index, area, current ->
+        val next = this[(index + 1) % size]
+        area + current.first * next.second - next.first * current.second
+    } / 2.0
 
     private fun JSONObject.lineStringCoordinates(): List<Pair<Double, Double>> {
         if (!optString("type").equals("LineString", ignoreCase = true)) {
@@ -1209,10 +1181,9 @@ class SearchMapStateLoader(
         return WEB_AREA_COLOR_TOKENS[index].lineColor
     }
 
-    private fun webHashString(value: String): Long =
-        value.fold(17L) { hash, char ->
-            (hash * 31L + char.code.toLong()) and 0xFFFF_FFFFL
-        }
+    private fun webHashString(value: String): Long = value.fold(17L) { hash, char ->
+        (hash * 31L + char.code.toLong()) and 0xFFFF_FFFFL
+    }
 
     private fun String.normalizedHexColor(): String {
         val value = trim()
@@ -1252,29 +1223,25 @@ class SearchMapStateLoader(
         }
     }
 
-    private fun JSONObject.labelFor(kind: SearchLayerKind): String {
-        return optString("name")
-            .ifBlank { optString("label") }
-            .ifBlank { optString("displayName") }
-            .ifBlank {
-                when (kind) {
-                    SearchLayerKind.Overall -> "전체 수색 구역"
-                    SearchLayerKind.Unit -> "부대 수색 구역"
-                    SearchLayerKind.Team -> "팀 담당 구역"
-                    SearchLayerKind.Path -> "수색 경로"
-                    SearchLayerKind.Marker -> "마커"
-                    SearchLayerKind.CurrentLocation -> "현재 위치"
-                }
+    private fun JSONObject.labelFor(kind: SearchLayerKind): String = optString("name")
+        .ifBlank { optString("label") }
+        .ifBlank { optString("displayName") }
+        .ifBlank {
+            when (kind) {
+                SearchLayerKind.Overall -> "전체 수색 구역"
+                SearchLayerKind.Unit -> "부대 수색 구역"
+                SearchLayerKind.Team -> "팀 담당 구역"
+                SearchLayerKind.Path -> "수색 경로"
+                SearchLayerKind.Marker -> "마커"
+                SearchLayerKind.CurrentLocation -> "현재 위치"
             }
-    }
+        }
 
-    private fun JSONObject.markerLabel(): String {
-        return optString("label")
-            .ifBlank { optString("displayName") }
-            .ifBlank {
-                optString("type").markerTypeLabel()
-            }
-    }
+    private fun JSONObject.markerLabel(): String = optString("label")
+        .ifBlank { optString("displayName") }
+        .ifBlank {
+            optString("type").markerTypeLabel()
+        }
 
     private fun JSONObject.instantMillis(name: String): Long? {
         val value =
@@ -1310,20 +1277,18 @@ class SearchMapStateLoader(
         return null
     }
 
-    private fun String.markerTypeLabel(): String =
-        when (uppercase()) {
-            "CLUE" -> "단서"
-            "PERSON_FOUND" -> "실종자 발견"
-            "FIELD_CONDITION" -> "현장 상태"
-            "SUPPORT_REQUEST" -> "지원 요청"
-            "NOTE" -> "메모"
-            else -> "마커"
-        }
+    private fun String.markerTypeLabel(): String = when (uppercase()) {
+        "CLUE" -> "단서"
+        "PERSON_FOUND" -> "실종자 발견"
+        "FIELD_CONDITION" -> "현장 상태"
+        "SUPPORT_REQUEST" -> "지원 요청"
+        "NOTE" -> "메모"
+        else -> "마커"
+    }
 
-    private fun String.withoutMissingPersonCode(): String =
-        replace(MISSING_PERSON_CODE_TEXT, "")
-            .replace(Regex("""\s{2,}"""), " ")
-            .trim(' ', '·', '-', '_')
+    private fun String.withoutMissingPersonCode(): String = replace(MISSING_PERSON_CODE_TEXT, "")
+        .replace(Regex("""\s{2,}"""), " ")
+        .trim(' ', '·', '-', '_')
 
     private fun viewportBounds(area: JSONObject, geometry: JSONObject): SearchMapViewportBounds? {
         area.optJSONArray("bbox")?.let { bbox ->
@@ -1395,9 +1360,8 @@ class SearchMapStateLoader(
         }
     }
 
-    private fun SearchMapViewportBounds.hasFiniteEdges(): Boolean {
-        return south.isFinite() && west.isFinite() && north.isFinite() && east.isFinite()
-    }
+    private fun SearchMapViewportBounds.hasFiniteEdges(): Boolean =
+        south.isFinite() && west.isFinite() && north.isFinite() && east.isFinite()
 
     private companion object {
         const val CACHE_SOURCE_INCIDENT_DETAIL = "incident_detail"
@@ -1584,18 +1548,13 @@ class SearchMapStateLoader(
             return WEB_AREA_COLOR_TOKENS[nextTokenIndex]
         }
 
-        private fun hashString(value: String): Long =
-            value.fold(17L) { hash, char ->
-                (hash * 31L + char.code.toLong()) and 0xFFFF_FFFFL
-            }
+        private fun hashString(value: String): Long = value.fold(17L) { hash, char ->
+            (hash * 31L + char.code.toLong()) and 0xFFFF_FFFFL
+        }
     }
 }
 
-private data class WebAreaColorToken(
-    val lineColor: String,
-    val fillColor: String,
-    val fillOpacity: Float
-)
+private data class WebAreaColorToken(val lineColor: String, val fillColor: String, val fillOpacity: Float)
 
 private data class RouteAreaColorCandidate(
     val id: String,
@@ -1623,10 +1582,7 @@ private val SearchLayerKind.routeAreaPriority: Int
             SearchLayerKind.CurrentLocation -> 0
         }
 
-private data class LiveMarkerLoadResult(
-    val state: SearchMapUiState,
-    val loaded: Boolean
-)
+private data class LiveMarkerLoadResult(val state: SearchMapUiState, val loaded: Boolean)
 
 private data class IncidentAssignmentReadModel(
     val countLabel: String,
@@ -1634,7 +1590,4 @@ private data class IncidentAssignmentReadModel(
     val items: List<SearchMapAssignmentUiState>
 )
 
-private data class MapRevisionSnapshot(
-    val remote: Map<String, String>?,
-    val local: Map<String, String>
-)
+private data class MapRevisionSnapshot(val remote: Map<String, String>?, val local: Map<String, String>)

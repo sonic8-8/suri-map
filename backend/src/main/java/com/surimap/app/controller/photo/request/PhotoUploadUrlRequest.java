@@ -17,30 +17,31 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 public class PhotoUploadUrlRequest {
 
-  @NotNull
-  @Pattern(regexp = "image/(jpeg|png|webp)")
-  private String contentType;
+    @NotNull
+    @Pattern(regexp = "image/(jpeg|png|webp)")
+    private String contentType;
 
-  @Positive
-  @Max(MAX_SIZE_BYTES)
-  private long sizeBytes;
+    @Positive
+    @Max(MAX_SIZE_BYTES)
+    private long sizeBytes;
 
-  private String checksumSha256;
+    private String checksumSha256;
 
-  @Builder
-  private PhotoUploadUrlRequest(String contentType, long sizeBytes, String checksumSha256) {
-    this.contentType = contentType;
-    this.sizeBytes = sizeBytes;
-    this.checksumSha256 = checksumSha256;
-  }
+    @Builder
+    private PhotoUploadUrlRequest(String contentType, long sizeBytes, String checksumSha256) {
+        this.contentType = contentType;
+        this.sizeBytes = sizeBytes;
+        this.checksumSha256 = checksumSha256;
+    }
 
-  public PhotoUploadUrlServiceRequest toServiceRequest(UUID markerId, PhotoRequestContext context) {
-    return PhotoUploadUrlServiceRequest.builder()
-        .markerId(markerId)
-        .context(context)
-        .contentType(contentType)
-        .sizeBytes(sizeBytes)
-        .checksumSha256(checksumSha256)
-        .build();
-  }
+    public PhotoUploadUrlServiceRequest toServiceRequest(
+            UUID markerId, PhotoRequestContext context) {
+        return PhotoUploadUrlServiceRequest.builder()
+                .markerId(markerId)
+                .context(context)
+                .contentType(contentType)
+                .sizeBytes(sizeBytes)
+                .checksumSha256(checksumSha256)
+                .build();
+    }
 }

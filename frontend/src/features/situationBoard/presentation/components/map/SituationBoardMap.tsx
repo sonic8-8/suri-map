@@ -136,7 +136,11 @@ export function SituationBoardMap({
         onToggleMapExpanded={onToggleMapExpanded}
         selectedSearchAreaId={selectedSearchAreaId}
       />
-      {!isTerminalBoard && pathNotice && <aside className={styles.pathNotice} role="status">{pathNotice}</aside>}
+      {!isTerminalBoard && pathNotice && (
+        <aside className={styles.pathNotice} role="status">
+          {pathNotice}
+        </aside>
+      )}
       {isTerminalBoard ? (
         <aside className={styles.terminalNotice} aria-label="종료 사건 지도 상태">
           <strong>종료된 사건</strong>

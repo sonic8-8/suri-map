@@ -55,36 +55,34 @@ data class HandoverMemoUiState(
     val canSave: Boolean = memoText.isNotBlank() && !saving && !incidentClosed
     val outboxStatusLabel: String = if (offline) "미전송" else "저장 준비"
 
-    fun visibleText(): List<String> =
-        buildList {
-            add(title)
-            add(subtitle)
-            targetOptions.forEach { add(it.label) }
-            add(selectedTargetTitle)
-            add(selectedTargetSubtitle)
-            add(memoText)
-            add(countLabel)
-            add(outboxStatusLabel)
-            add("메모 저장")
-            if (incidentClosed) {
-                add("사건 종료 상태에서는 저장할 수 없습니다.")
-            }
+    fun visibleText(): List<String> = buildList {
+        add(title)
+        add(subtitle)
+        targetOptions.forEach { add(it.label) }
+        add(selectedTargetTitle)
+        add(selectedTargetSubtitle)
+        add(memoText)
+        add(countLabel)
+        add(outboxStatusLabel)
+        add("메모 저장")
+        if (incidentClosed) {
+            add("사건 종료 상태에서는 저장할 수 없습니다.")
         }
+    }
 
     companion object {
         fun default(
             offline: Boolean = true,
             selectedTarget: HandoverMemoTarget = HandoverMemoTarget.OP
-        ): HandoverMemoUiState =
-            HandoverMemoUiState(
-                title = "인수인계 메모",
-                subtitle = "OP 3차 · 교대 인수인계",
-                selectedTarget = selectedTarget,
-                selectedTargetTitle = "현재 OP 3차",
-                selectedTargetSubtitle = "재수색 · 활성 운영 기간",
-                memoText = "북측 진입로 주민 진술 대기. 배수로 아래쪽 원본 마커 확인 필요.",
-                offline = offline
-            )
+        ): HandoverMemoUiState = HandoverMemoUiState(
+            title = "인수인계 메모",
+            subtitle = "OP 3차 · 교대 인수인계",
+            selectedTarget = selectedTarget,
+            selectedTargetTitle = "현재 OP 3차",
+            selectedTargetSubtitle = "재수색 · 활성 운영 기간",
+            memoText = "북측 진입로 주민 진술 대기. 배수로 아래쪽 원본 마커 확인 필요.",
+            offline = offline
+        )
     }
 }
 
@@ -125,7 +123,13 @@ fun HandoverMemoScreen(
                                 .weight(1f)
                                 .heightIn(min = PoliDimens.TouchMin)
                                 .clickable { onSelectTarget(target) },
-                            variant = if (target == state.selectedTarget) PoliChipVariant.Outbox else PoliChipVariant.Neutral
+                            variant = if (target ==
+                                state.selectedTarget
+                            ) {
+                                PoliChipVariant.Outbox
+                            } else {
+                                PoliChipVariant.Neutral
+                            }
                         )
                     }
                 }

@@ -95,28 +95,27 @@ class BlockedOutboxStateLoaderTest {
         policePhoneId: String = POLICE_PHONE_ID,
         lastError: String? = null,
         requestedAt: Long
-    ): OutboxEntity =
-        OutboxEntity(
-            outboxId = "outbox-$operationId",
-            operationId = operationId,
-            incidentId = INCIDENT_ID,
-            opId = OP_ID,
-            policePhoneId = policePhoneId,
-            dependencyGroup = dependencyGroup,
-            sequence = requestedAt,
-            requestMethod = "POST",
-            requestPath = "/api/test",
-            payloadJson = "{}",
-            requestBodyHash = "sha256:$operationId",
-            idempotencyKey = "idem-$operationId",
-            idempotencyStatus = status.name,
-            localMirrorStatus = mirrorStatus.name,
-            attemptCount = 1,
-            clientRequestedAt = requestedAt,
-            clockOffsetMs = 0L,
-            clockSyncedAt = requestedAt,
-            lastError = lastError
-        )
+    ): OutboxEntity = OutboxEntity(
+        outboxId = "outbox-$operationId",
+        operationId = operationId,
+        incidentId = INCIDENT_ID,
+        opId = OP_ID,
+        policePhoneId = policePhoneId,
+        dependencyGroup = dependencyGroup,
+        sequence = requestedAt,
+        requestMethod = "POST",
+        requestPath = "/api/test",
+        payloadJson = "{}",
+        requestBodyHash = "sha256:$operationId",
+        idempotencyKey = "idem-$operationId",
+        idempotencyStatus = status.name,
+        localMirrorStatus = mirrorStatus.name,
+        attemptCount = 1,
+        clientRequestedAt = requestedAt,
+        clockOffsetMs = 0L,
+        clockSyncedAt = requestedAt,
+        lastError = lastError
+    )
 
     private companion object {
         const val INCIDENT_ID = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaa0001"

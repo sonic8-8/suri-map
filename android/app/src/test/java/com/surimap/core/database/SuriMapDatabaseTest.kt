@@ -348,7 +348,11 @@ class SuriMapDatabaseTest {
             )
         )
 
-        val pending = database.localMarkerDao().findPendingByIncidentAndPolicePhone(INCIDENT_ID, POLICE_PHONE_ID, accountId = null)
+        val pending = database.localMarkerDao().findPendingByIncidentAndPolicePhone(
+            INCIDENT_ID,
+            POLICE_PHONE_ID,
+            accountId = null
+        )
 
         assertEquals(listOf(MARKER_ID), pending.map { it.localMarkerId })
         assertEquals(126.970321, pending.single().lon, 0.0)
@@ -389,7 +393,11 @@ class SuriMapDatabaseTest {
             )
         )
 
-        val pending = database.localMarkerDao().findPendingByIncidentAndPolicePhone(INCIDENT_ID, POLICE_PHONE_ID, accountId = null)
+        val pending = database.localMarkerDao().findPendingByIncidentAndPolicePhone(
+            INCIDENT_ID,
+            POLICE_PHONE_ID,
+            accountId = null
+        )
 
         assertTrue(pending.isEmpty())
     }
@@ -922,7 +930,11 @@ class SuriMapDatabaseTest {
         assertEquals(draft, migratedDatabase.localWriteDraftDao().findById(GPS_DRAFT_ID))
         assertEquals(
             listOf(marker),
-            migratedDatabase.localMarkerDao().findPendingByIncidentAndPolicePhone(INCIDENT_ID, POLICE_PHONE_ID, accountId = null)
+            migratedDatabase.localMarkerDao().findPendingByIncidentAndPolicePhone(
+                INCIDENT_ID,
+                POLICE_PHONE_ID,
+                accountId = null
+            )
         )
         // 버전 10으로 올릴 때 타일을 다 받은 설치 상태에는 다 받아 둔 manifest 버전이 채워진다.
         assertEquals(
@@ -1065,40 +1077,43 @@ class SuriMapDatabaseTest {
         operationId: String,
         idempotencyStatus: String,
         localMirrorStatus: String
-    ): OutboxEntity =
-        OutboxEntity(
-            outboxId = outboxId,
-            operationId = operationId,
-            incidentId = INCIDENT_ID,
-            opId = "88888888-8888-8888-8888-888888880001",
-            policePhoneId = POLICE_PHONE_ID,
-            dependencyGroup = DependencyGroup.MARKER.name,
-            sequence = 1L,
-            requestMethod = "POST",
-            requestPath = "/api/markers",
-            payloadJson = "{}",
-            requestBodyHash = "sha256:marker",
-            idempotencyKey = "idem-$operationId",
-            idempotencyStatus = idempotencyStatus,
-            localMirrorStatus = localMirrorStatus,
-            attemptCount = 0,
-            nextAttemptAt = 1_000L,
-            clientRequestedAt = 1_000L,
-            clockOffsetMs = 0L,
-            clockSyncedAt = 1_000L
-        )
+    ): OutboxEntity = OutboxEntity(
+        outboxId = outboxId,
+        operationId = operationId,
+        incidentId = INCIDENT_ID,
+        opId = "88888888-8888-8888-8888-888888880001",
+        policePhoneId = POLICE_PHONE_ID,
+        dependencyGroup = DependencyGroup.MARKER.name,
+        sequence = 1L,
+        requestMethod = "POST",
+        requestPath = "/api/markers",
+        payloadJson = "{}",
+        requestBodyHash = "sha256:marker",
+        idempotencyKey = "idem-$operationId",
+        idempotencyStatus = idempotencyStatus,
+        localMirrorStatus = localMirrorStatus,
+        attemptCount = 0,
+        nextAttemptAt = 1_000L,
+        clientRequestedAt = 1_000L,
+        clockOffsetMs = 0L,
+        clockSyncedAt = 1_000L
+    )
 
     // 현재 스키마로 만든 파일에서 outbox 테이블만 버전 7 모양으로 되돌린다. 버전 7에는 작성 계정 열이 없다.
     private fun recreateVersion7OutboxTable(writableDatabase: androidx.sqlite.db.SupportSQLiteDatabase) {
         writableDatabase.execSQL("DROP TABLE android_outbox_row")
         writableDatabase.execSQL(
-            "CREATE TABLE IF NOT EXISTS `android_outbox_row` (`outbox_id` TEXT NOT NULL, `client_operation_id` TEXT NOT NULL, " +
-                "`incident_id` TEXT, `op_id` TEXT, `police_phone_id` TEXT NOT NULL, `dependency_group` TEXT NOT NULL, " +
+            "CREATE TABLE IF NOT EXISTS `android_outbox_row` (" +
+                "`outbox_id` TEXT NOT NULL, `client_operation_id` TEXT NOT NULL, " +
+                "`incident_id` TEXT, `op_id` TEXT, " +
+                "`police_phone_id` TEXT NOT NULL, `dependency_group` TEXT NOT NULL, " +
                 "`parent_client_operation_id` TEXT, `sequence` INTEGER NOT NULL, `request_method` TEXT NOT NULL, " +
                 "`request_path` TEXT NOT NULL, `payload_json` TEXT NOT NULL, `request_body_hash` TEXT NOT NULL, " +
-                "`idempotency_key` TEXT NOT NULL, `idempotency_status` TEXT NOT NULL, `local_mirror_status` TEXT NOT NULL, " +
+                "`idempotency_key` TEXT NOT NULL, `idempotency_status` TEXT NOT NULL, " +
+                "`local_mirror_status` TEXT NOT NULL, " +
                 "`attempt_count` INTEGER NOT NULL, `first_attempt_at` INTEGER, `next_attempt_at` INTEGER, " +
-                "`client_requested_at` INTEGER NOT NULL, `clock_offset_ms` INTEGER NOT NULL, `clock_synced_at` INTEGER NOT NULL, " +
+                "`client_requested_at` INTEGER NOT NULL, `clock_offset_ms` INTEGER NOT NULL, " +
+                "`clock_synced_at` INTEGER NOT NULL, " +
                 "`server_ack_ts` INTEGER, `incident_closed_at` INTEGER, `last_error` TEXT, PRIMARY KEY(`outbox_id`))"
         )
         writableDatabase.execSQL(
@@ -1145,7 +1160,7 @@ class SuriMapDatabaseTest {
         const val VERSION_7_IDENTITY_HASH = "86e415134ff39d215eb3edbbd1537b61"
         const val VERSION_8_IDENTITY_HASH = "344b60aa665de74c31b1bde031e71117"
         const val VERSION_9_IDENTITY_HASH = "19f649b8a7387cfa2ed73cba80ec9166"
-        const val GPS_OUTBOX_ID= "gps-outbox-001"
+        const val GPS_OUTBOX_ID = "gps-outbox-001"
         const val GPS_OPERATION_ID = "22222222-2222-4222-8222-222222222010"
         const val GPS_DRAFT_ID = "gps-draft-001"
         const val GPS_IDEMPOTENCY_KEY = "gps-idempotency-001"

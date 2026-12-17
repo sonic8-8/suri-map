@@ -31,7 +31,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -48,15 +47,14 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -84,15 +82,14 @@ import com.surimap.core.auth.EntryCheckAccessTokenProvider
 import com.surimap.core.auth.KeycloakLogoutRequest
 import com.surimap.core.auth.KeycloakTokenClient
 import com.surimap.core.auth.OfflineTokenRevocationWorker
-import com.surimap.core.auth.keycloakLogoutClosed
-import com.surimap.core.auth.openKeycloakLogout
 import com.surimap.core.auth.OfflineTokenStore
 import com.surimap.core.auth.OidcSessionStateStore
-import com.surimap.core.database.OfflinePackageInstallationEntity
+import com.surimap.core.auth.keycloakLogoutClosed
+import com.surimap.core.auth.openKeycloakLogout
 import com.surimap.core.database.OfflinePackageInstallationDao
+import com.surimap.core.database.OfflinePackageInstallationEntity
 import com.surimap.core.database.OfflinePackageItemStatusEntity
 import com.surimap.core.database.OutboxDao
-import com.surimap.core.database.SuriMapDatabase
 import com.surimap.core.database.SuriMapDatabaseProvider
 import com.surimap.core.fcm.FcmRegistrationCoordinator
 import com.surimap.core.fcm.FirebaseMessagingTokenProvider
@@ -105,23 +102,18 @@ import com.surimap.core.fcm.OperationalPeriodTransitionedNotification
 import com.surimap.core.fcm.OperationalPeriodTransitionedSignal
 import com.surimap.core.fcm.SearchAreaBoundaryAlertNotification
 import com.surimap.core.fcm.SharedPreferencesFcmRegistrationStateStore
-import com.surimap.feature.alert.ui.IncidentAlertUiState
-import com.surimap.feature.alert.ui.IncidentFcmPayload
-import com.surimap.feature.alert.ui.IncidentFcmRoute
-import com.surimap.feature.alert.ui.IncidentFcmRouteMapper
 import com.surimap.core.incident.IncidentReadRepository
 import com.surimap.core.location.AndroidLocationUpdates
 import com.surimap.core.location.GpsLocationFix
 import com.surimap.core.map.MapLibreMapViewHandle
 import com.surimap.core.map.MapLibreRuntimeMapState
-import com.surimap.core.map.SearchMapRevisionQuery
-import com.surimap.core.map.changedCurrentOpIdOrNull
-import com.surimap.core.map.SearchMapRevisionRepository
 import com.surimap.core.map.MapLibreViewportBounds
+import com.surimap.core.map.SearchMapRevisionQuery
+import com.surimap.core.map.SearchMapRevisionRepository
+import com.surimap.core.map.changedCurrentOpIdOrNull
 import com.surimap.core.map.rememberMapLibreMapViewHandle
 import com.surimap.core.marker.MarkerRepository
 import com.surimap.core.network.AccessTokenProvider
-import com.surimap.core.network.AndroidNetworkFactory
 import com.surimap.core.network.AuthPhoneApiClient
 import com.surimap.core.network.NoAccessTokenProvider
 import com.surimap.core.network.OutboxRequeueNetworkRequest
@@ -149,11 +141,11 @@ import com.surimap.core.sync.AccountHeartbeatHolder
 import com.surimap.core.sync.AccountHeartbeatScheduler
 import com.surimap.core.sync.AccountHeartbeatTarget
 import com.surimap.core.sync.ClockSyncState
+import com.surimap.core.sync.LocalSyncPurgeHookAdapter
 import com.surimap.core.sync.LocalWarningMonitor
 import com.surimap.core.sync.LocalWarningSignals
 import com.surimap.core.sync.LocalWarningSnapshot
 import com.surimap.core.sync.LocalWarningUiState
-import com.surimap.core.sync.LocalSyncPurgeHookAdapter
 import com.surimap.core.sync.OutboxReplayResult
 import com.surimap.core.sync.OutboxReplayScheduler
 import com.surimap.core.sync.OutboxReplayWorkRequest
@@ -163,6 +155,10 @@ import com.surimap.core.sync.RoomOutboxRequeue
 import com.surimap.core.sync.RoomSyncClient
 import com.surimap.core.sync.SchedulingSyncClient
 import com.surimap.core.sync.createAuthorAwareOutboxReplay
+import com.surimap.feature.alert.ui.IncidentAlertUiState
+import com.surimap.feature.alert.ui.IncidentFcmPayload
+import com.surimap.feature.alert.ui.IncidentFcmRoute
+import com.surimap.feature.alert.ui.IncidentFcmRouteMapper
 import com.surimap.feature.bootstrap.data.AndroidManagedConfigurationReader
 import com.surimap.feature.bootstrap.data.AndroidOidcLoginClient
 import com.surimap.feature.bootstrap.data.AuthBootstrapCoordinator
@@ -171,13 +167,13 @@ import com.surimap.feature.bootstrap.data.AuthBootstrapServerCheck
 import com.surimap.feature.bootstrap.data.ManagedPolicePhoneConfig
 import com.surimap.feature.bootstrap.data.NetworkAuthBootstrapEnvironmentCheck
 import com.surimap.feature.bootstrap.data.NetworkPolicePhoneBootstrapServerCheck
-import com.surimap.feature.bootstrap.data.OidcLoginSession
-import com.surimap.feature.bootstrap.data.OidcSessionRefreshResult
-import com.surimap.feature.bootstrap.data.OfflineStartupState
-import com.surimap.feature.bootstrap.data.OfflineStartupStateLoader
 import com.surimap.feature.bootstrap.data.OfflineSearchInvalidReason
 import com.surimap.feature.bootstrap.data.OfflineSearchRecoveryRevalidator
 import com.surimap.feature.bootstrap.data.OfflineSearchRevalidationResult
+import com.surimap.feature.bootstrap.data.OfflineStartupState
+import com.surimap.feature.bootstrap.data.OfflineStartupStateLoader
+import com.surimap.feature.bootstrap.data.OidcLoginSession
+import com.surimap.feature.bootstrap.data.OidcSessionRefreshResult
 import com.surimap.feature.bootstrap.data.decideBootstrapOidcSession
 import com.surimap.feature.bootstrap.data.refreshOidcSessionBeforeBootstrap
 import com.surimap.feature.bootstrap.ui.AuthBootstrapOutcome
@@ -195,33 +191,33 @@ import com.surimap.feature.handover.data.HandoverWriteResult
 import com.surimap.feature.handover.ui.DutyHandoverScreen
 import com.surimap.feature.handover.ui.DutyHandoverScreenMode
 import com.surimap.feature.handover.ui.DutyHandoverTab
-import com.surimap.feature.handover.ui.HandoverReplayControlUiState
-import com.surimap.feature.handover.ui.HandoverPromptUiState
 import com.surimap.feature.handover.ui.HandoverMemoScreen
 import com.surimap.feature.handover.ui.HandoverMemoTarget
 import com.surimap.feature.handover.ui.HandoverMemoUiState
-import com.surimap.feature.incidents.data.IncidentListStateLoader
+import com.surimap.feature.handover.ui.HandoverPromptUiState
+import com.surimap.feature.handover.ui.HandoverReplayControlUiState
 import com.surimap.feature.incidents.data.IncidentEntryCoordinator
 import com.surimap.feature.incidents.data.IncidentEntryResult
+import com.surimap.feature.incidents.data.IncidentListStateLoader
 import com.surimap.feature.incidents.data.IncidentSessionContextResolver
 import com.surimap.feature.incidents.data.RoomIncidentSummaryStore
 import com.surimap.feature.incidents.ui.AccountMenuState
 import com.surimap.feature.incidents.ui.AssignedIncidentUiModel
-import com.surimap.feature.incidents.ui.SignedInAccountUiModel
 import com.surimap.feature.incidents.ui.IncidentAssignmentUiState
 import com.surimap.feature.incidents.ui.IncidentHomeMapDataStatus
 import com.surimap.feature.incidents.ui.IncidentHomeScreen
 import com.surimap.feature.incidents.ui.IncidentHomeUiState
-import com.surimap.feature.incidents.ui.IncidentPackageStatus
 import com.surimap.feature.incidents.ui.IncidentListScreen
 import com.surimap.feature.incidents.ui.IncidentListUiState
+import com.surimap.feature.incidents.ui.IncidentPackageStatus
+import com.surimap.feature.incidents.ui.SignedInAccountUiModel
 import com.surimap.feature.marker.data.HttpObjectStorageUploader
 import com.surimap.feature.marker.data.MarkerCreatePhotoInput
-import com.surimap.feature.marker.data.MarkerLocalRecorder
+import com.surimap.feature.marker.data.MarkerCreatePhotoUploadResult
 import com.surimap.feature.marker.data.MarkerDetailSessionContext
 import com.surimap.feature.marker.data.MarkerDetailStateLoader
+import com.surimap.feature.marker.data.MarkerLocalRecorder
 import com.surimap.feature.marker.data.MarkerLocation
-import com.surimap.feature.marker.data.MarkerCreatePhotoUploadResult
 import com.surimap.feature.marker.data.MarkerPhotoPayloadReader
 import com.surimap.feature.marker.data.MarkerPhotoUiUploadCoordinator
 import com.surimap.feature.marker.data.MarkerPhotoUploadPayload
@@ -230,13 +226,13 @@ import com.surimap.feature.marker.data.MarkerUpsertInput
 import com.surimap.feature.marker.data.MarkerWriteContext
 import com.surimap.feature.marker.data.MarkerWriteResult
 import com.surimap.feature.marker.ui.MarkerCreateBottomSheet
-import com.surimap.feature.marker.ui.MarkerDetailScreen
 import com.surimap.feature.marker.ui.MarkerCreateSheetUiState
-import com.surimap.feature.marker.ui.MarkerPhotoStage
-import com.surimap.feature.marker.ui.MarkerPhotoUiState
 import com.surimap.feature.marker.ui.MarkerDetailPhotoStatus
 import com.surimap.feature.marker.ui.MarkerDetailPhotoUiState
+import com.surimap.feature.marker.ui.MarkerDetailScreen
 import com.surimap.feature.marker.ui.MarkerDetailUiState
+import com.surimap.feature.marker.ui.MarkerPhotoStage
+import com.surimap.feature.marker.ui.MarkerPhotoUiState
 import com.surimap.feature.marker.ui.MarkerSaveStatus
 import com.surimap.feature.marker.ui.MarkerType
 import com.surimap.feature.marker.ui.withCurrentLocation
@@ -248,11 +244,11 @@ import com.surimap.feature.outbox.data.BlockedOutboxQuery
 import com.surimap.feature.outbox.data.BlockedOutboxStateLoader
 import com.surimap.feature.outbox.ui.BlockedOutboxScreen
 import com.surimap.feature.outbox.ui.BlockedOutboxUiState
-import com.surimap.feature.search.data.SearchMapSessionContext
-import com.surimap.feature.search.data.SearchMapStateLoader
 import com.surimap.feature.search.data.RoomSearchMapResponseCache
 import com.surimap.feature.search.data.RoomSearchRecordingStateStore
 import com.surimap.feature.search.data.SearchAreaBoundaryAlertLocalRecorder
+import com.surimap.feature.search.data.SearchMapSessionContext
+import com.surimap.feature.search.data.SearchMapStateLoader
 import com.surimap.feature.search.data.SearchPathLocalRecorder
 import com.surimap.feature.search.data.SearchPathLocationRecorder
 import com.surimap.feature.search.data.SearchPathLocationService
@@ -334,9 +330,9 @@ private val SearchRecordingSessionStateSaver =
             mutableStateOf(
                 SearchRecordingSessionState(
                     lifecycleOverride =
-                        (values[0] as String)
-                            .takeIf(String::isNotBlank)
-                            ?.let(SearchLifecycleStatus::valueOf),
+                    (values[0] as String)
+                        .takeIf(String::isNotBlank)
+                        ?.let(SearchLifecycleStatus::valueOf),
                     activeLocalSearchPathId = (values[1] as String).takeIf(String::isNotBlank),
                     activeStartedAtMs = (values[2] as Long).takeIf { it >= 0L },
                     accumulatedElapsedMs = values[3] as Long
@@ -528,7 +524,12 @@ fun SuriMapApp() {
     // 사건에서 나가지 않고 새 수색 차수로 넘어간다. 이전 수색 차수의 수색 경로 기록을 멈추고 그 수색 차수의 지도 상태를 비운다.
     // opId를 모르면 null로 넘긴다. 다시 들어갈 때 서버의 현재 수색 차수를 확인한다.
     val appLifecycle = LocalLifecycleOwner.current.lifecycle
-    val afterOperationalPeriodMove: suspend (String, String?, String?, Boolean) -> Unit = { incidentId, opId, previousOpId, moved ->
+    val afterOperationalPeriodMove: suspend (
+        String,
+        String?,
+        String?,
+        Boolean
+    ) -> Unit = { incidentId, opId, previousOpId, moved ->
         // 들어가기 확인이나 60초 확인으로 옮긴 경우에도 화면을 꺼 둔 경찰관이 시스템 알림으로 알 수 있다.
         // FCM 브로드캐스트로 옮긴 경우에는 FCM 처리에서 이미 같은 전환의 알림이 올라가 있다.
         // 같은 opId의 알림은 하나로 합쳐진다. 소리와 진동도 한 번만 난다.
@@ -571,8 +572,8 @@ fun SuriMapApp() {
         PolicePhoneBottomNavigation.shouldShow(
             currentRoute = currentRoute,
             incidentScreensOpen =
-                incidentSessionState.screensOpen ||
-                    (BuildConfig.SURI_MAP_DEBUG_MAP_ONLY && incidentSessionState.incidentContext != null)
+            incidentSessionState.screensOpen ||
+                (BuildConfig.SURI_MAP_DEBUG_MAP_ONLY && incidentSessionState.incidentContext != null)
         )
     val selectedBottomNavigationRoute = PolicePhoneBottomNavigation.selectedRouteFor(currentRoute)
 
@@ -759,8 +760,8 @@ fun SuriMapApp() {
 
     OidcSessionRefreshEffect(
         enabled =
-            offlineStartupState != null &&
-                offlineStartupState != OfflineStartupState.RequiresConnection,
+        offlineStartupState != null &&
+            offlineStartupState != OfflineStartupState.RequiresConnection,
         policePhoneContext = incidentSessionState.policePhoneContext,
         authStateJson = oidcAuthStateJson,
         onSessionRefreshed = { previousAuthStateJson, oidcSession ->
@@ -868,9 +869,9 @@ fun SuriMapApp() {
                     navController = navController,
                     startDestination = debugStartDestination(),
                     modifier =
-                        Modifier
-                            .fillMaxSize()
-                            .padding(innerPadding)
+                    Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding)
                 ) {
                     composable(PolicePhoneRoute.AuthBootstrap.route) {
                         AuthBootstrapRoute(
@@ -928,20 +929,20 @@ fun SuriMapApp() {
                     composable(
                         route = SearchMapDeepLink.RoutePattern,
                         arguments =
-                            listOf(
-                                navArgument(SearchMapDeepLink.FocusMarkerIdArg) {
-                                    type = NavType.StringType
-                                    nullable = true
-                                    defaultValue = null
-                                }
-                            )
+                        listOf(
+                            navArgument(SearchMapDeepLink.FOCUS_MARKER_ID_ARG) {
+                                type = NavType.StringType
+                                nullable = true
+                                defaultValue = null
+                            }
+                        )
                     ) { backStackEntry ->
                         incidentScreen {
                             SearchMapRoute(
                                 incidentSessionState = incidentSessionState,
                                 navController = navController,
                                 focusMarkerId =
-                                    backStackEntry.arguments?.getString(SearchMapDeepLink.FocusMarkerIdArg),
+                                backStackEntry.arguments?.getString(SearchMapDeepLink.FOCUS_MARKER_ID_ARG),
                                 clockSyncState = clockSyncState,
                                 mapViewHandle = searchMapViewHandle,
                                 recordingSession = recordingSession,
@@ -951,13 +952,13 @@ fun SuriMapApp() {
                                 locationUpdates = searchPathLocationUpdates,
                                 recordingLocationFix = latestRecordingLocationFix,
                                 cachedSearchMapState =
-                                    incidentSessionState.incidentContext
-                                        ?.incidentId
-                                        ?.let(searchMapStateByIncident::get),
+                                incidentSessionState.incidentContext
+                                    ?.incidentId
+                                    ?.let(searchMapStateByIncident::get),
                                 restoredViewportBounds =
-                                    incidentSessionState.incidentContext
-                                        ?.incidentId
-                                        ?.let(searchMapViewportByIncident::get),
+                                incidentSessionState.incidentContext
+                                    ?.incidentId
+                                    ?.let(searchMapViewportByIncident::get),
                                 onSearchMapStateChanged = { incidentId, state ->
                                     searchMapStateByIncident = searchMapStateByIncident + (incidentId to state)
                                 },
@@ -1021,17 +1022,17 @@ fun SuriMapApp() {
                     composable(
                         route = MarkerDetailDeepLink.RoutePattern,
                         arguments =
-                            listOf(
-                                navArgument(MarkerDetailDeepLink.MarkerIdArg) {
-                                    type = NavType.StringType
-                                }
-                            )
+                        listOf(
+                            navArgument(MarkerDetailDeepLink.MARKER_ID_ARG) {
+                                type = NavType.StringType
+                            }
+                        )
                     ) { backStackEntry ->
                         incidentScreen {
                             MarkerDetailRoute(
                                 incidentSessionState = incidentSessionState,
                                 navController = navController,
-                                markerId = backStackEntry.arguments?.getString(MarkerDetailDeepLink.MarkerIdArg),
+                                markerId = backStackEntry.arguments?.getString(MarkerDetailDeepLink.MARKER_ID_ARG),
                                 clockSyncState = clockSyncState
                             )
                         }
@@ -1183,11 +1184,11 @@ private fun rememberIncidentEntryCoordinator(
         val dutyShiftRecorder =
             DutyShiftLocalRecorder(
                 syncClient =
-                    SchedulingSyncClient(
-                        delegate = RoomSyncClient(database),
-                        scheduleReplay = OutboxReplayScheduler(WorkManager.getInstance(context))::schedule,
-                        apiBaseUrl = apiBaseUrl
-                    ),
+                SchedulingSyncClient(
+                    delegate = RoomSyncClient(database),
+                    scheduleReplay = OutboxReplayScheduler(WorkManager.getInstance(context))::schedule,
+                    apiBaseUrl = apiBaseUrl
+                ),
                 clockOffsetMs = clockSyncState::clockOffsetMs,
                 clockSyncedAt = clockSyncState::clockSyncedAt
             )
@@ -1222,23 +1223,22 @@ private fun rememberIncidentEntryCoordinator(
 private fun rememberIncidentSessionContextResolver(
     policePhoneContext: PolicePhoneContext?,
     accessTokenProvider: AccessTokenProvider = policePhoneContext.accessTokenProvider()
-): IncidentSessionContextResolver =
-    remember(policePhoneContext?.apiBaseUrl, policePhoneContext?.accessToken) {
-        val apiClient =
-            SuriMapApiClient(baseUrl = policePhoneContext?.apiBaseUrl ?: BuildConfig.SURI_MAP_API_BASE_URL)
-        IncidentSessionContextResolver(
-            operationalPeriods =
-                OperationalPeriodReadRepository(
-                    apiClient = apiClient,
-                    accessTokenProvider = accessTokenProvider
-                )::list,
-            dutyShifts =
-                DutyShiftRepository(
-                    apiClient = apiClient,
-                    accessTokenProvider = accessTokenProvider
-                )::listDutyShifts
-        )
-    }
+): IncidentSessionContextResolver = remember(policePhoneContext?.apiBaseUrl, policePhoneContext?.accessToken) {
+    val apiClient =
+        SuriMapApiClient(baseUrl = policePhoneContext?.apiBaseUrl ?: BuildConfig.SURI_MAP_API_BASE_URL)
+    IncidentSessionContextResolver(
+        operationalPeriods =
+        OperationalPeriodReadRepository(
+            apiClient = apiClient,
+            accessTokenProvider = accessTokenProvider
+        )::list,
+        dutyShifts =
+        DutyShiftRepository(
+            apiClient = apiClient,
+            accessTokenProvider = accessTokenProvider
+        )::listDutyShifts
+    )
+}
 
 // 사건 화면을 쓰는 동안 새 버전이 나오면 화면을 막지 않고 백그라운드에서 받는다.
 // 같은 조회로 서버의 현재 수색 차수도 확인한다. FCM을 받지 못해도 통신이 되면 1분 안에 새 수색 차수로 넘어간다.
@@ -1450,13 +1450,13 @@ private fun IncidentBottomNavigationBar(
                         )
                     },
                     colors =
-                        NavigationBarItemDefaults.colors(
-                            selectedIconColor = PoliPrimaryFg,
-                            selectedTextColor = PoliPrimaryFg,
-                            indicatorColor = PoliPrimaryFillSoft,
-                            unselectedIconColor = PoliFgMuted,
-                            unselectedTextColor = PoliFgMuted
-                        )
+                    NavigationBarItemDefaults.colors(
+                        selectedIconColor = PoliPrimaryFg,
+                        selectedTextColor = PoliPrimaryFg,
+                        indicatorColor = PoliPrimaryFillSoft,
+                        unselectedIconColor = PoliFgMuted,
+                        unselectedTextColor = PoliFgMuted
+                    )
                 )
             }
         }
@@ -1464,11 +1464,7 @@ private fun IncidentBottomNavigationBar(
 }
 
 @Composable
-private fun IncidentBottomNavigationIcon(
-    route: PolicePhoneRoute,
-    selected: Boolean,
-    modifier: Modifier = Modifier
-) {
+private fun IncidentBottomNavigationIcon(route: PolicePhoneRoute, selected: Boolean, modifier: Modifier = Modifier) {
     val color = if (selected) PoliPrimaryFg else PoliFgMuted
     Canvas(modifier = modifier) {
         val side = size.minDimension
@@ -1603,7 +1599,7 @@ private fun MarkerAlertEffect(onAlert: (IncidentAlertUiState) -> Unit) {
         val receiver =
             object : BroadcastReceiver() {
                 override fun onReceive(context: Context, intent: Intent) {
-                    if (intent.action != MarkerAlertSignal.Action) {
+                    if (intent.action != MarkerAlertSignal.ACTION) {
                         return
                     }
                     val route = IncidentFcmRouteMapper.route(intent.toIncidentFcmPayload())
@@ -1615,7 +1611,7 @@ private fun MarkerAlertEffect(onAlert: (IncidentAlertUiState) -> Unit) {
         ContextCompat.registerReceiver(
             context,
             receiver,
-            IntentFilter(MarkerAlertSignal.Action),
+            IntentFilter(MarkerAlertSignal.ACTION),
             ContextCompat.RECEIVER_NOT_EXPORTED
         )
         onDispose {
@@ -1633,7 +1629,7 @@ private fun IncidentAssignmentRefreshEffect(onRefresh: () -> Unit) {
         val receiver =
             object : BroadcastReceiver() {
                 override fun onReceive(context: Context, intent: Intent) {
-                    if (intent.action == IncidentAssignmentRefreshSignal.Action) {
+                    if (intent.action == IncidentAssignmentRefreshSignal.ACTION) {
                         currentOnRefresh()
                     }
                 }
@@ -1641,7 +1637,7 @@ private fun IncidentAssignmentRefreshEffect(onRefresh: () -> Unit) {
         ContextCompat.registerReceiver(
             context,
             receiver,
-            IntentFilter(IncidentAssignmentRefreshSignal.Action),
+            IntentFilter(IncidentAssignmentRefreshSignal.ACTION),
             ContextCompat.RECEIVER_NOT_EXPORTED
         )
         onDispose {
@@ -1650,14 +1646,13 @@ private fun IncidentAssignmentRefreshEffect(onRefresh: () -> Unit) {
     }
 }
 
-private fun Intent.toIncidentFcmPayload(): IncidentFcmPayload =
-    IncidentFcmPayload(
-        eventId = getStringExtra(MarkerAlertSignal.ExtraEventId).orEmpty(),
-        type = getStringExtra(MarkerAlertSignal.ExtraEventType).orEmpty(),
-        incidentId = getStringExtra(MarkerAlertSignal.ExtraIncidentId).orEmpty(),
-        markerId = getStringExtra(MarkerAlertSignal.ExtraMarkerId),
-        locationLabel = getStringExtra(MarkerAlertSignal.ExtraLocationLabel)
-    )
+private fun Intent.toIncidentFcmPayload(): IncidentFcmPayload = IncidentFcmPayload(
+    eventId = getStringExtra(MarkerAlertSignal.EXTRA_EVENT_ID).orEmpty(),
+    type = getStringExtra(MarkerAlertSignal.EXTRA_EVENT_TYPE).orEmpty(),
+    incidentId = getStringExtra(MarkerAlertSignal.EXTRA_INCIDENT_ID).orEmpty(),
+    markerId = getStringExtra(MarkerAlertSignal.EXTRA_MARKER_ID),
+    locationLabel = getStringExtra(MarkerAlertSignal.EXTRA_LOCATION_LABEL)
+)
 
 @Composable
 private fun IncidentClosedEffect(
@@ -1675,7 +1670,7 @@ private fun IncidentClosedEffect(
         val receiver =
             object : BroadcastReceiver() {
                 override fun onReceive(context: Context, intent: Intent) {
-                    if (intent.action != IncidentClosedSignal.Action) {
+                    if (intent.action != IncidentClosedSignal.ACTION) {
                         return
                     }
                     val payload = intent.toIncidentClosedFcmPayload() ?: return
@@ -1710,7 +1705,7 @@ private fun IncidentClosedEffect(
         ContextCompat.registerReceiver(
             context,
             receiver,
-            IntentFilter(IncidentClosedSignal.Action),
+            IntentFilter(IncidentClosedSignal.ACTION),
             ContextCompat.RECEIVER_NOT_EXPORTED
         )
         onDispose {
@@ -1730,19 +1725,19 @@ private fun OperationalPeriodTransitionedEffect(onTransitioned: suspend (String,
             object : BroadcastReceiver() {
                 override fun onReceive(context: Context, intent: Intent) {
                     val incidentId =
-                        intent.getStringExtra(OperationalPeriodTransitionedSignal.ExtraIncidentId)
+                        intent.getStringExtra(OperationalPeriodTransitionedSignal.EXTRA_INCIDENT_ID)
                             ?.takeIf(String::isNotBlank) ?: return
                     val opId =
-                        intent.getStringExtra(OperationalPeriodTransitionedSignal.ExtraOpId)
+                        intent.getStringExtra(OperationalPeriodTransitionedSignal.EXTRA_OP_ID)
                             ?.takeIf(String::isNotBlank) ?: return
-                    val fromOpId = intent.getStringExtra(OperationalPeriodTransitionedSignal.ExtraFromOpId)
+                    val fromOpId = intent.getStringExtra(OperationalPeriodTransitionedSignal.EXTRA_FROM_OP_ID)
                     coroutineScope.launch { currentOnTransitioned(incidentId, opId, fromOpId) }
                 }
             }
         ContextCompat.registerReceiver(
             context,
             receiver,
-            IntentFilter(OperationalPeriodTransitionedSignal.Action),
+            IntentFilter(OperationalPeriodTransitionedSignal.ACTION),
             ContextCompat.RECEIVER_NOT_EXPORTED
         )
         onDispose {
@@ -1766,16 +1761,16 @@ private fun createIncidentClosedPurgeHook(
 }
 
 private fun Intent.toIncidentClosedFcmPayload(): IncidentClosedFcmPayload? {
-    val incidentId = getStringExtra(IncidentClosedSignal.ExtraIncidentId)?.takeIf(String::isNotBlank)
+    val incidentId = getStringExtra(IncidentClosedSignal.EXTRA_INCIDENT_ID)?.takeIf(String::isNotBlank)
         ?: return null
-    val closedAt = getStringExtra(IncidentClosedSignal.ExtraClosedAt)?.takeIf(String::isNotBlank)
+    val closedAt = getStringExtra(IncidentClosedSignal.EXTRA_CLOSED_AT)?.takeIf(String::isNotBlank)
         ?: return null
-    val eventId = getStringExtra(IncidentClosedSignal.ExtraEventId).orEmpty()
+    val eventId = getStringExtra(IncidentClosedSignal.EXTRA_EVENT_ID).orEmpty()
     return IncidentClosedFcmPayload(
         eventId = eventId,
         incidentId = incidentId,
         closedAt = closedAt,
-        purgeRunId = getStringExtra(IncidentClosedSignal.ExtraPurgeRunId)?.takeIf(String::isNotBlank)
+        purgeRunId = getStringExtra(IncidentClosedSignal.EXTRA_PURGE_RUN_ID)?.takeIf(String::isNotBlank)
             ?: eventId.ifBlank { "incident-closed:$incidentId:$closedAt" }
     )
 }
@@ -1837,11 +1832,11 @@ private fun fcmRegistrationCoordinator(
     return FcmRegistrationCoordinator(
         firebaseMessagingEnabled = BuildConfig.SURI_MAP_FIREBASE_MESSAGING_ENABLED,
         tokenProvider =
-            if (BuildConfig.SURI_MAP_FIREBASE_MESSAGING_ENABLED) {
-                FirebaseMessagingTokenProvider()
-            } else {
-                NoFcmTokenProvider
-            },
+        if (BuildConfig.SURI_MAP_FIREBASE_MESSAGING_ENABLED) {
+            FirebaseMessagingTokenProvider()
+        } else {
+            NoFcmTokenProvider
+        },
         stateStore = SharedPreferencesFcmRegistrationStateStore(context),
         registerToken = authClient::registerFcmToken,
         revokeToken = authClient::revokeFcmToken
@@ -1854,18 +1849,14 @@ private fun startFcmLogoutCleanup(
     apiBaseUrl: String,
     policePhoneId: String,
     accessToken: suspend () -> String?
-): Job =
-    fcmRegistrationCoordinator(
-        context = application,
-        apiBaseUrl = apiBaseUrl,
-        accessTokenProvider = NoAccessTokenProvider
-    ).startLogoutCleanup(application.fcmLogoutScope, policePhoneId, accessToken)
+): Job = fcmRegistrationCoordinator(
+    context = application,
+    apiBaseUrl = apiBaseUrl,
+    accessTokenProvider = NoAccessTokenProvider
+).startLogoutCleanup(application.fcmLogoutScope, policePhoneId, accessToken)
 
 @Composable
-private fun AccountHeartbeatEffect(
-    scheduler: AccountHeartbeatScheduler,
-    policePhoneContext: PolicePhoneContext?
-) {
+private fun AccountHeartbeatEffect(scheduler: AccountHeartbeatScheduler, policePhoneContext: PolicePhoneContext?) {
     // Activity가 새로 만들어지면 옛 화면의 release가 새 화면의 hold보다 늦게 올 수 있어서, 화면마다 따로 잡는다.
     val holder = remember { AccountHeartbeatHolder() }
     val signedIn = !policePhoneContext?.accessToken.isNullOrBlank()
@@ -2115,14 +2106,16 @@ private fun HandoverSummaryRoute(
             selectedOriginalRecordKey = selectedOriginalRecordKey,
             replayControl = currentReplayControl,
             canEndDutyShift =
-                mode == DutyHandoverScreenMode.HandoverFinalize &&
-                    !sessionContext.dutyShiftId.isNullOrBlank(),
+            mode == DutyHandoverScreenMode.HandoverFinalize &&
+                !sessionContext.dutyShiftId.isNullOrBlank(),
             endingDutyShift = endingDutyShift
         ),
         mapState = policePhoneContext.toMapLibreRuntimeMapState(),
         onBack = {
             when (mode) {
-                DutyHandoverScreenMode.WorkStatus -> navController.navigateToIncidentTopLevel(PolicePhoneRoute.SearchMap)
+                DutyHandoverScreenMode.WorkStatus -> navController.navigateToIncidentTopLevel(
+                    PolicePhoneRoute.SearchMap
+                )
                 DutyHandoverScreenMode.HandoverFinalize -> navController.navigateToIncidentHomeRoot()
             }
         },
@@ -2723,10 +2716,9 @@ private fun SearchMapRoute(
         lastSeenHandoverAt = context.readLastSeenHandoverAt(sessionContext)
     }
 
-    suspend fun loadServerStatePreservingMapContent(): SearchMapUiState =
-        loader.load(sessionContext)
-            .withFocusedMarker(focusMarkerId ?: searchMapState.focusedMarkerId)
-            .preserveMapContentFrom(searchMapState)
+    suspend fun loadServerStatePreservingMapContent(): SearchMapUiState = loader.load(sessionContext)
+        .withFocusedMarker(focusMarkerId ?: searchMapState.focusedMarkerId)
+        .preserveMapContentFrom(searchMapState)
 
     LaunchedEffect(loader, sessionContext, focusMarkerId) {
         focusMarkerId
@@ -2917,7 +2909,9 @@ private fun SearchMapRoute(
     }
 
     DisposableEffect(locationUpdates, pendingCurrentLocationCenter, displayedLifecycle, activeSearchPathId) {
-        if (!pendingCurrentLocationCenter || (displayedLifecycle == SearchLifecycleStatus.Active && activeSearchPathId != null)) {
+        if (!pendingCurrentLocationCenter ||
+            (displayedLifecycle == SearchLifecycleStatus.Active && activeSearchPathId != null)
+        ) {
             onDispose {}
         } else {
             val handle =
@@ -3272,7 +3266,7 @@ private fun MarkerDetailRoute(
                     ).listMarkers(query)
                 }
             )
-    }
+        }
     val coroutineScope = rememberCoroutineScope()
     val loadingState =
         remember(markerId, initialLoadingState) {
@@ -3322,7 +3316,10 @@ private fun MarkerDetailRoute(
                     MarkerPhotoUploadResult.Blocked,
                     is MarkerPhotoUploadResult.UploadFailed -> markerDetailState.markPhotoFailed(localPhotoId)
 
-                    is MarkerPhotoUploadResult.UploadUrlEnqueued -> markerDetailState.markPhotoAttaching(localPhotoId, progress = 0.9f)
+                    is MarkerPhotoUploadResult.UploadUrlEnqueued -> markerDetailState.markPhotoAttaching(
+                        localPhotoId,
+                        progress = 0.9f
+                    )
                     is MarkerPhotoUploadResult.AttachedEnqueued -> {
                         val pendingState = markerDetailState.markPhotoAttaching(localPhotoId, progress = 0.9f)
                         val replayResult =
@@ -3332,7 +3329,9 @@ private fun MarkerDetailRoute(
                             )
                         when {
                             replayResult?.ackedCount?.let { it > 0 } == true -> loader.load(sessionContext)
-                            replayResult?.finalFailureCount?.let { it > 0 } == true -> pendingState.markPhotoFailed(localPhotoId)
+                            replayResult?.finalFailureCount?.let {
+                                it > 0
+                            } == true -> pendingState.markPhotoFailed(localPhotoId)
                             else -> pendingState
                         }
                     }
@@ -3450,10 +3449,7 @@ private fun MarkerDetailRoute(
 }
 
 @Composable
-private fun IncidentHomeRoute(
-    incidentSessionState: IncidentSessionState,
-    navController: NavHostController
-) {
+private fun IncidentHomeRoute(incidentSessionState: IncidentSessionState, navController: NavHostController) {
     val incidentContext = incidentSessionState.incidentContext
     val policePhoneContext = incidentSessionState.policePhoneContext
     val sessionContext = incidentContext.toSearchMapSessionContext(policePhoneContext)
@@ -3545,12 +3541,12 @@ private fun IncidentHomeRoute(
 
     IncidentHomeScreen(
         state =
-            mapState.toIncidentHomeUiState(
-                installation = offlinePackageInstallation,
-                pendingOutboxCount = outboxSummary?.normalUnsentCount ?: mapState.unsentCount,
-                blockedOutboxCount = outboxSummary?.finalFailedCount ?: mapState.blockedOutboxCount,
-                refreshing = refreshing
-            ),
+        mapState.toIncidentHomeUiState(
+            installation = offlinePackageInstallation,
+            pendingOutboxCount = outboxSummary?.normalUnsentCount ?: mapState.unsentCount,
+            blockedOutboxCount = outboxSummary?.finalFailedCount ?: mapState.blockedOutboxCount,
+            refreshing = refreshing
+        ),
         onOpenSearchMap = { navController.navigateToIncidentTopLevel(PolicePhoneRoute.SearchMap) },
         onOpenMapData = { navController.navigateToIncidentContextRoute(PolicePhoneRoute.OfflinePackage) },
         onOpenBlockedOutbox = { navController.navigateToIncidentTopLevel(PolicePhoneRoute.BlockedOutbox) },
@@ -3815,18 +3811,18 @@ private fun AuthBootstrapRoute(
                 AuthBootstrapCoordinator(
                     managedConfigurationReader = managedConfigurationReader,
                     environmentCheck =
-                        AuthBootstrapEnvironmentCheck { checkedConfig ->
-                            NetworkAuthBootstrapEnvironmentCheck(
-                                apiClient = SuriMapApiClient(baseUrl = checkedConfig.apiBaseUrl)
-                            ).verify(checkedConfig)
-                        },
+                    AuthBootstrapEnvironmentCheck { checkedConfig ->
+                        NetworkAuthBootstrapEnvironmentCheck(
+                            apiClient = SuriMapApiClient(baseUrl = checkedConfig.apiBaseUrl)
+                        ).verify(checkedConfig)
+                    },
                     serverCheck =
-                        AuthBootstrapServerCheck { checkedConfig ->
-                            NetworkPolicePhoneBootstrapServerCheck(
-                                apiClient = SuriMapApiClient(baseUrl = checkedConfig.apiBaseUrl),
-                                accessTokenProvider = { sessionForBootstrap?.accessToken }
-                            ).verify(checkedConfig)
-                        }
+                    AuthBootstrapServerCheck { checkedConfig ->
+                        NetworkPolicePhoneBootstrapServerCheck(
+                            apiClient = SuriMapApiClient(baseUrl = checkedConfig.apiBaseUrl),
+                            accessTokenProvider = { sessionForBootstrap?.accessToken }
+                        ).verify(checkedConfig)
+                    }
                 )
             state = AuthBootstrapUiState.checking(apiBaseUrl = config.apiBaseUrl)
             val outcome = bootstrapCoordinator.check(config)
@@ -3876,12 +3872,11 @@ private fun AuthBootstrapRoute(
     )
 }
 
-private tailrec fun Context.findActivity(): Activity? =
-    when (this) {
-        is Activity -> this
-        is ContextWrapper -> baseContext.findActivity()
-        else -> null
-    }
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
 
 @Composable
 private fun IncidentListRoute(
@@ -4019,32 +4014,26 @@ private suspend fun activateIncident(
 private fun ManagedPolicePhoneConfig.toPolicePhoneContext(
     outcome: AuthBootstrapOutcome.Ready,
     oidcSession: OidcLoginSession?
-): PolicePhoneContext {
-    return PolicePhoneContext(
-        policePhoneId = outcome.policePhoneId,
-        apiBaseUrl = apiBaseUrl,
-        tileBaseUrl = tileBaseUrl,
-        objectStorageBaseUrl = objectStorageBaseUrl,
-        allowedHosts = allowedHosts,
-        accessToken = outcome.accessToken,
-        accessTokenExpiresAtEpochMs = oidcSession?.accessTokenExpiresAtEpochMs,
-        accountId = outcome.accessToken.accountIdClaim(),
-        idToken = oidcSession?.idToken
-    )
-}
+): PolicePhoneContext = PolicePhoneContext(
+    policePhoneId = outcome.policePhoneId,
+    apiBaseUrl = apiBaseUrl,
+    tileBaseUrl = tileBaseUrl,
+    objectStorageBaseUrl = objectStorageBaseUrl,
+    allowedHosts = allowedHosts,
+    accessToken = outcome.accessToken,
+    accessTokenExpiresAtEpochMs = oidcSession?.accessTokenExpiresAtEpochMs,
+    accountId = outcome.accessToken.accountIdClaim(),
+    idToken = oidcSession?.idToken
+)
 
-private fun PolicePhoneContext.withOidcSession(oidcSession: OidcLoginSession): PolicePhoneContext =
-    copy(
-        accessToken = oidcSession.accessToken,
-        accessTokenExpiresAtEpochMs = oidcSession.accessTokenExpiresAtEpochMs,
-        accountId = oidcSession.accessToken.accountIdClaim(),
-        idToken = oidcSession.idToken
-    )
+private fun PolicePhoneContext.withOidcSession(oidcSession: OidcLoginSession): PolicePhoneContext = copy(
+    accessToken = oidcSession.accessToken,
+    accessTokenExpiresAtEpochMs = oidcSession.accessTokenExpiresAtEpochMs,
+    accountId = oidcSession.accessToken.accountIdClaim(),
+    idToken = oidcSession.idToken
+)
 
-private suspend fun ClockSyncState.syncClockForIncident(
-    incidentId: String?,
-    policePhoneContext: PolicePhoneContext?
-) {
+private suspend fun ClockSyncState.syncClockForIncident(incidentId: String?, policePhoneContext: PolicePhoneContext?) {
     val apiBaseUrl = policePhoneContext?.apiBaseUrl?.takeIf(String::isNotBlank) ?: return
     sync(
         client = SyncApiClient(
@@ -4138,12 +4127,12 @@ private fun SearchMapUiState.toIncidentHomeUiState(
         mapDataStatus = mapData.status,
         mapDataDetail = mapData.detail,
         syncLabel =
-            when {
-                blockedOutboxCount > 0 -> "확인 필요"
-                pendingOutboxCount > 0 -> "자동 전송 대기"
-                syncStatus == SearchMapSyncStatus.Offline -> "오프라인"
-                else -> "최신 상태"
-            },
+        when {
+            blockedOutboxCount > 0 -> "확인 필요"
+            pendingOutboxCount > 0 -> "자동 전송 대기"
+            syncStatus == SearchMapSyncStatus.Offline -> "오프라인"
+            else -> "최신 상태"
+        },
         lastUpdatedLabel = installation.relativeUpdatedAtLabel(),
         pendingOutboxCount = pendingOutboxCount,
         blockedOutboxCount = blockedOutboxCount,
@@ -4151,49 +4140,45 @@ private fun SearchMapUiState.toIncidentHomeUiState(
     )
 }
 
-private data class IncidentHomeMapData(
-    val status: IncidentHomeMapDataStatus,
-    val detail: String
-)
+private data class IncidentHomeMapData(val status: IncidentHomeMapDataStatus, val detail: String)
 
-private fun OfflinePackageInstallationEntity?.toIncidentHomeMapData(): IncidentHomeMapData =
-    when {
-        this == null ->
-            IncidentHomeMapData(
-                status = IncidentHomeMapDataStatus.Missing,
-                detail = "오프라인 지도와 사건 기본 정보가 아직 단말에 준비되지 않았습니다."
-            )
+private fun OfflinePackageInstallationEntity?.toIncidentHomeMapData(): IncidentHomeMapData = when {
+    this == null ->
+        IncidentHomeMapData(
+            status = IncidentHomeMapDataStatus.Missing,
+            detail = "오프라인 지도와 사건 기본 정보가 아직 단말에 준비되지 않았습니다."
+        )
 
-        readyManifestVersion != null && readyManifestVersion != manifestVersion ->
-            IncidentHomeMapData(
-                status = IncidentHomeMapDataStatus.Preparing,
-                detail = "새 지도 데이터를 받고 있습니다. 이미 받아 둔 지도 데이터로 계속 볼 수 있습니다."
-            )
+    readyManifestVersion != null && readyManifestVersion != manifestVersion ->
+        IncidentHomeMapData(
+            status = IncidentHomeMapDataStatus.Preparing,
+            detail = "새 지도 데이터를 받고 있습니다. 이미 받아 둔 지도 데이터로 계속 볼 수 있습니다."
+        )
 
-        readyManifestVersion != null ->
-            IncidentHomeMapData(
-                status = IncidentHomeMapDataStatus.Ready,
-                detail = "오프라인 지도와 사건 기본 정보가 준비되어 있습니다."
-            )
+    readyManifestVersion != null ->
+        IncidentHomeMapData(
+            status = IncidentHomeMapDataStatus.Ready,
+            detail = "오프라인 지도와 사건 기본 정보가 준비되어 있습니다."
+        )
 
-        failedItems > 0 || status == "FAILED" ->
-            IncidentHomeMapData(
-                status = IncidentHomeMapDataStatus.NeedsAttention,
-                detail = "일부 지도 데이터 준비가 실패했습니다. 실패 항목만 다시 확인하세요."
-            )
+    failedItems > 0 || status == "FAILED" ->
+        IncidentHomeMapData(
+            status = IncidentHomeMapDataStatus.NeedsAttention,
+            detail = "일부 지도 데이터 준비가 실패했습니다. 실패 항목만 다시 확인하세요."
+        )
 
-        status == "DOWNLOADING" || completedItems in 1 until totalItems ->
-            IncidentHomeMapData(
-                status = IncidentHomeMapDataStatus.Preparing,
-                detail = "지도 데이터 준비가 진행 중입니다."
-            )
+    status == "DOWNLOADING" || completedItems in 1 until totalItems ->
+        IncidentHomeMapData(
+            status = IncidentHomeMapDataStatus.Preparing,
+            detail = "지도 데이터 준비가 진행 중입니다."
+        )
 
-        else ->
-            IncidentHomeMapData(
-                status = IncidentHomeMapDataStatus.Missing,
-                detail = "지도 데이터 준비 상태를 확인하세요."
-            )
-    }
+    else ->
+        IncidentHomeMapData(
+            status = IncidentHomeMapDataStatus.Missing,
+            detail = "지도 데이터 준비 상태를 확인하세요."
+        )
+}
 
 private fun OfflinePackageInstallationEntity?.relativeUpdatedAtLabel(): String {
     val updatedAt = this?.updatedAt ?: return "갱신 이력 없음"
@@ -4206,8 +4191,7 @@ private fun OfflinePackageInstallationEntity?.relativeUpdatedAtLabel(): String {
     }
 }
 
-private fun String.toSearchRoundLabelForHome(): String =
-    replace(Regex("""OP\s*(\d+)차"""), "$1차 수색")
+private fun String.toSearchRoundLabelForHome(): String = replace(Regex("""OP\s*(\d+)차"""), "$1차 수색")
 
 private fun OfflinePackageItemStatusEntity.toOfflinePackageItemStatus(): OfflinePackageItemStatus =
     OfflinePackageItemStatus(
@@ -4224,18 +4208,19 @@ private fun OfflinePackageItemStatusEntity.toOfflinePackageItemStatus(): Offline
         bytesDownloaded = bytesDownloaded
     )
 
-private fun IncidentContext?.toSearchMapSessionContext(policePhoneContext: PolicePhoneContext?): SearchMapSessionContext =
-    SearchMapSessionContext(
-        incidentId = this?.incidentId,
-        currentOpId = this?.currentOpId,
-        currentDutyShiftId = this?.currentDutyShiftId,
-        currentOpLabel = this?.currentOpLabel,
-        policePhoneId = policePhoneContext?.policePhoneId,
-        accountId = policePhoneContext?.accountId,
-        apiBaseUrl = policePhoneContext?.apiBaseUrl ?: BuildConfig.SURI_MAP_API_BASE_URL,
-        objectStorageBaseUrl = policePhoneContext?.objectStorageBaseUrl
-            ?: BuildConfig.SURI_MAP_API_BASE_URL.trimEnd('/').removeSuffix("/api")
-    )
+private fun IncidentContext?.toSearchMapSessionContext(
+    policePhoneContext: PolicePhoneContext?
+): SearchMapSessionContext = SearchMapSessionContext(
+    incidentId = this?.incidentId,
+    currentOpId = this?.currentOpId,
+    currentDutyShiftId = this?.currentDutyShiftId,
+    currentOpLabel = this?.currentOpLabel,
+    policePhoneId = policePhoneContext?.policePhoneId,
+    accountId = policePhoneContext?.accountId,
+    apiBaseUrl = policePhoneContext?.apiBaseUrl ?: BuildConfig.SURI_MAP_API_BASE_URL,
+    objectStorageBaseUrl = policePhoneContext?.objectStorageBaseUrl
+        ?: BuildConfig.SURI_MAP_API_BASE_URL.trimEnd('/').removeSuffix("/api")
+)
 
 private suspend fun DutyShiftRepository.currentDutyShiftStartedAt(context: SearchMapSessionContext): Instant? {
     val incidentId = context.incidentId?.takeIf(String::isNotBlank) ?: return null
@@ -4324,14 +4309,13 @@ private fun SearchMapSessionContext.handoverSeenKey(): String? {
 private fun IncidentContext?.toMarkerDetailSessionContext(
     policePhoneContext: PolicePhoneContext?,
     markerId: String?
-): MarkerDetailSessionContext =
-    MarkerDetailSessionContext(
-        incidentId = this?.incidentId,
-        opId = this?.currentOpId,
-        policePhoneId = policePhoneContext?.policePhoneId,
-        accountId = policePhoneContext?.accountId,
-        markerId = markerId
-    )
+): MarkerDetailSessionContext = MarkerDetailSessionContext(
+    incidentId = this?.incidentId,
+    opId = this?.currentOpId,
+    policePhoneId = policePhoneContext?.policePhoneId,
+    accountId = policePhoneContext?.accountId,
+    markerId = markerId
+)
 
 private fun IncidentContext?.toHandoverSessionContext(policePhoneContext: PolicePhoneContext?): HandoverSessionContext =
     HandoverSessionContext(
@@ -4343,62 +4327,56 @@ private fun IncidentContext?.toHandoverSessionContext(policePhoneContext: Police
         accountId = policePhoneContext?.accountId
     )
 
-private fun SearchMapSessionContext.toSearchPathWriteContext(): SearchPathWriteContext =
-    SearchPathWriteContext(
-        incidentId = incidentId,
-        opId = currentOpId,
-        accountId = accountId,
-        policePhoneId = policePhoneId
-    )
+private fun SearchMapSessionContext.toSearchPathWriteContext(): SearchPathWriteContext = SearchPathWriteContext(
+    incidentId = incidentId,
+    opId = currentOpId,
+    accountId = accountId,
+    policePhoneId = policePhoneId
+)
 
-private fun SearchMapSessionContext.toMarkerWriteContext(): MarkerWriteContext =
-    MarkerWriteContext(
-        incidentId = incidentId,
-        opId = currentOpId,
-        policePhoneId = policePhoneId,
-        accountId = accountId
-    )
+private fun SearchMapSessionContext.toMarkerWriteContext(): MarkerWriteContext = MarkerWriteContext(
+    incidentId = incidentId,
+    opId = currentOpId,
+    policePhoneId = policePhoneId,
+    accountId = accountId
+)
 
-private fun MarkerDetailSessionContext.toMarkerWriteContext(): MarkerWriteContext =
-    MarkerWriteContext(
-        incidentId = incidentId,
-        opId = opId,
-        policePhoneId = policePhoneId,
-        accountId = accountId
-    )
+private fun MarkerDetailSessionContext.toMarkerWriteContext(): MarkerWriteContext = MarkerWriteContext(
+    incidentId = incidentId,
+    opId = opId,
+    policePhoneId = policePhoneId,
+    accountId = accountId
+)
 
-private fun MarkerDetailUiState.toMarkerUpsertInput(): MarkerUpsertInput =
-    MarkerUpsertInput(
-        type = markerType.apiValue,
-        location =
-        if (lon != null && lat != null) {
-            MarkerLocation(lon = lon, lat = lat)
-        } else {
-            null
-        },
-        memo = memo
-    )
+private fun MarkerDetailUiState.toMarkerUpsertInput(): MarkerUpsertInput = MarkerUpsertInput(
+    type = markerType.apiValue,
+    location =
+    if (lon != null && lat != null) {
+        MarkerLocation(lon = lon, lat = lat)
+    } else {
+        null
+    },
+    memo = memo
+)
 
-private fun Context.createMarkerPhotoCaptureUri(markerId: String): Uri? =
-    runCatching {
-        val imageDir = File(cacheDir, "marker-photos").apply { mkdirs() }
-        val safeMarkerId =
-            markerId
-                .filter { char -> char.isLetterOrDigit() || char == '-' || char == '_' }
-                .ifBlank { "marker" }
-        val imageFile = File.createTempFile("marker-$safeMarkerId-", ".jpg", imageDir)
-        FileProvider.getUriForFile(this, "$packageName.fileprovider", imageFile)
-    }.getOrNull()
+private fun Context.createMarkerPhotoCaptureUri(markerId: String): Uri? = runCatching {
+    val imageDir = File(cacheDir, "marker-photos").apply { mkdirs() }
+    val safeMarkerId =
+        markerId
+            .filter { char -> char.isLetterOrDigit() || char == '-' || char == '_' }
+            .ifBlank { "marker" }
+    val imageFile = File.createTempFile("marker-$safeMarkerId-", ".jpg", imageDir)
+    FileProvider.getUriForFile(this, "$packageName.fileprovider", imageFile)
+}.getOrNull()
 
 private fun Context.markerPhotoUploadPayload(markerId: String, uri: Uri): MarkerPhotoUploadPayload? =
     MarkerPhotoPayloadReader.read(this, markerId, uri)
 
-private fun Context.hasReadableMarkerPhoto(uri: Uri): Boolean =
-    runCatching {
-        contentResolver.openInputStream(uri)?.use { input ->
-            input.read() >= 0
-        } ?: false
-    }.getOrDefault(false)
+private fun Context.hasReadableMarkerPhoto(uri: Uri): Boolean = runCatching {
+    contentResolver.openInputStream(uri)?.use { input ->
+        input.read() >= 0
+    } ?: false
+}.getOrDefault(false)
 
 private fun Context.openMarkerPhoto(url: String?) {
     val target = url?.takeIf(String::isNotBlank) ?: return
@@ -4415,29 +4393,27 @@ private fun Context.openMarkerPhoto(url: String?) {
 private fun MarkerDetailUiState.upsertPhoto(photo: MarkerDetailPhotoUiState): MarkerDetailUiState =
     copy(photos = photos.filterNot { it.photoId == photo.photoId } + photo)
 
-private fun MarkerDetailUiState.markPhotoAttaching(photoId: String, progress: Float): MarkerDetailUiState =
-    copy(
-        photos =
-        photos.map { photo ->
-            if (photo.photoId == photoId) {
-                photo.copy(status = MarkerDetailPhotoStatus.Attaching, progress = progress)
-            } else {
-                photo
-            }
+private fun MarkerDetailUiState.markPhotoAttaching(photoId: String, progress: Float): MarkerDetailUiState = copy(
+    photos =
+    photos.map { photo ->
+        if (photo.photoId == photoId) {
+            photo.copy(status = MarkerDetailPhotoStatus.Attaching, progress = progress)
+        } else {
+            photo
         }
-    )
+    }
+)
 
-private fun MarkerDetailUiState.markPhotoFailed(photoId: String): MarkerDetailUiState =
-    copy(
-        photos =
-        photos.map { photo ->
-            if (photo.photoId == photoId) {
-                photo.copy(status = MarkerDetailPhotoStatus.Failed, progress = 1f)
-            } else {
-                photo
-            }
+private fun MarkerDetailUiState.markPhotoFailed(photoId: String): MarkerDetailUiState = copy(
+    photos =
+    photos.map { photo ->
+        if (photo.photoId == photoId) {
+            photo.copy(status = MarkerDetailPhotoStatus.Failed, progress = 1f)
+        } else {
+            photo
         }
-    )
+    }
+)
 
 private fun MarkerCreateSheetUiState.upsertCreatePhoto(photo: MarkerPhotoUiState): MarkerCreateSheetUiState {
     val nextPhotos = photos.filterNot { it.localId == photo.localId } + photo
@@ -4456,14 +4432,13 @@ private fun MarkerCreateSheetUiState.markCreatePhotoFailed(localId: String): Mar
     return copy(photos = nextPhotos, photoCount = nextPhotos.size)
 }
 
-private fun HandoverSessionContext.toHandoverWriteContext(): HandoverWriteContext =
-    HandoverWriteContext(
-        incidentId = incidentId,
-        opId = opId,
-        dutyShiftId = dutyShiftId,
-        policePhoneId = policePhoneId,
-        accountId = accountId
-    )
+private fun HandoverSessionContext.toHandoverWriteContext(): HandoverWriteContext = HandoverWriteContext(
+    incidentId = incidentId,
+    opId = opId,
+    dutyShiftId = dutyShiftId,
+    policePhoneId = policePhoneId,
+    accountId = accountId
+)
 
 private fun IncidentContext?.toDutyShiftWriteContext(policePhoneContext: PolicePhoneContext?): DutyShiftWriteContext =
     DutyShiftWriteContext(
@@ -4474,12 +4449,11 @@ private fun IncidentContext?.toDutyShiftWriteContext(policePhoneContext: PoliceP
         accountId = policePhoneContext?.accountId
     )
 
-private fun HandoverMemoUiState.withContext(context: HandoverSessionContext): HandoverMemoUiState =
-    copy(
-        subtitle = context.handoverMemoSubtitle(),
-        memoText = "",
-        offline = true
-    ).withTargetContext(context)
+private fun HandoverMemoUiState.withContext(context: HandoverSessionContext): HandoverMemoUiState = copy(
+    subtitle = context.handoverMemoSubtitle(),
+    memoText = "",
+    offline = true
+).withTargetContext(context)
 
 private fun HandoverMemoUiState.withTargetContext(context: HandoverSessionContext): HandoverMemoUiState {
     val target = selectedTarget.toHandoverTargetContext(context)
@@ -4498,9 +4472,7 @@ private fun HandoverMemoUiState.toHandoverMemoInput(context: HandoverSessionCont
     )
 }
 
-private fun HandoverSessionContext.handoverMemoSubtitle(): String {
-    return "$displayOpLabel · 교대 인수인계"
-}
+private fun HandoverSessionContext.handoverMemoSubtitle(): String = "$displayOpLabel · 교대 인수인계"
 
 private fun HandoverMemoTarget.toHandoverTargetContext(context: HandoverSessionContext): HandoverTargetContext =
     when (this) {
@@ -4629,20 +4601,19 @@ internal fun SearchMapUiState.preserveMapContentFrom(previous: SearchMapUiState)
 internal fun SearchMapUiState.restoreViewport(bounds: SearchMapViewportBounds?): SearchMapUiState =
     bounds?.let { copy(viewportBounds = it) } ?: this
 
-private fun SearchMapUiState.assignedTeamSearchAreaBoundaries(): List<AssignedSearchAreaBoundary> =
-    layers
-        .filter { layer ->
-            layer.kind == SearchLayerKind.Team &&
-                layer.assignedToCurrentPhone &&
-                !layer.geoJson.isNullOrBlank()
-        }
-        .map { layer ->
-            AssignedSearchAreaBoundary(
-                searchAreaId = layer.overlayId.orEmpty(),
-                label = layer.label.ifBlank { "담당 구역" },
-                geoJson = layer.geoJson.orEmpty()
-            )
-        }
+private fun SearchMapUiState.assignedTeamSearchAreaBoundaries(): List<AssignedSearchAreaBoundary> = layers
+    .filter { layer ->
+        layer.kind == SearchLayerKind.Team &&
+            layer.assignedToCurrentPhone &&
+            !layer.geoJson.isNullOrBlank()
+    }
+    .map { layer ->
+        AssignedSearchAreaBoundary(
+            searchAreaId = layer.overlayId.orEmpty(),
+            label = layer.label.ifBlank { "담당 구역" },
+            geoJson = layer.geoJson.orEmpty()
+        )
+    }
 
 private fun GpsLocationFix.toSearchMapViewportBounds(): SearchMapViewportBounds {
     val delta = 0.003
@@ -4683,19 +4654,20 @@ private fun Intent.toBatterySnapshot(): BatterySnapshot {
 }
 
 private fun Context.hasLocationPermission(): Boolean =
-    ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
-        ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+    ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) ==
+        PackageManager.PERMISSION_GRANTED ||
+        ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) ==
+        PackageManager.PERMISSION_GRANTED
 
 internal fun canUpdateSearchPathLocationService(
     offlineStartupState: OfflineStartupState?,
     offlineStartupHandled: Boolean
-): Boolean =
-    when (offlineStartupState) {
-        null -> false
-        OfflineStartupState.RequiresConnection -> true
-        OfflineStartupState.IncidentList,
-        is OfflineStartupState.SearchMap -> offlineStartupHandled
-    }
+): Boolean = when (offlineStartupState) {
+    null -> false
+    OfflineStartupState.RequiresConnection -> true
+    OfflineStartupState.IncidentList,
+    is OfflineStartupState.SearchMap -> offlineStartupHandled
+}
 
 internal enum class SearchPathLocationServiceAction {
     Leave,
@@ -4708,60 +4680,56 @@ internal fun searchPathLocationServiceAction(
     entered: Boolean,
     recoveryPending: Boolean,
     recording: Boolean
-): SearchPathLocationServiceAction =
-    when {
-        !entered -> SearchPathLocationServiceAction.Stop
-        // 들어간 뒤 이어 갈 수색을 적용하기까지는 그대로 둔다.
-        recoveryPending -> SearchPathLocationServiceAction.Leave
-        recording -> SearchPathLocationServiceAction.Start
-        else -> SearchPathLocationServiceAction.Stop
-    }
+): SearchPathLocationServiceAction = when {
+    !entered -> SearchPathLocationServiceAction.Stop
+    // 들어간 뒤 이어 갈 수색을 적용하기까지는 그대로 둔다.
+    recoveryPending -> SearchPathLocationServiceAction.Leave
+    recording -> SearchPathLocationServiceAction.Start
+    else -> SearchPathLocationServiceAction.Stop
+}
 
 private enum class SearchMapLocationPermissionAction {
     StartSearch,
     CenterMap
 }
 
-private fun SearchMapUiState.markerCreationLocation(): MarkerLocation? =
-    viewportBounds?.let { bounds ->
-        MarkerLocation(
-            lon = (bounds.west + bounds.east) / 2.0,
-            lat = (bounds.south + bounds.north) / 2.0
-        )
-    }
+private fun SearchMapUiState.markerCreationLocation(): MarkerLocation? = viewportBounds?.let { bounds ->
+    MarkerLocation(
+        lon = (bounds.west + bounds.east) / 2.0,
+        lat = (bounds.south + bounds.north) / 2.0
+    )
+}
 
 private fun GpsLocationFix?.toMarkerLocation(): MarkerLocation? =
     this?.let { fix -> MarkerLocation(lon = fix.lon, lat = fix.lat) }
 
-private fun MarkerCreateSheetUiState.toMarkerUpsertInput(): MarkerUpsertInput =
-    MarkerUpsertInput(
-        markerId = draftMarkerId,
-        type = selectedType.apiValue,
-        location = selectedLocation?.let { MarkerLocation(lon = it.lon, lat = it.lat) },
-        supportRequestType = supportRequestType?.apiValue,
-        memo = memo,
-        photos =
-        photos.mapNotNull { photo ->
-            val photoId = photo.photoId ?: return@mapNotNull null
-            val contentType = photo.contentType ?: return@mapNotNull null
-            val sizeBytes = photo.sizeBytes ?: return@mapNotNull null
-            MarkerCreatePhotoInput(
-                photoId = photoId,
-                sizeBytes = sizeBytes,
-                contentType = contentType,
-                width = photo.width,
-                height = photo.height,
-                checksumSha256 = photo.checksumSha256
-            )
-        }
-    )
+private fun MarkerCreateSheetUiState.toMarkerUpsertInput(): MarkerUpsertInput = MarkerUpsertInput(
+    markerId = draftMarkerId,
+    type = selectedType.apiValue,
+    location = selectedLocation?.let { MarkerLocation(lon = it.lon, lat = it.lat) },
+    supportRequestType = supportRequestType?.apiValue,
+    memo = memo,
+    photos =
+    photos.mapNotNull { photo ->
+        val photoId = photo.photoId ?: return@mapNotNull null
+        val contentType = photo.contentType ?: return@mapNotNull null
+        val sizeBytes = photo.sizeBytes ?: return@mapNotNull null
+        MarkerCreatePhotoInput(
+            photoId = photoId,
+            sizeBytes = sizeBytes,
+            contentType = contentType,
+            width = photo.width,
+            height = photo.height,
+            checksumSha256 = photo.checksumSha256
+        )
+    }
+)
 
-private fun MarkerCreateSheetUiState.hasUnsavedCreateDraft(): Boolean =
-    memo.isNotBlank() ||
-        selectedType != MarkerType.CLUE ||
-        supportRequestType != null ||
-        photos.isNotEmpty() ||
-        manualLocationAdjusted
+private fun MarkerCreateSheetUiState.hasUnsavedCreateDraft(): Boolean = memo.isNotBlank() ||
+    selectedType != MarkerType.CLUE ||
+    supportRequestType != null ||
+    photos.isNotEmpty() ||
+    manualLocationAdjusted
 
 private fun MarkerCreateSheetUiState.withCurrentLocation(location: MarkerLocation?): MarkerCreateSheetUiState =
     if (location == null) {
@@ -4777,18 +4745,17 @@ private fun MarkerCreateSheetUiState.withManualLocation(location: MarkerLocation
         withManualLocation(lon = location.lon, lat = location.lat)
     }
 
-private fun PolicePhoneContext?.toMapLibreRuntimeMapState(): MapLibreRuntimeMapState =
-    MapLibreRuntimeMapState(
-        apiBaseUrl = this?.tileBaseUrl ?: BuildConfig.SURI_MAP_API_BASE_URL,
-        policePhoneId = this?.policePhoneId,
-        accessToken = this?.accessToken,
-        initialBounds =
-        if (BuildConfig.SURI_MAP_DEBUG_MAP_ONLY) {
-            DebugMapOnlyGwangjuBounds
-        } else {
-            null
-        }
-    )
+private fun PolicePhoneContext?.toMapLibreRuntimeMapState(): MapLibreRuntimeMapState = MapLibreRuntimeMapState(
+    apiBaseUrl = this?.tileBaseUrl ?: BuildConfig.SURI_MAP_API_BASE_URL,
+    policePhoneId = this?.policePhoneId,
+    accessToken = this?.accessToken,
+    initialBounds =
+    if (BuildConfig.SURI_MAP_DEBUG_MAP_ONLY) {
+        DebugMapOnlyGwangjuBounds
+    } else {
+        null
+    }
+)
 
 private val DebugMapOnlyGwangjuBounds =
     MapLibreViewportBounds(
@@ -4798,12 +4765,11 @@ private val DebugMapOnlyGwangjuBounds =
         east = 127.017482
     )
 
-private fun debugStartDestination(): String =
-    if (BuildConfig.SURI_MAP_DEBUG_MAP_ONLY) {
-        PolicePhoneRoute.SearchMap.route
-    } else {
-        PolicePhoneRoute.AuthBootstrap.route
-    }
+private fun debugStartDestination(): String = if (BuildConfig.SURI_MAP_DEBUG_MAP_ONLY) {
+    PolicePhoneRoute.SearchMap.route
+} else {
+    PolicePhoneRoute.AuthBootstrap.route
+}
 
 private fun debugMapOnlyIncidentContext(): IncidentContext? {
     if (!BuildConfig.SURI_MAP_DEBUG_MAP_ONLY) return null
@@ -4836,7 +4802,8 @@ private fun debugCurrentLocationFix(): GpsLocationFix? {
     return GpsLocationFix(
         lon = lon,
         lat = lat,
-        bearingDegrees = BuildConfig.SURI_MAP_DEBUG_CURRENT_LOCATION_BEARING_DEGREES.toDoubleOrNull()?.normalizeBearingDegrees(),
+        bearingDegrees =
+        BuildConfig.SURI_MAP_DEBUG_CURRENT_LOCATION_BEARING_DEGREES.toDoubleOrNull()?.normalizeBearingDegrees(),
         speedMps = null,
         horizontalAccuracyM = null,
         capturedAt = Instant.now()

@@ -16,8 +16,8 @@ import com.surimap.MainActivity
 import com.surimap.R
 
 object IncidentAssignmentNotification {
-    private const val ChannelId = "incident_assignment"
-    private const val NotificationId = 11201
+    private const val CHANNEL_ID = "incident_assignment"
+    private const val NOTIFICATION_ID = 11201
 
     fun show(context: Context, refresh: IncidentAssignmentFcmRefresh) {
         if (!context.canPostNotifications()) {
@@ -32,12 +32,12 @@ object IncidentAssignmentNotification {
             return
         }
         val manager = context.getSystemService(NotificationManager::class.java)
-        if (manager.getNotificationChannel(ChannelId) != null) {
+        if (manager.getNotificationChannel(CHANNEL_ID) != null) {
             return
         }
         manager.createNotificationChannel(
             NotificationChannel(
-                ChannelId,
+                CHANNEL_ID,
                 context.getString(R.string.notification_incident_assignment_channel),
                 NotificationManager.IMPORTANCE_HIGH
             )
@@ -49,18 +49,18 @@ object IncidentAssignmentNotification {
         val openAppIntent =
             Intent(context, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-                putExtra(IncidentAssignmentRefreshSignal.ExtraEventType, refresh.eventType)
-                putExtra(IncidentAssignmentRefreshSignal.ExtraIncidentId, refresh.incidentId)
+                putExtra(IncidentAssignmentRefreshSignal.EXTRA_EVENT_TYPE, refresh.eventType)
+                putExtra(IncidentAssignmentRefreshSignal.EXTRA_INCIDENT_ID, refresh.incidentId)
             }
         val pendingIntent =
             PendingIntent.getActivity(
                 context,
-                NotificationId,
+                NOTIFICATION_ID,
                 openAppIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
         val notification =
-            NotificationCompat.Builder(context, ChannelId)
+            NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_stat_suri_assignment)
                 .setContentTitle(context.getString(R.string.notification_incident_assignment_title))
                 .setContentText(context.getString(R.string.notification_incident_assignment_text))
@@ -70,11 +70,10 @@ object IncidentAssignmentNotification {
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .build()
 
-        NotificationManagerCompat.from(context).notify(NotificationId, notification)
+        NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification)
     }
 
-    private fun Context.canPostNotifications(): Boolean =
-        Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) ==
-            PackageManager.PERMISSION_GRANTED
+    private fun Context.canPostNotifications(): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+        ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) ==
+        PackageManager.PERMISSION_GRANTED
 }

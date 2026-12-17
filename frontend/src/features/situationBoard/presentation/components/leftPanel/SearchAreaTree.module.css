@@ -271,19 +271,19 @@
   left: 9px;
   width: 1px;
   background: color-mix(in srgb, var(--suri-board-fg-muted) 62%, var(--suri-board-border));
-  content: "";
+  content: '';
 }
 
 .areaRowButton {
   cursor: pointer;
 }
 
-.areaRowButton[aria-disabled="true"] {
+.areaRowButton[aria-disabled='true'] {
   cursor: not-allowed;
   opacity: 0.72;
 }
 
-.areaRowButton[aria-disabled="true"]:hover {
+.areaRowButton[aria-disabled='true']:hover {
   border-color: color-mix(in srgb, var(--area-identity-color) 24%, var(--suri-board-border));
   background: color-mix(in srgb, var(--area-identity-color) 8%, var(--suri-board-panel-surface));
 }
@@ -319,7 +319,7 @@
   width: 17px;
   height: 1px;
   background: color-mix(in srgb, var(--suri-board-fg-muted) 62%, var(--suri-board-border));
-  content: "";
+  content: '';
 }
 
 /* UNIT 헤더는 자식 팀 목록을 접고 펼치는 버튼 역할을 한다. */
@@ -338,7 +338,7 @@
   text-align: left;
 }
 
-.unitToggle[aria-disabled="true"] {
+.unitToggle[aria-disabled='true'] {
   cursor: not-allowed;
   opacity: 0.72;
 }
@@ -382,11 +382,11 @@
   transition: transform 120ms ease;
 }
 
-.unitToggle[aria-expanded="false"] .toggleButton svg {
+.unitToggle[aria-expanded='false'] .toggleButton svg {
   transform: rotate(0deg);
 }
 
-.unitToggle[aria-expanded="true"] .toggleButton svg {
+.unitToggle[aria-expanded='true'] .toggleButton svg {
   transform: rotate(90deg);
 }
 
@@ -413,7 +413,7 @@
   left: 9px;
   width: 1px;
   background: color-mix(in srgb, var(--suri-board-fg-muted) 62%, var(--suri-board-border));
-  content: "";
+  content: '';
 }
 
 /* 접힌 UNIT은 팀/폴리폰 자식 목록만 숨긴다. */
@@ -444,7 +444,7 @@
   width: 17px;
   height: 1px;
   background: color-mix(in srgb, var(--suri-board-fg-muted) 62%, var(--suri-board-border));
-  content: "";
+  content: '';
 }
 
 .teamCompleted {
@@ -456,7 +456,11 @@
       color-mix(in srgb, var(--suri-board-fg-muted) 12%, transparent) 4px,
       color-mix(in srgb, var(--suri-board-fg-muted) 12%, transparent) 6px
     ),
-    color-mix(in srgb, var(--suri-board-fg-muted) 12%, color-mix(in srgb, var(--area-identity-color) 6%, var(--suri-board-panel-surface)));
+    color-mix(
+      in srgb,
+      var(--suri-board-fg-muted) 12%,
+      color-mix(in srgb, var(--area-identity-color) 6%, var(--suri-board-panel-surface))
+    );
 }
 
 .teamName {

@@ -11,25 +11,25 @@ import org.springframework.stereotype.Component;
 @Component
 public final class PackagePurgeHookAdapter implements PurgeHook {
 
-  private final PackagePurgeHook packagePurgeHook;
+    private final PackagePurgeHook packagePurgeHook;
 
-  public PackagePurgeHookAdapter(PackagePurgeHook packagePurgeHook) {
-    this.packagePurgeHook =
-        Objects.requireNonNull(packagePurgeHook, "packagePurgeHook는 null일 수 없습니다");
-  }
+    public PackagePurgeHookAdapter(PackagePurgeHook packagePurgeHook) {
+        this.packagePurgeHook =
+                Objects.requireNonNull(packagePurgeHook, "packagePurgeHook는 null일 수 없습니다");
+    }
 
-  @Override
-  public PurgeHookName name() {
-    return PurgeHookName.OFFLINE_PACKAGE;
-  }
+    @Override
+    public PurgeHookName name() {
+        return PurgeHookName.OFFLINE_PACKAGE;
+    }
 
-  @Override
-  public PurgeHookResult purge(PurgeHookRequest request) {
-    Objects.requireNonNull(request, "request는 null일 수 없습니다");
-    return packagePurgeHook.purgeIncidentPackage(
-        request.incidentId(),
-        request.purgeRunId(),
-        request.closedAt(),
-        request.purgeDeadlineTs());
-  }
+    @Override
+    public PurgeHookResult purge(PurgeHookRequest request) {
+        Objects.requireNonNull(request, "request는 null일 수 없습니다");
+        return packagePurgeHook.purgeIncidentPackage(
+                request.incidentId(),
+                request.purgeRunId(),
+                request.closedAt(),
+                request.purgeDeadlineTs());
+    }
 }

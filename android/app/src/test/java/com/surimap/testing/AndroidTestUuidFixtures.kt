@@ -25,8 +25,7 @@ fun manifestIdFixture(alias: String): String = uuidFixture("manifest", alias)
 
 fun areaIdFixture(alias: String): String = uuidFixture("area", alias)
 
-fun operationIdFixture(alias: String): String =
-    uuidFixture("operation", alias)
+fun operationIdFixture(alias: String): String = uuidFixture("operation", alias)
 
 fun operationIdFactory(vararg aliases: String): (String) -> String {
     val values = aliases.map(::operationIdFixture)

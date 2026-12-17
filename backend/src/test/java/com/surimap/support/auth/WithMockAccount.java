@@ -16,15 +16,15 @@ import org.springframework.security.test.context.support.WithSecurityContext;
 @Inherited
 @WithSecurityContext(factory = WithMockAccountFactory.class)
 public @interface WithMockAccount {
-  AccountType accountType() default AccountType.TEAM;
+    AccountType accountType() default AccountType.TEAM;
 
-  OrganizationType organizationType() default OrganizationType.MISSING_TEAM;
+    OrganizationType organizationType() default OrganizationType.MISSING_TEAM;
 
-  Channel channel() default Channel.APP;
+    Channel channel() default Channel.APP;
 
-  String accountId() default "acct-precinct-team";
+    String accountId() default "acct-precinct-team";
 
-  String policePhoneId() default "";
+    String policePhoneId() default "";
 
-  Role[] roles() default {Role.MEMBER};
+    Role[] roles() default {Role.MEMBER};
 }

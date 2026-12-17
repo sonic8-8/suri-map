@@ -17,49 +17,49 @@ import java.util.UUID;
  */
 public final class MockPurgeOrchestrationContract implements PurgeOrchestrationContract {
 
-  private final MockPurgeHookRegistry registry;
-  private final CapturingEventPublisher eventHub;
+    private final MockPurgeHookRegistry registry;
+    private final CapturingEventPublisher eventHub;
 
-  public MockPurgeOrchestrationContract() {
-    this.registry = new MockPurgeHookRegistry();
-    this.eventHub = new CapturingEventPublisher();
-  }
-
-  @Override
-  public PurgeOrchestrationHarnessFixtures.PurgeEvidence closeAndPurge(
-      PurgeOrchestrationHarnessFixtures.HarnessFixture fixture) {
-    UUID incidentId = fixture.incidentId();
-    UUID purgeRunId = deterministicPurgeRunId(incidentId);
-
-    PurgeHookRequest request =
-        new PurgeHookRequest(
-            incidentId,
-            purgeRunId,
-            fixture.closedAt(),
-            fixture.environmentPolicy().purgeDueAt(fixture.closedAt()));
-
-    for (PurgeHook hook : registry.hooks()) {
-      hook.purge(request);
+    public MockPurgeOrchestrationContract() {
+        this.registry = new MockPurgeHookRegistry();
+        this.eventHub = new CapturingEventPublisher();
     }
 
-    eventHub.publish(
-        new IncidentPurgedPublishRequest(incidentId, 3L, purgeRunId, fixture.closedAt())
-            .toPublishRequest());
+    @Override
+    public PurgeOrchestrationHarnessFixtures.PurgeEvidence closeAndPurge(
+            PurgeOrchestrationHarnessFixtures.HarnessFixture fixture) {
+        UUID incidentId = fixture.incidentId();
+        UUID purgeRunId = deterministicPurgeRunId(incidentId);
 
-    int count = eventHub.findByType(IncidentPurgedPublishRequest.TYPE).size();
+        PurgeHookRequest request =
+                new PurgeHookRequest(
+                        incidentId,
+                        purgeRunId,
+                        fixture.closedAt(),
+                        fixture.environmentPolicy().purgeDueAt(fixture.closedAt()));
 
-    return new PurgeOrchestrationHarnessFixtures.PurgeEvidence(
-        incidentId, purgeRunId, IncidentDataPurgeStatus.COMPLETED, count);
-  }
+        for (PurgeHook hook : registry.hooks()) {
+            hook.purge(request);
+        }
 
-  @Override
-  public void reset() {
-    eventHub.reset();
-    registry.resetObservations();
-  }
+        eventHub.publish(
+                new IncidentPurgedPublishRequest(incidentId, 3L, purgeRunId, fixture.closedAt())
+                        .toPublishRequest());
 
-  private static UUID deterministicPurgeRunId(UUID incidentId) {
-    return UUID.nameUUIDFromBytes(
-        ("incident_data_purge:" + incidentId).getBytes(StandardCharsets.UTF_8));
-  }
+        int count = eventHub.findByType(IncidentPurgedPublishRequest.TYPE).size();
+
+        return new PurgeOrchestrationHarnessFixtures.PurgeEvidence(
+                incidentId, purgeRunId, IncidentDataPurgeStatus.COMPLETED, count);
+    }
+
+    @Override
+    public void reset() {
+        eventHub.reset();
+        registry.resetObservations();
+    }
+
+    private static UUID deterministicPurgeRunId(UUID incidentId) {
+        return UUID.nameUUIDFromBytes(
+                ("incident_data_purge:" + incidentId).getBytes(StandardCharsets.UTF_8));
+    }
 }

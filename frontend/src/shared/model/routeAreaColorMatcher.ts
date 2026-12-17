@@ -116,8 +116,10 @@ function isPointOnSegment(point: BoardPosition, start: BoardPosition, end: Board
 }
 
 function calculatePolygonArea(polygon: BoardPosition[]) {
-  return polygon.reduce((area, current, index) => {
-    const next = polygon[(index + 1) % polygon.length];
-    return area + current[0] * next[1] - next[0] * current[1];
-  }, 0) / 2;
+  return (
+    polygon.reduce((area, current, index) => {
+      const next = polygon[(index + 1) % polygon.length];
+      return area + current[0] * next[1] - next[0] * current[1];
+    }, 0) / 2
+  );
 }

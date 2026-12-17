@@ -18,95 +18,99 @@ import org.springframework.stereotype.Component;
 @Component
 public class IncidentClosedFcmDispatchConsumer implements DomainEventConsumer {
 
-  private static final String INCIDENT_CLOSED = "INCIDENT_CLOSED";
-  private static final Logger log =
-      LoggerFactory.getLogger(IncidentClosedFcmDispatchConsumer.class);
+    private static final String INCIDENT_CLOSED = "INCIDENT_CLOSED";
+    private static final Logger log =
+            LoggerFactory.getLogger(IncidentClosedFcmDispatchConsumer.class);
 
-  private final IncidentMapper incidentMapper;
-  private final FcmTokenQuery fcmTokenQuery;
-  private final FcmDispatcherPort fcmDispatcher;
+    private final IncidentMapper incidentMapper;
+    private final FcmTokenQuery fcmTokenQuery;
+    private final FcmDispatcherPort fcmDispatcher;
 
-  public IncidentClosedFcmDispatchConsumer(
-      IncidentMapper incidentMapper, FcmTokenQuery fcmTokenQuery, FcmDispatcherPort fcmDispatcher) {
-    this.incidentMapper = incidentMapper;
-    this.fcmTokenQuery = fcmTokenQuery;
-    this.fcmDispatcher = fcmDispatcher;
-  }
-
-  @Override
-  public boolean supports(EventPublishRequest event) {
-    return event != null && INCIDENT_CLOSED.equals(event.getType());
-  }
-
-  @Override
-  public void consume(EventPublishRequest event) {
-    List<UUID> accountIds =
-        parseAccountIds(incidentMapper.findActiveAssignmentAccountIds(event.getIncidentId()));
-    if (accountIds.isEmpty()) {
-      return;
+    public IncidentClosedFcmDispatchConsumer(
+            IncidentMapper incidentMapper,
+            FcmTokenQuery fcmTokenQuery,
+            FcmDispatcherPort fcmDispatcher) {
+        this.incidentMapper = incidentMapper;
+        this.fcmTokenQuery = fcmTokenQuery;
+        this.fcmDispatcher = fcmDispatcher;
     }
 
-    List<FcmTokenRow> tokens = fcmTokenQuery.activeByAccounts(accountIds);
-    List<String> recipients =
-        tokens.stream()
-            .map(FcmTokenRow::tokenCiphertext)
-            .map(this::decryptToken)
-            .distinct()
-            .toList();
-    if (recipients.isEmpty()) {
-      return;
+    @Override
+    public boolean supports(EventPublishRequest event) {
+        return event != null && INCIDENT_CLOSED.equals(event.getType());
     }
 
-    Map<String, Object> payload = new LinkedHashMap<>();
-    payload.put("type", INCIDENT_CLOSED);
-    payload.put("incidentId", event.getIncidentId().toString());
-    payload.put("status", stringPayload(event, "status", "CLOSED"));
-    payload.put("version", stringPayload(event, "version", ""));
-    payload.put("closedAt", stringPayload(event, "closedAt", event.getOccurredAt().toString()));
-    payload.put(
-        "writeDisabledReason", stringPayload(event, "writeDisabledReason", "incident_closed"));
-    payload.put("recipientAccountIds", accountIds.stream().map(UUID::toString).toList());
-    payload.put(
-        "recipientPolicePhoneIds",
-        tokens.stream().map(FcmTokenRow::policePhoneId).map(UUID::toString).toList());
+    @Override
+    public void consume(EventPublishRequest event) {
+        List<UUID> accountIds =
+                parseAccountIds(
+                        incidentMapper.findActiveAssignmentAccountIds(event.getIncidentId()));
+        if (accountIds.isEmpty()) {
+            return;
+        }
 
-    String eventId = event.getEventId().toString();
-    try {
-      fcmDispatcher.send(recipients, payload, eventId);
-    } catch (RuntimeException exception) {
-      log.warn("failed to dispatch incident closed FCM eventId={}", eventId, exception);
-    }
-  }
+        List<FcmTokenRow> tokens = fcmTokenQuery.activeByAccounts(accountIds);
+        List<String> recipients =
+                tokens.stream()
+                        .map(FcmTokenRow::tokenCiphertext)
+                        .map(this::decryptToken)
+                        .distinct()
+                        .toList();
+        if (recipients.isEmpty()) {
+            return;
+        }
 
-  private String stringPayload(EventPublishRequest event, String key, String fallback) {
-    Object value = event.getPayload().get(key);
-    if (value == null) {
-      return fallback;
-    }
-    return String.valueOf(value);
-  }
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("type", INCIDENT_CLOSED);
+        payload.put("incidentId", event.getIncidentId().toString());
+        payload.put("status", stringPayload(event, "status", "CLOSED"));
+        payload.put("version", stringPayload(event, "version", ""));
+        payload.put("closedAt", stringPayload(event, "closedAt", event.getOccurredAt().toString()));
+        payload.put(
+                "writeDisabledReason",
+                stringPayload(event, "writeDisabledReason", "incident_closed"));
+        payload.put("recipientAccountIds", accountIds.stream().map(UUID::toString).toList());
+        payload.put(
+                "recipientPolicePhoneIds",
+                tokens.stream().map(FcmTokenRow::policePhoneId).map(UUID::toString).toList());
 
-  private List<UUID> parseAccountIds(List<String> accountIds) {
-    if (accountIds == null) {
-      return List.of();
+        String eventId = event.getEventId().toString();
+        try {
+            fcmDispatcher.send(recipients, payload, eventId);
+        } catch (RuntimeException exception) {
+            log.warn("failed to dispatch incident closed FCM eventId={}", eventId, exception);
+        }
     }
-    return accountIds.stream().map(this::parseUuidOrNull).filter(Objects::nonNull).toList();
-  }
 
-  private UUID parseUuidOrNull(String value) {
-    try {
-      return UUID.fromString(value);
-    } catch (IllegalArgumentException exception) {
-      return null;
+    private String stringPayload(EventPublishRequest event, String key, String fallback) {
+        Object value = event.getPayload().get(key);
+        if (value == null) {
+            return fallback;
+        }
+        return String.valueOf(value);
     }
-  }
 
-  private String decryptToken(String tokenCiphertext) {
-    if (tokenCiphertext == null) {
-      return "";
+    private List<UUID> parseAccountIds(List<String> accountIds) {
+        if (accountIds == null) {
+            return List.of();
+        }
+        return accountIds.stream().map(this::parseUuidOrNull).filter(Objects::nonNull).toList();
     }
-    return tokenCiphertext.startsWith("cipher:")
-        ? tokenCiphertext.substring("cipher:".length())
-        : tokenCiphertext;
-  }
+
+    private UUID parseUuidOrNull(String value) {
+        try {
+            return UUID.fromString(value);
+        } catch (IllegalArgumentException exception) {
+            return null;
+        }
+    }
+
+    private String decryptToken(String tokenCiphertext) {
+        if (tokenCiphertext == null) {
+            return "";
+        }
+        return tokenCiphertext.startsWith("cipher:")
+                ? tokenCiphertext.substring("cipher:".length())
+                : tokenCiphertext;
+    }
 }

@@ -2,17 +2,17 @@ package com.surimap.board;
 
 public interface BoardRowCursor {
 
-  String id();
+    String id();
 
-  String status();
+    String status();
 
-  long version();
+    long version();
 
-  long sequence();
+    long sequence();
 
-  String sourceSpec();
+    String sourceSpec();
 
-  String sourceHash();
+    String sourceHash();
 
-  String latestEventId();
+    String latestEventId();
 }

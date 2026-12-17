@@ -16,11 +16,7 @@ describe('L6-T04B search_history_summary board slot rendering', () => {
 
     render(
       <>
-        <OpToggleSlot
-          currentOpId={OP2_ID}
-          selectedOpIds={[OP1_ID, OP2_ID]}
-          rows={createOpToggleRows()}
-        />
+        <OpToggleSlot currentOpId={OP2_ID} selectedOpIds={[OP1_ID, OP2_ID]} rows={createOpToggleRows()} />
         <SearchHistorySummarySlot row={summaryRow} />
       </>,
     );
@@ -69,11 +65,7 @@ describe('L6-T04B search_history_summary board slot rendering', () => {
     const SearchHistorySummarySlot = await loadSearchHistorySummarySlot();
     const { rerender } = render(
       <>
-        <OpToggleSlot
-          currentOpId={OP2_ID}
-          selectedOpIds={[OP1_ID, OP2_ID]}
-          rows={createOpToggleRows()}
-        />
+        <OpToggleSlot currentOpId={OP2_ID} selectedOpIds={[OP1_ID, OP2_ID]} rows={createOpToggleRows()} />
         <SearchHistorySummarySlot row={null} loadState={{ kind: 'loading' }} />
       </>,
     );
@@ -83,11 +75,7 @@ describe('L6-T04B search_history_summary board slot rendering', () => {
 
     rerender(
       <>
-        <OpToggleSlot
-          currentOpId={OP2_ID}
-          selectedOpIds={[OP1_ID, OP2_ID]}
-          rows={createOpToggleRows()}
-        />
+        <OpToggleSlot currentOpId={OP2_ID} selectedOpIds={[OP1_ID, OP2_ID]} rows={createOpToggleRows()} />
         <SearchHistorySummarySlot
           row={createUnavailableSummaryRow()}
           loadState={{
@@ -115,11 +103,7 @@ describe('L6-T04B search_history_summary board slot rendering', () => {
 
     render(
       <>
-        <OpToggleSlot
-          currentOpId={OP2_ID}
-          selectedOpIds={[OP1_ID, OP2_ID]}
-          rows={createOpToggleRows()}
-        />
+        <OpToggleSlot currentOpId={OP2_ID} selectedOpIds={[OP1_ID, OP2_ID]} rows={createOpToggleRows()} />
         <SearchHistorySummarySlot row={createForbiddenReadySummaryRow()} />
       </>,
     );

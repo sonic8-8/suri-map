@@ -6,12 +6,7 @@ import { SuriMapLogo } from '../suriMapLogo';
 
 import styles from './SuriMapPageHeader.module.css';
 
-export type SuriMapPageHeaderTabId =
-  | 'incidentDetail'
-  | 'situationBoard'
-  | 'areaEdit'
-  | 'handover'
-  | 'searchHistory';
+export type SuriMapPageHeaderTabId = 'incidentDetail' | 'situationBoard' | 'areaEdit' | 'handover' | 'searchHistory';
 
 export type MarkerNotification = {
   id: string;

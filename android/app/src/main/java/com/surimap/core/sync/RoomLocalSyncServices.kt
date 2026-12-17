@@ -21,9 +21,7 @@ private const val OUTBOX_RETRY_MAX_ATTEMPTS = 8
 private const val OUTBOX_RETRY_MAX_AGE_MS = 86_400_000L
 private const val OUTBOX_STALE_SENDING_AFTER_MS = 60_000L
 
-class RoomSyncClient(
-    private val database: SuriMapDatabase
-) : SyncClient {
+class RoomSyncClient(private val database: SuriMapDatabase) : SyncClient {
     private val outboxDao = database.outboxDao()
     private val localWriteDraftDao = database.localWriteDraftDao()
     private val searchRecordingStateDao = database.searchRecordingStateDao()
@@ -132,10 +130,7 @@ class RoomSyncClient(
         )
     }
 
-    private suspend fun updateSearchRecordingState(
-        operation: LocalWriteOperation,
-        updatedAt: Long
-    ) {
+    private suspend fun updateSearchRecordingState(operation: LocalWriteOperation, updatedAt: Long) {
         if (operation.entityType != "search_path") {
             return
         }
@@ -225,13 +220,12 @@ class RoomSyncClient(
         }
     }
 
-    private fun LocalWriteOperation.searchRecordingAction(): String? =
-        when {
-            method == "POST" && endpoint == "/api/search-paths" -> "START"
-            method == "PATCH" && endpoint.startsWith("/api/search-paths/") ->
-                runCatching { JSONObject(payload).optString("action") }.getOrNull()
-            else -> null
-        }
+    private fun LocalWriteOperation.searchRecordingAction(): String? = when {
+        method == "POST" && endpoint == "/api/search-paths" -> "START"
+        method == "PATCH" && endpoint.startsWith("/api/search-paths/") ->
+            runCatching { JSONObject(payload).optString("action") }.getOrNull()
+        else -> null
+    }
 
     private fun SearchRecordingStateEntity?.elapsedAt(now: Long): Long {
         if (this == null) {
@@ -240,7 +234,6 @@ class RoomSyncClient(
         val activeElapsed = activeStartedAt?.let { (now - it).coerceAtLeast(0L) } ?: 0L
         return accumulatedElapsed + activeElapsed
     }
-
 }
 
 class RoomOutboxReplay(
@@ -442,12 +435,10 @@ class RoomOutboxReplay(
         return blockerCount > 0
     }
 
-    private fun isDutyShiftEnd(row: OutboxEntity): Boolean {
-        return row.dependencyGroup == DependencyGroup.DUTY_SHIFT.name &&
-            row.requestMethod == "PATCH" &&
-            row.requestPath.startsWith("/api/duty-shifts/") &&
-            row.payloadJson.contains("\"action\":\"END\"")
-    }
+    private fun isDutyShiftEnd(row: OutboxEntity): Boolean = row.dependencyGroup == DependencyGroup.DUTY_SHIFT.name &&
+        row.requestMethod == "PATCH" &&
+        row.requestPath.startsWith("/api/duty-shifts/") &&
+        row.payloadJson.contains("\"action\":\"END\"")
 
     private fun retryLimitReached(row: OutboxEntity, now: Long): Boolean {
         val firstAttemptAt = row.firstAttemptAt
@@ -476,9 +467,8 @@ class RoomOutboxReplay(
         return (delayMs * multiplier).roundToLong().coerceAtLeast(0L)
     }
 
-    private fun isAccessRepairRequired(errorCode: String): Boolean {
-        return errorCode in setOf("police_phone_required", "http_401")
-    }
+    private fun isAccessRepairRequired(errorCode: String): Boolean =
+        errorCode in setOf("police_phone_required", "http_401")
 
     private suspend fun persistAck(row: OutboxEntity, serverAckTs: Long) {
         outboxDao.upsert(
@@ -506,9 +496,7 @@ class RoomOutboxReplay(
     }
 }
 
-class RoomOutboxRequeue(
-    private val outboxDao: OutboxDao
-) : OutboxRequeue {
+class RoomOutboxRequeue(private val outboxDao: OutboxDao) : OutboxRequeue {
     private val staleClockSyncAfterMs = 300_000L
 
     override suspend fun requeue(operationId: String, reason: String) {
@@ -562,9 +550,7 @@ class RoomOutboxRequeue(
         return row.clockSyncedAt <= 0L || (referenceTs - row.clockSyncedAt) > staleClockSyncAfterMs
     }
 
-    private fun isPostCloseRow(row: OutboxEntity): Boolean {
-        return row.incidentClosedAt != null
-    }
+    private fun isPostCloseRow(row: OutboxEntity): Boolean = row.incidentClosedAt != null
 }
 
 class LocalSyncPurgeHookAdapter(
@@ -579,35 +565,33 @@ class LocalSyncPurgeHookAdapter(
         purgeRunId: String,
         closedAt: String,
         purgeDeadlineTs: String
-    ): LocalSyncPurgeResult {
-        return try {
-            val purgeRows = outboxDao.findPurgeAccountingRowsByIncidentId(incidentId)
-            for (row in purgeRows) {
-                if (row.idempotencyStatus == OutboxStatus.ACKED.name) {
-                    outboxDao.markAckedPurged(row.outboxId)
-                }
-                localWriteDraftDao.deleteById(row.outboxId)
+    ): LocalSyncPurgeResult = try {
+        val purgeRows = outboxDao.findPurgeAccountingRowsByIncidentId(incidentId)
+        for (row in purgeRows) {
+            if (row.idempotencyStatus == OutboxStatus.ACKED.name) {
+                outboxDao.markAckedPurged(row.outboxId)
             }
-
-            val retainedRows = retainedRowsForIncident(incidentId)
-            LocalSyncPurgeResult(
-                status = if (retainedRows.isEmpty()) "SUCCEEDED" else "WAITING_FOR_SYNC",
-                purgedCount = purgeRows.size,
-                retainedCount = retainedRows.size,
-                retainedRows = retainedRows,
-                orderedCleanupSteps = cleanupSteps(hasRetainedRows = retainedRows.isNotEmpty()),
-                errorCode = null
-            )
-        } catch (exception: RuntimeException) {
-            LocalSyncPurgeResult(
-                status = "FAILED_RETRYABLE",
-                purgedCount = 0,
-                retainedCount = 0,
-                retainedRows = emptyList(),
-                orderedCleanupSteps = cleanupSteps(hasRetainedRows = false),
-                errorCode = "local_delete_retryable"
-            )
+            localWriteDraftDao.deleteById(row.outboxId)
         }
+
+        val retainedRows = retainedRowsForIncident(incidentId)
+        LocalSyncPurgeResult(
+            status = if (retainedRows.isEmpty()) "SUCCEEDED" else "WAITING_FOR_SYNC",
+            purgedCount = purgeRows.size,
+            retainedCount = retainedRows.size,
+            retainedRows = retainedRows,
+            orderedCleanupSteps = cleanupSteps(hasRetainedRows = retainedRows.isNotEmpty()),
+            errorCode = null
+        )
+    } catch (exception: RuntimeException) {
+        LocalSyncPurgeResult(
+            status = "FAILED_RETRYABLE",
+            purgedCount = 0,
+            retainedCount = 0,
+            retainedRows = emptyList(),
+            orderedCleanupSteps = cleanupSteps(hasRetainedRows = false),
+            errorCode = "local_delete_retryable"
+        )
     }
 
     override suspend fun handleIncidentClosed(
@@ -678,11 +662,10 @@ class LocalSyncPurgeHookAdapter(
         )
     }
 
-    private fun stableUuid(value: String): String =
-        UUID.nameUUIDFromBytes(value.toByteArray(Charsets.UTF_8)).toString()
+    private fun stableUuid(value: String): String = UUID.nameUUIDFromBytes(value.toByteArray(Charsets.UTF_8)).toString()
 
-    private suspend fun retainedRowsForIncident(incidentId: String): List<LocalSyncRetainedRow> {
-        return outboxDao.findByIncidentId(incidentId)
+    private suspend fun retainedRowsForIncident(incidentId: String): List<LocalSyncRetainedRow> =
+        outboxDao.findByIncidentId(incidentId)
             .filter { row ->
                 row.idempotencyStatus in setOf(
                     OutboxStatus.PENDING.name,
@@ -701,7 +684,6 @@ class LocalSyncPurgeHookAdapter(
                     retentionAccountingState = "WAITING_FOR_SYNC"
                 )
             }
-    }
 
     private fun cleanupSteps(hasRetainedRows: Boolean): List<LocalSyncCleanupStep> {
         val steps = mutableListOf(

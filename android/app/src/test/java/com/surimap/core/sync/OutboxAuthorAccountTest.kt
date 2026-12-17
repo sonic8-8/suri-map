@@ -50,7 +50,8 @@ class OutboxAuthorAccountTest {
 
     @Before
     fun setUp() {
-        database = Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), SuriMapDatabase::class.java).build()
+        database =
+            Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), SuriMapDatabase::class.java).build()
         syncClient = RoomSyncClient(database)
     }
 
@@ -66,7 +67,10 @@ class OutboxAuthorAccountTest {
 
         val outboxIds =
             listOf(
-                recorder.createMarker(context, MarkerUpsertInput(type = "CLUE", location = MarkerLocation(126.9, 35.1))),
+                recorder.createMarker(
+                    context,
+                    MarkerUpsertInput(type = "CLUE", location = MarkerLocation(126.9, 35.1))
+                ),
                 recorder.updateMarker(context, MARKER_ID, version = 1, input = MarkerUpsertInput(memo = "메모 수정")),
                 recorder.deleteMarker(context, MARKER_ID, version = 2),
                 recorder.requestPhotoUploadUrl(
@@ -121,14 +125,14 @@ class OutboxAuthorAccountTest {
                 boundary = AssignedSearchAreaBoundary(searchAreaId = SEARCH_AREA_ID, label = "A 구역", geoJson = "{}"),
                 searchPathId = null,
                 fix =
-                    GpsLocationFix(
-                        lon = 126.9,
-                        lat = 37.5,
-                        bearingDegrees = null,
-                        speedMps = null,
-                        horizontalAccuracyM = 5,
-                        capturedAt = Instant.now()
-                    )
+                GpsLocationFix(
+                    lon = 126.9,
+                    lat = 37.5,
+                    bearingDegrees = null,
+                    speedMps = null,
+                    horizontalAccuracyM = 5,
+                    capturedAt = Instant.now()
+                )
             ) as SearchPathWriteResult.Enqueued
 
         assertEquals(ACCOUNT_ID, authorOf(alert.outboxId))

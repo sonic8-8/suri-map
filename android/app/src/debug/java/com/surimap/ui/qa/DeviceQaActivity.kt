@@ -3,24 +3,24 @@ package com.surimap.ui.qa
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.FileProvider
 import com.surimap.core.database.SuriMapDatabaseProvider
@@ -60,11 +60,11 @@ import com.surimap.feature.search.ui.SearchMapScreen
 import com.surimap.feature.search.ui.SearchMapSyncStatus
 import com.surimap.feature.search.ui.SearchMapUiState
 import com.surimap.ui.navigation.accessTokenProvider
+import com.surimap.ui.session.SuriMapSessionSnapshot
+import com.surimap.ui.session.SuriMapSessionSnapshotStore
 import com.surimap.ui.theme.PoliBgBase
 import com.surimap.ui.theme.PoliDimens
 import com.surimap.ui.theme.SuriMapTheme
-import com.surimap.ui.session.SuriMapSessionSnapshot
-import com.surimap.ui.session.SuriMapSessionSnapshotStore
 import java.io.File
 
 class DeviceQaActivity : ComponentActivity() {
@@ -100,8 +100,7 @@ enum class DeviceQaRoute(val id: String) {
     BlockedOutbox("blocked-outbox");
 
     companion object {
-        fun from(id: String?): DeviceQaRoute =
-            entries.firstOrNull { route -> route.id == id } ?: AuthBootstrap
+        fun from(id: String?): DeviceQaRoute = entries.firstOrNull { route -> route.id == id } ?: AuthBootstrap
     }
 }
 
@@ -231,12 +230,12 @@ private fun DeviceQaScreen(route: DeviceQaRoute) {
                 state =
                     state.copy(
                         photos =
-                            state.photos +
-                                MarkerDetailPhotoUiState(
-                                    photoId = "qa-photo-${System.currentTimeMillis()}",
-                                    label = "$labelPrefix ${state.photos.size + 1}",
-                                    status = MarkerDetailPhotoStatus.Attached
-                                )
+                        state.photos +
+                            MarkerDetailPhotoUiState(
+                                photoId = "qa-photo-${System.currentTimeMillis()}",
+                                label = "$labelPrefix ${state.photos.size + 1}",
+                                status = MarkerDetailPhotoStatus.Attached
+                            )
                     )
             }
             val photoCapture =
@@ -377,14 +376,9 @@ private fun QaStatusScreen(title: String, message: String) {
 private sealed interface SearchMapQaLoadState {
     object Loading : SearchMapQaLoadState
 
-    data class Ready(
-        val searchMapState: SearchMapUiState,
-        val mapState: MapLibreRuntimeMapState
-    ) : SearchMapQaLoadState
+    data class Ready(val searchMapState: SearchMapUiState, val mapState: MapLibreRuntimeMapState) : SearchMapQaLoadState
 
-    data class Unavailable(
-        val message: String
-    ) : SearchMapQaLoadState
+    data class Unavailable(val message: String) : SearchMapQaLoadState
 }
 
 private suspend fun loadLiveSearchMapQaState(
@@ -478,20 +472,18 @@ private suspend fun loadLiveSearchMapQaState(
     )
 }
 
-private fun android.content.Context.createQaMarkerPhotoCaptureUri(markerId: String): Uri? =
-    runCatching {
-        val imageDir = File(cacheDir, "marker-photos").apply { mkdirs() }
-        val safeMarkerId =
-            markerId
-                .filter { char -> char.isLetterOrDigit() || char == '-' || char == '_' }
-                .ifBlank { "qa-marker" }
-        val imageFile = File.createTempFile("qa-marker-$safeMarkerId-", ".jpg", imageDir)
-        FileProvider.getUriForFile(this, "$packageName.fileprovider", imageFile)
-    }.getOrNull()
+private fun android.content.Context.createQaMarkerPhotoCaptureUri(markerId: String): Uri? = runCatching {
+    val imageDir = File(cacheDir, "marker-photos").apply { mkdirs() }
+    val safeMarkerId =
+        markerId
+            .filter { char -> char.isLetterOrDigit() || char == '-' || char == '_' }
+            .ifBlank { "qa-marker" }
+    val imageFile = File.createTempFile("qa-marker-$safeMarkerId-", ".jpg", imageDir)
+    FileProvider.getUriForFile(this, "$packageName.fileprovider", imageFile)
+}.getOrNull()
 
-private fun android.content.Context.hasReadableQaMarkerPhoto(uri: Uri): Boolean =
-    runCatching {
-        contentResolver.openInputStream(uri)?.use { input ->
-            input.read() >= 0
-        } ?: false
-    }.getOrDefault(false)
+private fun android.content.Context.hasReadableQaMarkerPhoto(uri: Uri): Boolean = runCatching {
+    contentResolver.openInputStream(uri)?.use { input ->
+        input.read() >= 0
+    } ?: false
+}.getOrDefault(false)

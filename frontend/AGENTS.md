@@ -61,6 +61,7 @@ src/
 - Component가 fetch, mapping, rendering, command handling을 모두 가지면 hook/component로 나눈다.
 - Hook은 `use...` 이름을 사용하고 데이터 fetch, derived state, UI action 중 책임을 좁힌다.
 - DTO 이름은 API 계약에 맞추고, 화면 표시용 타입은 `...ViewModel` 또는 feature-local model로 분리한다.
+- 포맷은 Prettier(작은따옴표, 끝 쉼표, 줄 폭 120자)로 맞춘다. 설정은 `.prettierrc.json`에 있다. 검사 범위는 `package.json`의 `format:check` 스크립트에 정한 `src`의 `ts`, `tsx`, `css` 파일과 루트 `js`, `ts`, `json` 설정 파일이다. ESLint는 기존 위반을 고친 뒤 검사에 넣는다(#85). 검사와 수정 명령은 `../AGENTS.md`의 "검증과 보고"에서 확인한다.
 
 ## API / Server State
 

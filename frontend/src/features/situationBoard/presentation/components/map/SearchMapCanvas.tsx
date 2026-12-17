@@ -15,10 +15,7 @@ import { transformLocalTileRequest } from '../../../../../shared/map/localTileMa
 import { getMarkerLegendColor } from '../../../../../shared/constants/markerLegendColors';
 import { refreshSituationBoards } from '../../../../../app/board/refreshSituationBoards';
 import { connectBoardMapObserver } from '../../../../board/model/boardMeasurement';
-import {
-  useUpdateMarkerMutation,
-  type UpdateMarkerRequest,
-} from '../../../../marker/api/markerCommandApi';
+import { useUpdateMarkerMutation, type UpdateMarkerRequest } from '../../../../marker/api/markerCommandApi';
 import {
   handoverApi,
   handoverQueryKeys,
@@ -73,7 +70,11 @@ import {
   type MarkerInstance,
   type MarkerInteractionHandlers,
 } from './boardMarkerLayer';
-import { MarkerGlyph, markerTypeGlyphName, type MarkerGlyphName } from '../../../../../shared/ui/markerGlyph/MarkerGlyph';
+import {
+  MarkerGlyph,
+  markerTypeGlyphName,
+  type MarkerGlyphName,
+} from '../../../../../shared/ui/markerGlyph/MarkerGlyph';
 import { SearchAreaInspectorCard } from './SearchAreaInspectorCard';
 import type { SearchAreaTreeNode } from '../../constants/mockSituationBoard';
 import {
@@ -337,9 +338,7 @@ export function addGeoJsonSource(map: maplibregl.Map, sourceId: string, data: st
     // 짧게 나뉜 경로가 축소된 지도에서 단순화로 통째로 사라지지 않게 한다.
     ...(sourceId === MOVEMENT_PATH_SOURCE_ID ? { tolerance: 0 } : {}),
     data:
-      sourceId === MOVEMENT_PATH_SOURCE_ID && typeof data !== 'string'
-        ? EMPTY_OPERATIONAL_FEATURE_COLLECTION
-        : data,
+      sourceId === MOVEMENT_PATH_SOURCE_ID && typeof data !== 'string' ? EMPTY_OPERATIONAL_FEATURE_COLLECTION : data,
   });
   if (sourceId === MOVEMENT_PATH_SOURCE_ID && typeof data !== 'string') {
     syncMovementPathSource(map, sourceId, data, MOVEMENT_PATH_MEASUREMENT_LAYER_IDS);
@@ -378,11 +377,7 @@ export function syncOperationalGeoJsonSourceDataWhenAvailable(
   };
 }
 
-function syncSearchAreaSourceData(
-  map: maplibregl.Map,
-  searchAreas: OperationalFeatureCollection,
-  isVisible: boolean,
-) {
+function syncSearchAreaSourceData(map: maplibregl.Map, searchAreas: OperationalFeatureCollection, isVisible: boolean) {
   setOperationalGeoJsonSourceData(
     map,
     OVERALL_SEARCH_AREA_SOURCE_ID,
@@ -439,9 +434,11 @@ function addLayer(map: maplibregl.Map, layer: LayerSpecification) {
   if (map.getLayer(layer.id)) {
     return;
   }
-  map.addLayer(layer.type === 'line' && layer.source === MOVEMENT_PATH_SOURCE_ID
-    ? { ...layer, layout: { ...layer.layout, 'line-sort-key': ['to-number', ['get', 'drawOrder']] } }
-    : layer);
+  map.addLayer(
+    layer.type === 'line' && layer.source === MOVEMENT_PATH_SOURCE_ID
+      ? { ...layer, layout: { ...layer.layout, 'line-sort-key': ['to-number', ['get', 'drawOrder']] } }
+      : layer,
+  );
 }
 
 function applyBaseRasterOpacity(map: maplibregl.Map) {
@@ -982,10 +979,7 @@ export function SearchMapCanvas({
   );
   const visibleMovementCurrentPositionFeatures = useMemo(
     () =>
-      filterMovementPathsByPolicePhoneLegendFilters(
-        movementCurrentPositionFeatures,
-        selectedPolicePhoneLegendFilters,
-      ),
+      filterMovementPathsByPolicePhoneLegendFilters(movementCurrentPositionFeatures, selectedPolicePhoneLegendFilters),
     [movementCurrentPositionFeatures, selectedPolicePhoneLegendFilters],
   );
   const assignedSearchAreasBoundsSignature = useMemo(
@@ -1195,53 +1189,56 @@ export function SearchMapCanvas({
     setMapMemoSubmitStatus('idle');
   }, []);
 
-  const handleSubmitMapMemo = useCallback(async (options: MapMemoSubmitOptions = {}) => {
-    const trimmedContent = mapMemoContent.trim();
-    if (!mapMemoTarget || !trimmedContent || mapMemoSubmitStatus === 'saving') {
-      return;
-    }
-
-    const submittedTarget = mapMemoTarget;
-    setMapMemoSubmitStatus('saving');
-    setMapMemoErrorMessage('');
-    try {
-      await handoverApi.createHandoverMemo(
-        {
-          incidentId,
-          opId: submittedTarget.opId,
-          memoTargetType: submittedTarget.targetType,
-          memoTargetId: submittedTarget.targetId,
-          content: trimmedContent,
-          clientTs: new Date().toISOString(),
-        },
-        createIdempotencyKey('handover-memo'),
-      );
-      if (submittedTarget.targetType === 'MARKER') {
-        setMarkerMemoOverrides((currentOverrides) => {
-          const nextOverrides = new Map(currentOverrides);
-          nextOverrides.set(submittedTarget.targetId, trimmedContent);
-          return nextOverrides;
-        });
+  const handleSubmitMapMemo = useCallback(
+    async (options: MapMemoSubmitOptions = {}) => {
+      const trimmedContent = mapMemoContent.trim();
+      if (!mapMemoTarget || !trimmedContent || mapMemoSubmitStatus === 'saving') {
+        return;
       }
-      if (options.closeComposerOnSuccess) {
-        handleCloseMapMemoComposer();
-        void Promise.all([
+
+      const submittedTarget = mapMemoTarget;
+      setMapMemoSubmitStatus('saving');
+      setMapMemoErrorMessage('');
+      try {
+        await handoverApi.createHandoverMemo(
+          {
+            incidentId,
+            opId: submittedTarget.opId,
+            memoTargetType: submittedTarget.targetType,
+            memoTargetId: submittedTarget.targetId,
+            content: trimmedContent,
+            clientTs: new Date().toISOString(),
+          },
+          createIdempotencyKey('handover-memo'),
+        );
+        if (submittedTarget.targetType === 'MARKER') {
+          setMarkerMemoOverrides((currentOverrides) => {
+            const nextOverrides = new Map(currentOverrides);
+            nextOverrides.set(submittedTarget.targetId, trimmedContent);
+            return nextOverrides;
+          });
+        }
+        if (options.closeComposerOnSuccess) {
+          handleCloseMapMemoComposer();
+          void Promise.all([
+            refreshSituationBoards(queryClient, { incidentId }),
+            queryClient.invalidateQueries({ queryKey: handoverQueryKeys.all }),
+          ]);
+          return;
+        }
+        await Promise.all([
           refreshSituationBoards(queryClient, { incidentId }),
           queryClient.invalidateQueries({ queryKey: handoverQueryKeys.all }),
         ]);
-        return;
+        setMapMemoContent('');
+        setMapMemoSubmitStatus('saved');
+      } catch {
+        setMapMemoSubmitStatus('error');
+        setMapMemoErrorMessage('메모 저장에 실패했습니다.');
       }
-      await Promise.all([
-        refreshSituationBoards(queryClient, { incidentId }),
-        queryClient.invalidateQueries({ queryKey: handoverQueryKeys.all }),
-      ]);
-      setMapMemoContent('');
-      setMapMemoSubmitStatus('saved');
-    } catch {
-      setMapMemoSubmitStatus('error');
-      setMapMemoErrorMessage('메모 저장에 실패했습니다.');
-    }
-  }, [handleCloseMapMemoComposer, incidentId, mapMemoContent, mapMemoSubmitStatus, mapMemoTarget, queryClient]);
+    },
+    [handleCloseMapMemoComposer, incidentId, mapMemoContent, mapMemoSubmitStatus, mapMemoTarget, queryClient],
+  );
 
   const markerInteractionHandlers = useMemo<MarkerInteractionHandlers>(
     () => ({
@@ -1855,8 +1852,7 @@ export function SearchMapCanvas({
                     {isMarkerMemoComposerOpen ? renderMapMemoComposer('마커', { closeComposerOnSuccess: true }) : null}
                     {canCorrectSelectedReferenceMarker ? (
                       <div className={styles.markerPopupActions}>
-                        {selectedMarkerCorrectionStatus === 'editing' ||
-                        selectedMarkerCorrectionStatus === 'saving' ? (
+                        {selectedMarkerCorrectionStatus === 'editing' || selectedMarkerCorrectionStatus === 'saving' ? (
                           <>
                             <span className={styles.markerPopupActionHint}>지도를 이동해 기준점을 맞추세요.</span>
                             <button

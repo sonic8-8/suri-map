@@ -9,4 +9,4 @@ import java.util.UUID;
  * blindspot, recommended_area 필드는 포함하지 않는다 (FR-23 scope excluded).
  */
 public record OverallSearchAreaCommandResponse(
-    UUID id, UUID incidentId, String status, long version) {}
+        UUID id, UUID incidentId, String status, long version) {}

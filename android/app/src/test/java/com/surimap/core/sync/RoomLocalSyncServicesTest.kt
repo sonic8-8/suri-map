@@ -4,8 +4,8 @@ import androidx.room.Room
 import com.surimap.core.database.SuriMapDatabase
 import com.surimap.testing.dutyShiftIdFixture
 import com.surimap.testing.incidentIdFixture
-import com.surimap.testing.operationIdFixture
 import com.surimap.testing.opIdFixture
+import com.surimap.testing.operationIdFixture
 import com.surimap.testing.policePhoneIdFixture
 import java.time.Instant
 import kotlinx.coroutines.runBlocking
@@ -737,11 +737,9 @@ class RoomLocalSyncServicesTest {
         assertTrue(actualNextAttemptAt <= after + delayMs)
     }
 
-    private fun operationIdWithPositiveRetryJitter(attemptCount: Int): String {
-        return (1..200)
-            .map { operationIdFixture("retryable-jitter-cap-$it") }
-            .first { operationId -> retryJitterBucket(operationId, attemptCount) > 0 }
-    }
+    private fun operationIdWithPositiveRetryJitter(attemptCount: Int): String = (1..200)
+        .map { operationIdFixture("retryable-jitter-cap-$it") }
+        .first { operationId -> retryJitterBucket(operationId, attemptCount) > 0 }
 
     private fun retryJitterBucket(operationId: String, attemptCount: Int): Int =
         kotlin.math.abs("$operationId:$attemptCount".hashCode() % 41) - 20

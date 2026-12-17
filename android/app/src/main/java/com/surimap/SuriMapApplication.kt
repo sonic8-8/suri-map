@@ -4,11 +4,11 @@ import android.app.Application
 import androidx.work.WorkManager
 import com.surimap.core.auth.loadFreshOidcAccessToken
 import com.surimap.core.database.SuriMapDatabaseProvider
+import com.surimap.core.location.AndroidLocationUpdates
+import com.surimap.core.location.GpsLocationFix
 import com.surimap.core.network.AuthPhoneApiClient
 import com.surimap.core.network.SuriMapApiClient
 import com.surimap.core.sync.AccountHeartbeatScheduler
-import com.surimap.core.location.AndroidLocationUpdates
-import com.surimap.core.location.GpsLocationFix
 import com.surimap.core.sync.ClockSyncState
 import com.surimap.core.sync.OutboxReplayScheduler
 import com.surimap.core.sync.RoomSyncClient
@@ -96,10 +96,7 @@ class SuriMapApplication : Application() {
                 ?: BuildConfig.SURI_MAP_API_BASE_URL
     }
 
-    suspend fun startSearchPathLocationRecording(
-        context: SearchPathWriteContext,
-        searchPathId: String
-    ) {
+    suspend fun startSearchPathLocationRecording(context: SearchPathWriteContext, searchPathId: String) {
         searchPathLocationRecorder.start(context, searchPathId)
     }
 

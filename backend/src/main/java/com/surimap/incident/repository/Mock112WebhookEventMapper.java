@@ -10,20 +10,20 @@ import org.apache.ibatis.annotations.Param;
 @Mapper
 public interface Mock112WebhookEventMapper {
 
-  Optional<Mock112WebhookEventRecord> findByEventId(@Param("eventId") String eventId);
+    Optional<Mock112WebhookEventRecord> findByEventId(@Param("eventId") String eventId);
 
-  void insertReserved(
-      @Param("eventId") String eventId,
-      @Param("eventType") String eventType,
-      @Param("sourceIncidentId") UUID sourceIncidentId,
-      @Param("requestBodyHash") String requestBodyHash,
-      @Param("now") Instant now);
+    void insertReserved(
+            @Param("eventId") String eventId,
+            @Param("eventType") String eventType,
+            @Param("sourceIncidentId") UUID sourceIncidentId,
+            @Param("requestBodyHash") String requestBodyHash,
+            @Param("now") Instant now);
 
-  void complete(
-      @Param("eventId") String eventId,
-      @Param("incidentId") UUID incidentId,
-      @Param("incidentStatus") String incidentStatus,
-      @Param("incidentVersion") long incidentVersion,
-      @Param("responseBodyJson") String responseBodyJson,
-      @Param("now") Instant now);
+    void complete(
+            @Param("eventId") String eventId,
+            @Param("incidentId") UUID incidentId,
+            @Param("incidentStatus") String incidentStatus,
+            @Param("incidentVersion") long incidentVersion,
+            @Param("responseBodyJson") String responseBodyJson,
+            @Param("now") Instant now);
 }

@@ -5,12 +5,7 @@ export function isSavedGeometryArea(area: AreaTreeNode, savedAreaIds: Set<string
 }
 
 export function isSearchAreaLeafNode(area: AreaTreeNode | null): area is AreaTreeNode {
-  return (
-    area !== null &&
-    area.kind !== 'overall' &&
-    area.status === 'ACTIVE' &&
-    (area.children ?? []).length === 0
-  );
+  return area !== null && area.kind !== 'overall' && area.status === 'ACTIVE' && (area.children ?? []).length === 0;
 }
 
 export function isAssignableSearchAreaLeaf(area: AreaTreeNode | null, savedAreaIds: Set<string>) {

@@ -25,16 +25,8 @@ export interface MarkerMutationResponse {
 }
 
 export interface MarkerCommandApi {
-  updateMarker(
-    markerId: string,
-    request: UpdateMarkerRequest,
-    idempotencyKey: string,
-  ): Promise<MarkerMutationResponse>;
-  deleteMarker(
-    markerId: string,
-    request: DeleteMarkerRequest,
-    idempotencyKey: string,
-  ): Promise<MarkerMutationResponse>;
+  updateMarker(markerId: string, request: UpdateMarkerRequest, idempotencyKey: string): Promise<MarkerMutationResponse>;
+  deleteMarker(markerId: string, request: DeleteMarkerRequest, idempotencyKey: string): Promise<MarkerMutationResponse>;
 }
 
 export interface UpdateMarkerMutationVariables {

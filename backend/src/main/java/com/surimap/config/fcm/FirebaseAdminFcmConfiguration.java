@@ -22,68 +22,72 @@ import org.springframework.core.io.ResourceLoader;
 @EnableConfigurationProperties(FirebaseFcmProperties.class)
 public class FirebaseAdminFcmConfiguration {
 
-  private static final String FIREBASE_APP_NAME = "suri-map-fcm";
+    private static final String FIREBASE_APP_NAME = "suri-map-fcm";
 
-  private final ResourceLoader resourceLoader;
+    private final ResourceLoader resourceLoader;
 
-  public FirebaseAdminFcmConfiguration(ResourceLoader resourceLoader) {
-    this.resourceLoader = resourceLoader;
-  }
-
-  @Bean
-  FirebaseApp firebaseApp(FirebaseFcmProperties properties) throws IOException {
-    return FirebaseApp.getApps().stream()
-        .filter(app -> FIREBASE_APP_NAME.equals(app.getName()))
-        .findFirst()
-        .orElseGet(() -> FirebaseApp.initializeApp(firebaseOptions(properties), FIREBASE_APP_NAME));
-  }
-
-  @Bean
-  FirebaseMessaging firebaseMessaging(FirebaseApp firebaseApp) {
-    return FirebaseMessaging.getInstance(firebaseApp);
-  }
-
-  private FirebaseOptions firebaseOptions(FirebaseFcmProperties properties) {
-    try {
-      FirebaseOptions.Builder builder =
-          FirebaseOptions.builder().setCredentials(loadCredentials(properties));
-      if (properties.hasProjectId()) {
-        builder.setProjectId(properties.getProjectId());
-      }
-      return builder.build();
-    } catch (IOException exception) {
-      throw new IllegalStateException(
-          "failed to load Firebase service account credentials", exception);
-    }
-  }
-
-  private GoogleCredentials loadCredentials(FirebaseFcmProperties properties) throws IOException {
-    if (properties.hasCredentialsJsonBase64()) {
-      byte[] decoded = Base64.getDecoder().decode(properties.getCredentialsJsonBase64());
-      try (InputStream input = new ByteArrayInputStream(decoded)) {
-        return GoogleCredentials.fromStream(input);
-      }
+    public FirebaseAdminFcmConfiguration(ResourceLoader resourceLoader) {
+        this.resourceLoader = resourceLoader;
     }
 
-    if (properties.hasCredentialsLocation()) {
-      try (InputStream input = openCredentialLocation(properties.getCredentialsLocation())) {
-        return GoogleCredentials.fromStream(input);
-      }
+    @Bean
+    FirebaseApp firebaseApp(FirebaseFcmProperties properties) throws IOException {
+        return FirebaseApp.getApps().stream()
+                .filter(app -> FIREBASE_APP_NAME.equals(app.getName()))
+                .findFirst()
+                .orElseGet(
+                        () ->
+                                FirebaseApp.initializeApp(
+                                        firebaseOptions(properties), FIREBASE_APP_NAME));
     }
 
-    throw new IllegalStateException(
-        "fcm.provider=firebase requires fcm.firebase.credentials-location or "
-            + "fcm.firebase.credentials-json-base64");
-  }
-
-  private InputStream openCredentialLocation(String location) throws IOException {
-    if (location.startsWith("classpath:") || location.startsWith("file:")) {
-      Resource resource = resourceLoader.getResource(location);
-      if (!resource.exists()) {
-        throw new IllegalStateException("Firebase credentials resource not found: " + location);
-      }
-      return resource.getInputStream();
+    @Bean
+    FirebaseMessaging firebaseMessaging(FirebaseApp firebaseApp) {
+        return FirebaseMessaging.getInstance(firebaseApp);
     }
-    return Files.newInputStream(Path.of(location));
-  }
+
+    private FirebaseOptions firebaseOptions(FirebaseFcmProperties properties) {
+        try {
+            FirebaseOptions.Builder builder =
+                    FirebaseOptions.builder().setCredentials(loadCredentials(properties));
+            if (properties.hasProjectId()) {
+                builder.setProjectId(properties.getProjectId());
+            }
+            return builder.build();
+        } catch (IOException exception) {
+            throw new IllegalStateException(
+                    "failed to load Firebase service account credentials", exception);
+        }
+    }
+
+    private GoogleCredentials loadCredentials(FirebaseFcmProperties properties) throws IOException {
+        if (properties.hasCredentialsJsonBase64()) {
+            byte[] decoded = Base64.getDecoder().decode(properties.getCredentialsJsonBase64());
+            try (InputStream input = new ByteArrayInputStream(decoded)) {
+                return GoogleCredentials.fromStream(input);
+            }
+        }
+
+        if (properties.hasCredentialsLocation()) {
+            try (InputStream input = openCredentialLocation(properties.getCredentialsLocation())) {
+                return GoogleCredentials.fromStream(input);
+            }
+        }
+
+        throw new IllegalStateException(
+                "fcm.provider=firebase requires fcm.firebase.credentials-location or "
+                        + "fcm.firebase.credentials-json-base64");
+    }
+
+    private InputStream openCredentialLocation(String location) throws IOException {
+        if (location.startsWith("classpath:") || location.startsWith("file:")) {
+            Resource resource = resourceLoader.getResource(location);
+            if (!resource.exists()) {
+                throw new IllegalStateException(
+                        "Firebase credentials resource not found: " + location);
+            }
+            return resource.getInputStream();
+        }
+        return Files.newInputStream(Path.of(location));
+    }
 }

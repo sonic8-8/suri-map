@@ -17,22 +17,22 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/incidents/{incidentId}/board")
 public class IncidentBoardController {
 
-  private final IncidentBoardQueryService queryService;
+    private final IncidentBoardQueryService queryService;
 
-  public IncidentBoardController(IncidentBoardQueryService queryService) {
-    this.queryService = queryService;
-  }
+    public IncidentBoardController(IncidentBoardQueryService queryService) {
+        this.queryService = queryService;
+    }
 
-  @GetMapping
-  @RequireChannel({Channel.WEB})
-  @RequireIncidentAccess
-  @RecordLocationAccess(accessPurpose = "BOARD_VIEW")
-  public ResponseEntity<IncidentBoardResponse> getBoard(
-      @PathVariable UUID incidentId,
-      @RequestParam(value = "opIds", required = false) List<UUID> opIds,
-      @RequestParam(value = "includeSlots", required = false) List<String> includeSlots,
-      @RequestParam(value = "sinceVersion", required = false) Long sinceVersion) {
-    BoardDTO board = queryService.getBoard(incidentId, opIds, includeSlots, sinceVersion);
-    return ResponseEntity.ok(IncidentBoardResponse.from(board));
-  }
+    @GetMapping
+    @RequireChannel({Channel.WEB})
+    @RequireIncidentAccess
+    @RecordLocationAccess(accessPurpose = "BOARD_VIEW")
+    public ResponseEntity<IncidentBoardResponse> getBoard(
+            @PathVariable UUID incidentId,
+            @RequestParam(value = "opIds", required = false) List<UUID> opIds,
+            @RequestParam(value = "includeSlots", required = false) List<String> includeSlots,
+            @RequestParam(value = "sinceVersion", required = false) Long sinceVersion) {
+        BoardDTO board = queryService.getBoard(incidentId, opIds, includeSlots, sinceVersion);
+        return ResponseEntity.ok(IncidentBoardResponse.from(board));
+    }
 }

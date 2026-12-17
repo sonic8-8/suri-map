@@ -9,16 +9,16 @@ import org.apache.ibatis.annotations.Param;
 @Mapper
 public interface PhotoMapper {
 
-  void upsert(@Param("photo") MarkerPhoto photo);
+    void upsert(@Param("photo") MarkerPhoto photo);
 
-  Optional<MarkerPhoto> findById(@Param("photoId") UUID photoId);
+    Optional<MarkerPhoto> findById(@Param("photoId") UUID photoId);
 
-  int failPendingPhoto(
-      @Param("photoId") UUID photoId, @Param("expectedVersion") long expectedVersion);
+    int failPendingPhoto(
+            @Param("photoId") UUID photoId, @Param("expectedVersion") long expectedVersion);
 
-  int attachPendingPhoto(
-      @Param("photo") MarkerPhoto photo, @Param("expectedVersion") long expectedVersion);
+    int attachPendingPhoto(
+            @Param("photo") MarkerPhoto photo, @Param("expectedVersion") long expectedVersion);
 
-  long countByMarkerIdAndStatusIn(
-      @Param("markerId") UUID markerId, @Param("statuses") Set<PhotoStatus> statuses);
+    long countByMarkerIdAndStatusIn(
+            @Param("markerId") UUID markerId, @Param("statuses") Set<PhotoStatus> statuses);
 }

@@ -859,7 +859,10 @@ export function AreaEditPage({
               return [
                 {
                   ...draft,
-                  colorToken: rememberAreaColorToken(child.id, child.colorToken ?? parentDrafts[index]?.colorToken ?? draft.colorToken),
+                  colorToken: rememberAreaColorToken(
+                    child.id,
+                    child.colorToken ?? parentDrafts[index]?.colorToken ?? draft.colorToken,
+                  ),
                   label: parentDrafts[index]?.label ?? draft.label,
                 },
               ];
@@ -896,7 +899,10 @@ export function AreaEditPage({
       };
       const nextSavedOverallDraft = {
         ...savedOverallDraftBase,
-        colorToken: rememberAreaColorToken(savedOverallAreaResult.id, savedOverallAreaResult.colorToken ?? overallDraft.colorToken),
+        colorToken: rememberAreaColorToken(
+          savedOverallAreaResult.id,
+          savedOverallAreaResult.colorToken ?? overallDraft.colorToken,
+        ),
       };
 
       setHasDraftChanges(false);
@@ -979,7 +985,9 @@ export function AreaEditPage({
     const isFirstAssignmentForArea = (assignedAccountCountsByAreaId.get(selectedArea.id) ?? 0) === 0;
     if (
       isFirstAssignmentForArea &&
-      !window.confirm('구역에 담당계정을 배정할 시, 해당 구역은 더이상 분할될 수 없습니다. 담당계정을 배정하시겠습니까?')
+      !window.confirm(
+        '구역에 담당계정을 배정할 시, 해당 구역은 더이상 분할될 수 없습니다. 담당계정을 배정하시겠습니까?',
+      )
     ) {
       return;
     }

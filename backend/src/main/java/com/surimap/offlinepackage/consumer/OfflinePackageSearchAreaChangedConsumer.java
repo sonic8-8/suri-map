@@ -7,21 +7,21 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class OfflinePackageSearchAreaChangedConsumer
-    implements SearchAreaChangedConsumer, DomainEventConsumer {
+        implements SearchAreaChangedConsumer, DomainEventConsumer {
 
-  private final OfflinePackageService service;
+    private final OfflinePackageService service;
 
-  public OfflinePackageSearchAreaChangedConsumer(OfflinePackageService service) {
-    this.service = service;
-  }
+    public OfflinePackageSearchAreaChangedConsumer(OfflinePackageService service) {
+        this.service = service;
+    }
 
-  @Override
-  public void consume(EventPublishRequest event) {
-    service.consumeSearchAreaChanged(event);
-  }
+    @Override
+    public void consume(EventPublishRequest event) {
+        service.consumeSearchAreaChanged(event);
+    }
 
-  @Override
-  public boolean supports(EventPublishRequest event) {
-    return event != null && "SEARCH_AREA_CHANGED".equals(event.getType());
-  }
+    @Override
+    public boolean supports(EventPublishRequest event) {
+        return event != null && "SEARCH_AREA_CHANGED".equals(event.getType());
+    }
 }

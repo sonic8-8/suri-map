@@ -47,7 +47,10 @@ class MapLibreRuntimeMapContractTest {
                     MapLibreGeometryOverlay(
                         id = OVERALL_AREA_ID,
                         kind = MapLibreGeometryOverlayKind.Overall,
-                        geoJson = """{"type":"Polygon","coordinates":[[[126.647507,35.052595],[127.017482,35.052595],[127.017482,35.256837],[126.647507,35.256837],[126.647507,35.052595]]]}"""
+                        geoJson =
+                        """{"type":"Polygon","coordinates":[[[126.647507,35.052595],""" +
+                            """[127.017482,35.052595],[127.017482,35.256837],""" +
+                            """[126.647507,35.256837],[126.647507,35.052595]]]}"""
                     )
                 )
             )
@@ -144,7 +147,9 @@ class MapLibreRuntimeMapContractTest {
         assertEquals("#FFFFFF", markerPaint.textHaloColor)
         assertTrue(markerPaint.textHaloWidth >= 1.75f)
         assertTrue(markerPaint.circleStrokeWidth >= 2.0f)
-        assertTrue(pathPaint.lineWidth > mapLibreOverlayPaint(MapLibreGeometryOverlayKind.Path, highlighted = false).lineWidth)
+        assertTrue(
+            pathPaint.lineWidth > mapLibreOverlayPaint(MapLibreGeometryOverlayKind.Path, highlighted = false).lineWidth
+        )
         assertTrue(source.contains("SymbolLayer("))
         assertTrue(source.contains("textField(Expression.get(\"label\"))"))
         assertTrue(source.contains("textFont(SURI_MAP_LABEL_FONT_STACK)"))
@@ -253,7 +258,9 @@ class MapLibreRuntimeMapContractTest {
         assertFalse(composableStateSource.contains("var appliedOverlaySignature by remember"))
         assertFalse(composableStateSource.contains("var appliedCameraSignature by remember"))
 
-        assertTrue(appSource.contains("rememberMapLibreMapViewHandle(incidentSessionState.incidentContext?.incidentId)"))
+        assertTrue(
+            appSource.contains("rememberMapLibreMapViewHandle(incidentSessionState.incidentContext?.incidentId)")
+        )
         assertTrue(appSource.contains("mapViewHandle = searchMapViewHandle"))
         assertTrue(appSource.contains("var searchMapStateByIncident by remember"))
         assertTrue(appSource.contains("cachedSearchMapState ="))
@@ -300,17 +307,16 @@ class MapLibreRuntimeMapContractTest {
     }
 
     // 경로 수와 경로당 좌표 수는 2026-12-02 개발 서버의 광주 무등산 1차 수색(경로 482개, 좌표 339,119개)에 맞춘 값이다.
-    private fun longPaths(): List<MapLibreGeometryOverlay> =
-        List(482) { pathIndex ->
-            MapLibreGeometryOverlay(
-                id = "path-$pathIndex",
-                kind = MapLibreGeometryOverlayKind.Path,
-                geoJson =
-                (0 until 704).joinToString(",", """{"type":"LineString","coordinates":[""", "]}") { pointIndex ->
-                    "[126.9$pointIndex,35.1$pathIndex]"
-                }
-            )
-        }
+    private fun longPaths(): List<MapLibreGeometryOverlay> = List(482) { pathIndex ->
+        MapLibreGeometryOverlay(
+            id = "path-$pathIndex",
+            kind = MapLibreGeometryOverlayKind.Path,
+            geoJson =
+            (0 until 704).joinToString(",", """{"type":"LineString","coordinates":[""", "]}") { pointIndex ->
+                "[126.9$pointIndex,35.1$pathIndex]"
+            }
+        )
+    }
 
     private companion object {
         val POLICE_PHONE_ID = policePhoneIdFixture("1")

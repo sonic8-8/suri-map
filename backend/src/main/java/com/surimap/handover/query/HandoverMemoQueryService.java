@@ -10,16 +10,16 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class HandoverMemoQueryService implements HandoverMemoQuery {
 
-  private final HandoverMemoMapper mapper;
+    private final HandoverMemoMapper mapper;
 
-  public HandoverMemoQueryService(HandoverMemoMapper mapper) {
-    this.mapper = Objects.requireNonNull(mapper, "mapper must not be null");
-  }
+    public HandoverMemoQueryService(HandoverMemoMapper mapper) {
+        this.mapper = Objects.requireNonNull(mapper, "mapper must not be null");
+    }
 
-  @Override
-  @Transactional(readOnly = true)
-  public List<HandoverMemoRow> byContext(
-      UUID incidentId, UUID opId, String targetType, UUID targetId) {
-    return mapper.findByContext(incidentId, opId, targetType, targetId);
-  }
+    @Override
+    @Transactional(readOnly = true)
+    public List<HandoverMemoRow> byContext(
+            UUID incidentId, UUID opId, String targetType, UUID targetId) {
+        return mapper.findByContext(incidentId, opId, targetType, targetId);
+    }
 }

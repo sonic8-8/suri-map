@@ -26,10 +26,7 @@ class IncidentEntryCoordinator(
     private val startDuty: suspend (IncidentContext) -> Unit
 ) {
     // 확인하는 동안 사용자가 나갔으면 openScreens에서 취소된다. 이때는 들어가지 않으므로 근무도 시작하지 않는다.
-    suspend fun enter(
-        context: IncidentContext,
-        openScreens: suspend (IncidentContext) -> Unit
-    ): IncidentEntryResult {
+    suspend fun enter(context: IncidentContext, openScreens: suspend (IncidentContext) -> Unit): IncidentEntryResult {
         if (!hasRequiredTiles(context.incidentId)) {
             return IncidentEntryResult.TilesRequired
         }

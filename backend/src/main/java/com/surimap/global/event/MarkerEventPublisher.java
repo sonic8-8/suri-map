@@ -14,108 +14,112 @@ import org.springframework.stereotype.Component;
 @Component
 public class MarkerEventPublisher {
 
-  private static final int PAYLOAD_FORMAT_VERSION = 1;
-  private static final String MARKER_SOURCE_ENTITY_TYPE = "marker";
-  private static final String MARKER_NOTIFICATION_SOURCE_ENTITY_TYPE = "marker_notification";
+    private static final int PAYLOAD_FORMAT_VERSION = 1;
+    private static final String MARKER_SOURCE_ENTITY_TYPE = "marker";
+    private static final String MARKER_NOTIFICATION_SOURCE_ENTITY_TYPE = "marker_notification";
 
-  private final EventPublisher eventHub;
+    private final EventPublisher eventHub;
 
-  public MarkerEventPublisher(EventPublisher eventHub) {
-    this.eventHub = eventHub;
-  }
-
-  public void publish(String eventType, MarkerPublishPayload payload) {
-    if (eventType == null || payload == null) {
-      throw new BusinessException(ErrorCode.WRITE_CONFLICT);
-    }
-    if (payload.getId() == null || payload.getIncidentId() == null || payload.getVersion() <= 0) {
-      throw new BusinessException(ErrorCode.WRITE_CONFLICT);
+    public MarkerEventPublisher(EventPublisher eventHub) {
+        this.eventHub = eventHub;
     }
 
-    eventHub.publish(
-        EventPublishRequest.builder()
-            .eventId(MarkerEventIds.eventId(eventType, payload.getId(), payload.getVersion()))
-            .incidentId(payload.getIncidentId())
-            .type(eventType)
-            .payloadFormatVersion(PAYLOAD_FORMAT_VERSION)
-            .sourceEntityType(sourceEntityType(eventType))
-            .sourceEntityId(payload.getId())
-            .occurredAt(occurredAt(payload))
-            .payload(payloadFor(payload))
-            .build());
-  }
+    public void publish(String eventType, MarkerPublishPayload payload) {
+        if (eventType == null || payload == null) {
+            throw new BusinessException(ErrorCode.WRITE_CONFLICT);
+        }
+        if (payload.getId() == null
+                || payload.getIncidentId() == null
+                || payload.getVersion() <= 0) {
+            throw new BusinessException(ErrorCode.WRITE_CONFLICT);
+        }
 
-  private static String sourceEntityType(String eventType) {
-    if (eventType.startsWith("MARKER_")) {
-      return MARKER_SOURCE_ENTITY_TYPE;
-    }
-    return MARKER_NOTIFICATION_SOURCE_ENTITY_TYPE;
-  }
-
-  private static Instant occurredAt(MarkerPublishPayload payload) {
-    if (payload instanceof MarkerEventPayload markerPayload
-        && markerPayload.getServerTs() != null) {
-      return markerPayload.getServerTs();
-    }
-    return Instant.now();
-  }
-
-  private static Map<String, Object> payloadFor(MarkerPublishPayload payload) {
-    if (payload instanceof MarkerNotificationPayload notificationPayload) {
-      Map<String, Object> values = notificationPayload.toMap();
-      // 알림 이벤트에서는 선택 필드의 null과 빈 수신자 목록을 생략한다.
-      for (String field :
-          List.of(
-              "type",
-              "markerId",
-              "recipientPolicy",
-              "markerType",
-              "locationLabel",
-              "createdByAccountDisplayName")) {
-        values.remove(field, null);
-      }
-      if (notificationPayload.getRecipientAccountIds().isEmpty()) {
-        values.remove("recipientAccountIds");
-      }
-      return values;
+        eventHub.publish(
+                EventPublishRequest.builder()
+                        .eventId(
+                                MarkerEventIds.eventId(
+                                        eventType, payload.getId(), payload.getVersion()))
+                        .incidentId(payload.getIncidentId())
+                        .type(eventType)
+                        .payloadFormatVersion(PAYLOAD_FORMAT_VERSION)
+                        .sourceEntityType(sourceEntityType(eventType))
+                        .sourceEntityId(payload.getId())
+                        .occurredAt(occurredAt(payload))
+                        .payload(payloadFor(payload))
+                        .build());
     }
 
-    Map<String, Object> values = new LinkedHashMap<>();
-    values.put("id", payload.getId().toString());
-    values.put("incidentId", payload.getIncidentId().toString());
-    values.put("opId", payload.getOpId() == null ? null : payload.getOpId().toString());
-    values.put("status", payload.getStatus());
-    values.put("version", payload.getVersion());
-    putIfPresent(values, "type", payload.getType());
-    putIfPresent(values, "clientTs", payload.getClientTs());
-    if (payload instanceof MarkerEventPayload markerPayload) {
-      putIfPresent(values, "location", locationPayload(markerPayload.getLocation()));
-      putIfPresent(values, "serverTs", markerPayload.getServerTs());
+    private static String sourceEntityType(String eventType) {
+        if (eventType.startsWith("MARKER_")) {
+            return MARKER_SOURCE_ENTITY_TYPE;
+        }
+        return MARKER_NOTIFICATION_SOURCE_ENTITY_TYPE;
     }
-    return values;
-  }
 
-  private static Map<String, Object> locationPayload(GeoJsonPoint location) {
-    if (location == null) {
-      return null;
+    private static Instant occurredAt(MarkerPublishPayload payload) {
+        if (payload instanceof MarkerEventPayload markerPayload
+                && markerPayload.getServerTs() != null) {
+            return markerPayload.getServerTs();
+        }
+        return Instant.now();
     }
-    Map<String, Object> values = new LinkedHashMap<>();
-    values.put("type", location.getType());
-    values.put("coordinates", location.getCoordinates());
-    return values;
-  }
 
-  private static void putIfPresent(Map<String, Object> values, String key, Object value) {
-    if (value != null) {
-      if (value instanceof UUID uuid) {
-        values.put(key, uuid.toString());
-        return;
-      }
-      if (value instanceof Instant instant) {
-        values.put(key, instant.toString());
-        return;
-      }
-      values.put(key, value);
+    private static Map<String, Object> payloadFor(MarkerPublishPayload payload) {
+        if (payload instanceof MarkerNotificationPayload notificationPayload) {
+            Map<String, Object> values = notificationPayload.toMap();
+            // 알림 이벤트에서는 선택 필드의 null과 빈 수신자 목록을 생략한다.
+            for (String field :
+                    List.of(
+                            "type",
+                            "markerId",
+                            "recipientPolicy",
+                            "markerType",
+                            "locationLabel",
+                            "createdByAccountDisplayName")) {
+                values.remove(field, null);
+            }
+            if (notificationPayload.getRecipientAccountIds().isEmpty()) {
+                values.remove("recipientAccountIds");
+            }
+            return values;
+        }
+
+        Map<String, Object> values = new LinkedHashMap<>();
+        values.put("id", payload.getId().toString());
+        values.put("incidentId", payload.getIncidentId().toString());
+        values.put("opId", payload.getOpId() == null ? null : payload.getOpId().toString());
+        values.put("status", payload.getStatus());
+        values.put("version", payload.getVersion());
+        putIfPresent(values, "type", payload.getType());
+        putIfPresent(values, "clientTs", payload.getClientTs());
+        if (payload instanceof MarkerEventPayload markerPayload) {
+            putIfPresent(values, "location", locationPayload(markerPayload.getLocation()));
+            putIfPresent(values, "serverTs", markerPayload.getServerTs());
+        }
+        return values;
     }
-  }
+
+    private static Map<String, Object> locationPayload(GeoJsonPoint location) {
+        if (location == null) {
+            return null;
+        }
+        Map<String, Object> values = new LinkedHashMap<>();
+        values.put("type", location.getType());
+        values.put("coordinates", location.getCoordinates());
+        return values;
+    }
+
+    private static void putIfPresent(Map<String, Object> values, String key, Object value) {
+        if (value != null) {
+            if (value instanceof UUID uuid) {
+                values.put(key, uuid.toString());
+                return;
+            }
+            if (value instanceof Instant instant) {
+                values.put(key, instant.toString());
+                return;
+            }
+            values.put(key, value);
+        }
+    }
 }

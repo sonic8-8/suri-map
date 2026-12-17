@@ -16,14 +16,23 @@ describe('handoverComparisonMapData model', () => {
     const overallAreas = createOverallAreaFeatureCollection(board, INCIDENT_ID);
     const markers = createComparisonBoardMarkers(board, selectedOpIds);
 
-    expect(collections.areas.features.map((feature) => feature.properties.entityId)).toEqual(['area-op-1', 'area-op-7']);
+    expect(collections.areas.features.map((feature) => feature.properties.entityId)).toEqual([
+      'area-op-1',
+      'area-op-7',
+    ]);
     expect(overallAreas.features.map((feature) => feature.properties.entityId)).toEqual([
       'overall-op-1',
       'overall-op-7',
       'overall-op-8',
     ]);
-    expect(collections.paths.features.map((feature) => feature.properties.entityId)).toEqual(['path-op-1', 'path-op-7']);
-    expect(collections.markers.features.map((feature) => feature.properties.entityId)).toEqual(['marker-op-1', 'marker-op-7']);
+    expect(collections.paths.features.map((feature) => feature.properties.entityId)).toEqual([
+      'path-op-1',
+      'path-op-7',
+    ]);
+    expect(collections.markers.features.map((feature) => feature.properties.entityId)).toEqual([
+      'marker-op-1',
+      'marker-op-7',
+    ]);
     expect(markers.map((marker) => marker.id)).toEqual(['marker-op-1', 'marker-op-7']);
   });
 

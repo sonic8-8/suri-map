@@ -271,5 +271,5 @@
   height: 6px;
   border-radius: 999px;
   background: var(--header-status-fg);
-  content: "";
+  content: '';
 }

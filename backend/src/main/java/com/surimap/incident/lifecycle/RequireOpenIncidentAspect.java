@@ -12,27 +12,27 @@ import org.springframework.stereotype.Component;
 @Component
 public class RequireOpenIncidentAspect {
 
-  private final IncidentLifecycleGuard incidentLifecycleGuard;
+    private final IncidentLifecycleGuard incidentLifecycleGuard;
 
-  public RequireOpenIncidentAspect(IncidentLifecycleGuard incidentLifecycleGuard) {
-    this.incidentLifecycleGuard = incidentLifecycleGuard;
-  }
-
-  @Around("@annotation(com.surimap.incident.lifecycle.RequireOpenIncident)")
-  public Object guard(ProceedingJoinPoint pjp) throws Throwable {
-    MethodSignature signature = (MethodSignature) pjp.getSignature();
-    UUID incidentId = extractIncidentId(signature.getParameterNames(), pjp.getArgs());
-    incidentLifecycleGuard.requireOpen(incidentId);
-    return pjp.proceed();
-  }
-
-  private UUID extractIncidentId(String[] parameterNames, Object[] args) {
-    for (int i = 0; i < parameterNames.length; i++) {
-      if ("incidentId".equals(parameterNames[i])) {
-        return (UUID) args[i];
-      }
+    public RequireOpenIncidentAspect(IncidentLifecycleGuard incidentLifecycleGuard) {
+        this.incidentLifecycleGuard = incidentLifecycleGuard;
     }
-    throw new IllegalStateException(
-        "@RequireOpenIncident: parameter 'incidentId' not found in method signature");
-  }
+
+    @Around("@annotation(com.surimap.incident.lifecycle.RequireOpenIncident)")
+    public Object guard(ProceedingJoinPoint pjp) throws Throwable {
+        MethodSignature signature = (MethodSignature) pjp.getSignature();
+        UUID incidentId = extractIncidentId(signature.getParameterNames(), pjp.getArgs());
+        incidentLifecycleGuard.requireOpen(incidentId);
+        return pjp.proceed();
+    }
+
+    private UUID extractIncidentId(String[] parameterNames, Object[] args) {
+        for (int i = 0; i < parameterNames.length; i++) {
+            if ("incidentId".equals(parameterNames[i])) {
+                return (UUID) args[i];
+            }
+        }
+        throw new IllegalStateException(
+                "@RequireOpenIncident: parameter 'incidentId' not found in method signature");
+    }
 }

@@ -2,12 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient, type ApiClient, type ApiQuery } from '../../../shared/api';
 
 export type DutyShiftStatus = 'ACTIVE' | 'ENDED';
-export type HandoverMemoTargetType =
-  | 'OPERATIONAL_PERIOD'
-  | 'DUTY_SHIFT'
-  | 'SEARCH_PATH'
-  | 'SEARCH_AREA'
-  | 'MARKER';
+export type HandoverMemoTargetType = 'OPERATIONAL_PERIOD' | 'DUTY_SHIFT' | 'SEARCH_PATH' | 'SEARCH_AREA' | 'MARKER';
 export type SearchHistorySummaryStatus = 'GENERATING' | 'READY' | 'FAILED';
 export type SearchHistorySummaryDisplayStatus = 'LOADING' | 'READY' | 'UNAVAILABLE';
 export type SearchHistorySummarySourceReadiness = 'PENDING_SYNC' | 'READY' | 'STALE';
@@ -103,10 +98,7 @@ export interface SearchHistorySummaryListResponse {
 
 export interface HandoverApi {
   listDutyShifts(query: DutyShiftQuery): Promise<DutyShiftListResponse>;
-  createHandoverMemo(
-    request: CreateHandoverMemoRequest,
-    idempotencyKey: string,
-  ): Promise<HandoverMemoResponse>;
+  createHandoverMemo(request: CreateHandoverMemoRequest, idempotencyKey: string): Promise<HandoverMemoResponse>;
   listHandoverMemos(query: HandoverMemoQuery): Promise<HandoverMemoListResponse>;
   listSearchHistorySummaries(
     operationalPeriodId: string,

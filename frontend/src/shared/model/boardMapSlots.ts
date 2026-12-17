@@ -134,7 +134,11 @@ function readConnectedSegmentCoordinates(
   const previousCoordinates = readLineStringCoordinates(segments[segmentIndex - 1]);
   const previousLastCoordinate = previousCoordinates?.at(-1);
   const currentFirstCoordinate = coordinates[0];
-  if (!previousLastCoordinate || !currentFirstCoordinate || isSamePosition(previousLastCoordinate, currentFirstCoordinate)) {
+  if (
+    !previousLastCoordinate ||
+    !currentFirstCoordinate ||
+    isSamePosition(previousLastCoordinate, currentFirstCoordinate)
+  ) {
     return coordinates;
   }
 
@@ -180,10 +184,7 @@ export function createBoardMapMarkers(board: BoardResponseLike | null): BoardMap
     const markerType = readMarkerType(row);
     const supportRequestType = readSupportRequestType(row);
     const occurredAt =
-      readString(row, 'occurredAt') ??
-      readString(row, 'createdAt') ??
-      readString(row, 'updatedAt') ??
-      board.serverTs;
+      readString(row, 'occurredAt') ?? readString(row, 'createdAt') ?? readString(row, 'updatedAt') ?? board.serverTs;
 
     return [
       {
@@ -246,9 +247,7 @@ function readRowOpId(row: Record<string, unknown>) {
 
 function readPolicePhoneFreshnessStatus(row: Record<string, unknown>): BoardPolicePhoneFreshnessStatus | null {
   const freshnessStatus =
-    readString(row, 'freshnessStatus') ??
-    readString(row, 'status') ??
-    readString(row, 'freshness');
+    readString(row, 'freshnessStatus') ?? readString(row, 'status') ?? readString(row, 'freshness');
 
   switch (freshnessStatus?.toUpperCase()) {
     case 'ONLINE':
@@ -273,9 +272,7 @@ function readPhotoCount(row: Record<string, unknown>) {
 
 function readPhotoThumbnailUrl(row: Record<string, unknown>) {
   return (
-    readDisplayUrl(row) ??
-    readDisplayUrlFromCollection(row.photoSummary) ??
-    readDisplayUrlFromCollection(row.photos)
+    readDisplayUrl(row) ?? readDisplayUrlFromCollection(row.photoSummary) ?? readDisplayUrlFromCollection(row.photos)
   );
 }
 

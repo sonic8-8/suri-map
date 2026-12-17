@@ -14,20 +14,20 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 public class DutyShiftQueryController {
 
-  private final DutyShiftQueryService service;
+    private final DutyShiftQueryService service;
 
-  public DutyShiftQueryController(DutyShiftQueryService service) {
-    this.service = service;
-  }
+    public DutyShiftQueryController(DutyShiftQueryService service) {
+        this.service = service;
+    }
 
-  @GetMapping("/api/duty-shifts")
-  @RequireChannel({Channel.APP, Channel.WEB})
-  @RequireIncidentAccess
-  public ResponseEntity<DutyShiftListResponse> list(
-      @RequestParam UUID incidentId,
-      @RequestParam(required = false) UUID opId,
-      @RequestParam(required = false) UUID accountId,
-      @RequestParam(required = false) String status) {
-    return ResponseEntity.ok(service.list(incidentId, opId, accountId, status));
-  }
+    @GetMapping("/api/duty-shifts")
+    @RequireChannel({Channel.APP, Channel.WEB})
+    @RequireIncidentAccess
+    public ResponseEntity<DutyShiftListResponse> list(
+            @RequestParam UUID incidentId,
+            @RequestParam(required = false) UUID opId,
+            @RequestParam(required = false) UUID accountId,
+            @RequestParam(required = false) String status) {
+        return ResponseEntity.ok(service.list(incidentId, opId, accountId, status));
+    }
 }

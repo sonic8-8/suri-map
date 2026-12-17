@@ -10,31 +10,31 @@ import org.apache.ibatis.annotations.Param;
 @Mapper
 public interface DutyShiftMapper {
 
-  void insert(DutyShift dutyShift);
+    void insert(DutyShift dutyShift);
 
-  Optional<DutyShift> findById(@Param("id") UUID id);
+    Optional<DutyShift> findById(@Param("id") UUID id);
 
-  List<DutyShift> findByFilters(
-      @Param("incidentId") UUID incidentId,
-      @Param("opId") UUID opId,
-      @Param("accountId") UUID accountId,
-      @Param("status") String status);
+    List<DutyShift> findByFilters(
+            @Param("incidentId") UUID incidentId,
+            @Param("opId") UUID opId,
+            @Param("accountId") UUID accountId,
+            @Param("status") String status);
 
-  Optional<UUID> findActiveAssignmentId(
-      @Param("incidentId") UUID incidentId, @Param("accountId") UUID accountId);
+    Optional<UUID> findActiveAssignmentId(
+            @Param("incidentId") UUID incidentId, @Param("accountId") UUID accountId);
 
-  Integer lockIncidentForRecord(@Param("opId") UUID opId);
+    Integer lockIncidentForRecord(@Param("opId") UUID opId);
 
-  Optional<DutyShift> findForRecord(@Param("opId") UUID opId, @Param("accountId") UUID accountId);
+    Optional<DutyShift> findForRecord(@Param("opId") UUID opId, @Param("accountId") UUID accountId);
 
-  int end(
-      @Param("id") UUID id,
-      @Param("endedByAccountId") UUID endedByAccountId,
-      @Param("endedAt") Instant endedAt,
-      @Param("version") long version);
+    int end(
+            @Param("id") UUID id,
+            @Param("endedByAccountId") UUID endedByAccountId,
+            @Param("endedAt") Instant endedAt,
+            @Param("version") long version);
 
-  void endActiveByOperationalPeriod(
-      @Param("opId") UUID opId,
-      @Param("endedByAccountId") UUID endedByAccountId,
-      @Param("endedAt") Instant endedAt);
+    void endActiveByOperationalPeriod(
+            @Param("opId") UUID opId,
+            @Param("endedByAccountId") UUID endedByAccountId,
+            @Param("endedAt") Instant endedAt);
 }

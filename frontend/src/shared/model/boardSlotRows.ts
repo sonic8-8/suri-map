@@ -114,10 +114,5 @@ export function readMarkerType(row: Record<string, unknown>): BoardSlotMarkerTyp
 }
 
 export function isPosition(value: unknown): value is BoardSlotPosition {
-  return (
-    Array.isArray(value) &&
-    value.length >= 2 &&
-    typeof value[0] === 'number' &&
-    typeof value[1] === 'number'
-  );
+  return Array.isArray(value) && value.length >= 2 && typeof value[0] === 'number' && typeof value[1] === 'number';
 }

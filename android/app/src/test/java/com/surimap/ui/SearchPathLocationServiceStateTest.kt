@@ -63,11 +63,8 @@ class SearchPathLocationServiceStateTest {
         )
     }
 
-    private fun action(
-        entered: Boolean,
-        recoveryPending: Boolean = false,
-        recording: Boolean = false
-    ) = searchPathLocationServiceAction(entered, recoveryPending, recording)
+    private fun action(entered: Boolean, recoveryPending: Boolean = false, recording: Boolean = false) =
+        searchPathLocationServiceAction(entered, recoveryPending, recording)
 
     @Test
     fun resolvedStartupStateCanChangeLocationService() {

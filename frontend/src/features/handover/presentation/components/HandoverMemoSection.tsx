@@ -154,7 +154,9 @@ export function HandoverMemoSection({
             >
               이전
             </button>
-            <strong>{visiblePage} / {totalPages}</strong>
+            <strong>
+              {visiblePage} / {totalPages}
+            </strong>
             <button
               type="button"
               disabled={visiblePage === totalPages}

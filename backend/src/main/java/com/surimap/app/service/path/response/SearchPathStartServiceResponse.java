@@ -11,37 +11,37 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 public class SearchPathStartServiceResponse {
 
-  private UUID id;
-  private UUID incidentId;
-  private UUID opId;
-  private UUID accountId;
-  private long version;
-  private SearchPathStatus status;
+    private UUID id;
+    private UUID incidentId;
+    private UUID opId;
+    private UUID accountId;
+    private long version;
+    private SearchPathStatus status;
 
-  @Builder
-  private SearchPathStartServiceResponse(
-      UUID id,
-      UUID incidentId,
-      UUID opId,
-      UUID accountId,
-      long version,
-      SearchPathStatus status) {
-    this.id = id;
-    this.incidentId = incidentId;
-    this.opId = opId;
-    this.accountId = accountId;
-    this.version = version;
-    this.status = status;
-  }
+    @Builder
+    private SearchPathStartServiceResponse(
+            UUID id,
+            UUID incidentId,
+            UUID opId,
+            UUID accountId,
+            long version,
+            SearchPathStatus status) {
+        this.id = id;
+        this.incidentId = incidentId;
+        this.opId = opId;
+        this.accountId = accountId;
+        this.version = version;
+        this.status = status;
+    }
 
-  public static SearchPathStartServiceResponse from(SearchPath path) {
-    return SearchPathStartServiceResponse.builder()
-        .id(path.getId())
-        .incidentId(path.getIncidentId())
-        .opId(path.getOpId())
-        .accountId(path.getAccountId())
-        .version(path.getVersion())
-        .status(path.getStatus())
-        .build();
-  }
+    public static SearchPathStartServiceResponse from(SearchPath path) {
+        return SearchPathStartServiceResponse.builder()
+                .id(path.getId())
+                .incidentId(path.getIncidentId())
+                .opId(path.getOpId())
+                .accountId(path.getAccountId())
+                .version(path.getVersion())
+                .status(path.getStatus())
+                .build();
+    }
 }

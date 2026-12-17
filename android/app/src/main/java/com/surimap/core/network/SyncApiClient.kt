@@ -1,10 +1,6 @@
 package com.surimap.core.network
 
-data class SyncClockNetworkRequest(
-    val incidentId: String,
-    val policePhoneId: String,
-    val clientTs: String
-)
+data class SyncClockNetworkRequest(val incidentId: String, val policePhoneId: String, val clientTs: String)
 
 data class OutboxRequeueNetworkRequest(
     val operationId: String,
@@ -21,20 +17,18 @@ class SyncApiClient(
     private val apiClient: SuriMapApiClient = SuriMapApiClient(),
     private val accessTokenProvider: AccessTokenProvider = NoAccessTokenProvider
 ) {
-    suspend fun syncClock(request: SyncClockNetworkRequest): SuriMapApiResponse {
-        return apiClient.execute(
-            SuriMapApiRequest(
-                method = "POST",
-                path = "/api/sync/clock",
-                body = jsonObject(
-                    "incidentId" to jsonString(request.incidentId),
-                    "clientTs" to jsonString(request.clientTs)
-                ),
-                accessToken = accessTokenProvider.accessToken(),
-                policePhoneId = request.policePhoneId
-            )
+    suspend fun syncClock(request: SyncClockNetworkRequest): SuriMapApiResponse = apiClient.execute(
+        SuriMapApiRequest(
+            method = "POST",
+            path = "/api/sync/clock",
+            body = jsonObject(
+                "incidentId" to jsonString(request.incidentId),
+                "clientTs" to jsonString(request.clientTs)
+            ),
+            accessToken = accessTokenProvider.accessToken(),
+            policePhoneId = request.policePhoneId
         )
-    }
+    )
 
     suspend fun requeue(request: OutboxRequeueNetworkRequest): SuriMapApiResponse {
         val fields = mutableListOf(
@@ -59,34 +53,31 @@ class SyncApiClient(
     }
 }
 
-private fun jsonObject(vararg fields: Pair<String, String>): String {
-    return fields.joinToString(separator = ",", prefix = "{", postfix = "}") { (name, value) ->
+private fun jsonObject(vararg fields: Pair<String, String>): String =
+    fields.joinToString(separator = ",", prefix = "{", postfix = "}") { (name, value) ->
         "${jsonString(name)}:$value"
     }
-}
 
-private fun jsonString(value: String): String {
-    return buildString {
-        append('"')
-        value.forEach { char ->
-            when (char) {
-                '\\' -> append("\\\\")
-                '"' -> append("\\\"")
-                '\b' -> append("\\b")
-                '\u000C' -> append("\\f")
-                '\n' -> append("\\n")
-                '\r' -> append("\\r")
-                '\t' -> append("\\t")
-                else -> {
-                    if (char.code < 0x20) {
-                        append("\\u")
-                        append(char.code.toString(16).padStart(4, '0'))
-                    } else {
-                        append(char)
-                    }
+private fun jsonString(value: String): String = buildString {
+    append('"')
+    value.forEach { char ->
+        when (char) {
+            '\\' -> append("\\\\")
+            '"' -> append("\\\"")
+            '\b' -> append("\\b")
+            '\u000C' -> append("\\f")
+            '\n' -> append("\\n")
+            '\r' -> append("\\r")
+            '\t' -> append("\\t")
+            else -> {
+                if (char.code < 0x20) {
+                    append("\\u")
+                    append(char.code.toString(16).padStart(4, '0'))
+                } else {
+                    append(char)
                 }
             }
         }
-        append('"')
     }
+    append('"')
 }

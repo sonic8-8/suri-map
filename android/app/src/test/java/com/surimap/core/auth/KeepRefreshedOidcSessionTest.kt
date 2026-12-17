@@ -27,13 +27,12 @@ class KeepRefreshedOidcSessionTest {
         assertNull(token)
     }
 
-    private fun keep(saveIfUnchanged: (String, String) -> Boolean): String? =
-        keepRefreshedOidcSession(
-            loadedAuthStateJson = LOADED,
-            refreshedAuthStateJson = REFRESHED,
-            freshAccessToken = "fresh-token",
-            saveIfUnchanged = saveIfUnchanged
-        )
+    private fun keep(saveIfUnchanged: (String, String) -> Boolean): String? = keepRefreshedOidcSession(
+        loadedAuthStateJson = LOADED,
+        refreshedAuthStateJson = REFRESHED,
+        freshAccessToken = "fresh-token",
+        saveIfUnchanged = saveIfUnchanged
+    )
 
     private companion object {
         const val LOADED = """{"account":"a","refresh":"1"}"""

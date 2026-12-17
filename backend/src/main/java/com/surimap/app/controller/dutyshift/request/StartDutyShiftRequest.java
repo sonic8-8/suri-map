@@ -5,6 +5,4 @@ import java.time.OffsetDateTime;
 import java.util.UUID;
 
 public record StartDutyShiftRequest(
-    @NotNull UUID incidentId,
-    @NotNull UUID opId,
-    @NotNull OffsetDateTime clientTs) {}
+        @NotNull UUID incidentId, @NotNull UUID opId, @NotNull OffsetDateTime clientTs) {}

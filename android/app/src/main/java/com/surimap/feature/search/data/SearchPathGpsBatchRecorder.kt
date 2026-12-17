@@ -46,10 +46,7 @@ class SearchPathGpsBatchRecorder(
         return flush(context, pathId)
     }
 
-    suspend fun flush(
-        context: SearchPathWriteContext,
-        searchPathId: String?
-    ): SearchPathWriteResult? {
+    suspend fun flush(context: SearchPathWriteContext, searchPathId: String?): SearchPathWriteResult? {
         val pathId = searchPathId?.takeIf(String::isNotBlank) ?: return null
         if (pendingPathId != pathId) {
             return null
@@ -69,10 +66,7 @@ class SearchPathGpsBatchRecorder(
         return result
     }
 
-    suspend fun flushAll(
-        context: SearchPathWriteContext,
-        searchPathId: String?
-    ): List<SearchPathWriteResult> {
+    suspend fun flushAll(context: SearchPathWriteContext, searchPathId: String?): List<SearchPathWriteResult> {
         val results = mutableListOf<SearchPathWriteResult>()
         while (true) {
             val result = flush(context, searchPathId) ?: break
@@ -91,14 +85,13 @@ class SearchPathGpsBatchRecorder(
 
     fun pendingPointCount(): Int = pending.size
 
-    private fun withEstimatedSpeeds(points: List<PathPoint>): List<PathPoint> =
-        points.mapIndexed { index, point ->
-            if (point.speedMps != null) {
-                point
-            } else {
-                point.copy(speedMps = estimatedSpeedMps(points.getOrNull(index - 1), point))
-            }
+    private fun withEstimatedSpeeds(points: List<PathPoint>): List<PathPoint> = points.mapIndexed { index, point ->
+        if (point.speedMps != null) {
+            point
+        } else {
+            point.copy(speedMps = estimatedSpeedMps(points.getOrNull(index - 1), point))
         }
+    }
 
     private fun estimatedSpeedMps(previous: PathPoint?, point: PathPoint): Double? {
         if (previous == null) {

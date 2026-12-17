@@ -22,58 +22,58 @@ import java.util.Objects;
  */
 public final class ManualOpTransitionMock implements ManualOpTransitionCommand {
 
-  private final Map<String, ManualOpTransitionResult> replayCache = new LinkedHashMap<>();
-  private final Map<String, RuntimeException> transitionFailures = new LinkedHashMap<>();
-  private final List<ManualOpTransitionResult> transitions = new ArrayList<>();
+    private final Map<String, ManualOpTransitionResult> replayCache = new LinkedHashMap<>();
+    private final Map<String, RuntimeException> transitionFailures = new LinkedHashMap<>();
+    private final List<ManualOpTransitionResult> transitions = new ArrayList<>();
 
-  @Override
-  public ManualOpTransitionResult transition(ManualOpTransitionRequest request) {
-    Objects.requireNonNull(request, "request must not be null");
+    @Override
+    public ManualOpTransitionResult transition(ManualOpTransitionRequest request) {
+        Objects.requireNonNull(request, "request must not be null");
 
-    if (!OperationalPeriodFixtures.INCIDENT_ID.equals(request.incidentId())) {
-      throw new IllegalArgumentException("unknown incidentId: " + request.incidentId());
+        if (!OperationalPeriodFixtures.INCIDENT_ID.equals(request.incidentId())) {
+            throw new IllegalArgumentException("unknown incidentId: " + request.incidentId());
+        }
+        // ManualOpTransitionRequest constructor already enforces this, but guard here for clarity
+        if ("OTHER".equals(request.reason()) && request.reasonMemo() == null) {
+            throw new IllegalArgumentException("reason=OTHER requires reasonMemo");
+        }
+
+        RuntimeException failure = transitionFailures.get(request.idempotencyKey());
+        if (failure != null) {
+            throw failure;
+        }
+
+        // idempotency: same key replays cached response
+        ManualOpTransitionResult cached = replayCache.get(request.idempotencyKey());
+        if (cached != null) {
+            return cached;
+        }
+
+        OperationalPeriodRow previousOp = OperationalPeriodFixtures.endedOp1();
+        OperationalPeriodRow newOp = OperationalPeriodFixtures.activeOp2(request.reason());
+        OpTransitionedEvent event =
+                new OpTransitionedEvent(
+                        OpTransitionedEvent.TYPE,
+                        OperationalPeriodFixtures.INCIDENT_ID,
+                        OperationalPeriodFixtures.OP2_ID,
+                        "ACTIVE",
+                        1L,
+                        2,
+                        OperationalPeriodFixtures.OP1_ID,
+                        OperationalPeriodFixtures.OP2_ID);
+
+        ManualOpTransitionResult result = new ManualOpTransitionResult(newOp, previousOp, event);
+        replayCache.put(request.idempotencyKey(), result);
+        transitions.add(result);
+        return result;
     }
-    // ManualOpTransitionRequest constructor already enforces this, but guard here for clarity
-    if ("OTHER".equals(request.reason()) && request.reasonMemo() == null) {
-      throw new IllegalArgumentException("reason=OTHER requires reasonMemo");
+
+    public void failTransitionFor(String idempotencyKey, RuntimeException failure) {
+        transitionFailures.put(
+                Objects.requireNonNull(idempotencyKey), Objects.requireNonNull(failure));
     }
 
-    RuntimeException failure = transitionFailures.get(request.idempotencyKey());
-    if (failure != null) {
-      throw failure;
+    public List<ManualOpTransitionResult> transitions() {
+        return List.copyOf(transitions);
     }
-
-    // idempotency: same key replays cached response
-    ManualOpTransitionResult cached = replayCache.get(request.idempotencyKey());
-    if (cached != null) {
-      return cached;
-    }
-
-    OperationalPeriodRow previousOp = OperationalPeriodFixtures.endedOp1();
-    OperationalPeriodRow newOp = OperationalPeriodFixtures.activeOp2(request.reason());
-    OpTransitionedEvent event =
-        new OpTransitionedEvent(
-            OpTransitionedEvent.TYPE,
-            OperationalPeriodFixtures.INCIDENT_ID,
-            OperationalPeriodFixtures.OP2_ID,
-            "ACTIVE",
-            1L,
-            2,
-            OperationalPeriodFixtures.OP1_ID,
-            OperationalPeriodFixtures.OP2_ID);
-
-    ManualOpTransitionResult result = new ManualOpTransitionResult(newOp, previousOp, event);
-    replayCache.put(request.idempotencyKey(), result);
-    transitions.add(result);
-    return result;
-  }
-
-  public void failTransitionFor(String idempotencyKey, RuntimeException failure) {
-    transitionFailures.put(
-        Objects.requireNonNull(idempotencyKey), Objects.requireNonNull(failure));
-  }
-
-  public List<ManualOpTransitionResult> transitions() {
-    return List.copyOf(transitions);
-  }
 }

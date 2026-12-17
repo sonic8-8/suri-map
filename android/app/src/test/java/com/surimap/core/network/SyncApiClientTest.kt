@@ -3,6 +3,7 @@ package com.surimap.core.network
 import com.surimap.testing.incidentIdFixture
 import com.surimap.testing.operationIdFixture
 import com.surimap.testing.policePhoneIdFixture
+import kotlin.reflect.KClass
 import kotlinx.coroutines.runBlocking
 import okhttp3.Call
 import okhttp3.Callback
@@ -14,7 +15,6 @@ import okio.Timeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
-import kotlin.reflect.KClass
 
 class SyncApiClientTest {
 
@@ -92,9 +92,7 @@ class SyncApiClientTest {
         )
     }
 
-    private class CapturingCallFactory(
-        private val response: Response
-    ) : Call.Factory {
+    private class CapturingCallFactory(private val response: Response) : Call.Factory {
         var lastRequest: Request? = null
 
         override fun newCall(request: Request): Call {
@@ -103,10 +101,7 @@ class SyncApiClientTest {
         }
     }
 
-    private class CapturingCall(
-        private val request: Request,
-        private val response: Response
-    ) : Call {
+    private class CapturingCall(private val request: Request, private val response: Response) : Call {
         override fun request(): Request = request
         override fun execute(): Response = response.newBuilder().request(request).build()
         override fun enqueue(responseCallback: Callback) = error("async calls are not used")
@@ -122,15 +117,13 @@ class SyncApiClientTest {
     }
 }
 
-private fun response(statusCode: Int): Response {
-    return Response.Builder()
-        .request(Request.Builder().url("https://suri-map.example.com/placeholder").build())
-        .protocol(Protocol.HTTP_1_1)
-        .code(statusCode)
-        .message("test")
-        .body("""{"status":"ok"}""".toResponseBody())
-        .build()
-}
+private fun response(statusCode: Int): Response = Response.Builder()
+    .request(Request.Builder().url("https://suri-map.example.com/placeholder").build())
+    .protocol(Protocol.HTTP_1_1)
+    .code(statusCode)
+    .message("test")
+    .body("""{"status":"ok"}""".toResponseBody())
+    .build()
 
 private fun readRequestBody(request: Request): String {
     val buffer = okio.Buffer()

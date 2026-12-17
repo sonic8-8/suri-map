@@ -34,12 +34,11 @@ class IncidentSessionContextResolver(
         incident: AssignedIncidentUiModel,
         policePhoneId: String? = null,
         accountId: String? = null
-    ): IncidentContext =
-        resolve(
-            currentContext = incident.toIncidentContext(),
-            policePhoneId = policePhoneId,
-            accountId = accountId
-        ).context
+    ): IncidentContext = resolve(
+        currentContext = incident.toIncidentContext(),
+        policePhoneId = policePhoneId,
+        accountId = accountId
+    ).context
 
     suspend fun resolve(
         currentContext: IncidentContext,
@@ -163,8 +162,5 @@ class IncidentSessionContextResolver(
         return null
     }
 
-    private data class ResolvedCurrentOp(
-        val id: String,
-        val label: String?
-    )
+    private data class ResolvedCurrentOp(val id: String, val label: String?)
 }

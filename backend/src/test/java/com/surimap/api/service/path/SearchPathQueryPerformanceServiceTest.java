@@ -23,36 +23,37 @@ import org.springframework.beans.factory.annotation.Autowired;
 @Tag("performance")
 class SearchPathQueryPerformanceServiceTest extends PostGisIntegrationTestSupport {
 
-  private static final UUID TARGET_INCIDENT_ID =
-      UUID.fromString("10000000-0000-4000-8000-000000099001");
-  private static final UUID OTHER_INCIDENT_ID =
-      UUID.fromString("10000000-0000-4000-8000-000000099002");
-  private static final UUID TARGET_OP_ID = UUID.fromString("65000000-0000-4000-8000-000000099001");
-  private static final UUID OTHER_OP_ID = UUID.fromString("65000000-0000-4000-8000-000000099002");
-  private static final UUID TARGET_ACCOUNT_ID =
-      UUID.fromString("62000000-0000-4000-8000-000000099001");
-  private static final UUID OTHER_ACCOUNT_ID =
-      UUID.fromString("62000000-0000-4000-8000-000000099002");
-  private static final UUID TARGET_ASSIGNMENT_ID =
-      UUID.fromString("61000000-0000-4000-8000-000000099001");
-  private static final UUID OTHER_ASSIGNMENT_ID =
-      UUID.fromString("61000000-0000-4000-8000-000000099002");
-  private static final UUID TARGET_DUTY_SHIFT_ID =
-      UUID.fromString("60000000-0000-4000-8000-000000099001");
-  private static final UUID OTHER_DUTY_SHIFT_ID =
-      UUID.fromString("60000000-0000-4000-8000-000000099002");
-  private static final Instant STARTED_AT = Instant.parse("2026-05-18T00:00:00Z");
-  private static final int TARGET_PATH_COUNT = 25;
-  private static final int SMALL_UNRELATED_PATH_COUNT = 600;
-  private static final int LARGE_UNRELATED_PATH_COUNT = 6000;
-  private static final int POINTS_PER_PATH = 24;
+    private static final UUID TARGET_INCIDENT_ID =
+            UUID.fromString("10000000-0000-4000-8000-000000099001");
+    private static final UUID OTHER_INCIDENT_ID =
+            UUID.fromString("10000000-0000-4000-8000-000000099002");
+    private static final UUID TARGET_OP_ID =
+            UUID.fromString("65000000-0000-4000-8000-000000099001");
+    private static final UUID OTHER_OP_ID = UUID.fromString("65000000-0000-4000-8000-000000099002");
+    private static final UUID TARGET_ACCOUNT_ID =
+            UUID.fromString("62000000-0000-4000-8000-000000099001");
+    private static final UUID OTHER_ACCOUNT_ID =
+            UUID.fromString("62000000-0000-4000-8000-000000099002");
+    private static final UUID TARGET_ASSIGNMENT_ID =
+            UUID.fromString("61000000-0000-4000-8000-000000099001");
+    private static final UUID OTHER_ASSIGNMENT_ID =
+            UUID.fromString("61000000-0000-4000-8000-000000099002");
+    private static final UUID TARGET_DUTY_SHIFT_ID =
+            UUID.fromString("60000000-0000-4000-8000-000000099001");
+    private static final UUID OTHER_DUTY_SHIFT_ID =
+            UUID.fromString("60000000-0000-4000-8000-000000099002");
+    private static final Instant STARTED_AT = Instant.parse("2026-05-18T00:00:00Z");
+    private static final int TARGET_PATH_COUNT = 25;
+    private static final int SMALL_UNRELATED_PATH_COUNT = 600;
+    private static final int LARGE_UNRELATED_PATH_COUNT = 6000;
+    private static final int POINTS_PER_PATH = 24;
 
-  @Autowired private SearchPathService searchPathService;
+    @Autowired private SearchPathService searchPathService;
 
-  @BeforeEach
-  void cleanAndSeedPerformanceFixture() {
-    jdbcTemplate.execute(
-        """
+    @BeforeEach
+    void cleanAndSeedPerformanceFixture() {
+        jdbcTemplate.execute(
+                """
         TRUNCATE TABLE
             event_dispatch_job,
             search_area_boundary_alert,
@@ -67,99 +68,99 @@ class SearchPathQueryPerformanceServiceTest extends PostGisIntegrationTestSuppor
             incident
         CASCADE
         """);
-    seedAccountsAndIncidents();
-  }
-
-  @Test
-  @DisplayName("measure legacy and filtered SearchPath query with growing unrelated paths")
-  void measureFilteredQueryWithManyUnrelatedPaths() {
-    Measurement small = measureScenario("small", SMALL_UNRELATED_PATH_COUNT);
-    Measurement large = measureScenario("large", LARGE_UNRELATED_PATH_COUNT);
-
-    assertThat(large.legacyMedianMillis()).isGreaterThan(small.legacyMedianMillis());
-    assertThat(large.filteredMedianMillis()).isLessThan(large.legacyMedianMillis());
-
-    System.out.println("PATH_QUERY_PERF findAllPlan");
-    explainFindAll().forEach(line -> System.out.println("PATH_QUERY_PLAN findAll " + line));
-    System.out.println("PATH_QUERY_PERF filteredPlan");
-    explainFiltered().forEach(line -> System.out.println("PATH_QUERY_PLAN filtered " + line));
-  }
-
-  private Measurement measureScenario(String label, int unrelatedPathCount) {
-    clearSearchPathRows();
-    seedPaths(TARGET_DUTY_SHIFT_ID, TARGET_ACCOUNT_ID, TARGET_PATH_COUNT, label + "-target");
-    seedPaths(OTHER_DUTY_SHIFT_ID, OTHER_ACCOUNT_ID, unrelatedPathCount, label + "-unrelated");
-    assertThat(totalPathRows()).isEqualTo(TARGET_PATH_COUNT + unrelatedPathCount);
-
-    warmUp();
-
-    List<Long> legacyElapsedMillis = measureLegacyQuery();
-    List<Long> filteredElapsedMillis = measureFilteredQuery();
-    long legacyMedianMillis = median(legacyElapsedMillis);
-    long filteredMedianMillis = median(filteredElapsedMillis);
-
-    System.out.println("PATH_QUERY_PERF scenario=" + label);
-    System.out.println("PATH_QUERY_PERF totalPathRows=" + totalPathRows());
-    System.out.println("PATH_QUERY_PERF targetPathRows=" + TARGET_PATH_COUNT);
-    System.out.println("PATH_QUERY_PERF unrelatedPathRows=" + unrelatedPathCount);
-    System.out.println("PATH_QUERY_PERF pointsPerPath=" + POINTS_PER_PATH);
-    System.out.println("PATH_QUERY_PERF legacyElapsedMillis=" + legacyElapsedMillis);
-    System.out.println("PATH_QUERY_PERF legacyMedianMillis=" + legacyMedianMillis);
-    System.out.println("PATH_QUERY_PERF filteredElapsedMillis=" + filteredElapsedMillis);
-    System.out.println("PATH_QUERY_PERF filteredMedianMillis=" + filteredMedianMillis);
-
-    return new Measurement(legacyMedianMillis, filteredMedianMillis);
-  }
-
-  private void warmUp() {
-    assertThat(legacyQuery()).hasSize(TARGET_PATH_COUNT);
-    assertThat(searchPathService.query(queryRequest()).getPaths()).hasSize(TARGET_PATH_COUNT);
-  }
-
-  private List<Long> measureLegacyQuery() {
-    List<Long> elapsedMillis = new ArrayList<>();
-    for (int index = 0; index < 3; index++) {
-      long started = System.nanoTime();
-      assertThat(legacyQuery()).hasSize(TARGET_PATH_COUNT);
-      elapsedMillis.add(Duration.ofNanos(System.nanoTime() - started).toMillis());
+        seedAccountsAndIncidents();
     }
-    Collections.sort(elapsedMillis);
-    return elapsedMillis;
-  }
 
-  private List<Long> measureFilteredQuery() {
-    List<Long> elapsedMillis = new ArrayList<>();
-    for (int index = 0; index < 3; index++) {
-      long started = System.nanoTime();
-      SearchPathQueryServiceResponse response = searchPathService.query(queryRequest());
-      assertThat(response.getPaths()).hasSize(TARGET_PATH_COUNT);
-      elapsedMillis.add(Duration.ofNanos(System.nanoTime() - started).toMillis());
+    @Test
+    @DisplayName("measure legacy and filtered SearchPath query with growing unrelated paths")
+    void measureFilteredQueryWithManyUnrelatedPaths() {
+        Measurement small = measureScenario("small", SMALL_UNRELATED_PATH_COUNT);
+        Measurement large = measureScenario("large", LARGE_UNRELATED_PATH_COUNT);
+
+        assertThat(large.legacyMedianMillis()).isGreaterThan(small.legacyMedianMillis());
+        assertThat(large.filteredMedianMillis()).isLessThan(large.legacyMedianMillis());
+
+        System.out.println("PATH_QUERY_PERF findAllPlan");
+        explainFindAll().forEach(line -> System.out.println("PATH_QUERY_PLAN findAll " + line));
+        System.out.println("PATH_QUERY_PERF filteredPlan");
+        explainFiltered().forEach(line -> System.out.println("PATH_QUERY_PLAN filtered " + line));
     }
-    Collections.sort(elapsedMillis);
-    return elapsedMillis;
-  }
 
-  private List<SearchPath> legacyQuery() {
-    return searchPathService.findAll().stream()
-        .filter(path -> TARGET_INCIDENT_ID.equals(path.getIncidentId()))
-        .filter(path -> TARGET_OP_ID.equals(path.getOpId()))
-        .toList();
-  }
+    private Measurement measureScenario(String label, int unrelatedPathCount) {
+        clearSearchPathRows();
+        seedPaths(TARGET_DUTY_SHIFT_ID, TARGET_ACCOUNT_ID, TARGET_PATH_COUNT, label + "-target");
+        seedPaths(OTHER_DUTY_SHIFT_ID, OTHER_ACCOUNT_ID, unrelatedPathCount, label + "-unrelated");
+        assertThat(totalPathRows()).isEqualTo(TARGET_PATH_COUNT + unrelatedPathCount);
 
-  private SearchPathQueryServiceRequest queryRequest() {
-    return SearchPathQueryServiceRequest.builder()
-        .incidentId(TARGET_INCIDENT_ID)
-        .opId(TARGET_OP_ID)
-        .build();
-  }
+        warmUp();
 
-  private long median(List<Long> elapsedMillis) {
-    return elapsedMillis.get(elapsedMillis.size() / 2);
-  }
+        List<Long> legacyElapsedMillis = measureLegacyQuery();
+        List<Long> filteredElapsedMillis = measureFilteredQuery();
+        long legacyMedianMillis = median(legacyElapsedMillis);
+        long filteredMedianMillis = median(filteredElapsedMillis);
 
-  private void clearSearchPathRows() {
-    jdbcTemplate.execute(
-        """
+        System.out.println("PATH_QUERY_PERF scenario=" + label);
+        System.out.println("PATH_QUERY_PERF totalPathRows=" + totalPathRows());
+        System.out.println("PATH_QUERY_PERF targetPathRows=" + TARGET_PATH_COUNT);
+        System.out.println("PATH_QUERY_PERF unrelatedPathRows=" + unrelatedPathCount);
+        System.out.println("PATH_QUERY_PERF pointsPerPath=" + POINTS_PER_PATH);
+        System.out.println("PATH_QUERY_PERF legacyElapsedMillis=" + legacyElapsedMillis);
+        System.out.println("PATH_QUERY_PERF legacyMedianMillis=" + legacyMedianMillis);
+        System.out.println("PATH_QUERY_PERF filteredElapsedMillis=" + filteredElapsedMillis);
+        System.out.println("PATH_QUERY_PERF filteredMedianMillis=" + filteredMedianMillis);
+
+        return new Measurement(legacyMedianMillis, filteredMedianMillis);
+    }
+
+    private void warmUp() {
+        assertThat(legacyQuery()).hasSize(TARGET_PATH_COUNT);
+        assertThat(searchPathService.query(queryRequest()).getPaths()).hasSize(TARGET_PATH_COUNT);
+    }
+
+    private List<Long> measureLegacyQuery() {
+        List<Long> elapsedMillis = new ArrayList<>();
+        for (int index = 0; index < 3; index++) {
+            long started = System.nanoTime();
+            assertThat(legacyQuery()).hasSize(TARGET_PATH_COUNT);
+            elapsedMillis.add(Duration.ofNanos(System.nanoTime() - started).toMillis());
+        }
+        Collections.sort(elapsedMillis);
+        return elapsedMillis;
+    }
+
+    private List<Long> measureFilteredQuery() {
+        List<Long> elapsedMillis = new ArrayList<>();
+        for (int index = 0; index < 3; index++) {
+            long started = System.nanoTime();
+            SearchPathQueryServiceResponse response = searchPathService.query(queryRequest());
+            assertThat(response.getPaths()).hasSize(TARGET_PATH_COUNT);
+            elapsedMillis.add(Duration.ofNanos(System.nanoTime() - started).toMillis());
+        }
+        Collections.sort(elapsedMillis);
+        return elapsedMillis;
+    }
+
+    private List<SearchPath> legacyQuery() {
+        return searchPathService.findAll().stream()
+                .filter(path -> TARGET_INCIDENT_ID.equals(path.getIncidentId()))
+                .filter(path -> TARGET_OP_ID.equals(path.getOpId()))
+                .toList();
+    }
+
+    private SearchPathQueryServiceRequest queryRequest() {
+        return SearchPathQueryServiceRequest.builder()
+                .incidentId(TARGET_INCIDENT_ID)
+                .opId(TARGET_OP_ID)
+                .build();
+    }
+
+    private long median(List<Long> elapsedMillis) {
+        return elapsedMillis.get(elapsedMillis.size() / 2);
+    }
+
+    private void clearSearchPathRows() {
+        jdbcTemplate.execute(
+                """
             TRUNCATE TABLE
                 search_area_boundary_alert,
                 search_path_lifecycle_event,
@@ -168,12 +169,12 @@ class SearchPathQueryPerformanceServiceTest extends PostGisIntegrationTestSuppor
                 search_path
             CASCADE
         """);
-  }
+    }
 
-  private void seedAccountsAndIncidents() {
-    Timestamp startedAt = Timestamp.from(STARTED_AT);
-    jdbcTemplate.update(
-        """
+    private void seedAccountsAndIncidents() {
+        Timestamp startedAt = Timestamp.from(STARTED_AT);
+        jdbcTemplate.update(
+                """
         INSERT INTO account (
             id, login_id, password_hash, display_name, account_type, organization_type, status,
             created_at, updated_at
@@ -184,14 +185,14 @@ class SearchPathQueryPerformanceServiceTest extends PostGisIntegrationTestSuppor
             (?::uuid, 'acct-path-perf-other', '{noop}fixture', 'Path perf other',
              'PATROL_CAR', 'POLICE_SUBSTATION', 'ACTIVE', ?, ?)
         """,
-        TARGET_ACCOUNT_ID.toString(),
-        startedAt,
-        startedAt,
-        OTHER_ACCOUNT_ID.toString(),
-        startedAt,
-        startedAt);
-    jdbcTemplate.update(
-        """
+                TARGET_ACCOUNT_ID.toString(),
+                startedAt,
+                startedAt,
+                OTHER_ACCOUNT_ID.toString(),
+                startedAt,
+                startedAt);
+        jdbcTemplate.update(
+                """
         INSERT INTO incident (
             id, source_incident_id, title, status, opened_at, version, created_at, updated_at
         )
@@ -199,18 +200,18 @@ class SearchPathQueryPerformanceServiceTest extends PostGisIntegrationTestSuppor
             (?::uuid, ?::uuid, 'Path performance target incident', 'OPEN', ?, 1, ?, ?),
             (?::uuid, ?::uuid, 'Path performance unrelated incident', 'OPEN', ?, 1, ?, ?)
         """,
-        TARGET_INCIDENT_ID.toString(),
-        UUID.fromString("64000000-0000-4000-8000-000000099001").toString(),
-        startedAt,
-        startedAt,
-        startedAt,
-        OTHER_INCIDENT_ID.toString(),
-        UUID.fromString("64000000-0000-4000-8000-000000099002").toString(),
-        startedAt,
-        startedAt,
-        startedAt);
-    jdbcTemplate.update(
-        """
+                TARGET_INCIDENT_ID.toString(),
+                UUID.fromString("64000000-0000-4000-8000-000000099001").toString(),
+                startedAt,
+                startedAt,
+                startedAt,
+                OTHER_INCIDENT_ID.toString(),
+                UUID.fromString("64000000-0000-4000-8000-000000099002").toString(),
+                startedAt,
+                startedAt,
+                startedAt);
+        jdbcTemplate.update(
+                """
         INSERT INTO incident_assignment (
             id, incident_id, account_id, incident_role, assigned_at, created_at, updated_at
         )
@@ -218,20 +219,20 @@ class SearchPathQueryPerformanceServiceTest extends PostGisIntegrationTestSuppor
             (?::uuid, ?::uuid, ?::uuid, 'MEMBER', ?, ?, ?),
             (?::uuid, ?::uuid, ?::uuid, 'MEMBER', ?, ?, ?)
         """,
-        TARGET_ASSIGNMENT_ID.toString(),
-        TARGET_INCIDENT_ID.toString(),
-        TARGET_ACCOUNT_ID.toString(),
-        startedAt,
-        startedAt,
-        startedAt,
-        OTHER_ASSIGNMENT_ID.toString(),
-        OTHER_INCIDENT_ID.toString(),
-        OTHER_ACCOUNT_ID.toString(),
-        startedAt,
-        startedAt,
-        startedAt);
-    jdbcTemplate.update(
-        """
+                TARGET_ASSIGNMENT_ID.toString(),
+                TARGET_INCIDENT_ID.toString(),
+                TARGET_ACCOUNT_ID.toString(),
+                startedAt,
+                startedAt,
+                startedAt,
+                OTHER_ASSIGNMENT_ID.toString(),
+                OTHER_INCIDENT_ID.toString(),
+                OTHER_ACCOUNT_ID.toString(),
+                startedAt,
+                startedAt,
+                startedAt);
+        jdbcTemplate.update(
+                """
         INSERT INTO operational_period (
             id, incident_id, sequence_number, status, reason, started_by_account_id,
             started_at, version, created_at, updated_at
@@ -240,20 +241,20 @@ class SearchPathQueryPerformanceServiceTest extends PostGisIntegrationTestSuppor
             (?::uuid, ?::uuid, 1, 'ACTIVE', 'INITIAL_IMPORT', ?::uuid, ?, 1, ?, ?),
             (?::uuid, ?::uuid, 1, 'ACTIVE', 'INITIAL_IMPORT', ?::uuid, ?, 1, ?, ?)
         """,
-        TARGET_OP_ID.toString(),
-        TARGET_INCIDENT_ID.toString(),
-        TARGET_ACCOUNT_ID.toString(),
-        startedAt,
-        startedAt,
-        startedAt,
-        OTHER_OP_ID.toString(),
-        OTHER_INCIDENT_ID.toString(),
-        OTHER_ACCOUNT_ID.toString(),
-        startedAt,
-        startedAt,
-        startedAt);
-    jdbcTemplate.update(
-        """
+                TARGET_OP_ID.toString(),
+                TARGET_INCIDENT_ID.toString(),
+                TARGET_ACCOUNT_ID.toString(),
+                startedAt,
+                startedAt,
+                startedAt,
+                OTHER_OP_ID.toString(),
+                OTHER_INCIDENT_ID.toString(),
+                OTHER_ACCOUNT_ID.toString(),
+                startedAt,
+                startedAt,
+                startedAt);
+        jdbcTemplate.update(
+                """
         INSERT INTO duty_shift (
             id, operational_period_id, incident_assignment_id, status,
             started_by_account_id, started_at, version, created_at, updated_at
@@ -262,25 +263,25 @@ class SearchPathQueryPerformanceServiceTest extends PostGisIntegrationTestSuppor
             (?::uuid, ?::uuid, ?::uuid, 'ACTIVE', ?::uuid, ?, 1, ?, ?),
             (?::uuid, ?::uuid, ?::uuid, 'ACTIVE', ?::uuid, ?, 1, ?, ?)
         """,
-        TARGET_DUTY_SHIFT_ID.toString(),
-        TARGET_OP_ID.toString(),
-        TARGET_ASSIGNMENT_ID.toString(),
-        TARGET_ACCOUNT_ID.toString(),
-        startedAt,
-        startedAt,
-        startedAt,
-        OTHER_DUTY_SHIFT_ID.toString(),
-        OTHER_OP_ID.toString(),
-        OTHER_ASSIGNMENT_ID.toString(),
-        OTHER_ACCOUNT_ID.toString(),
-        startedAt,
-        startedAt,
-        startedAt);
-  }
+                TARGET_DUTY_SHIFT_ID.toString(),
+                TARGET_OP_ID.toString(),
+                TARGET_ASSIGNMENT_ID.toString(),
+                TARGET_ACCOUNT_ID.toString(),
+                startedAt,
+                startedAt,
+                startedAt,
+                OTHER_DUTY_SHIFT_ID.toString(),
+                OTHER_OP_ID.toString(),
+                OTHER_ASSIGNMENT_ID.toString(),
+                OTHER_ACCOUNT_ID.toString(),
+                startedAt,
+                startedAt,
+                startedAt);
+    }
 
-  private void seedPaths(UUID dutyShiftId, UUID accountId, int count, String label) {
-    jdbcTemplate.update(
-        """
+    private void seedPaths(UUID dutyShiftId, UUID accountId, int count, String label) {
+        jdbcTemplate.update(
+                """
         INSERT INTO search_path (
             id,
             duty_shift_id,
@@ -318,25 +319,25 @@ class SearchPathQueryPerformanceServiceTest extends PostGisIntegrationTestSuppor
             ?::timestamptz + (path_index || ' seconds')::interval
         FROM generate_series(1, ?) AS path_index
         """,
-        dutyShiftId.toString(),
-        accountId.toString(),
-        STARTED_AT.toString(),
-        POINTS_PER_PATH,
-        STARTED_AT.toString(),
-        STARTED_AT.toString(),
-        count);
-    System.out.println("PATH_QUERY_PERF seeded " + label + " paths=" + count);
-  }
+                dutyShiftId.toString(),
+                accountId.toString(),
+                STARTED_AT.toString(),
+                POINTS_PER_PATH,
+                STARTED_AT.toString(),
+                STARTED_AT.toString(),
+                count);
+        System.out.println("PATH_QUERY_PERF seeded " + label + " paths=" + count);
+    }
 
-  private int totalPathRows() {
-    return jdbcTemplate.queryForObject("SELECT COUNT(*) FROM search_path", Integer.class);
-  }
+    private int totalPathRows() {
+        return jdbcTemplate.queryForObject("SELECT COUNT(*) FROM search_path", Integer.class);
+    }
 
-  private record Measurement(long legacyMedianMillis, long filteredMedianMillis) {}
+    private record Measurement(long legacyMedianMillis, long filteredMedianMillis) {}
 
-  private List<String> explainFindAll() {
-    return jdbcTemplate.queryForList(
-        """
+    private List<String> explainFindAll() {
+        return jdbcTemplate.queryForList(
+                """
         EXPLAIN (ANALYZE, BUFFERS)
         SELECT
             sp.id,
@@ -356,12 +357,12 @@ class SearchPathQueryPerformanceServiceTest extends PostGisIntegrationTestSuppor
           ON op.id = ds.operational_period_id
         ORDER BY sp.updated_at DESC, sp.id ASC
         """,
-        String.class);
-  }
+                String.class);
+    }
 
-  private List<String> explainFiltered() {
-    return jdbcTemplate.queryForList(
-        """
+    private List<String> explainFiltered() {
+        return jdbcTemplate.queryForList(
+                """
         EXPLAIN (ANALYZE, BUFFERS)
         SELECT
             sp.id,
@@ -383,8 +384,8 @@ class SearchPathQueryPerformanceServiceTest extends PostGisIntegrationTestSuppor
           AND ds.operational_period_id = ?::uuid
         ORDER BY sp.updated_at DESC, sp.id ASC
         """,
-        String.class,
-        TARGET_INCIDENT_ID.toString(),
-        TARGET_OP_ID.toString());
-  }
+                String.class,
+                TARGET_INCIDENT_ID.toString(),
+                TARGET_OP_ID.toString());
+    }
 }

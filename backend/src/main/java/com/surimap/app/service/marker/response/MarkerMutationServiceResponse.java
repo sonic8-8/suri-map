@@ -10,22 +10,22 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 public class MarkerMutationServiceResponse {
 
-  private UUID id;
-  private String status;
-  private long version;
+    private UUID id;
+    private String status;
+    private long version;
 
-  @Builder
-  private MarkerMutationServiceResponse(UUID id, String status, long version) {
-    this.id = id;
-    this.status = status;
-    this.version = version;
-  }
+    @Builder
+    private MarkerMutationServiceResponse(UUID id, String status, long version) {
+        this.id = id;
+        this.status = status;
+        this.version = version;
+    }
 
-  public static MarkerMutationServiceResponse from(Marker marker) {
-    return MarkerMutationServiceResponse.builder()
-        .id(marker.getId())
-        .status(marker.getStatus())
-        .version(marker.getVersion())
-        .build();
-  }
+    public static MarkerMutationServiceResponse from(Marker marker) {
+        return MarkerMutationServiceResponse.builder()
+                .id(marker.getId())
+                .status(marker.getStatus())
+                .version(marker.getVersion())
+                .build();
+    }
 }

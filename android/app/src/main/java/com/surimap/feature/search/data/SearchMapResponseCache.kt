@@ -12,10 +12,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
 interface SearchMapResponseCache {
-    suspend fun read(
-        context: SearchMapSessionContext,
-        source: String
-    ): String?
+    suspend fun read(context: SearchMapSessionContext, source: String): String?
 
     suspend fun revisions(context: SearchMapSessionContext): Map<String, String>
 
@@ -34,10 +31,7 @@ class RoomSearchMapResponseCache(
     private val responseDao = database.searchMapResponseCacheDao()
     private val pathDao = database.searchMapPathCacheDao()
 
-    override suspend fun read(
-        context: SearchMapSessionContext,
-        source: String
-    ): String? {
+    override suspend fun read(context: SearchMapSessionContext, source: String): String? {
         val key = context.cacheKeyOrNull() ?: return null
         return if (source == CACHE_SOURCE_SEARCH_PATHS) readPaths(key) else readResponse(key, source)
     }
@@ -67,20 +61,14 @@ class RoomSearchMapResponseCache(
         }
     }
 
-    private suspend fun readResponse(key: SearchMapCacheKey, source: String): String? =
-        try {
-            responseDao.find(key.incidentId, key.opId, key.accountId, source)?.bodyJson
-        } catch (_: SQLiteBlobTooBigException) {
-            responseDao.delete(key.incidentId, key.opId, key.accountId, source)
-            null
-        }
+    private suspend fun readResponse(key: SearchMapCacheKey, source: String): String? = try {
+        responseDao.find(key.incidentId, key.opId, key.accountId, source)?.bodyJson
+    } catch (_: SQLiteBlobTooBigException) {
+        responseDao.delete(key.incidentId, key.opId, key.accountId, source)
+        null
+    }
 
-    private suspend fun upsertResponse(
-        key: SearchMapCacheKey,
-        source: String,
-        body: String,
-        sourceRevision: String
-    ) {
+    private suspend fun upsertResponse(key: SearchMapCacheKey, source: String, body: String, sourceRevision: String) {
         val bodyHash = body.sha256()
         database.withTransaction {
             val current =
@@ -105,33 +93,28 @@ class RoomSearchMapResponseCache(
         }
     }
 
-    private suspend fun readPaths(key: SearchMapCacheKey): String? =
-        database.withTransaction {
-            if (pathDao.findRevision(key.incidentId, key.opId) == null) {
-                return@withTransaction null
-            }
-            val bodies =
-                pathDao.findVersions(key.incidentId, key.opId).map { version ->
-                    try {
-                        pathDao.findBody(key.incidentId, key.opId, version.pathId)
-                    } catch (_: SQLiteBlobTooBigException) {
-                        pathDao.delete(key.incidentId, key.opId, version.pathId)
-                        null
-                    }
-                }
-            if (bodies.any { body -> body == null }) {
-                // 경로가 빠진 채로 그려지지 않도록 그 수색 차수의 수색 경로 캐시 전체가 없는 것으로 처리되게 했다.
-                pathDao.deleteRevision(key.incidentId, key.opId)
-                return@withTransaction null
-            }
-            bodies.joinToString(separator = ",", prefix = """{"paths":[""", postfix = "]}")
+    private suspend fun readPaths(key: SearchMapCacheKey): String? = database.withTransaction {
+        if (pathDao.findRevision(key.incidentId, key.opId) == null) {
+            return@withTransaction null
         }
+        val bodies =
+            pathDao.findVersions(key.incidentId, key.opId).map { version ->
+                try {
+                    pathDao.findBody(key.incidentId, key.opId, version.pathId)
+                } catch (_: SQLiteBlobTooBigException) {
+                    pathDao.delete(key.incidentId, key.opId, version.pathId)
+                    null
+                }
+            }
+        if (bodies.any { body -> body == null }) {
+            // 경로가 빠진 채로 그려지지 않도록 그 수색 차수의 수색 경로 캐시 전체가 없는 것으로 처리되게 했다.
+            pathDao.deleteRevision(key.incidentId, key.opId)
+            return@withTransaction null
+        }
+        bodies.joinToString(separator = ",", prefix = """{"paths":[""", postfix = "]}")
+    }
 
-    private suspend fun upsertPaths(
-        key: SearchMapCacheKey,
-        body: String,
-        sourceRevision: String
-    ) {
+    private suspend fun upsertPaths(key: SearchMapCacheKey, body: String, sourceRevision: String) {
         val paths = withContext(Dispatchers.Default) { pathRowsOrNull(key, body) } ?: return
         database.withTransaction {
             val current = pathDao.findVersions(key.incidentId, key.opId).associateBy { version -> version.pathId }
@@ -176,11 +159,7 @@ class RoomSearchMapResponseCache(
 
 internal const val CACHE_SOURCE_SEARCH_PATHS = "search_paths"
 
-private data class SearchMapCacheKey(
-    val incidentId: String,
-    val opId: String,
-    val accountId: String
-)
+private data class SearchMapCacheKey(val incidentId: String, val opId: String, val accountId: String)
 
 private fun SearchMapSessionContext.cacheKeyOrNull(): SearchMapCacheKey? {
     val incidentId = incidentId?.takeIf(String::isNotBlank) ?: return null

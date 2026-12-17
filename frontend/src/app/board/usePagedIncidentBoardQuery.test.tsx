@@ -196,7 +196,11 @@ function renderBoardWithListOp(initialActiveOpId: string) {
 test('목록에서 받은 진행 중 차수가 있으면, 상황판 응답 전에 경로 조회를 시작하고 같은 차수 응답이 오면 이어 쓴다', async () => {
   // given: 상황판 응답은 아직 오지 않았고, 목록에서 진행 중 차수를 받았다.
   let resolveBoard: (value: IncidentBoardResponse) => void = () => {};
-  vi.spyOn(apiClient, 'get').mockReturnValue(new Promise((resolve) => { resolveBoard = resolve; }));
+  vi.spyOn(apiClient, 'get').mockReturnValue(
+    new Promise((resolve) => {
+      resolveBoard = resolve;
+    }),
+  );
   const post = vi.spyOn(apiClient, 'post').mockResolvedValue(emptyPage);
   const { result } = renderBoardWithListOp('op-1');
 
@@ -223,7 +227,12 @@ test('상황판 응답의 차수가 목록과 다르면, 상황판 차수로 경
 
   // then: 상황판이 준 차수로도 이력 조회를 보낸다.
   await waitFor(() =>
-    expect(post.mock.calls.some(([url, body]) => String(url).includes('/segments/query')
-      && JSON.stringify((body as { opIds: string[] }).opIds) === JSON.stringify(['op-2']))).toBe(true),
+    expect(
+      post.mock.calls.some(
+        ([url, body]) =>
+          String(url).includes('/segments/query') &&
+          JSON.stringify((body as { opIds: string[] }).opIds) === JSON.stringify(['op-2']),
+      ),
+    ).toBe(true),
   );
 });

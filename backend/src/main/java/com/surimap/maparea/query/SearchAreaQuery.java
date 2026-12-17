@@ -11,29 +11,29 @@ import java.util.UUID;
  */
 public interface SearchAreaQuery {
 
-  /**
-   * incidentId 기준 ACTIVE overall_search_area를 조회한다.
-   *
-   * @param incidentId 사건 ID
-   * @return ACTIVE overall_search_area 조회 결과, 없으면 empty
-   */
-  Optional<OverallSearchAreaResult> overallOf(UUID incidentId);
+    /**
+     * incidentId 기준 ACTIVE overall_search_area를 조회한다.
+     *
+     * @param incidentId 사건 ID
+     * @return ACTIVE overall_search_area 조회 결과, 없으면 empty
+     */
+    Optional<OverallSearchAreaResult> overallOf(UUID incidentId);
 
-  /**
-   * incidentId 기준 search_area 목록을 조회한다.
-   *
-   * @param incidentId 사건 ID
-   * @param filters 조회 필터
-   * @return area 컬렉션
-   */
-  SearchAreaCollection byIncident(UUID incidentId, SearchAreaFilters filters);
+    /**
+     * incidentId 기준 search_area 목록을 조회한다.
+     *
+     * @param incidentId 사건 ID
+     * @param filters 조회 필터
+     * @return area 컬렉션
+     */
+    SearchAreaCollection byIncident(UUID incidentId, SearchAreaFilters filters);
 
-  /**
-   * opId 기준 search_area 목록을 조회한다.
-   *
-   * @param opId OP ID
-   * @param filters 조회 필터 (opId 필드는 무시됨)
-   * @return area 컬렉션
-   */
-  SearchAreaCollection byOp(UUID opId, SearchAreaFilters filters);
+    /**
+     * opId 기준 search_area 목록을 조회한다.
+     *
+     * @param opId OP ID
+     * @param filters 조회 필터 (opId 필드는 무시됨)
+     * @return area 컬렉션
+     */
+    SearchAreaCollection byOp(UUID opId, SearchAreaFilters filters);
 }

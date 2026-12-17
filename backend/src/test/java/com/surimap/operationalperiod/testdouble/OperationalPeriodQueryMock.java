@@ -12,19 +12,19 @@ import java.util.UUID;
 /** L3-T05A OperationalPeriodQuery mock test double. */
 public final class OperationalPeriodQueryMock implements OperationalPeriodQuery {
 
-  @Override
-  public Optional<CurrentOpResult> current(UUID incidentId) {
-    if (OperationalPeriodFixtures.INCIDENT_ID.equals(incidentId)) {
-      return Optional.of(OperationalPeriodFixtures.currentOpResult(incidentId));
+    @Override
+    public Optional<CurrentOpResult> current(UUID incidentId) {
+        if (OperationalPeriodFixtures.INCIDENT_ID.equals(incidentId)) {
+            return Optional.of(OperationalPeriodFixtures.currentOpResult(incidentId));
+        }
+        return Optional.empty();
     }
-    return Optional.empty();
-  }
 
-  @Override
-  public List<OperationalPeriodRow> list(UUID incidentId) {
-    if (OperationalPeriodFixtures.INCIDENT_ID.equals(incidentId)) {
-      return List.of(OperationalPeriodQueryFixtures.currentOp1());
+    @Override
+    public List<OperationalPeriodRow> list(UUID incidentId) {
+        if (OperationalPeriodFixtures.INCIDENT_ID.equals(incidentId)) {
+            return List.of(OperationalPeriodQueryFixtures.currentOp1());
+        }
+        return List.of();
     }
-    return List.of();
-  }
 }

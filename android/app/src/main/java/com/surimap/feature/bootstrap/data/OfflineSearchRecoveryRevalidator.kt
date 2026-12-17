@@ -15,19 +15,14 @@ sealed interface OfflineSearchRevalidationResult {
 
     data object Retry : OfflineSearchRevalidationResult
 
-    data class Invalid(
-        val reason: OfflineSearchInvalidReason
-    ) : OfflineSearchRevalidationResult
+    data class Invalid(val reason: OfflineSearchInvalidReason) : OfflineSearchRevalidationResult
 }
 
 class OfflineSearchRecoveryRevalidator(
     private val assignedIncidents: suspend () -> SuriMapApiResponse,
     private val operationalPeriods: suspend (String) -> SuriMapApiResponse
 ) {
-    suspend fun validate(
-        incidentId: String,
-        opId: String
-    ): OfflineSearchRevalidationResult {
+    suspend fun validate(incidentId: String, opId: String): OfflineSearchRevalidationResult {
         val incidentsResponse =
             try {
                 assignedIncidents()
@@ -80,17 +75,16 @@ class OfflineSearchRecoveryRevalidator(
         }.getOrNull()
     }
 
-    private fun String.parseItems(): List<JSONObject>? =
-        runCatching {
-            val body = trim()
-            val items =
-                if (body.startsWith("[")) {
-                    JSONArray(body)
-                } else {
-                    JSONObject(body).optJSONArray("items") ?: JSONArray()
-                }
-            List(items.length()) { index -> items.getJSONObject(index) }
-        }.getOrNull()
+    private fun String.parseItems(): List<JSONObject>? = runCatching {
+        val body = trim()
+        val items =
+            if (body.startsWith("[")) {
+                JSONArray(body)
+            } else {
+                JSONObject(body).optJSONArray("items") ?: JSONArray()
+            }
+        List(items.length()) { index -> items.getJSONObject(index) }
+    }.getOrNull()
 
     private companion object {
         val INCIDENT_ACCESS_ERRORS =

@@ -110,7 +110,8 @@ export function AreaEditMap({
   const initialBoundsRef = useRef<LngLatBoundsLike | null>(null);
   const overlayMessage = overlayMessages[pageState];
   const isSuccessValidationMessage =
-    validationMessage === '구역 범위를 임시 저장했습니다.' || validationMessage === '임시 저장된 구역 범위를 확인했습니다.';
+    validationMessage === '구역 범위를 임시 저장했습니다.' ||
+    validationMessage === '임시 저장된 구역 범위를 확인했습니다.';
   const isInfoValidationMessage =
     validationMessage === '지도에서 꼭짓점을 차례로 찍고 시작점을 다시 눌러 구역을 닫으십시오.' ||
     validationMessage === '닫힌 구역입니다. ✔를 누르면 임시 저장됩니다.';
@@ -184,9 +185,18 @@ export function AreaEditMap({
         />
 
         <div className={styles.legend} aria-label="수색 구역 범례">
-          <span><i className={styles.overallSwatch} />OVERALL</span>
-          <span><i className={styles.unitSwatch} />UNIT</span>
-          <span><i className={styles.teamSwatch} />TEAM</span>
+          <span>
+            <i className={styles.overallSwatch} />
+            OVERALL
+          </span>
+          <span>
+            <i className={styles.unitSwatch} />
+            UNIT
+          </span>
+          <span>
+            <i className={styles.teamSwatch} />
+            TEAM
+          </span>
         </div>
 
         <div className={styles.drawingToolbox} aria-label="구역 그리기 도구">
@@ -202,7 +212,13 @@ export function AreaEditMap({
             <Pencil size={18} strokeWidth={2.2} aria-hidden="true" />
             <span>그리기</span>
           </button>
-          <button type="button" disabled={isDrawToolDisabled} title="되돌리기" aria-label="되돌리기" onClick={onUndoDraft}>
+          <button
+            type="button"
+            disabled={isDrawToolDisabled}
+            title="되돌리기"
+            aria-label="되돌리기"
+            onClick={onUndoDraft}
+          >
             <RotateCcw size={18} strokeWidth={2.2} aria-hidden="true" />
             <span>되돌리기</span>
           </button>
@@ -215,7 +231,11 @@ export function AreaEditMap({
         {validationMessage ? (
           <div
             className={`${styles.validationMessage} ${
-              isSuccessValidationMessage ? styles.successMessage : isInfoValidationMessage ? styles.infoMessage : styles.warningMessage
+              isSuccessValidationMessage
+                ? styles.successMessage
+                : isInfoValidationMessage
+                  ? styles.infoMessage
+                  : styles.warningMessage
             }`}
             role="alert"
           >

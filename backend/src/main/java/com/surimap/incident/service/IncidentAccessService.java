@@ -13,44 +13,49 @@ import org.springframework.stereotype.Service;
 @Service
 public class IncidentAccessService {
 
-  private final IncidentReadMapper incidentReadMapper;
+    private final IncidentReadMapper incidentReadMapper;
 
-  public IncidentAccessService(IncidentReadMapper incidentReadMapper) {
-    this.incidentReadMapper = incidentReadMapper;
-  }
+    public IncidentAccessService(IncidentReadMapper incidentReadMapper) {
+        this.incidentReadMapper = incidentReadMapper;
+    }
 
-  // 사건 권한의 범위는 사건 조회와 같다. 사건 권한은 배정으로 정해지므로 종료된 사건에도 같은 기준이 적용된다.
-  // 사건 권한이 있을 때 반환값은 사건이 열려 있는지(OPEN)다. 쓰기 요청에서 이 값이 거짓이면 incident_closed로 거절된다.
-  public boolean requireIncidentAccess(UUID incidentId, SuriMapAuthentication authentication) {
-    boolean webCommand =
-        authentication.getChannel() == Channel.WEB
-            && authentication.getAccountType() == AccountType.COMMAND;
-    boolean open;
-    boolean closed;
-    if (webCommand) {
-      String organizationType = authentication.getOrganizationType().name();
-      open =
-          incidentReadMapper
-              .findActiveDetailByIncidentIdAndOrganizationType(incidentId, organizationType)
-              .isPresent();
-      closed =
-          !open
-              && incidentReadMapper
-                  .findTerminalDetailByIncidentIdAndOrganizationType(incidentId, organizationType)
-                  .isPresent();
-    } else {
-      UUID accountId = UUID.fromString(authentication.getAccountId());
-      open =
-          incidentReadMapper.findActiveDetailByIncidentIdAndAccountId(incidentId, accountId).isPresent();
-      closed =
-          !open
-              && incidentReadMapper
-                  .findTerminalDetailByIncidentIdAndAccountId(incidentId, accountId)
-                  .isPresent();
+    // 사건 권한의 범위는 사건 조회와 같다. 사건 권한은 배정으로 정해지므로 종료된 사건에도 같은 기준이 적용된다.
+    // 사건 권한이 있을 때 반환값은 사건이 열려 있는지(OPEN)다. 쓰기 요청에서 이 값이 거짓이면 incident_closed로 거절된다.
+    public boolean requireIncidentAccess(UUID incidentId, SuriMapAuthentication authentication) {
+        boolean webCommand =
+                authentication.getChannel() == Channel.WEB
+                        && authentication.getAccountType() == AccountType.COMMAND;
+        boolean open;
+        boolean closed;
+        if (webCommand) {
+            String organizationType = authentication.getOrganizationType().name();
+            open =
+                    incidentReadMapper
+                            .findActiveDetailByIncidentIdAndOrganizationType(
+                                    incidentId, organizationType)
+                            .isPresent();
+            closed =
+                    !open
+                            && incidentReadMapper
+                                    .findTerminalDetailByIncidentIdAndOrganizationType(
+                                            incidentId, organizationType)
+                                    .isPresent();
+        } else {
+            UUID accountId = UUID.fromString(authentication.getAccountId());
+            open =
+                    incidentReadMapper
+                            .findActiveDetailByIncidentIdAndAccountId(incidentId, accountId)
+                            .isPresent();
+            closed =
+                    !open
+                            && incidentReadMapper
+                                    .findTerminalDetailByIncidentIdAndAccountId(
+                                            incidentId, accountId)
+                                    .isPresent();
+        }
+        if (!open && !closed) {
+            throw new BusinessException(ErrorCode.INCIDENT_ACCESS_DENIED);
+        }
+        return open;
     }
-    if (!open && !closed) {
-      throw new BusinessException(ErrorCode.INCIDENT_ACCESS_DENIED);
-    }
-    return open;
-  }
 }

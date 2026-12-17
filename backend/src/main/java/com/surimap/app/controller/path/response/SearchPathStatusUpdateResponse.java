@@ -11,23 +11,23 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 public class SearchPathStatusUpdateResponse {
 
-  private UUID id;
-  private long version;
-  private SearchPathStatus status;
+    private UUID id;
+    private long version;
+    private SearchPathStatus status;
 
-  @Builder
-  private SearchPathStatusUpdateResponse(UUID id, long version, SearchPathStatus status) {
-    this.id = id;
-    this.version = version;
-    this.status = status;
-  }
+    @Builder
+    private SearchPathStatusUpdateResponse(UUID id, long version, SearchPathStatus status) {
+        this.id = id;
+        this.version = version;
+        this.status = status;
+    }
 
-  public static SearchPathStatusUpdateResponse from(
-      SearchPathStatusUpdateServiceResponse response) {
-    return SearchPathStatusUpdateResponse.builder()
-        .id(response.getId())
-        .version(response.getVersion())
-        .status(response.getStatus())
-        .build();
-  }
+    public static SearchPathStatusUpdateResponse from(
+            SearchPathStatusUpdateServiceResponse response) {
+        return SearchPathStatusUpdateResponse.builder()
+                .id(response.getId())
+                .version(response.getVersion())
+                .status(response.getStatus())
+                .build();
+    }
 }

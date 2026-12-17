@@ -1,5 +1,6 @@
 package com.surimap.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
@@ -7,7 +8,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.clickable
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,21 +33,13 @@ data class AppOverlayState(
     val operationalPeriodTransitioned: Boolean = false
 )
 
-data class IncidentClosedOverlayState(
-    val hasDraft: Boolean
-)
+data class IncidentClosedOverlayState(val hasDraft: Boolean)
 
-data class BlockedQueueToastState(
-    val blockedCount: Int
-)
+data class BlockedQueueToastState(val blockedCount: Int)
 
-data class HandoverMemoSavedToastState(
-    val pendingSync: Boolean
-)
+data class HandoverMemoSavedToastState(val pendingSync: Boolean)
 
-data class SearchPathEndedToastState(
-    val pendingSync: Boolean
-)
+data class SearchPathEndedToastState(val pendingSync: Boolean)
 
 @Composable
 fun AppOverlayHost(
@@ -137,7 +129,11 @@ fun HandoverPromptBanner(onOpenHandover: () -> Unit, modifier: Modifier = Modifi
     PoliCard(modifier = modifier.fillMaxWidth().clickable(onClick = onOpenHandover), strong = true) {
         Column {
             Text(text = "이전 근무 기록 있음", style = MaterialTheme.typography.titleMedium)
-            Text(text = "새 근무 시작 후 확인하지 않은 인수인계 기록이 있습니다.", style = MaterialTheme.typography.bodyMedium, color = PoliFgMuted)
+            Text(
+                text = "새 근무 시작 후 확인하지 않은 인수인계 기록이 있습니다.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = PoliFgMuted
+            )
         }
         Spacer(modifier = Modifier.padding(PoliDimens.Space1))
         PoliChip(text = "확인", variant = PoliChipVariant.Outbox, modifier = Modifier.align(Alignment.End))

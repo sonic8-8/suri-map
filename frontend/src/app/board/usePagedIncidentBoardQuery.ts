@@ -56,8 +56,7 @@ export function usePagedIncidentBoardQuery(
   // 상황판 응답(약 0.9초)을 기다리지 않고 목록의 차수로 경로 조회를 먼저 시작한다.
   // 상황판이 같은 차수를 주면 같은 조회 키라 그대로 이어 쓰고, 다르면 상황판 차수로 새로 조회한다.
   const listOpIds = !current && !query.opIds && options.initialActiveOpId ? [options.initialActiveOpId] : null;
-  const opIds =
-    query.opIds ?? listOpIds ?? current?.selectedOpIds ?? (current?.activeOpId ? [current.activeOpId] : []);
+  const opIds = query.opIds ?? listOpIds ?? current?.selectedOpIds ?? (current?.activeOpId ? [current.activeOpId] : []);
   const paths = useSearchPathPages(
     incidentId,
     opIds,

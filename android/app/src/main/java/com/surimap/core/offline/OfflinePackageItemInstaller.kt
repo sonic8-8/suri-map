@@ -76,30 +76,26 @@ class OfflinePackageItemInstaller(
             )
     }
 
-    private data class DownloadedItem(
-        val bytesSize: Int,
-        val checksumMatches: Boolean
-    )
+    private data class DownloadedItem(val bytesSize: Int, val checksumMatches: Boolean)
 
     private fun OfflinePackageDownloadItem.toStatus(
         command: OfflinePackageItemInstallCommand,
         status: String,
         bytesTotal: Long?,
         bytesDownloaded: Long?
-    ): OfflinePackageItemStatus =
-        OfflinePackageItemStatus(
-            incidentId = command.incidentId,
-            policePhoneId = command.policePhoneId,
-            manifestId = command.manifestId,
-            manifestVersion = command.manifestVersion,
-            itemKey = itemKey,
-            itemType = itemType,
-            status = status,
-            sourceVersion = sourceVersion,
-            sourceHash = sourceHash,
-            bytesTotal = bytesTotal,
-            bytesDownloaded = bytesDownloaded
-        )
+    ): OfflinePackageItemStatus = OfflinePackageItemStatus(
+        incidentId = command.incidentId,
+        policePhoneId = command.policePhoneId,
+        manifestId = command.manifestId,
+        manifestVersion = command.manifestVersion,
+        itemKey = itemKey,
+        itemType = itemType,
+        status = status,
+        sourceVersion = sourceVersion,
+        sourceHash = sourceHash,
+        bytesTotal = bytesTotal,
+        bytesDownloaded = bytesDownloaded
+    )
 }
 
 private fun sha256(bytes: ByteArray): String {

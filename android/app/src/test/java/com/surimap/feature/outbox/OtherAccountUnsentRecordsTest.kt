@@ -208,30 +208,28 @@ class OtherAccountUnsentRecordsTest {
     private suspend fun summary(accountId: String) =
         outboxDao.observeStatusSummary(INCIDENT_ID, POLICE_PHONE_ID, accountId).first()
 
-    private suspend fun searchMap(accountId: String): SearchMapUiState =
-        SearchMapStateLoader(
-            incidentDetail = { notFound() },
-            overallSearchArea = { notFound() },
-            opSearchAreas = { _, _ -> notFound() },
-            searchPaths = { notFound() },
-            initialMarkers = { _, _ -> notFound() },
-            outboxSummary = outboxDao::statusSummary,
-            pendingMarkers = harness.database.localMarkerDao()::findPendingByIncidentAndPolicePhone
-        ).load(
-            SearchMapSessionContext(
-                incidentId = INCIDENT_ID,
-                currentOpId = OP_ID,
-                currentDutyShiftId = null,
-                policePhoneId = POLICE_PHONE_ID,
-                accountId = accountId
-            )
+    private suspend fun searchMap(accountId: String): SearchMapUiState = SearchMapStateLoader(
+        incidentDetail = { notFound() },
+        overallSearchArea = { notFound() },
+        opSearchAreas = { _, _ -> notFound() },
+        searchPaths = { notFound() },
+        initialMarkers = { _, _ -> notFound() },
+        outboxSummary = outboxDao::statusSummary,
+        pendingMarkers = harness.database.localMarkerDao()::findPendingByIncidentAndPolicePhone
+    ).load(
+        SearchMapSessionContext(
+            incidentId = INCIDENT_ID,
+            currentOpId = OP_ID,
+            currentDutyShiftId = null,
+            policePhoneId = POLICE_PHONE_ID,
+            accountId = accountId
         )
+    )
 
-    private suspend fun blockedOutbox(accountId: String): BlockedOutboxUiState =
-        BlockedOutboxStateLoader(
-            rowsByIncident = outboxDao::findVisibleByIncidentId,
-            statusSummary = outboxDao::statusSummary
-        ).load(BlockedOutboxQuery(INCIDENT_ID, POLICE_PHONE_ID, accountId))
+    private suspend fun blockedOutbox(accountId: String): BlockedOutboxUiState = BlockedOutboxStateLoader(
+        rowsByIncident = outboxDao::findVisibleByIncidentId,
+        statusSummary = outboxDao::statusSummary
+    ).load(BlockedOutboxQuery(INCIDENT_ID, POLICE_PHONE_ID, accountId))
 
     // 기록을 남기고 2분이 지난 시각의 경고를 계산한다. 지도 패키지와 배터리 경고는 나오지 않는 값으로 둔다.
     private suspend fun localWarnings(accountId: String): Set<LocalWarningCode> {

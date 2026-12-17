@@ -13,23 +13,23 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 public class MarkerDeleteRequest {
 
-  @NotNull @Positive private Long version;
-  private String reason;
+    @NotNull @Positive private Long version;
+    private String reason;
 
-  @Builder
-  private MarkerDeleteRequest(Long version, String reason) {
-    this.version = version;
-    this.reason = reason;
-  }
+    @Builder
+    private MarkerDeleteRequest(Long version, String reason) {
+        this.version = version;
+        this.reason = reason;
+    }
 
-  public MarkerDeleteServiceRequest toServiceRequest(
-      UUID markerId, SuriMapAuthentication authentication, String idempotencyKey) {
-    return MarkerDeleteServiceRequest.builder()
-        .markerId(markerId)
-        .version(version)
-        .reason(reason)
-        .authentication(authentication)
-        .idempotencyKey(idempotencyKey)
-        .build();
-  }
+    public MarkerDeleteServiceRequest toServiceRequest(
+            UUID markerId, SuriMapAuthentication authentication, String idempotencyKey) {
+        return MarkerDeleteServiceRequest.builder()
+                .markerId(markerId)
+                .version(version)
+                .reason(reason)
+                .authentication(authentication)
+                .idempotencyKey(idempotencyKey)
+                .build();
+    }
 }

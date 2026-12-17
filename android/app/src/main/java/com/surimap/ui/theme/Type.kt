@@ -22,12 +22,11 @@ private val PretendardGovFontFamily =
     )
 
 @OptIn(ExperimentalTextApi::class)
-private fun pretendardGov(fontWeight: FontWeight): Font =
-    Font(
-        resId = R.font.pretendard_gov_variable,
-        weight = fontWeight,
-        variationSettings = FontVariation.Settings(FontVariation.weight(fontWeight.weight))
-    )
+private fun pretendardGov(fontWeight: FontWeight): Font = Font(
+    resId = R.font.pretendard_gov_variable,
+    weight = fontWeight,
+    variationSettings = FontVariation.Settings(FontVariation.weight(fontWeight.weight))
+)
 
 private val baseTextStyle =
     TextStyle(

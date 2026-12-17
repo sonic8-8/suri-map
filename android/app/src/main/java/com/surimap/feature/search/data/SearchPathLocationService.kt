@@ -95,23 +95,22 @@ class SearchPathLocationService : Service() {
         )
     }
 
-    private fun recordingNotification() =
-        NotificationCompat.Builder(this, NOTIFICATION_CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_stat_suri_assignment)
-            .setContentTitle(getString(R.string.notification_search_path_recording_title))
-            .setContentText(getString(R.string.notification_search_path_recording_text))
-            .setContentIntent(
-                PendingIntent.getActivity(
-                    this,
-                    NOTIFICATION_ID,
-                    Intent(this, MainActivity::class.java),
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                )
+    private fun recordingNotification() = NotificationCompat.Builder(this, NOTIFICATION_CHANNEL_ID)
+        .setSmallIcon(R.drawable.ic_stat_suri_assignment)
+        .setContentTitle(getString(R.string.notification_search_path_recording_title))
+        .setContentText(getString(R.string.notification_search_path_recording_text))
+        .setContentIntent(
+            PendingIntent.getActivity(
+                this,
+                NOTIFICATION_ID,
+                Intent(this, MainActivity::class.java),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
-            .setCategory(NotificationCompat.CATEGORY_SERVICE)
-            .setOngoing(true)
-            .setOnlyAlertOnce(true)
-            .build()
+        )
+        .setCategory(NotificationCompat.CATEGORY_SERVICE)
+        .setOngoing(true)
+        .setOnlyAlertOnce(true)
+        .build()
 
     private fun Intent.toStartCommand(): StartCommand? {
         val incidentId = getStringExtra(EXTRA_INCIDENT_ID)?.takeIf(String::isNotBlank) ?: return null
@@ -149,12 +148,7 @@ class SearchPathLocationService : Service() {
         private const val EXTRA_SEARCH_PATH_ID = "searchPathId"
         private const val EXTRA_API_BASE_URL = "apiBaseUrl"
 
-        fun start(
-            context: Context,
-            writeContext: SearchPathWriteContext,
-            searchPathId: String,
-            apiBaseUrl: String
-        ) {
+        fun start(context: Context, writeContext: SearchPathWriteContext, searchPathId: String, apiBaseUrl: String) {
             ContextCompat.startForegroundService(
                 context,
                 startIntent(context, writeContext, searchPathId, apiBaseUrl)
@@ -170,14 +164,13 @@ class SearchPathLocationService : Service() {
             writeContext: SearchPathWriteContext,
             searchPathId: String,
             apiBaseUrl: String
-        ): Intent =
-            Intent(context, SearchPathLocationService::class.java).apply {
-                putExtra(EXTRA_INCIDENT_ID, writeContext.incidentId)
-                putExtra(EXTRA_OP_ID, writeContext.opId)
-                putExtra(EXTRA_ACCOUNT_ID, writeContext.accountId)
-                putExtra(EXTRA_POLICE_PHONE_ID, writeContext.policePhoneId)
-                putExtra(EXTRA_SEARCH_PATH_ID, searchPathId)
-                putExtra(EXTRA_API_BASE_URL, apiBaseUrl)
-            }
+        ): Intent = Intent(context, SearchPathLocationService::class.java).apply {
+            putExtra(EXTRA_INCIDENT_ID, writeContext.incidentId)
+            putExtra(EXTRA_OP_ID, writeContext.opId)
+            putExtra(EXTRA_ACCOUNT_ID, writeContext.accountId)
+            putExtra(EXTRA_POLICE_PHONE_ID, writeContext.policePhoneId)
+            putExtra(EXTRA_SEARCH_PATH_ID, searchPathId)
+            putExtra(EXTRA_API_BASE_URL, apiBaseUrl)
+        }
     }
 }

@@ -157,12 +157,11 @@ private fun isValidIdToken(idToken: String, clientId: String, nowMillis: Long): 
 }
 
 // aud는 문자열 하나이거나 문자열 배열이다.
-private fun JSONObject.audienceClaim(): List<String> =
-    when (val audience = opt("aud")) {
-        is String -> listOf(audience)
-        is JSONArray -> (0 until audience.length()).map(audience::optString)
-        else -> emptyList()
-    }
+private fun JSONObject.audienceClaim(): List<String> = when (val audience = opt("aud")) {
+    is String -> listOf(audience)
+    is JSONArray -> (0 until audience.length()).map(audience::optString)
+    else -> emptyList()
+}
 
 private fun Response.toRevocationResult(): OfflineTokenRevocationResult {
     if (isSuccessful) {
@@ -184,11 +183,10 @@ internal fun authStateAccountId(authStateJson: String): String? =
     runCatching { AuthState.jsonDeserialize(authStateJson).accessToken }.getOrNull().accountIdClaim()
 
 // 업데이트 전에 로그인한 화면 세션에는 offline token이 없다. offline_access scope로 받은 토큰만 offline token으로 본다.
-internal fun hasOfflineToken(authStateJson: String): Boolean =
-    runCatching {
-        val authState = AuthState.jsonDeserialize(authStateJson)
-        !authState.refreshToken.isNullOrBlank() && authState.scopeSet?.contains(OFFLINE_ACCESS_SCOPE) == true
-    }.getOrDefault(false)
+internal fun hasOfflineToken(authStateJson: String): Boolean = runCatching {
+    val authState = AuthState.jsonDeserialize(authStateJson)
+    !authState.refreshToken.isNullOrBlank() && authState.scopeSet?.contains(OFFLINE_ACCESS_SCOPE) == true
+}.getOrDefault(false)
 
 internal fun authStateLastRefreshedAtEpochMs(authStateJson: String): Long? =
     runCatching { AuthState.jsonDeserialize(authStateJson).accessToken }.getOrNull().issuedAtEpochMsClaim()

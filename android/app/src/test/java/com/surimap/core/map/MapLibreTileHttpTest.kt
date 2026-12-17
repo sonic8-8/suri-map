@@ -1,8 +1,9 @@
 package com.surimap.core.map
 
 import com.surimap.testing.policePhoneIdFixture
-import kotlinx.coroutines.runBlocking
 import kotlin.io.path.createTempDirectory
+import kotlin.reflect.KClass
+import kotlinx.coroutines.runBlocking
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.Protocol
@@ -14,7 +15,6 @@ import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
-import kotlin.reflect.KClass
 
 class MapLibreTileHttpTest {
 
@@ -125,19 +125,15 @@ class MapLibreTileHttpTest {
         }
     }
 
-    private class CapturingCall(
-        private val request: Request
-    ) : Call {
+    private class CapturingCall(private val request: Request) : Call {
         override fun request(): Request = request
-        override fun execute(): Response {
-            return Response.Builder()
-                .request(request)
-                .protocol(Protocol.HTTP_1_1)
-                .code(200)
-                .message("test")
-                .body("{}".toResponseBody())
-                .build()
-        }
+        override fun execute(): Response = Response.Builder()
+            .request(request)
+            .protocol(Protocol.HTTP_1_1)
+            .code(200)
+            .message("test")
+            .body("{}".toResponseBody())
+            .build()
 
         override fun enqueue(responseCallback: Callback) = error("async calls are not used")
         override fun cancel() = Unit

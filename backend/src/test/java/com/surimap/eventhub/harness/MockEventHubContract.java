@@ -12,34 +12,34 @@ import java.util.UUID;
  */
 public final class MockEventHubContract implements EventHubContract {
 
-  private final CapturingEventPublisher delegate = new CapturingEventPublisher();
+    private final CapturingEventPublisher delegate = new CapturingEventPublisher();
 
-  @Override
-  public EventHubHarnessFixtures.PublishEvidence publish(
-      EventHubHarnessFixtures.HarnessRequest request) {
-    delegate.publish(request.toPublishRequest());
-    EventPublishRequest cp = delegate.findByEventId(request.eventId()).orElseThrow();
-    return new EventHubHarnessFixtures.PublishEvidence(
-        cp.getEventId(), cp.getIncidentId(), cp.getType(), cp.getPayload());
-  }
+    @Override
+    public EventHubHarnessFixtures.PublishEvidence publish(
+            EventHubHarnessFixtures.HarnessRequest request) {
+        delegate.publish(request.toPublishRequest());
+        EventPublishRequest cp = delegate.findByEventId(request.eventId()).orElseThrow();
+        return new EventHubHarnessFixtures.PublishEvidence(
+                cp.getEventId(), cp.getIncidentId(), cp.getType(), cp.getPayload());
+    }
 
-  @Override
-  public Optional<EventHubHarnessFixtures.SseReplayEvidence> replayEvidence(UUID eventId) {
-    return Optional.empty();
-  }
+    @Override
+    public Optional<EventHubHarnessFixtures.SseReplayEvidence> replayEvidence(UUID eventId) {
+        return Optional.empty();
+    }
 
-  @Override
-  public int publishCount() {
-    return delegate.getPublishCount();
-  }
+    @Override
+    public int publishCount() {
+        return delegate.getPublishCount();
+    }
 
-  @Override
-  public int sseReplayCountForIncident(UUID incidentId) {
-    return 0; // mock은 SSE replay store 없음
-  }
+    @Override
+    public int sseReplayCountForIncident(UUID incidentId) {
+        return 0; // mock은 SSE replay store 없음
+    }
 
-  @Override
-  public void reset() {
-    delegate.reset();
-  }
+    @Override
+    public void reset() {
+        delegate.reset();
+    }
 }

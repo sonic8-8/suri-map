@@ -7,19 +7,19 @@ package com.surimap.maparea.geometry.exception;
  */
 public class OverallSearchAreaRequiredException extends RuntimeException {
 
-  // TODO 공통 예외처리 핸들러 추가 시, 상속 및 예외처리 구조 변경 필요
-  private final String errorCode;
+    // TODO 공통 예외처리 핸들러 추가 시, 상속 및 예외처리 구조 변경 필요
+    private final String errorCode;
 
-  private OverallSearchAreaRequiredException(String message) {
-    super(message);
-    this.errorCode = "overall_search_area_required";
-  }
+    private OverallSearchAreaRequiredException(String message) {
+        super(message);
+        this.errorCode = "overall_search_area_required";
+    }
 
-  public static OverallSearchAreaRequiredException overallSearchAreaRequired(String message) {
-    return new OverallSearchAreaRequiredException(message);
-  }
+    public static OverallSearchAreaRequiredException overallSearchAreaRequired(String message) {
+        return new OverallSearchAreaRequiredException(message);
+    }
 
-  public String errorCode() {
-    return errorCode;
-  }
+    public String errorCode() {
+        return errorCode;
+    }
 }

@@ -6,9 +6,9 @@ import java.time.OffsetDateTime;
 import java.util.UUID;
 
 public record CreateSearchAreaRequest(
-    @NotNull UUID incidentId,
-    UUID opId,
-    @NotNull String areaLevel,
-    @NotNull GeoJsonPolygon geometry,
-    String memo,
-    @NotNull OffsetDateTime clientTs) {}
+        @NotNull UUID incidentId,
+        UUID opId,
+        @NotNull String areaLevel,
+        @NotNull GeoJsonPolygon geometry,
+        String memo,
+        @NotNull OffsetDateTime clientTs) {}

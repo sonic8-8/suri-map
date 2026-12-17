@@ -13,10 +13,7 @@ class RoomSearchRecordingStateStore(
     private val dao = database.searchRecordingStateDao()
     private val outboxDao = database.outboxDao()
 
-    suspend fun saveServerState(
-        context: SearchMapSessionContext,
-        state: SearchMapUiState
-    ) {
+    suspend fun saveServerState(context: SearchMapSessionContext, state: SearchMapUiState) {
         val accountId = context.accountId?.takeIf(String::isNotBlank) ?: return
         val incidentId = context.incidentId?.takeIf(String::isNotBlank) ?: return
         database.withTransaction {
@@ -46,11 +43,11 @@ class RoomSearchRecordingStateStore(
                     searchPathId = searchPathId,
                     lifecycleStatus = lifecycleStatus,
                     activeStartedAt =
-                        if (lifecycleStatus == "ACTIVE") {
-                            state.activeSearchPathStartedAtEpochMs ?: now
-                        } else {
-                            null
-                        },
+                    if (lifecycleStatus == "ACTIVE") {
+                        state.activeSearchPathStartedAtEpochMs ?: now
+                    } else {
+                        null
+                    },
                     accumulatedElapsed = 0L,
                     updatedAt = now
                 )

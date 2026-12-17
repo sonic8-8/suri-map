@@ -35,16 +35,15 @@ import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 import org.maplibre.android.net.ConnectivityReceiver
 import org.maplibre.android.style.expressions.Expression
+import org.maplibre.android.style.layers.CircleLayer
+import org.maplibre.android.style.layers.FillLayer
+import org.maplibre.android.style.layers.LineLayer
 import org.maplibre.android.style.layers.Property.ICON_ANCHOR_CENTER
 import org.maplibre.android.style.layers.Property.ICON_ROTATION_ALIGNMENT_MAP
 import org.maplibre.android.style.layers.Property.LINE_CAP_ROUND
 import org.maplibre.android.style.layers.Property.LINE_JOIN_ROUND
 import org.maplibre.android.style.layers.Property.SYMBOL_PLACEMENT_LINE
 import org.maplibre.android.style.layers.Property.SYMBOL_PLACEMENT_POINT
-import org.maplibre.android.style.layers.CircleLayer
-import org.maplibre.android.style.layers.FillLayer
-import org.maplibre.android.style.layers.LineLayer
-import org.maplibre.android.style.layers.SymbolLayer
 import org.maplibre.android.style.layers.PropertyFactory.circleColor
 import org.maplibre.android.style.layers.PropertyFactory.circleOpacity
 import org.maplibre.android.style.layers.PropertyFactory.circleRadius
@@ -79,6 +78,7 @@ import org.maplibre.android.style.layers.PropertyFactory.textIgnorePlacement
 import org.maplibre.android.style.layers.PropertyFactory.textOffset
 import org.maplibre.android.style.layers.PropertyFactory.textOptional
 import org.maplibre.android.style.layers.PropertyFactory.textSize
+import org.maplibre.android.style.layers.SymbolLayer
 import org.maplibre.android.style.sources.GeoJsonSource
 
 private val SURI_MAP_LABEL_FONT_STACK = arrayOf("Pretendard GOV")
@@ -101,12 +101,7 @@ private const val MARKER_ICON_RASTER_SCALE = 2
 private const val MARKER_ICON_SIZE = 0.5f
 private const val MARKER_SELECTED_GLOW_COLOR = "#38BDF8"
 
-data class MapLibreViewportBounds(
-    val south: Double,
-    val west: Double,
-    val north: Double,
-    val east: Double
-) {
+data class MapLibreViewportBounds(val south: Double, val west: Double, val north: Double, val east: Double) {
     fun signature(): String = "$south,$west,$north,$east"
 
     fun toLatLngBounds(): LatLngBounds = LatLngBounds.from(north, east, south, west)
@@ -297,16 +292,16 @@ internal fun mapLibreOverlayPaint(
     }
     val styledPaint =
         visualStyle?.let { style ->
-        basePaint.copy(
-            fillColor = style.fillColor ?: basePaint.fillColor,
-            fillOpacity = style.fillOpacity ?: basePaint.fillOpacity,
-            lineColor = style.lineColor ?: basePaint.lineColor,
-            lineWidth = style.lineWidth ?: basePaint.lineWidth,
-            lineOpacity = style.lineOpacity ?: basePaint.lineOpacity,
-            circleColor = style.lineColor ?: basePaint.circleColor,
-            textColor = style.lineColor ?: basePaint.textColor
-        )
-    } ?: basePaint
+            basePaint.copy(
+                fillColor = style.fillColor ?: basePaint.fillColor,
+                fillOpacity = style.fillOpacity ?: basePaint.fillOpacity,
+                lineColor = style.lineColor ?: basePaint.lineColor,
+                lineWidth = style.lineWidth ?: basePaint.lineWidth,
+                lineOpacity = style.lineOpacity ?: basePaint.lineOpacity,
+                circleColor = style.lineColor ?: basePaint.circleColor,
+                textColor = style.lineColor ?: basePaint.textColor
+            )
+        } ?: basePaint
     val opacityScale = visualStyle?.opacityScale?.coerceIn(0f, 1f) ?: 1f
     return styledPaint.copy(
         fillOpacity = styledPaint.fillOpacity * opacityScale,
@@ -323,13 +318,11 @@ data class MapLibreRuntimeMapState(
     val initialBounds: MapLibreViewportBounds? = null,
     val geometryOverlays: List<MapLibreGeometryOverlay> = emptyList()
 ) {
-    fun tileSourceConfig(): MapLibreTileSourceConfig {
-        return MapLibreTileSourceFactory(apiBaseUrl = apiBaseUrl).styleSource(
-            styleId = styleId,
-            accessToken = accessToken,
-            policePhoneId = policePhoneId
-        )
-    }
+    fun tileSourceConfig(): MapLibreTileSourceConfig = MapLibreTileSourceFactory(apiBaseUrl = apiBaseUrl).styleSource(
+        styleId = styleId,
+        accessToken = accessToken,
+        policePhoneId = policePhoneId
+    )
 }
 
 class MapLibreMapViewHandle {
@@ -362,11 +355,10 @@ class MapLibreMapViewHandle {
         }
     }
 
-    internal fun lifecycleBridge(mapView: MapView): MapViewLifecycleBridge {
-        return cachedLifecycleBridge ?: MapViewLifecycleBridge(mapView).also { bridge ->
+    internal fun lifecycleBridge(mapView: MapView): MapViewLifecycleBridge =
+        cachedLifecycleBridge ?: MapViewLifecycleBridge(mapView).also { bridge ->
             cachedLifecycleBridge = bridge
         }
-    }
 
     internal fun sync(state: Lifecycle.State) {
         cachedLifecycleBridge?.sync(state)
@@ -401,10 +393,7 @@ class MapLibreMapViewHandle {
         appliedCameraSignature = null
     }
 
-    internal fun syncCurrentLocationGlow(
-        mapLibreMap: MapLibreMap,
-        layerIds: Set<String>
-    ) {
+    internal fun syncCurrentLocationGlow(mapLibreMap: MapLibreMap, layerIds: Set<String>) {
         currentLocationGlowLayerIds = layerIds
         if (layerIds.isEmpty()) {
             currentLocationGlowAnimator?.cancel()
@@ -618,18 +607,17 @@ fun SuriMapLibreMap(
     )
 }
 
-private fun LatLngBounds.toMapLibreViewportBoundsOrNull(): MapLibreViewportBounds? =
-    MapLibreViewportBounds(
-        south = latitudeSouth,
-        west = longitudeWest,
-        north = latitudeNorth,
-        east = longitudeEast
-    ).takeIf { bounds ->
-        bounds.south.isFinite() &&
-            bounds.west.isFinite() &&
-            bounds.north.isFinite() &&
-            bounds.east.isFinite()
-    }
+private fun LatLngBounds.toMapLibreViewportBoundsOrNull(): MapLibreViewportBounds? = MapLibreViewportBounds(
+    south = latitudeSouth,
+    west = longitudeWest,
+    north = latitudeNorth,
+    east = longitudeEast
+).takeIf { bounds ->
+    bounds.south.isFinite() &&
+        bounds.west.isFinite() &&
+        bounds.north.isFinite() &&
+        bounds.east.isFinite()
+}
 
 private fun installMapLibreTileHttp(context: Context, state: MapLibreRuntimeMapState) {
     if (BuildConfig.DEBUG && state.apiBaseUrl.isLoopbackHttpBaseUrl()) {
@@ -898,8 +886,18 @@ private fun Style.upsertHeadingLayer(overlay: MapLibreGeometryOverlay, paint: Ma
 }
 
 private fun Style.upsertCurrentLocationImages(paint: MapLibreOverlayPaint) {
-    upsertCurrentLocationImage(CURRENT_LOCATION_IMAGE_ID, paint.circleColor, paint.circleStrokeColor, withHeading = false)
-    upsertCurrentLocationImage(CURRENT_LOCATION_HEADING_IMAGE_ID, paint.circleColor, paint.circleStrokeColor, withHeading = true)
+    upsertCurrentLocationImage(
+        CURRENT_LOCATION_IMAGE_ID,
+        paint.circleColor,
+        paint.circleStrokeColor,
+        withHeading = false
+    )
+    upsertCurrentLocationImage(
+        CURRENT_LOCATION_HEADING_IMAGE_ID,
+        paint.circleColor,
+        paint.circleStrokeColor,
+        withHeading = true
+    )
 }
 
 private fun Style.upsertCurrentLocationImage(
@@ -1015,7 +1013,16 @@ private fun MapLibreGeometryOverlay.featureCollectionJson(): String? {
                                     put("markerIcon", markerIconImageId)
                                 }
                                 if (kind == MapLibreGeometryOverlayKind.CurrentLocation) {
-                                    put("currentLocationIcon", if (bearingDegrees == null) CURRENT_LOCATION_IMAGE_ID else CURRENT_LOCATION_HEADING_IMAGE_ID)
+                                    put(
+                                        "currentLocationIcon",
+                                        if (bearingDegrees ==
+                                            null
+                                        ) {
+                                            CURRENT_LOCATION_IMAGE_ID
+                                        } else {
+                                            CURRENT_LOCATION_HEADING_IMAGE_ID
+                                        }
+                                    )
                                     put("bearingDegrees", bearingDegrees ?: 0.0)
                                 }
                             }
@@ -1026,17 +1033,15 @@ private fun MapLibreGeometryOverlay.featureCollectionJson(): String? {
         .toString()
 }
 
-private fun JSONObject.isRenderableGeometry(): Boolean {
-    return when (optString("type")) {
-        "Point" -> optJSONArray("coordinates")?.length() == 2
-        "MultiPoint" -> (optJSONArray("coordinates")?.length() ?: 0) > 0
-        "LineString" -> (optJSONArray("coordinates")?.length() ?: 0) >= 2
-        "MultiLineString" -> hasRenderableNestedLineCoordinates()
-        "Polygon" -> hasRenderablePolygonCoordinates()
-        "MultiPolygon" -> hasRenderableMultiPolygonCoordinates()
-        "GeometryCollection" -> hasRenderableGeometryCollection()
-        else -> false
-    }
+private fun JSONObject.isRenderableGeometry(): Boolean = when (optString("type")) {
+    "Point" -> optJSONArray("coordinates")?.length() == 2
+    "MultiPoint" -> (optJSONArray("coordinates")?.length() ?: 0) > 0
+    "LineString" -> (optJSONArray("coordinates")?.length() ?: 0) >= 2
+    "MultiLineString" -> hasRenderableNestedLineCoordinates()
+    "Polygon" -> hasRenderablePolygonCoordinates()
+    "MultiPolygon" -> hasRenderableMultiPolygonCoordinates()
+    "GeometryCollection" -> hasRenderableGeometryCollection()
+    else -> false
 }
 
 private val MapLibreGeometryOverlay.markerIconImageId: String
@@ -1047,11 +1052,7 @@ private val MapLibreGeometryOverlay.markerIconImageId: String
         return "$MARKER_ICON_PREFIX-${typeKey.lowercase()}-${glyph.lowercase()}-$state"
     }
 
-private fun markerBitmap(
-    type: String?,
-    supportRequestType: String?,
-    selected: Boolean
-): Bitmap {
+private fun markerBitmap(type: String?, supportRequestType: String?, selected: Boolean): Bitmap {
     val bitmap =
         Bitmap.createBitmap(
             MARKER_ICON_WIDTH * MARKER_ICON_RASTER_SCALE,
@@ -1148,15 +1149,14 @@ private fun markerBitmap(
     return bitmap
 }
 
-private fun markerShellPath(): Path =
-    Path().apply {
-        moveTo(20f, 44f)
-        cubicTo(16.7f, 39.8f, 4f, 29.9f, 4f, 18.7f)
-        cubicTo(4f, 10.4f, 11.1f, 4f, 20f, 4f)
-        cubicTo(28.9f, 4f, 36f, 10.4f, 36f, 18.7f)
-        cubicTo(36f, 29.9f, 23.3f, 39.8f, 20f, 44f)
-        close()
-    }
+private fun markerShellPath(): Path = Path().apply {
+    moveTo(20f, 44f)
+    cubicTo(16.7f, 39.8f, 4f, 29.9f, 4f, 18.7f)
+    cubicTo(4f, 10.4f, 11.1f, 4f, 20f, 4f)
+    cubicTo(28.9f, 4f, 36f, 10.4f, 36f, 18.7f)
+    cubicTo(36f, 29.9f, 23.3f, 39.8f, 20f, 44f)
+    close()
+}
 
 private fun applyMarkerGlyphPlacement(canvas: Canvas, glyph: String) {
     when (glyph) {
@@ -1268,44 +1268,43 @@ private fun drawMarkerGlyph(canvas: Canvas, glyph: String, paint: Paint) {
     }
 }
 
-private fun String?.markerTypeKey(): String =
-    when (orEmpty().uppercase()) {
+private fun String?.markerTypeKey(): String = when (orEmpty().uppercase()) {
+    "CLUE" -> "CLUE"
+    "PERSON_FOUND" -> "PERSON_FOUND"
+    "FIELD_CONDITION" -> "FIELD_CONDITION"
+    "SUPPORT_REQUEST" -> "SUPPORT_REQUEST"
+    "NOTE" -> "NOTE"
+    else -> "UNKNOWN"
+}
+
+private fun markerGlyphName(typeKey: String, supportRequestType: String?): String = if (typeKey == "SUPPORT_REQUEST") {
+    when (supportRequestType.orEmpty().uppercase()) {
+        "DRONE" -> "DRONE"
+        "POLICE_DOG" -> "DOG"
+        else -> "HAND_HELPING"
+    }
+} else {
+    when (typeKey) {
         "CLUE" -> "CLUE"
-        "PERSON_FOUND" -> "PERSON_FOUND"
-        "FIELD_CONDITION" -> "FIELD_CONDITION"
-        "SUPPORT_REQUEST" -> "SUPPORT_REQUEST"
+        "PERSON_FOUND" -> "FOUND"
+        "FIELD_CONDITION" -> "FIELD"
         "NOTE" -> "NOTE"
-        else -> "UNKNOWN"
+        else -> "NOTE"
     }
+}
 
-private fun markerGlyphName(typeKey: String, supportRequestType: String?): String =
-    if (typeKey == "SUPPORT_REQUEST") {
-        when (supportRequestType.orEmpty().uppercase()) {
-            "DRONE" -> "DRONE"
-            "POLICE_DOG" -> "DOG"
-            else -> "HAND_HELPING"
-        }
-    } else {
-        when (typeKey) {
-            "CLUE" -> "CLUE"
-            "PERSON_FOUND" -> "FOUND"
-            "FIELD_CONDITION" -> "FIELD"
-            "NOTE" -> "NOTE"
-            else -> "NOTE"
-        }
-    }
-
-private fun markerLegendColor(typeKey: String, supportRequestType: String?, glyph: String): String =
-    when {
-        typeKey == "SUPPORT_REQUEST" && (supportRequestType.orEmpty().uppercase() == "DRONE" || glyph == "DRONE") -> "#06B6D4"
-        typeKey == "SUPPORT_REQUEST" && (supportRequestType.orEmpty().uppercase() == "POLICE_DOG" || glyph == "DOG") -> "#F472B6"
-        typeKey == "SUPPORT_REQUEST" -> "#8B5CF6"
-        typeKey == "CLUE" -> "#F59E0B"
-        typeKey == "PERSON_FOUND" -> "#EF4444"
-        typeKey == "FIELD_CONDITION" -> "#22C55E"
-        typeKey == "NOTE" -> "#3B82F6"
-        else -> "#64748B"
-    }
+private fun markerLegendColor(typeKey: String, supportRequestType: String?, glyph: String): String = when {
+    typeKey == "SUPPORT_REQUEST" &&
+        (supportRequestType.orEmpty().uppercase() == "DRONE" || glyph == "DRONE") -> "#06B6D4"
+    typeKey == "SUPPORT_REQUEST" &&
+        (supportRequestType.orEmpty().uppercase() == "POLICE_DOG" || glyph == "DOG") -> "#F472B6"
+    typeKey == "SUPPORT_REQUEST" -> "#8B5CF6"
+    typeKey == "CLUE" -> "#F59E0B"
+    typeKey == "PERSON_FOUND" -> "#EF4444"
+    typeKey == "FIELD_CONDITION" -> "#22C55E"
+    typeKey == "NOTE" -> "#3B82F6"
+    else -> "#64748B"
+}
 
 private fun currentLocationBitmap(
     fillColor: String,
@@ -1338,7 +1337,14 @@ private fun currentLocationBitmap(
         val headingPath =
             Path().apply {
                 moveTo(center, center - 34.3f)
-                cubicTo(center - 8.12f, center - 27.98f, center - 12.64f, center - 19.86f, center - 16.25f, center + 3.61f)
+                cubicTo(
+                    center - 8.12f,
+                    center - 27.98f,
+                    center - 12.64f,
+                    center - 19.86f,
+                    center - 16.25f,
+                    center + 3.61f
+                )
                 quadTo(center, center - 2.71f, center + 16.25f, center + 3.61f)
                 cubicTo(center + 12.64f, center - 19.86f, center + 8.12f, center - 27.98f, center, center - 34.3f)
                 close()
@@ -1448,9 +1454,7 @@ private val MapLibreGeometryOverlay.labelPlacement: String
             else -> SYMBOL_PLACEMENT_POINT
         }
 
-internal class MapViewLifecycleBridge(
-    private val mapView: MapView
-) {
+internal class MapViewLifecycleBridge(private val mapView: MapView) {
     private var started = false
     private var resumed = false
 

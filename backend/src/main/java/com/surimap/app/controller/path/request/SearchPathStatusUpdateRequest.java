@@ -14,37 +14,37 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 public class SearchPathStatusUpdateRequest {
 
-  private String action;
-  private Instant clientTs;
-  private Integer clockOffsetMs;
+    private String action;
+    private Instant clientTs;
+    private Integer clockOffsetMs;
 
-  @Builder
-  private SearchPathStatusUpdateRequest(String action, Instant clientTs, Integer clockOffsetMs) {
-    this.action = action;
-    this.clientTs = clientTs;
-    this.clockOffsetMs = clockOffsetMs;
-  }
-
-  public SearchPathStatusUpdateServiceRequest toServiceRequest(
-      UUID searchPathId, UUID accountId, String idempotencyKey) {
-    return SearchPathStatusUpdateServiceRequest.builder()
-        .searchPathId(searchPathId)
-        .accountId(accountId)
-        .action(parseAction())
-        .clientTs(clientTs)
-        .clockOffsetMs(clockOffsetMs)
-        .idempotencyKey(idempotencyKey)
-        .build();
-  }
-
-  private SearchPathLifecycleAction parseAction() {
-    if (action == null || action.isBlank()) {
-      throw new SearchPathGuardException("write_conflict");
+    @Builder
+    private SearchPathStatusUpdateRequest(String action, Instant clientTs, Integer clockOffsetMs) {
+        this.action = action;
+        this.clientTs = clientTs;
+        this.clockOffsetMs = clockOffsetMs;
     }
-    try {
-      return SearchPathLifecycleAction.valueOf(action.trim().toUpperCase(Locale.ROOT));
-    } catch (IllegalArgumentException exception) {
-      throw new SearchPathGuardException("write_conflict");
+
+    public SearchPathStatusUpdateServiceRequest toServiceRequest(
+            UUID searchPathId, UUID accountId, String idempotencyKey) {
+        return SearchPathStatusUpdateServiceRequest.builder()
+                .searchPathId(searchPathId)
+                .accountId(accountId)
+                .action(parseAction())
+                .clientTs(clientTs)
+                .clockOffsetMs(clockOffsetMs)
+                .idempotencyKey(idempotencyKey)
+                .build();
     }
-  }
+
+    private SearchPathLifecycleAction parseAction() {
+        if (action == null || action.isBlank()) {
+            throw new SearchPathGuardException("write_conflict");
+        }
+        try {
+            return SearchPathLifecycleAction.valueOf(action.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException exception) {
+            throw new SearchPathGuardException("write_conflict");
+        }
+    }
 }

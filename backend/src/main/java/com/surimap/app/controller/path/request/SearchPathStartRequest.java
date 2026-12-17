@@ -11,31 +11,35 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 public class SearchPathStartRequest {
 
-  private UUID searchPathId;
-  private UUID incidentId;
-  private UUID opId;
-  private Instant clientTs;
-  private Integer clockOffsetMs;
+    private UUID searchPathId;
+    private UUID incidentId;
+    private UUID opId;
+    private Instant clientTs;
+    private Integer clockOffsetMs;
 
-  @Builder
-  private SearchPathStartRequest(
-      UUID searchPathId, UUID incidentId, UUID opId, Instant clientTs, Integer clockOffsetMs) {
-    this.searchPathId = searchPathId;
-    this.incidentId = incidentId;
-    this.opId = opId;
-    this.clientTs = clientTs;
-    this.clockOffsetMs = clockOffsetMs;
-  }
+    @Builder
+    private SearchPathStartRequest(
+            UUID searchPathId,
+            UUID incidentId,
+            UUID opId,
+            Instant clientTs,
+            Integer clockOffsetMs) {
+        this.searchPathId = searchPathId;
+        this.incidentId = incidentId;
+        this.opId = opId;
+        this.clientTs = clientTs;
+        this.clockOffsetMs = clockOffsetMs;
+    }
 
-  public SearchPathStartServiceRequest toServiceRequest(UUID accountId, String idempotencyKey) {
-    return SearchPathStartServiceRequest.builder()
-        .searchPathId(searchPathId)
-        .incidentId(incidentId)
-        .opId(opId)
-        .accountId(accountId)
-        .startedAt(clientTs)
-        .clockOffsetMs(clockOffsetMs)
-        .idempotencyKey(idempotencyKey)
-        .build();
-  }
+    public SearchPathStartServiceRequest toServiceRequest(UUID accountId, String idempotencyKey) {
+        return SearchPathStartServiceRequest.builder()
+                .searchPathId(searchPathId)
+                .incidentId(incidentId)
+                .opId(opId)
+                .accountId(accountId)
+                .startedAt(clientTs)
+                .clockOffsetMs(clockOffsetMs)
+                .idempotencyKey(idempotencyKey)
+                .build();
+    }
 }

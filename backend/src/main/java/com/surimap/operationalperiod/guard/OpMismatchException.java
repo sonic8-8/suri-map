@@ -5,7 +5,7 @@ package com.surimap.operationalperiod.guard;
  */
 public class OpMismatchException extends RuntimeException {
 
-  public OpMismatchException() {
-    super("op_mismatch");
-  }
+    public OpMismatchException() {
+        super("op_mismatch");
+    }
 }

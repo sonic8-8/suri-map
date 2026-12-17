@@ -24,42 +24,42 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 public class AppDutyShiftController {
 
-  private final AppDutyShiftCommandService service;
+    private final AppDutyShiftCommandService service;
 
-  public AppDutyShiftController(AppDutyShiftCommandService service) {
-    this.service = service;
-  }
-
-  @PostMapping("/api/duty-shifts")
-  @RequireChannel(Channel.APP)
-  @RequireIncidentAccess
-  public ResponseEntity<DutyShiftResponse> start(
-      @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
-      @Valid @RequestBody StartDutyShiftRequest request) {
-    return ResponseEntity.status(HttpStatus.CREATED)
-        .body(service.start(request, idempotencyKey, actorAccountId()));
-  }
-
-  @PatchMapping("/api/duty-shifts/{dutyShiftId}")
-  @RequireChannel(Channel.APP)
-  @RequireIncidentAccess
-  public ResponseEntity<DutyShiftEndResponse> end(
-      @PathVariable UUID dutyShiftId,
-      @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
-      @Valid @RequestBody EndDutyShiftRequest request) {
-    return ResponseEntity.ok(
-        service.end(dutyShiftId, request, idempotencyKey, actorAccountId()));
-  }
-
-  private UUID actorAccountId() {
-    var authentication = SecurityContextHolder.getContext().getAuthentication();
-    if (authentication instanceof SuriMapAuthentication suriMapAuthentication) {
-      try {
-        return UUID.fromString(suriMapAuthentication.getAccountId());
-      } catch (IllegalArgumentException ignored) {
-        return null;
-      }
+    public AppDutyShiftController(AppDutyShiftCommandService service) {
+        this.service = service;
     }
-    return null;
-  }
+
+    @PostMapping("/api/duty-shifts")
+    @RequireChannel(Channel.APP)
+    @RequireIncidentAccess
+    public ResponseEntity<DutyShiftResponse> start(
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+            @Valid @RequestBody StartDutyShiftRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(service.start(request, idempotencyKey, actorAccountId()));
+    }
+
+    @PatchMapping("/api/duty-shifts/{dutyShiftId}")
+    @RequireChannel(Channel.APP)
+    @RequireIncidentAccess
+    public ResponseEntity<DutyShiftEndResponse> end(
+            @PathVariable UUID dutyShiftId,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+            @Valid @RequestBody EndDutyShiftRequest request) {
+        return ResponseEntity.ok(
+                service.end(dutyShiftId, request, idempotencyKey, actorAccountId()));
+    }
+
+    private UUID actorAccountId() {
+        var authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication instanceof SuriMapAuthentication suriMapAuthentication) {
+            try {
+                return UUID.fromString(suriMapAuthentication.getAccountId());
+            } catch (IllegalArgumentException ignored) {
+                return null;
+            }
+        }
+        return null;
+    }
 }

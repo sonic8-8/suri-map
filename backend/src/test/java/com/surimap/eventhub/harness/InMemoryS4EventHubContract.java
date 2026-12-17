@@ -14,42 +14,42 @@ import java.util.UUID;
  */
 public final class InMemoryS4EventHubContract implements EventHubContract {
 
-  private final CapturingEventPublisher mockEventHub = new CapturingEventPublisher();
-  private final InMemorySseReplayEventStore replayStore = new InMemorySseReplayEventStore();
+    private final CapturingEventPublisher mockEventHub = new CapturingEventPublisher();
+    private final InMemorySseReplayEventStore replayStore = new InMemorySseReplayEventStore();
 
-  @Override
-  public EventHubHarnessFixtures.PublishEvidence publish(
-      EventHubHarnessFixtures.HarnessRequest request) {
-    mockEventHub.publish(request.toPublishRequest());
-    replayStore.append(request.eventId(), request.toPublishRequest());
-    EventPublishRequest cp = mockEventHub.findByEventId(request.eventId()).orElseThrow();
-    return new EventHubHarnessFixtures.PublishEvidence(
-        cp.getEventId(), cp.getIncidentId(), cp.getType(), cp.getPayload());
-  }
+    @Override
+    public EventHubHarnessFixtures.PublishEvidence publish(
+            EventHubHarnessFixtures.HarnessRequest request) {
+        mockEventHub.publish(request.toPublishRequest());
+        replayStore.append(request.eventId(), request.toPublishRequest());
+        EventPublishRequest cp = mockEventHub.findByEventId(request.eventId()).orElseThrow();
+        return new EventHubHarnessFixtures.PublishEvidence(
+                cp.getEventId(), cp.getIncidentId(), cp.getType(), cp.getPayload());
+    }
 
-  @Override
-  public Optional<EventHubHarnessFixtures.SseReplayEvidence> replayEvidence(UUID eventId) {
-    return replayStore
-        .findByEventId(eventId)
-        .map(
-            ra ->
-                new EventHubHarnessFixtures.SseReplayEvidence(
-                    ra.eventId(), ra.incidentId(), ra.replaySequence()));
-  }
+    @Override
+    public Optional<EventHubHarnessFixtures.SseReplayEvidence> replayEvidence(UUID eventId) {
+        return replayStore
+                .findByEventId(eventId)
+                .map(
+                        ra ->
+                                new EventHubHarnessFixtures.SseReplayEvidence(
+                                        ra.eventId(), ra.incidentId(), ra.replaySequence()));
+    }
 
-  @Override
-  public int publishCount() {
-    return mockEventHub.getPublishCount();
-  }
+    @Override
+    public int publishCount() {
+        return mockEventHub.getPublishCount();
+    }
 
-  @Override
-  public int sseReplayCountForIncident(UUID incidentId) {
-    return replayStore.findByIncidentId(incidentId).size();
-  }
+    @Override
+    public int sseReplayCountForIncident(UUID incidentId) {
+        return replayStore.findByIncidentId(incidentId).size();
+    }
 
-  @Override
-  public void reset() {
-    mockEventHub.reset();
-    replayStore.clear();
-  }
+    @Override
+    public void reset() {
+        mockEventHub.reset();
+        replayStore.clear();
+    }
 }

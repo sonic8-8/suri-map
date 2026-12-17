@@ -1,32 +1,33 @@
 package com.surimap.feature.marker
 
+import com.surimap.core.network.AccessTokenProvider
+import com.surimap.core.network.SuriMapApiClient
 import com.surimap.core.sync.EnqueueResult
 import com.surimap.core.sync.HarnessSyncStatus
 import com.surimap.core.sync.LocalWriteOperation
 import com.surimap.core.sync.OutboxStatus
 import com.surimap.core.sync.SyncClient
-import com.surimap.core.network.AccessTokenProvider
-import com.surimap.core.network.SuriMapApiClient
 import com.surimap.feature.marker.data.HttpObjectStorageUploader
 import com.surimap.feature.marker.data.MarkerCreatePhotoUploadResult
+import com.surimap.feature.marker.data.MarkerPhotoUiUploadCoordinator
 import com.surimap.feature.marker.data.MarkerPhotoUploadCoordinator
 import com.surimap.feature.marker.data.MarkerPhotoUploadPayload
 import com.surimap.feature.marker.data.MarkerPhotoUploadResult
 import com.surimap.feature.marker.data.MarkerPhotoUploadUrlInput
 import com.surimap.feature.marker.data.MarkerPhotoUploadUrlResponseInput
-import com.surimap.feature.marker.data.MarkerPhotoUiUploadCoordinator
 import com.surimap.feature.marker.data.MarkerWriteContext
 import com.surimap.feature.marker.data.ObjectStoragePutRequest
 import com.surimap.feature.marker.data.ObjectStoragePutResult
 import com.surimap.feature.marker.data.ObjectStorageUploader
 import com.surimap.testing.incidentIdFixture
 import com.surimap.testing.markerIdFixture
-import com.surimap.testing.operationIdFixture
 import com.surimap.testing.opIdFixture
+import com.surimap.testing.operationIdFixture
 import com.surimap.testing.photoIdFixture
 import com.surimap.testing.policePhoneIdFixture
 import java.net.URI
 import java.time.Instant
+import kotlin.reflect.KClass
 import kotlinx.coroutines.runBlocking
 import okhttp3.Call
 import okhttp3.Callback
@@ -40,7 +41,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import kotlin.reflect.KClass
 
 class MarkerPhotoUploadCoordinatorTest {
 
@@ -92,7 +92,10 @@ class MarkerPhotoUploadCoordinatorTest {
         )
         assertEquals(1, syncClient.operations.size)
         assertEquals("/api/markers/$MARKER_ID/photos/upload-url", syncClient.operations.single().endpoint)
-        assertEquals("""{"contentType":"image/jpeg","sizeBytes":4,"checksumSha256":"sha256-local-photo"}""", syncClient.operations.single().payload)
+        assertEquals(
+            """{"contentType":"image/jpeg","sizeBytes":4,"checksumSha256":"sha256-local-photo"}""",
+            syncClient.operations.single().payload
+        )
     }
 
     @Test
@@ -264,7 +267,10 @@ class MarkerPhotoUploadCoordinatorTest {
         )
         assertEquals("Bearer token-1", request.header("Authorization"))
         assertNull(request.header("X-PolicePhone-Id"))
-        assertEquals("idem-${operationIdFixture("marker-create-photo-upload-url-1")}", request.header("Idempotency-Key"))
+        assertEquals(
+            "idem-${operationIdFixture("marker-create-photo-upload-url-1")}",
+            request.header("Idempotency-Key")
+        )
         assertEquals(
             """{"markerId":"$MARKER_ID","incidentId":"$INCIDENT_ID","opId":"$OP_ID","contentType":"image/jpeg","sizeBytes":4,"checksumSha256":"sha256-local-photo"}""",
             readRequestBody(request).toString(Charsets.UTF_8)
@@ -365,7 +371,10 @@ class MarkerPhotoUploadCoordinatorTest {
             ),
             response
         )
-        assertEquals(null, MarkerPhotoUploadUrlResponseInput.fromJson(markerId = MARKER_ID, body = """{"uploadUrl":"$UPLOAD_URL"}"""))
+        assertEquals(
+            null,
+            MarkerPhotoUploadUrlResponseInput.fromJson(markerId = MARKER_ID, body = """{"uploadUrl":"$UPLOAD_URL"}""")
+        )
     }
 
     @Test
@@ -425,33 +434,31 @@ class MarkerPhotoUploadCoordinatorTest {
     private fun coordinator(
         syncClient: SyncClient,
         uploader: ObjectStorageUploader = CapturingObjectStorageUploader()
-    ): MarkerPhotoUploadCoordinator =
-        MarkerPhotoUploadCoordinator(
-            syncClient = syncClient,
-            uploader = uploader,
-            now = { CLIENT_TS },
-            sequenceSource = sequenceSource(1),
-            idFactory = idFactory()
-        )
+    ): MarkerPhotoUploadCoordinator = MarkerPhotoUploadCoordinator(
+        syncClient = syncClient,
+        uploader = uploader,
+        now = { CLIENT_TS },
+        sequenceSource = sequenceSource(1),
+        idFactory = idFactory()
+    )
 
     private fun uiCoordinator(
         syncClient: SyncClient,
         uploader: ObjectStorageUploader = CapturingObjectStorageUploader(),
         callFactory: StaticCallFactory = StaticCallFactory(response = response(statusCode = 201))
-    ): MarkerPhotoUiUploadCoordinator =
-        MarkerPhotoUiUploadCoordinator(
-            syncClient = syncClient,
-            apiClient =
-            SuriMapApiClient(
-                baseUrl = "https://suri-map.example.com/api",
-                callFactory = callFactory
-            ),
-            accessTokenProvider = AccessTokenProvider { "token-1" },
-            uploader = uploader,
-            now = { CLIENT_TS },
-            sequenceSource = sequenceSource(1),
-            idFactory = idFactory()
-        )
+    ): MarkerPhotoUiUploadCoordinator = MarkerPhotoUiUploadCoordinator(
+        syncClient = syncClient,
+        apiClient =
+        SuriMapApiClient(
+            baseUrl = "https://suri-map.example.com/api",
+            callFactory = callFactory
+        ),
+        accessTokenProvider = AccessTokenProvider { "token-1" },
+        uploader = uploader,
+        now = { CLIENT_TS },
+        sequenceSource = sequenceSource(1),
+        idFactory = idFactory()
+    )
 
     private class CapturingSyncClient : SyncClient {
         val operations = mutableListOf<LocalWriteOperation>()
@@ -564,15 +571,13 @@ class MarkerPhotoUploadCoordinatorTest {
     }
 }
 
-private fun response(statusCode: Int, body: String = ""): Response {
-    return Response.Builder()
-        .request(Request.Builder().url("https://object-storage.local/placeholder").build())
-        .protocol(Protocol.HTTP_1_1)
-        .code(statusCode)
-        .message("test")
-        .body(body.toResponseBody())
-        .build()
-}
+private fun response(statusCode: Int, body: String = ""): Response = Response.Builder()
+    .request(Request.Builder().url("https://object-storage.local/placeholder").build())
+    .protocol(Protocol.HTTP_1_1)
+    .code(statusCode)
+    .message("test")
+    .body(body.toResponseBody())
+    .build()
 
 private fun readRequestBody(request: Request): ByteArray {
     val buffer = okio.Buffer()

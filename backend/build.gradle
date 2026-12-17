@@ -76,8 +76,9 @@ jacocoTestReport {
 
 spotless {
     java {
-        target 'src/**/*.java'
-        googleJavaFormat()
+        // 스테이징한 파일만 검사하려고 pre-commit 훅에서 -PspotlessFiles로 파일 목록을 쉼표로 넘긴다.
+        target(project.findProperty('spotlessFiles')?.split(',') ?: 'src/**/*.java')
+        googleJavaFormat().aosp()
         removeUnusedImports()
         trimTrailingWhitespace()
         endWithNewline()

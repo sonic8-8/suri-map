@@ -117,7 +117,7 @@
   left: 55px;
   height: 1px;
   background: color-mix(in srgb, var(--suri-board-left-section-divider) 72%, transparent);
-  content: "";
+  content: '';
 }
 
 /* 선택된 OP 항목 구분선 강조. */

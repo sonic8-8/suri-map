@@ -92,12 +92,7 @@ const forbiddenCtaPattern =
 const sourceOwnerWriteButtonPattern =
   /OP 생성|OP 전환|저장|수정|삭제|인수인계 저장|누락 확정|위험도 판단|다음 구역|source owner write|source row mutation/i;
 const geometryWritePattern = /GEOMETRY_WRITTEN|geometry write|overall_search_area write|map boundary write/i;
-const evidenceIds = [
-  OP2_ID,
-  PATH_MIXED_ID,
-  MARKER_ID,
-  MEMO_OP2_ID,
-] as const;
+const evidenceIds = [OP2_ID, PATH_MIXED_ID, MARKER_ID, MEMO_OP2_ID] as const;
 
 export async function runSc11OpSummaryRenderingHarness(): Promise<Sc11HarnessReport> {
   cleanup();
@@ -175,11 +170,14 @@ function renderHarnessCase(fixture: Sc11HarnessCaseFixture): Sc11HarnessCaseRepo
     summaryDisplayStatus: displayStatus,
     opComparisonVisible,
     sourceEvidenceVisible,
-    retryAffordance: displayStatus === 'UNAVAILABLE' && renderedText.includes(publicUnavailableReason)
-      ? publicUnavailableReason
-      : null,
+    retryAffordance:
+      displayStatus === 'UNAVAILABLE' && renderedText.includes(publicUnavailableReason)
+        ? publicUnavailableReason
+        : null,
     blockedForbiddenSummaryText: !renderedText.includes(fixture.blockedInputText ?? forbiddenSummaryText),
-    blockedRecommendationRiskMissingAreaCta: !renderedButtons.some((buttonText) => forbiddenCtaPattern.test(buttonText)),
+    blockedRecommendationRiskMissingAreaCta: !renderedButtons.some((buttonText) =>
+      forbiddenCtaPattern.test(buttonText),
+    ),
     rejectedAdapterText: fixture.rejectedAdapterText ?? null,
     renderedText,
     renderedButtons,

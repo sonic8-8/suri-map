@@ -5,11 +5,11 @@ import java.util.List;
 import java.util.UUID;
 
 public record OperationalPeriodListResponse(
-    UUID currentOpId, List<OperationalPeriodListItemResponse> items) {
+        UUID currentOpId, List<OperationalPeriodListItemResponse> items) {
 
-  public static OperationalPeriodListResponse from(
-      UUID currentOpId, List<OperationalPeriodRow> rows) {
-    return new OperationalPeriodListResponse(
-        currentOpId, rows.stream().map(OperationalPeriodListItemResponse::from).toList());
-  }
+    public static OperationalPeriodListResponse from(
+            UUID currentOpId, List<OperationalPeriodRow> rows) {
+        return new OperationalPeriodListResponse(
+                currentOpId, rows.stream().map(OperationalPeriodListItemResponse::from).toList());
+    }
 }

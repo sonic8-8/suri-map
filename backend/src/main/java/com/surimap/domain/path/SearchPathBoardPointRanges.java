@@ -9,17 +9,20 @@ import lombok.NoArgsConstructor;
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class SearchPathBoardPointRanges {
-  private String[] pathIds;
-  private Integer[] startOrders;
-  private Integer[] endOrders;
+    private String[] pathIds;
+    private Integer[] startOrders;
+    private Integer[] endOrders;
 
-  public static SearchPathBoardPointRanges from(List<SearchPathSegment> ranges) {
-    SearchPathBoardPointRanges result = new SearchPathBoardPointRanges();
-    result.pathIds =
-        ranges.stream().map(range -> range.getSearchPathId().toString()).toArray(String[]::new);
-    result.startOrders =
-        ranges.stream().map(SearchPathSegment::getStartIndex).toArray(Integer[]::new);
-    result.endOrders = ranges.stream().map(SearchPathSegment::getEndIndex).toArray(Integer[]::new);
-    return result;
-  }
+    public static SearchPathBoardPointRanges from(List<SearchPathSegment> ranges) {
+        SearchPathBoardPointRanges result = new SearchPathBoardPointRanges();
+        result.pathIds =
+                ranges.stream()
+                        .map(range -> range.getSearchPathId().toString())
+                        .toArray(String[]::new);
+        result.startOrders =
+                ranges.stream().map(SearchPathSegment::getStartIndex).toArray(Integer[]::new);
+        result.endOrders =
+                ranges.stream().map(SearchPathSegment::getEndIndex).toArray(Integer[]::new);
+        return result;
+    }
 }

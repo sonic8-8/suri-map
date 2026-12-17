@@ -1,8 +1,5 @@
 package com.surimap.handover.command;
 
-import java.time.Instant;
-import java.util.UUID;
-
 /**
  * HandoverMemo 생성 커맨드 포트 (S8.json §api_contracts POST /handover-memos).
  *
@@ -12,5 +9,5 @@ import java.util.UUID;
  */
 public interface HandoverMemoCreateCommand {
 
-  HandoverMemoCreateResult create(HandoverMemoCreateRequest request);
+    HandoverMemoCreateResult create(HandoverMemoCreateRequest request);
 }

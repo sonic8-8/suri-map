@@ -31,65 +31,65 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/search-areas")
 public class SearchAreaController {
 
-  private final SearchAreaApiService searchAreaApiService;
+    private final SearchAreaApiService searchAreaApiService;
 
-  public SearchAreaController(SearchAreaApiService searchAreaApiService) {
-    this.searchAreaApiService = searchAreaApiService;
-  }
+    public SearchAreaController(SearchAreaApiService searchAreaApiService) {
+        this.searchAreaApiService = searchAreaApiService;
+    }
 
-  @PostMapping
-  @RequireChannel(Channel.WEB)
-  @RequireRole
-  @RequireIncidentAccess
-  public ResponseEntity<SearchAreaResponse> create(
-      @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
-      @Valid @RequestBody CreateSearchAreaRequest request) {
-    return ResponseEntity.status(HttpStatus.CREATED)
-        .body(searchAreaApiService.create(request, idempotencyKey));
-  }
+    @PostMapping
+    @RequireChannel(Channel.WEB)
+    @RequireRole
+    @RequireIncidentAccess
+    public ResponseEntity<SearchAreaResponse> create(
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+            @Valid @RequestBody CreateSearchAreaRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(searchAreaApiService.create(request, idempotencyKey));
+    }
 
-  @GetMapping
-  @RequireChannel({Channel.APP, Channel.WEB})
-  @RequireIncidentAccess
-  public ResponseEntity<SearchAreaReadResponse> list(
-      @RequestParam UUID incidentId,
-      @RequestParam(required = false) UUID opId,
-      @RequestParam(required = false) String areaLevel,
-      @RequestParam(required = false) String status) {
-    return ResponseEntity.ok(searchAreaApiService.list(incidentId, opId, areaLevel, status));
-  }
+    @GetMapping
+    @RequireChannel({Channel.APP, Channel.WEB})
+    @RequireIncidentAccess
+    public ResponseEntity<SearchAreaReadResponse> list(
+            @RequestParam UUID incidentId,
+            @RequestParam(required = false) UUID opId,
+            @RequestParam(required = false) String areaLevel,
+            @RequestParam(required = false) String status) {
+        return ResponseEntity.ok(searchAreaApiService.list(incidentId, opId, areaLevel, status));
+    }
 
-  @PatchMapping("/{searchAreaId}")
-  @RequireChannel(Channel.WEB)
-  @RequireRole
-  @RequireIncidentAccess
-  public ResponseEntity<SearchAreaResponse> patch(
-      @PathVariable UUID searchAreaId,
-      @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
-      @Valid @RequestBody PatchSearchAreaRequest request) {
-    return ResponseEntity.ok(searchAreaApiService.patch(searchAreaId, request, idempotencyKey));
-  }
+    @PatchMapping("/{searchAreaId}")
+    @RequireChannel(Channel.WEB)
+    @RequireRole
+    @RequireIncidentAccess
+    public ResponseEntity<SearchAreaResponse> patch(
+            @PathVariable UUID searchAreaId,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+            @Valid @RequestBody PatchSearchAreaRequest request) {
+        return ResponseEntity.ok(searchAreaApiService.patch(searchAreaId, request, idempotencyKey));
+    }
 
-  @PostMapping("/{searchAreaId}/split")
-  @RequireChannel(Channel.WEB)
-  @RequireRole
-  @RequireIncidentAccess
-  public ResponseEntity<SearchAreaSplitResponse> split(
-      @PathVariable UUID searchAreaId,
-      @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
-      @Valid @RequestBody SplitSearchAreaRequest request) {
-    return ResponseEntity.ok(searchAreaApiService.split(searchAreaId, request, idempotencyKey));
-  }
+    @PostMapping("/{searchAreaId}/split")
+    @RequireChannel(Channel.WEB)
+    @RequireRole
+    @RequireIncidentAccess
+    public ResponseEntity<SearchAreaSplitResponse> split(
+            @PathVariable UUID searchAreaId,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+            @Valid @RequestBody SplitSearchAreaRequest request) {
+        return ResponseEntity.ok(searchAreaApiService.split(searchAreaId, request, idempotencyKey));
+    }
 
-  @PostMapping("/{searchAreaId}/assignments")
-  @RequireChannel(Channel.WEB)
-  @RequireRole
-  @RequireIncidentAccess
-  public ResponseEntity<SearchAreaAssignmentResponse> assign(
-      @PathVariable UUID searchAreaId,
-      @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
-      @Valid @RequestBody AssignSearchAreaRequest request) {
-    return ResponseEntity.status(HttpStatus.CREATED)
-        .body(searchAreaApiService.assign(searchAreaId, request, idempotencyKey));
-  }
+    @PostMapping("/{searchAreaId}/assignments")
+    @RequireChannel(Channel.WEB)
+    @RequireRole
+    @RequireIncidentAccess
+    public ResponseEntity<SearchAreaAssignmentResponse> assign(
+            @PathVariable UUID searchAreaId,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+            @Valid @RequestBody AssignSearchAreaRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(searchAreaApiService.assign(searchAreaId, request, idempotencyKey));
+    }
 }

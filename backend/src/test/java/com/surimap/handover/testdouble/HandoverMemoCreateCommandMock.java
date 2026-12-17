@@ -17,41 +17,41 @@ import java.util.List;
  */
 public final class HandoverMemoCreateCommandMock implements HandoverMemoCreateCommand {
 
-  private final List<HandoverMemoCreateRequest> receivedRequests = new ArrayList<>();
-  private final List<ExpectedHandoverMemoEvent> publishedEvents = new ArrayList<>();
-  private RuntimeException nextFailure = null;
+    private final List<HandoverMemoCreateRequest> receivedRequests = new ArrayList<>();
+    private final List<ExpectedHandoverMemoEvent> publishedEvents = new ArrayList<>();
+    private RuntimeException nextFailure = null;
 
-  @Override
-  public HandoverMemoCreateResult create(HandoverMemoCreateRequest request) {
-    if (!HandoverMemoFixtures.INCIDENT_ID.equals(request.incidentId())) {
-      throw new IllegalArgumentException("unknown incidentId: " + request.incidentId());
+    @Override
+    public HandoverMemoCreateResult create(HandoverMemoCreateRequest request) {
+        if (!HandoverMemoFixtures.INCIDENT_ID.equals(request.incidentId())) {
+            throw new IllegalArgumentException("unknown incidentId: " + request.incidentId());
+        }
+        if (nextFailure != null) {
+            RuntimeException f = nextFailure;
+            nextFailure = null;
+            throw f;
+        }
+        receivedRequests.add(request);
+        publishedEvents.add(
+                HandoverMemoFixtures.handoverMemoCreatedEvent(
+                        request.memoTargetType(), request.memoTargetId()));
+        return new HandoverMemoCreateResult(
+                HandoverMemoFixtures.MEMO_ID,
+                HandoverMemoFixtures.OP2_ID,
+                HandoverMemoFixtures.MEMO_VERSION,
+                request.memoTargetType(),
+                request.memoTargetId());
     }
-    if (nextFailure != null) {
-      RuntimeException f = nextFailure;
-      nextFailure = null;
-      throw f;
+
+    public void failNextWith(RuntimeException failure) {
+        this.nextFailure = failure;
     }
-    receivedRequests.add(request);
-    publishedEvents.add(
-        HandoverMemoFixtures.handoverMemoCreatedEvent(
-            request.memoTargetType(), request.memoTargetId()));
-    return new HandoverMemoCreateResult(
-        HandoverMemoFixtures.MEMO_ID,
-        HandoverMemoFixtures.OP2_ID,
-        HandoverMemoFixtures.MEMO_VERSION,
-        request.memoTargetType(),
-        request.memoTargetId());
-  }
 
-  public void failNextWith(RuntimeException failure) {
-    this.nextFailure = failure;
-  }
+    public List<HandoverMemoCreateRequest> receivedRequests() {
+        return Collections.unmodifiableList(receivedRequests);
+    }
 
-  public List<HandoverMemoCreateRequest> receivedRequests() {
-    return Collections.unmodifiableList(receivedRequests);
-  }
-
-  public List<ExpectedHandoverMemoEvent> publishedEvents() {
-    return Collections.unmodifiableList(publishedEvents);
-  }
+    public List<ExpectedHandoverMemoEvent> publishedEvents() {
+        return Collections.unmodifiableList(publishedEvents);
+    }
 }

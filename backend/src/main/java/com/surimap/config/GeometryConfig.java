@@ -9,15 +9,15 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 public class GeometryConfig {
 
-  /** Registers the S2 harness default GeometryPolicy bean. */
-  @Bean
-  public GeometryPolicy geometryPolicy() {
-    return GeometryPolicy.s2HarnessDefault();
-  }
+    /** Registers the S2 harness default GeometryPolicy bean. */
+    @Bean
+    public GeometryPolicy geometryPolicy() {
+        return GeometryPolicy.s2HarnessDefault();
+    }
 
-  /** Registers the GeometryValidator bean backed by the S2 policy. */
-  @Bean
-  public GeometryValidator geometryValidator(GeometryPolicy geometryPolicy) {
-    return new GeometryValidator(geometryPolicy);
-  }
+    /** Registers the GeometryValidator bean backed by the S2 policy. */
+    @Bean
+    public GeometryValidator geometryValidator(GeometryPolicy geometryPolicy) {
+        return new GeometryValidator(geometryPolicy);
+    }
 }

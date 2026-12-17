@@ -14,10 +14,7 @@ import kotlinx.coroutines.launch
 // 상황판의 정상 기준 60초가 이 주기의 두 배다.
 const val ACCOUNT_HEARTBEAT_INTERVAL_MS = 30_000L
 
-data class AccountHeartbeatTarget(
-    val policePhoneId: String,
-    val apiBaseUrl: String
-)
+data class AccountHeartbeatTarget(val policePhoneId: String, val apiBaseUrl: String)
 
 // 같은 종류의 화면이 겹쳐 떠도 서로의 hold를 지우지 않도록, 인스턴스마다 다른 holder로 본다.
 class AccountHeartbeatHolder {

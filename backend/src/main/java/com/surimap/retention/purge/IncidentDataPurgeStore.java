@@ -7,14 +7,14 @@ import java.util.UUID;
 
 public interface IncidentDataPurgeStore {
 
-  IncidentDataPurgeRun createIfAbsent(
-      UUID incidentId, Instant closedAt, PurgeEnvironmentPolicy environmentPolicy);
+    IncidentDataPurgeRun createIfAbsent(
+            UUID incidentId, Instant closedAt, PurgeEnvironmentPolicy environmentPolicy);
 
-  Optional<IncidentDataPurgeRun> findByIncidentId(UUID incidentId);
+    Optional<IncidentDataPurgeRun> findByIncidentId(UUID incidentId);
 
-  IncidentDataPurgeRun save(IncidentDataPurgeRun run);
+    IncidentDataPurgeRun save(IncidentDataPurgeRun run);
 
-  List<PurgeHookStepRecord> findHookSteps(UUID purgeRunId);
+    List<PurgeHookStepRecord> findHookSteps(UUID purgeRunId);
 
-  void saveHookStep(UUID purgeRunId, PurgeHookName hookName, PurgeHookResult result, Instant now);
+    void saveHookStep(UUID purgeRunId, PurgeHookName hookName, PurgeHookResult result, Instant now);
 }

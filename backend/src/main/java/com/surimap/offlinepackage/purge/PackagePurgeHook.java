@@ -8,6 +8,6 @@ import java.util.UUID;
 @FunctionalInterface
 public interface PackagePurgeHook {
 
-  PurgeHookResult purgeIncidentPackage(
-      UUID incidentId, UUID purgeRunId, Instant closedAt, Instant purgeDeadlineTs);
+    PurgeHookResult purgeIncidentPackage(
+            UUID incidentId, UUID purgeRunId, Instant closedAt, Instant purgeDeadlineTs);
 }

@@ -14,15 +14,16 @@ import org.springframework.test.context.ActiveProfiles;
 @DisplayName("S1-2 account identity fixture persistence")
 class AccountIdentityPersistenceIntegrationTest {
 
-  @Autowired private AccountLoginMapper accountLoginMapper;
+    @Autowired private AccountLoginMapper accountLoginMapper;
 
-  @Test
-  @DisplayName("account login lookup uses canonical DB fixtures")
-  void accountLoginLookupUsesCanonicalDbFixtures() {
-    var account =
-        accountLoginMapper.findActiveAccountByLoginId(AccountIdentityCatalog.PRECINCT_TEAM_CODE);
+    @Test
+    @DisplayName("account login lookup uses canonical DB fixtures")
+    void accountLoginLookupUsesCanonicalDbFixtures() {
+        var account =
+                accountLoginMapper.findActiveAccountByLoginId(
+                        AccountIdentityCatalog.PRECINCT_TEAM_CODE);
 
-    assertThat(account).isPresent();
-    assertThat(account.orElseThrow().id()).isEqualTo(AccountIdentityCatalog.PRECINCT_TEAM_ID);
-  }
+        assertThat(account).isPresent();
+        assertThat(account.orElseThrow().id()).isEqualTo(AccountIdentityCatalog.PRECINCT_TEAM_ID);
+    }
 }

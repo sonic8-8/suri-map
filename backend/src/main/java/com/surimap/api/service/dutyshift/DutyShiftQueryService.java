@@ -9,16 +9,16 @@ import org.springframework.stereotype.Service;
 @Service
 public class DutyShiftQueryService {
 
-  private final DutyShiftMapper dutyShiftMapper;
+    private final DutyShiftMapper dutyShiftMapper;
 
-  public DutyShiftQueryService(DutyShiftMapper dutyShiftMapper) {
-    this.dutyShiftMapper = dutyShiftMapper;
-  }
+    public DutyShiftQueryService(DutyShiftMapper dutyShiftMapper) {
+        this.dutyShiftMapper = dutyShiftMapper;
+    }
 
-  public DutyShiftListResponse list(UUID incidentId, UUID opId, UUID accountId, String status) {
-    return new DutyShiftListResponse(
-        dutyShiftMapper.findByFilters(incidentId, opId, accountId, status).stream()
-            .map(DutyShiftResponse::from)
-            .toList());
-  }
+    public DutyShiftListResponse list(UUID incidentId, UUID opId, UUID accountId, String status) {
+        return new DutyShiftListResponse(
+                dutyShiftMapper.findByFilters(incidentId, opId, accountId, status).stream()
+                        .map(DutyShiftResponse::from)
+                        .toList());
+    }
 }
