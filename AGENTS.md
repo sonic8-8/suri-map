@@ -119,7 +119,7 @@
 - Android: `cd android && ./gradlew ktlintCheck :app:assembleDebug` (테스트를 추가하면 `./gradlew test`도 실행한다)
 
 - 포맷이나 린트 검사에 걸리면 Backend에서는 `./gradlew spotlessApply`, Frontend에서는 `npm run format`, Android에서는 `./gradlew ktlintFormat`으로 고친다.
-- Android Gradle은 JDK 21(`android/gradle/gradle-daemon-jvm.properties`)에서 실행되므로 JDK 21이 설치되어 있어야 한다. 기본 JDK가 25여도 된다.
+- Android Gradle 실행 JVM은 JDK 21(`android/gradle/gradle-daemon-jvm.properties`)이므로 JDK 21이 설치되어 있어야 한다. 기본 JDK가 25여도 된다. 앱의 Java compile target은 이와 별개로 17(`android/app/build.gradle.kts`)이다.
 
 - 문서만 바꿨다면 diff·링크·실행 참조를 확인한다. 이를 제품 동작 검증으로 보고하지 않는다.
 - 실행한 명령·결과와 미실행·건너뛴 항목을 구분한다. 완료 상태는 실제로 확인한 검증 결과에 맞춰 기록한다.
