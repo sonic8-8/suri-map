@@ -331,6 +331,7 @@ S8 내용·연결 검토 중 다음 후보도 추가했다. 이름만 바꾸면 
 | [incidentBoardQueryKeyParams() / emptyCursor()](../../frontend/src/features/board/api/incidentBoardApi.ts) | `buildIncidentBoardQueryKeyParams` / `createEmptyBoardSourceCursor` |
 | [geometryUtils.ts](../../frontend/src/features/areaEdit/presentation/utils/geometryUtils.ts)·[AreaEditMapCanvas.tsx](../../frontend/src/features/areaEdit/presentation/components/AreaEditMapCanvas.tsx)의 signedArea() / isBetween() | 각각 삼각형 부호 면적의 2배 계산·좌표 범위 검사에 맞춰 명명 |
 | searchPathApi.ts의 `createManualPath` | 2026-11-15 [기능 영역별 조사](codebase-survey.md)에서 확인했다. 조사 때는 꺼져 있는 개발용 경로 편집기에서만 호출된다고 적었다. 실제로는 구역 팝업에서 편집기를 열 수 있었다. 이 함수로 WEB 채널에서 앱 전용 쓰기가 호출됐지만, 이름에는 이 사실이 드러나지 않았다. 2026-11-25 #60에서 지웠다. 개발용 경로 편집기와, 편집기에서만 호출되던 마커 생성 mutation도 함께 지웠다. |
+| [SearchAreaTree.module.css](../../frontend/src/features/situationBoard/presentation/components/leftPanel/SearchAreaTree.module.css), [AreaHierarchyPanel.module.css](../../frontend/src/features/areaEdit/presentation/components/AreaHierarchyPanel.module.css)의 `.stateCompleted` / `--area-tree-completed-bg` | 2026-12-18 #81에서 수색 구역 완료 상태를 없앴다. 이 클래스와 변수는 이제 취소 badge에만 쓰인다. `stateCancelled` 같은 이름이 맞다. 이번에는 이름을 바꾸지 않았다. |
 
 ## Android
 

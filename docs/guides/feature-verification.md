@@ -15,7 +15,7 @@
 | SC-07 | 패키지 준비 후 통신 단절 → 로컬 기록·미전송 수·경고 → 앱 재시작 후 복구. 패키지 미완료여도 현장 기록은 차단하지 않음 | [오프라인 저장](../features/offline-sync.md), [패키지](../features/offline-package.md) |
 | SC-08 | 지원 요청·발견 마커 → 대상별 알림 → 앱 전경·배경·웹 표시. 미전송 알림과 수신 알림, 원본 마커와 알림 UI, 중복 수신을 구분 | [마커 알림](../features/marker-photo.md#관련-요구와-확인-위치), [전달·재전송](../features/event-delivery.md) |
 | SC-09 | 통신 복구 → 순서·의존 관계를 지킨 재전송 → 서버·상황판 갱신. 응답 유실·일부 실패·중복·역순 이벤트·오래된 버전·패키지 갱신 필요를 각각 확인 | [재전송](../features/offline-sync.md), [상황판](../features/situation-board.md) |
-| SC-10 | 무전 보고 → 지휘관 판단 → 구역 완료·새 차수·메모 저장 → 화면 갱신. 이전 차수 기록·사건 참여자를 보존하고 자동 판단하지 않음 | [구역](../features/search-area.md), [수색 차수](../features/handover.md) |
+| SC-10 | 무전 보고 → 지휘관 판단 → 새 수색 차수와 메모 저장 → 화면 갱신. 이전 수색 차수 기록과 사건 참여자를 보존한다. 자동 판단은 하지 않는다. 2026-12-18 #81에서 수색 구역 완료 단계를 뺐다. | [수색 구역](../features/search-area.md), [수색 차수](../features/handover.md) |
 | SC-11 | 저장된 차수·근무 기록 → 비교·인수인계·서버 생성 요약 조회. 원본을 바꾸지 않고 근거로 돌아가며, 요약 실패에도 메모·비교 유지 | [인수인계](../features/handover.md), [상황판](../features/situation-board.md) |
 | SC-12 | 종료 확인 → 쓰기·재전송·구독 차단 → 개인정보 없는 종료 응답 → 서버·단말 파기 결과 확인. 미전송 원본 보존과 파기 완료는 별도 판단 | [사건 종료](../features/incident-lifecycle.md), [데이터 파기](../features/data-retention.md), [앱 종료 처리](../features/offline-sync.md#사건-종료-후-남은-기록) |
 
