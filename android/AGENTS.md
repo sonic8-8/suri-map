@@ -14,7 +14,7 @@ Suri-Map Android 현장 앱 전용 규칙이다. 저장소 공통 규칙은 `../
 ## 프로젝트 / 플랫폼 개요
 
 - Android 앱은 현장 입력 채널이다.
-- 앱 전용 write: SearchPath 시작/종료, GPS batch, 현장 마커 생성, 사진 첨부, offline package installation status, heartbeat, FCM token 등록.
+- 앱 전용 write: SearchPath 시작/종료, GPS batch, 현장 마커 생성, 사진 첨부, heartbeat, FCM token 등록.
 - 앱+웹 공통: 사건 조회, 마커 조회/수정/삭제, 인수인계 메모 작성.
 - 웹 전용 command인 사건 import/close, 전체 수색 구역 조정, 구역 완료, OP 생성, 차량/도보 보정을 앱에서 구현하지 않는다.
 - 자동 누락 판단, 다음 수색 구역 추천, 위험도 판단을 앱에서 만들지 않는다.
@@ -75,7 +75,7 @@ Outbox 상태와 전이 조건은 `app/src/main/java/com/surimap/core/sync/Outbo
 
 - 경로 기록 주체는 로그인한 `accountId`다.
 - 업무폰 ID는 outbox 전송 컨텍스트로 유지한다. 업무폰 인증은 MDM 같은 인프라 계층에서 맡는다(ADR-0037).
-- 마커, 사진, 수색 경로, 근무, 인수인계 메모 쓰기는 계정으로 기록되므로 업무폰 ID 헤더 없이 보낸다. FCM 토큰 등록과 해제, 통신 상태, 오프라인 패키지 설치 보고, 수색 구역 경계 알림, 시각 동기화, Outbox 재요청은 업무폰 ID 헤더와 함께 보낸다.
+- 마커, 사진, 수색 경로, 근무, 인수인계 메모 쓰기는 계정으로 기록되므로 업무폰 ID 헤더 없이 보낸다. FCM 토큰 등록과 해제, 통신 상태, 수색 구역 경계 알림, 시각 동기화, Outbox 재요청은 업무폰 ID 헤더와 함께 보낸다.
 - 모든 현장 write는 현재 `incidentId`, `opId`, `accountId`, 필요 시 `dutyShiftId`에 귀속된다.
 - SearchPath는 수색 시작부터 종료까지의 경로 단위다. 기록 종료 후 다시 시작하면 새 SearchPath다.
 - GPS 수집 주기, 좌표 묶음 조건, HTTP 전송 간격을 구분한다. 각각 `LocationRecorder.kt`, `SearchPathGpsBatchRecorder.kt`, `OutboxWorker.kt`와 호출·설정 경로에서 확인한다. 묶음 조건을 고정 전송 간격으로 해석하거나 부하테스트 가정을 제품 설정으로 취급하지 않는다.
@@ -92,7 +92,7 @@ Outbox 상태와 전이 조건은 `app/src/main/java/com/surimap/core/sync/Outbo
 ## Package / Map
 
 - 오프라인 패키지는 타일만이 아니라 사건 메타, 실종자 정보, OP, 담당 구역, 초기 마커, 전체 수색 구역, 타일을 포함한다.
-- Manifest revision과 installation status를 구분한다.
+- Manifest revision과 업무폰 로컬 설치 상태를 구분한다.
 - `search_area.area_level = OVERALL`은 package 범위와 초기 viewport 기준이다.
 - MapLibre attribution을 숨기지 않는다.
 - 사건에 들어갈 때 필요한 타일은 `readyManifestVersion`(다 받아 둔 manifest 버전)으로 확인한다. 새 사건 화면은 `SuriMapApp.kt`의 `incidentScreen`으로 감싼다. 준비 화면(`OfflinePackage`)은 예외로 감싸지 않는다. 자세한 규칙은 [오프라인 패키지 기능 정의 문서](../docs/features/offline-package.md#사건에-들어가기-전에-타일을-모두-받는다)에서 확인한다.

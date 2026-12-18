@@ -50,15 +50,14 @@ erDiagram
 ```mermaid
 erDiagram
     incident ||--o{ offline_package_manifest : packages
-    offline_package_manifest ||--o{ offline_package_installation : reports
 
     incident ||--o| incident_data_purge : tracks
     incident_data_purge ||--o{ incident_data_purge_hook_step : records
 ```
 
-설치 상태는 업무폰 ID별로 저장된다. 2026-11-26 #61에서 `police_phone` 테이블을 지웠으므로 업무폰 ID는 다른 테이블과 연결되지 않는 값이다.
+오프라인 패키지 준비 상태는 업무폰 로컬에만 저장된다. 서버의 `offline_package_installation` 테이블은 `V20261218_002`에서 제거되었다. 서버에는 `offline_package_manifest`와 파기 표식만 남는다.
 
-이 관계는 패키지 준비 성공이나 개인정보 파기 완료의 증거가 아니다. 서버 상태 보고·실제 단말 자료·대상별 처리 결과를 함께 확인한다.
+이 관계는 오프라인 패키지 준비 성공이나 개인정보 파기 완료의 증거가 아니다. 업무폰 로컬의 준비 상태와 실제 단말 자료, 서버의 manifest, 대상별 파기 처리 결과를 함께 확인한다.
 
 ## 그림에서 제외한 옛 설계
 
