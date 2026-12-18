@@ -25,7 +25,6 @@ class OfflinePackageDownloadPlanTest {
                     {
                       "itemKey": "incident-meta",
                       "itemType": "INCIDENT_META",
-                      "status": "PENDING",
                       "sourceVersion": 7,
                       "sourceHash": "sha256:incident",
                       "payload": {"title": "광주 북구 산악 실종"}
@@ -33,7 +32,6 @@ class OfflinePackageDownloadPlanTest {
                     {
                       "itemKey": "tile:osm-local:15:27935:12960",
                       "itemType": "TILE",
-                      "status": "DOWNLOADED",
                       "sourceVersion": 18,
                       "sourceHash": "sha256:tile",
                       "tile": {
@@ -87,14 +85,12 @@ class OfflinePackageDownloadPlanTest {
                     {
                       "itemKey": "incident-meta",
                       "itemType": "INCIDENT_META",
-                      "status": "PENDING",
                       "sourceVersion": 7,
                       "sourceHash": "sha256:incident"
                     },
                     {
                       "itemKey": "tile-manifest:tile-manifest-inc-precinct-001",
                       "itemType": "TILE",
-                      "status": "PENDING",
                       "sourceVersion": 18,
                       "sourceHash": "sha256:tile-manifest"
                     }

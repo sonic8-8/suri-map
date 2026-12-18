@@ -9,9 +9,8 @@ data class OfflinePackageDownloadPlan(
     val manifestVersion: Int,
     val items: List<OfflinePackageDownloadItem>
 ) {
-    fun initialItemStatuses(incidentId: String, policePhoneId: String): List<OfflinePackageItemStatus> {
-        // 서버 manifest의 항목 상태는 이 업무폰에 파일이 있는지와 관계가 없으므로 쓰지 않는다.
-        return items.map { item ->
+    fun initialItemStatuses(incidentId: String, policePhoneId: String): List<OfflinePackageItemStatus> =
+        items.map { item ->
             OfflinePackageItemStatus(
                 incidentId = incidentId,
                 policePhoneId = policePhoneId,
@@ -26,7 +25,6 @@ data class OfflinePackageDownloadPlan(
                 bytesDownloaded = null
             )
         }
-    }
 
     fun installCommand(incidentId: String, policePhoneId: String): OfflinePackageItemInstallCommand =
         OfflinePackageItemInstallCommand(
@@ -65,7 +63,6 @@ data class OfflinePackageDownloadPlan(
                                 sourceVersion = item.optInt("sourceVersion", 0),
                                 sourceHash = sourceHash,
                                 downloadUrl = tile?.optString("url")?.takeIf(String::isNotBlank),
-                                status = item.optString("status").takeIf(String::isNotBlank) ?: "PENDING",
                                 bytesTotal = tile?.optLongOrNull("bytes")
                             )
                         )
@@ -80,7 +77,6 @@ data class OfflinePackageDownloadPlan(
                                     sourceVersion = manifestVersion,
                                     sourceHash = tile.sourceHash,
                                     downloadUrl = tile.downloadUrl,
-                                    status = "PENDING",
                                     bytesTotal = tile.bytesTotal
                                 )
                             }

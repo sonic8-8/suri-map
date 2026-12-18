@@ -111,6 +111,20 @@ class OfflinePackageManifestApiTest extends PostGisIntegrationTestSupport {
                 .andExpect(jsonPath("$.missingPerson.displayName").exists());
     }
 
+    @Test
+    @WithMockAccount(accountId = APP_A, policePhoneId = APP_A_PHONE)
+    @DisplayName("manifest의 패키지 항목에는 설치 상태가 없다")
+    void manifest_packageItems_haveNoInstallationStatus() throws Exception {
+        // when & then: 사건 A에 배정된 앱 계정 A가 자기 업무폰 ID로 사건 A를 요청한다.
+        mockMvc.perform(manifestRequest(INCIDENT_A).param("policePhoneId", APP_A_PHONE))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.packageItems[0].itemKey").exists())
+                .andExpect(jsonPath("$.packageItems[0].itemType").exists())
+                .andExpect(jsonPath("$.packageItems[0].sourceVersion").exists())
+                .andExpect(jsonPath("$.packageItems[0].sourceHash").exists())
+                .andExpect(jsonPath("$.packageItems[*].status").isEmpty());
+    }
+
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"dev-precinct-phone-01", "1-1-1-1-1"})
     @WithMockAccount(accountId = APP_A, policePhoneId = APP_A_PHONE)
@@ -190,10 +204,6 @@ class OfflinePackageManifestApiTest extends PostGisIntegrationTestSupport {
 
     // 다른 PostGIS 테스트가 쓰는 기본 seed 계정을 지우지 않도록, 이 테스트가 넣은 행만 지운다.
     private void deleteSeededRows() {
-        jdbcTemplate.update(
-                "DELETE FROM offline_package_installation WHERE offline_package_manifest_id IN (?::uuid, ?::uuid)",
-                MANIFEST_A,
-                MANIFEST_B);
         jdbcTemplate.update(
                 "DELETE FROM offline_package_manifest WHERE incident_id IN (?::uuid, ?::uuid)",
                 INCIDENT_A.toString(),

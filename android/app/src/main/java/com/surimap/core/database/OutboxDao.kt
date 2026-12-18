@@ -7,13 +7,11 @@ import androidx.room.Query
 import kotlinx.coroutines.flow.Flow
 
 // 화면에 보이는 outbox 행의 조건이다. 작성 계정이 없는 옛 행은 누구의 기록인지 알 수 없어서 로그인한 사람에게 보인다.
-// 오프라인 패키지 설치 상태의 행은 사람이 남긴 기록이 아니라서 누구에게도 보이지 않는다.
 internal const val OUTBOX_ROW_VISIBLE_TO_ACCOUNT = """
           (
             android_outbox_row.author_account_id = :accountId
             OR android_outbox_row.author_account_id IS NULL
           )
-          AND android_outbox_row.dependency_group != 'PACKAGE_INSTALLATION'
 """
 
 @Dao

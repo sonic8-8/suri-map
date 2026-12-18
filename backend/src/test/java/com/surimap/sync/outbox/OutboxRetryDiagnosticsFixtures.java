@@ -113,7 +113,7 @@ final class OutboxRetryDiagnosticsFixtures {
 
     static final RequeueRequestFixture PARTIAL_FAILURE_REQUEUE =
             new RequeueRequestFixture(
-                    "66666666-0000-4000-8000-000000000901",
+                    "66666666-0000-4000-8000-000000000601",
                     INCIDENT_ID,
                     "PARTIAL_FAILURE",
                     Instant.parse("2026-04-28T00:00:45Z"),

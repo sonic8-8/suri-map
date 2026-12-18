@@ -10,15 +10,12 @@ import android.content.pm.ServiceInfo
 import androidx.core.app.NotificationCompat
 import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
-import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.surimap.BuildConfig
 import com.surimap.MainActivity
 import com.surimap.R
 import com.surimap.core.auth.OidcAccessTokenProvider
 import com.surimap.core.sync.LocalSyncRuntime
-import com.surimap.core.sync.OutboxReplayScheduler
-import com.surimap.core.sync.OutboxReplayWorkRequest
 import kotlinx.coroutines.CancellationException
 
 data class OfflinePackageWorkerInstallRequest(
@@ -74,18 +71,7 @@ class OfflinePackageDownloadWorker(appContext: Context, workerParameters: Worker
                 accessTokenProvider = accessTokenProvider
             )
         runInForeground()
-        val installResult = installer.install(request)
-        val replayRequest =
-            OutboxReplayWorkRequest(
-                incidentId = incidentId,
-                policePhoneId = policePhoneId,
-                apiBaseUrl = apiBaseUrl
-            )
-        LocalSyncRuntime.outboxReplayScheduler?.invoke(replayRequest)
-            ?: OutboxReplayScheduler(WorkManager.getInstance(applicationContext)).schedule(
-                replayRequest
-            )
-        return when (installResult) {
+        return when (installer.install(request)) {
             OfflinePackageInstallResult.Installed -> Result.success()
             OfflinePackageInstallResult.Retry -> Result.retry()
             OfflinePackageInstallResult.Stopped -> Result.failure()

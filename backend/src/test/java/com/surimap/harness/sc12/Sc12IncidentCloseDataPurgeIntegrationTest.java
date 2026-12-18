@@ -79,10 +79,6 @@ class Sc12IncidentCloseDataPurgeIntegrationTest extends PostGisIntegrationTestSu
     private static final String TERMINAL_SOURCE_RESPONSE_ID = "tombstone-inc-precinct-first-001";
     private static final UUID PACKAGE_MANIFEST_ID =
             UUID.fromString("77777777-0000-4000-8000-000000001201");
-    private static final UUID PACKAGE_INSTALLATION_ID =
-            UUID.fromString("77777777-0000-4000-8000-000000001202");
-    private static final UUID PACKAGE_POLICE_PHONE_ID =
-            UUID.fromString("00000000-0000-0000-0000-000000000205");
     private static final Instant CLOSED_AT = Instant.parse("2026-04-28T01:45:00Z");
     private static final OffsetDateTime OPENED_AT =
             OffsetDateTime.parse("2026-04-28T09:00:00+09:00");
@@ -115,8 +111,8 @@ class Sc12IncidentCloseDataPurgeIntegrationTest extends PostGisIntegrationTestSu
         assignmentPollingHandler.reset();
         jdbcTemplate.execute(
                 """
-        TRUNCATE TABLE marker_notification, photo, marker, offline_package_installation,
-          offline_package_manifest, incident_data_purge_hook_step, incident_data_purge,
+        TRUNCATE TABLE marker_notification, photo, marker, offline_package_manifest,
+          incident_data_purge_hook_step, incident_data_purge,
           event_dispatch_job, operational_period, incident_assignment, missing_person,
           idempotency_record, "incident" RESTART IDENTITY CASCADE
         """);
@@ -216,7 +212,7 @@ class Sc12IncidentCloseDataPurgeIntegrationTest extends PostGisIntegrationTestSu
                 purgeCoordinator.purgeIncident(INCIDENT_ID, purgeRun.purgeRunId());
         assertThat(completed.status()).isEqualTo(IncidentDataPurgeStatus.COMPLETED);
         assertThat(completed.localPurgeState()).isEqualTo(LocalPurgeState.LOCAL_PURGED);
-        assertThat(packageStatuses()).containsOnly("PURGED");
+        assertThat(packageManifestHashes()).containsOnly("0".repeat(64));
 
         OutboxRow purgedEvent = singleOutboxRow("INCIDENT_PURGED");
         assertThat(purgedEvent.payload())
@@ -339,23 +335,6 @@ class Sc12IncidentCloseDataPurgeIntegrationTest extends PostGisIntegrationTestSu
         }
         """,
                 SERVER_TS.plusHours(24),
-                SERVER_TS,
-                SERVER_TS);
-        jdbcTemplate.update(
-                """
-        INSERT INTO offline_package_installation (
-          id, offline_package_manifest_id, police_phone_id, last_reported_by_account_id, status,
-          total_item_count, completed_item_count, failed_item_count, failed_item_keys,
-          last_error_code, last_reported_at, version, created_at, updated_at
-        )
-        VALUES (?, ?, ?,
-          '11111111-1111-1111-1111-111111110005', 'READY',
-          7, 7, 0, NULL, NULL, ?, 3, ?, ?)
-        """,
-                PACKAGE_INSTALLATION_ID,
-                PACKAGE_MANIFEST_ID,
-                PACKAGE_POLICE_PHONE_ID,
-                SERVER_TS,
                 SERVER_TS,
                 SERVER_TS);
     }
@@ -486,13 +465,12 @@ class Sc12IncidentCloseDataPurgeIntegrationTest extends PostGisIntegrationTestSu
                 INCIDENT_ID);
     }
 
-    private List<String> packageStatuses() {
+    private List<String> packageManifestHashes() {
         return jdbcTemplate.queryForList(
                 """
-        SELECT status
-        FROM offline_package_installation
-        WHERE offline_package_manifest_id = ?
-        ORDER BY id ASC
+        SELECT manifest_hash
+        FROM offline_package_manifest
+        WHERE id = ?
         """,
                 String.class,
                 PACKAGE_MANIFEST_ID);

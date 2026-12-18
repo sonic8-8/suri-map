@@ -49,7 +49,6 @@ class CoreRuntimeSchemaMigrationIntegrationTest {
                                 "search_path_segment",
                                 "idempotency_record",
                                 "offline_package_manifest",
-                                "offline_package_installation",
                                 "event_dispatch_job",
                                 "marker_notification"));
 
@@ -66,19 +65,6 @@ class CoreRuntimeSchemaMigrationIntegrationTest {
                         connection, "offline_package_manifest", "operational_period_id", "uuid");
                 assertColumnType(
                         connection, "offline_package_manifest", "overall_search_area_id", "uuid");
-                assertColumnType(connection, "offline_package_installation", "id", "uuid");
-                assertColumnType(
-                        connection,
-                        "offline_package_installation",
-                        "offline_package_manifest_id",
-                        "uuid");
-                assertColumnType(
-                        connection, "offline_package_installation", "police_phone_id", "uuid");
-                assertColumnType(
-                        connection,
-                        "offline_package_installation",
-                        "last_reported_by_account_id",
-                        "uuid");
                 assertColumnType(connection, "event_dispatch_job", "event_id", "uuid");
                 assertColumnType(connection, "event_dispatch_job", "source_entity_id", "uuid");
                 assertColumnType(
@@ -113,6 +99,7 @@ class CoreRuntimeSchemaMigrationIntegrationTest {
                         connection, "idempotency_record", "ux_idempotency_record_key_path_method");
                 assertTableDoesNotExist(connection, "refresh_token");
                 assertTableDoesNotExist(connection, "police_phone");
+                assertTableDoesNotExist(connection, "offline_package_installation");
             }
         }
     }

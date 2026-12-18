@@ -62,9 +62,5 @@ public record OfflinePackageManifestResponse(
             int bytes) {}
 
     public record PackageItem(
-            String itemKey,
-            String itemType,
-            String status,
-            long sourceVersion,
-            String sourceHash) {}
+            String itemKey, String itemType, long sourceVersion, String sourceHash) {}
 }

@@ -202,16 +202,11 @@ class HttpOutboxSenderTest {
     }
 
     @Test
-    fun sendKeepsPolicePhoneHeaderForInstallationReportsAndBoundaryAlerts() = runBlocking {
-        listOf(
-            "/api/incidents/incident-1/offline-package/installations",
-            "/api/search-area-boundary-alerts"
-        ).forEach { path ->
-            assertEquals(
-                policePhoneIdFixture("precinct-car-01"),
-                sentRequest("POST", path).header("X-PolicePhone-Id")
-            )
-        }
+    fun sendKeepsPolicePhoneHeaderForBoundaryAlerts() = runBlocking {
+        assertEquals(
+            policePhoneIdFixture("precinct-car-01"),
+            sentRequest("POST", "/api/search-area-boundary-alerts").header("X-PolicePhone-Id")
+        )
     }
 
     @Test

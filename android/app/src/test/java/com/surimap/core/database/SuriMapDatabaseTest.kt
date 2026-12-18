@@ -218,7 +218,7 @@ class SuriMapDatabaseTest {
     fun dependencyGroupsUseS6OrderingPolicyNames() {
         val names = DependencyGroup.entries.map { it.name }.toSet()
 
-        assertTrue(names.contains("PACKAGE_INSTALLATION"))
+        assertFalse(names.contains("PACKAGE_INSTALLATION"))
         assertFalse(names.contains("PACKAGE_STATUS"))
     }
 
@@ -700,7 +700,8 @@ class SuriMapDatabaseTest {
                 SuriMapDatabaseProvider.MIGRATION_6_7,
                 SuriMapDatabaseProvider.MIGRATION_7_8,
                 SuriMapDatabaseProvider.MIGRATION_8_9,
-                SuriMapDatabaseProvider.MIGRATION_9_10
+                SuriMapDatabaseProvider.MIGRATION_9_10,
+                SuriMapDatabaseProvider.MIGRATION_10_11
             )
             .allowMainThreadQueries()
             .build()
@@ -783,7 +784,8 @@ class SuriMapDatabaseTest {
             .addMigrations(
                 SuriMapDatabaseProvider.MIGRATION_7_8,
                 SuriMapDatabaseProvider.MIGRATION_8_9,
-                SuriMapDatabaseProvider.MIGRATION_9_10
+                SuriMapDatabaseProvider.MIGRATION_9_10,
+                SuriMapDatabaseProvider.MIGRATION_10_11
             )
             .allowMainThreadQueries()
             .build()
@@ -916,7 +918,11 @@ class SuriMapDatabaseTest {
             SuriMapDatabase::class.java,
             MIGRATION_DATABASE_NAME
         )
-            .addMigrations(SuriMapDatabaseProvider.MIGRATION_8_9, SuriMapDatabaseProvider.MIGRATION_9_10)
+            .addMigrations(
+                SuriMapDatabaseProvider.MIGRATION_8_9,
+                SuriMapDatabaseProvider.MIGRATION_9_10,
+                SuriMapDatabaseProvider.MIGRATION_10_11
+            )
             .allowMainThreadQueries()
             .build()
 
@@ -988,7 +994,7 @@ class SuriMapDatabaseTest {
             SuriMapDatabase::class.java,
             MIGRATION_DATABASE_NAME
         )
-            .addMigrations(SuriMapDatabaseProvider.MIGRATION_9_10)
+            .addMigrations(SuriMapDatabaseProvider.MIGRATION_9_10, SuriMapDatabaseProvider.MIGRATION_10_11)
             .allowMainThreadQueries()
             .build()
         val dao = migrated.offlinePackageInstallationDao()
@@ -996,6 +1002,97 @@ class SuriMapDatabaseTest {
         assertEquals(18, dao.find("ready", POLICE_PHONE_ID)!!.readyManifestVersion)
         assertEquals(null, dao.find("partial", POLICE_PHONE_ID)!!.readyManifestVersion)
         assertEquals(null, dao.find("skipped-only", POLICE_PHONE_ID)!!.readyManifestVersion)
+        migrated.close()
+        context.deleteDatabase(MIGRATION_DATABASE_NAME)
+    }
+
+    @Test
+    fun migration10To11DeletesOnlyInstallationReportRowsAndTheirDrafts() = runBlocking<Unit> {
+        val context = RuntimeEnvironment.getApplication()
+        context.deleteDatabase(MIGRATION_DATABASE_NAME)
+        val version10Database = Room.databaseBuilder(
+            context,
+            SuriMapDatabase::class.java,
+            MIGRATION_DATABASE_NAME
+        ).allowMainThreadQueries().build()
+        val groups = listOf("PACKAGE_INSTALLATION", "PATH", "MARKER", "PHOTO", "HANDOVER_MEMO")
+        groups.forEach { group ->
+            version10Database.outboxDao().upsert(
+                markerOutboxEntity(
+                    outboxId = "outbox-$group",
+                    operationId = "operation-$group",
+                    idempotencyStatus = "PENDING",
+                    localMirrorStatus = "PENDING_SEND"
+                ).copy(dependencyGroup = group)
+            )
+            version10Database.localWriteDraftDao().upsert(
+                LocalWriteDraftEntity(
+                    draftId = "outbox-$group",
+                    incidentId = INCIDENT_ID,
+                    operationId = "operation-$group",
+                    entityType = group.lowercase(),
+                    payload = "{}",
+                    createdAtMillis = 1_000L,
+                    updatedAtMillis = 1_000L
+                )
+            )
+        }
+        val installation =
+            OfflinePackageInstallationEntity(
+                incidentId = INCIDENT_ID,
+                policePhoneId = POLICE_PHONE_ID,
+                manifestId = MANIFEST_ID,
+                manifestVersion = 18,
+                status = "READY",
+                totalItems = 1,
+                completedItems = 1,
+                failedItems = 0,
+                version = 3,
+                readyForOfflineUse = true,
+                updatedAt = 1_000L,
+                readyManifestVersion = 18
+            )
+        val packageItem =
+            OfflinePackageItemStatusEntity(
+                incidentId = INCIDENT_ID,
+                policePhoneId = POLICE_PHONE_ID,
+                manifestId = MANIFEST_ID,
+                itemKey = "tile-1",
+                manifestVersion = 18,
+                itemType = "TILE",
+                status = "DOWNLOADED",
+                sourceVersion = 18,
+                sourceHash = "sha256:tile",
+                bytesTotal = 100,
+                bytesDownloaded = 100,
+                updatedAt = 1_000L
+            )
+        version10Database.offlinePackageInstallationDao().upsert(installation)
+        version10Database.offlinePackageItemStatusDao().upsertAll(listOf(packageItem))
+        version10Database.openHelper.writableDatabase.version = 10
+        version10Database.close()
+
+        val migrated = Room.databaseBuilder(
+            context,
+            SuriMapDatabase::class.java,
+            MIGRATION_DATABASE_NAME
+        )
+            .addMigrations(SuriMapDatabaseProvider.MIGRATION_10_11)
+            .allowMainThreadQueries()
+            .build()
+
+        val keptGroups = groups - "PACKAGE_INSTALLATION"
+        assertEquals(null, migrated.outboxDao().findById("outbox-PACKAGE_INSTALLATION"))
+        assertEquals(null, migrated.localWriteDraftDao().findById("outbox-PACKAGE_INSTALLATION"))
+        keptGroups.forEach { group ->
+            assertEquals(group, migrated.outboxDao().findById("outbox-$group")?.dependencyGroup)
+            assertEquals("operation-$group", migrated.localWriteDraftDao().findById("outbox-$group")?.operationId)
+        }
+        assertEquals(installation, migrated.offlinePackageInstallationDao().find(INCIDENT_ID, POLICE_PHONE_ID))
+        assertEquals(
+            listOf(packageItem),
+            migrated.offlinePackageItemStatusDao().findByManifest(INCIDENT_ID, POLICE_PHONE_ID, MANIFEST_ID)
+        )
         migrated.close()
         context.deleteDatabase(MIGRATION_DATABASE_NAME)
     }

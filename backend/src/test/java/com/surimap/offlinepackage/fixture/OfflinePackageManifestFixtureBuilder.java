@@ -190,7 +190,7 @@ public final class OfflinePackageManifestFixtureBuilder {
 
     private static PackageItem item(
             String itemKey, String itemType, long sourceVersion, String sourceHash) {
-        return new PackageItem(itemKey, itemType, "PENDING", sourceVersion, sourceHash);
+        return new PackageItem(itemKey, itemType, sourceVersion, sourceHash);
     }
 
     private static TileItem tile(int z, int x, int y, String sha256, int bytes) {

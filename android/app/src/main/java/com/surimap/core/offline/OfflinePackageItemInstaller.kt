@@ -9,7 +9,6 @@ data class OfflinePackageDownloadItem(
     val sourceVersion: Int,
     val sourceHash: String,
     val downloadUrl: String?,
-    val status: String = "PENDING",
     val bytesTotal: Long? = null
 )
 
@@ -24,13 +23,11 @@ data class OfflinePackageItemInstallCommand(
 class OfflinePackageItemInstaller(
     private val fetchBytes: suspend (OfflinePackageDownloadItem) -> ByteArray,
     private val persistDownloadedBytes: suspend (OfflinePackageDownloadItem, ByteArray) -> Unit = { _, _ -> },
-    private val persistItemStatuses: suspend (List<OfflinePackageItemStatus>) -> Unit,
-    private val reportInstallationProgress: suspend (List<OfflinePackageItemStatus>) -> Unit
+    private val persistItemStatuses: suspend (List<OfflinePackageItemStatus>) -> Unit
 ) {
     suspend fun install(command: OfflinePackageItemInstallCommand): List<OfflinePackageItemStatus> {
         val statuses = command.items.map { item -> installItem(command, item) }
         persistItemStatuses(statuses)
-        reportInstallationProgress(statuses)
         return statuses
     }
 

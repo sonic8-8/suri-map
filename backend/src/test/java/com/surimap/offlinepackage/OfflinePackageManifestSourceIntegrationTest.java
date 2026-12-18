@@ -23,13 +23,10 @@ import com.surimap.maparea.query.SearchAreaAssignmentQuery;
 import com.surimap.maparea.query.SearchAreaAssignmentRow;
 import com.surimap.maparea.query.SearchAreaCollection;
 import com.surimap.maparea.query.SearchAreaRow;
-import com.surimap.offlinepackage.dto.OfflinePackageInstallationReportRequest;
-import com.surimap.offlinepackage.dto.OfflinePackageInstallationResponse;
 import com.surimap.offlinepackage.dto.OfflinePackageManifestResponse;
 import com.surimap.offlinepackage.dto.TileBlobResponse;
 import com.surimap.offlinepackage.exception.OfflinePackageApiException;
 import com.surimap.offlinepackage.service.LocalTileService;
-import com.surimap.offlinepackage.service.OfflinePackageRepository;
 import com.surimap.offlinepackage.service.OfflinePackageService;
 import com.surimap.operationalperiod.query.OperationalPeriodQuery;
 import com.surimap.operationalperiod.query.OperationalPeriodRow;
@@ -73,11 +70,7 @@ class OfflinePackageManifestSourceIntegrationTest {
             UUID.fromString("55555555-0000-4000-8000-000000002902");
     private static final UUID SOURCE_INCIDENT_ID =
             UUID.fromString("00000000-0000-4000-8000-000000002901");
-    private static final UUID FIXTURE_SOURCE_INCIDENT_ID =
-            UUID.fromString("00000000-0000-4000-8000-000000002902");
     private static final UUID ACCOUNT_ID = UUID.fromString("11111111-1111-1111-1111-111111110003");
-    private static final UUID POLICE_PHONE_ID =
-            UUID.fromString("00000000-0000-0000-0000-000000000101");
     private static final Instant NOW = Instant.parse("2026-05-13T00:00:00Z");
     private static final GeometryFactory GEOMETRY_FACTORY = new GeometryFactory();
 
@@ -101,7 +94,6 @@ class OfflinePackageManifestSourceIntegrationTest {
 
     @BeforeEach
     void reset() {
-        jdbcTemplate.update("DELETE FROM offline_package_installation");
         jdbcTemplate.update("DELETE FROM offline_package_manifest");
     }
 
@@ -112,7 +104,7 @@ class OfflinePackageManifestSourceIntegrationTest {
         OffsetDateTime beforeRequest = OffsetDateTime.now(ZoneOffset.UTC).minusSeconds(1);
 
         OfflinePackageManifestResponse manifest =
-                service.manifest(INCIDENT_ID.toString(), POLICE_PHONE_ID.toString(), ACCOUNT_ID);
+                service.manifest(INCIDENT_ID.toString(), ACCOUNT_ID);
 
         assertThat(manifest.incident().incidentId()).isEqualTo(INCIDENT_ID.toString());
         assertThat(manifest.incident().sourceFixture()).isEqualTo(SOURCE_INCIDENT_ID.toString());
@@ -181,7 +173,7 @@ class OfflinePackageManifestSourceIntegrationTest {
         givenSourceRows();
 
         OfflinePackageManifestResponse manifest =
-                service.manifest(INCIDENT_ID.toString(), POLICE_PHONE_ID.toString(), ACCOUNT_ID);
+                service.manifest(INCIDENT_ID.toString(), ACCOUNT_ID);
 
         assertThat(manifest.tileItems())
                 .allSatisfy(
@@ -201,12 +193,7 @@ class OfflinePackageManifestSourceIntegrationTest {
         UUID incidentId = UUID.fromString("10000000-0000-4000-8000-000000002999");
         when(incidentMapper.findByIncidentId(incidentId)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(
-                        () ->
-                                service.manifest(
-                                        incidentId.toString(),
-                                        POLICE_PHONE_ID.toString(),
-                                        ACCOUNT_ID))
+        assertThatThrownBy(() -> service.manifest(incidentId.toString(), ACCOUNT_ID))
                 .isInstanceOfSatisfying(
                         OfflinePackageApiException.class,
                         exception -> {
@@ -214,69 +201,6 @@ class OfflinePackageManifestSourceIntegrationTest {
                                     .isEqualTo("package_manifest_not_ready");
                             assertThat(exception.status()).isEqualTo(HttpStatus.CONFLICT);
                         });
-    }
-
-    @Test
-    @DisplayName("source-generated fixture manifest accepts installation report")
-    void sourceGeneratedFixtureManifestAcceptsInstallationReport() {
-        givenFixtureSourceRows();
-
-        OfflinePackageManifestResponse manifest =
-                service.manifest(
-                        OfflinePackageRepository.INCIDENT_ID,
-                        OfflinePackageRepository.POLICE_PHONE_ID,
-                        ACCOUNT_ID);
-        OffsetDateTime beforeReport = OffsetDateTime.now(ZoneOffset.UTC).minusSeconds(1);
-
-        OfflinePackageInstallationResponse response =
-                service.reportInstallation(
-                        OfflinePackageRepository.INCIDENT_ID,
-                        "idem-source-generated-fixture-install",
-                        new OfflinePackageInstallationReportRequest(
-                                OfflinePackageRepository.POLICE_PHONE_ID,
-                                manifest.manifestId(),
-                                manifest.manifestVersion(),
-                                "READY",
-                                manifest.packageItems().size(),
-                                manifest.packageItems().size(),
-                                0,
-                                1_778_686_570_000L,
-                                OffsetDateTime.parse("2026-05-13T00:01:00Z"),
-                                true,
-                                List.of(),
-                                null,
-                                1_778_686_570_000L,
-                                0L),
-                        true,
-                        UUID.randomUUID());
-
-        assertThat(response.status()).isEqualTo("READY");
-        assertThat(response.manifestVersion()).isEqualTo(manifest.manifestVersion());
-        assertThat(response.serverTs()).isAfter(beforeReport);
-        assertThat(
-                        jdbcTemplate.queryForObject(
-                                """
-                SELECT COUNT(*)
-                FROM offline_package_installation
-                WHERE offline_package_manifest_id = ?::uuid
-                  AND police_phone_id = ?::uuid
-                """,
-                                Integer.class,
-                                manifest.manifestId(),
-                                OfflinePackageRepository.POLICE_PHONE_ID))
-                .isOne();
-        assertThat(
-                        jdbcTemplate.queryForObject(
-                                """
-                SELECT updated_at
-                FROM offline_package_installation
-                WHERE offline_package_manifest_id = ?::uuid
-                  AND police_phone_id = ?::uuid
-                """,
-                                OffsetDateTime.class,
-                                manifest.manifestId(),
-                                OfflinePackageRepository.POLICE_PHONE_ID))
-                .isAfter(beforeReport);
     }
 
     private void givenSourceRows() {
@@ -384,105 +308,6 @@ class OfflinePackageManifestSourceIntegrationTest {
                                                         .location(jtsPoint("126.918", "35.163"))
                                                         .memo("현장 메모")
                                                         .occurredAt(NOW.plusSeconds(30))
-                                                        .photoSummary(List.of())
-                                                        .build()))
-                                .build());
-    }
-
-    private void givenFixtureSourceRows() {
-        UUID incidentId = UUID.fromString(OfflinePackageRepository.INCIDENT_ID);
-        UUID opId = UUID.fromString("88888888-8888-8888-8888-888888880001");
-        UUID overallAreaId = UUID.fromString("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbb0001");
-        UUID assignedAreaId = UUID.fromString("cccccccc-cccc-cccc-cccc-cccccccc0001");
-        UUID markerId = UUID.fromString("55555555-0000-4000-8000-000000002902");
-
-        IncidentRecord incident = new IncidentRecord();
-        incident.setId(incidentId);
-        incident.setSourceIncidentId(FIXTURE_SOURCE_INCIDENT_ID);
-        incident.setStatus("OPEN");
-        incident.setVersion(8L);
-        when(incidentMapper.findByIncidentId(incidentId)).thenReturn(Optional.of(incident));
-
-        MissingPersonRecord missingPerson = new MissingPersonRecord();
-        missingPerson.setIncidentId(incidentId);
-        missingPerson.setDisplayName("fixture 동적 실종자");
-        missingPerson.setPhotoObjectKey("photo/fixture-dynamic.jpg");
-        missingPerson.setAppearanceText("남색 점퍼");
-        missingPerson.setLastSeenLocationText("북측 능선");
-        missingPerson.setLastSeenAt(NOW);
-        when(incidentMapper.findMissingPersonByIncidentId(incidentId))
-                .thenReturn(Optional.of(missingPerson));
-
-        OperationalPeriodRow op =
-                new OperationalPeriodRow(opId, incidentId, "ACTIVE", 3, NOW, null, "RE_SEARCH", 5L);
-        when(operationalPeriodQuery.list(incidentId)).thenReturn(List.of(op));
-        when(operationalPeriodQuery.current(incidentId)).thenReturn(Optional.empty());
-
-        GeoJsonPolygon overallPolygon =
-                polygon(
-                        "126.910", "35.160", "126.930", "35.160", "126.930", "35.173", "126.910",
-                        "35.173");
-        when(searchAreaQuery.overallOf(incidentId))
-                .thenReturn(
-                        Optional.of(
-                                new OverallSearchAreaResult(
-                                        overallAreaId,
-                                        incidentId,
-                                        "ACTIVE",
-                                        4L,
-                                        overallPolygon,
-                                        List.of(),
-                                        NOW)));
-        SearchAreaRow assignedArea =
-                new SearchAreaRow(
-                        assignedAreaId,
-                        incidentId,
-                        opId,
-                        overallAreaId,
-                        "ACTIVE",
-                        "TEAM",
-                        6L,
-                        polygon(
-                                "126.915", "35.161", "126.920", "35.161", "126.920", "35.166",
-                                "126.915", "35.166"),
-                        List.of(),
-                        NOW,
-                        1L);
-        when(searchAreaQuery.byOp(eq(opId), any()))
-                .thenReturn(new SearchAreaCollection(incidentId, 6L, List.of(assignedArea)));
-        when(assignmentQuery.byOp(opId))
-                .thenReturn(
-                        List.of(
-                                new SearchAreaAssignmentRow(
-                                        UUID.fromString("dddddddd-0000-4000-8000-000000002902"),
-                                        assignedAreaId,
-                                        ACCOUNT_ID,
-                                        ACCOUNT_ID,
-                                        NOW,
-                                        null,
-                                        "ACTIVE",
-                                        6L)));
-
-        when(markerService.list(eq(incidentId), any(), any(), any()))
-                .thenReturn(
-                        MarkersServiceResponse.builder()
-                                .incidentId(incidentId)
-                                .markers(
-                                        List.of(
-                                                MarkerServiceResponse.builder()
-                                                        .id(markerId)
-                                                        .incidentId(incidentId)
-                                                        .opId(opId)
-                                                        .dutyShiftId(null)
-                                                        .accountId(ACCOUNT_ID)
-                                                        .type(MarkerType.CLUE)
-                                                        .supportRequestType(null)
-                                                        .source(MarkerSource.MOCK_SEED)
-                                                        .status(MarkerStatus.ACTIVE)
-                                                        .version(7L)
-                                                        .location(jtsPoint("126.917", "35.162"))
-                                                        .memo("fixture 동적 단서")
-                                                        .occurredAt(NOW)
                                                         .photoSummary(List.of())
                                                         .build()))
                                 .build());

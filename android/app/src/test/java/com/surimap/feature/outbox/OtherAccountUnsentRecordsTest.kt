@@ -1,7 +1,6 @@
 package com.surimap.feature.outbox
 
 import com.surimap.core.network.SuriMapApiResponse
-import com.surimap.core.sync.DependencyGroup
 import com.surimap.core.sync.LocalWarningCode
 import com.surimap.core.sync.LocalWarningMonitor
 import com.surimap.core.sync.LocalWarningSignals
@@ -158,24 +157,6 @@ class OtherAccountUnsentRecordsTest {
     }
 
     @Test
-    fun packageInstallationRowsAreHiddenButStillSent() = runBlocking {
-        val pending = recordPackageInstallation("package-pending")
-        harness.setStatus(recordPackageInstallation("package-final"), "FAILED_FINAL")
-        harness.logIn(ACCOUNT_B)
-
-        assertEquals(0, searchMap(ACCOUNT_B).unsentCount)
-        assertEquals(0, searchMap(ACCOUNT_B).blockedOutboxCount)
-        assertEquals(emptySet<LocalWarningCode>(), localWarnings(ACCOUNT_B))
-        assertTrue(blockedOutbox(ACCOUNT_B).blockedItems.isEmpty())
-        assertNull(blockedOutbox(ACCOUNT_B).pendingSummary)
-        assertEquals(1, outboxDao.observeReplayRowCount(INCIDENT_ID, POLICE_PHONE_ID).first())
-
-        harness.flush()
-
-        assertEquals(listOf(SentRecord(pending, ACCOUNT_B)), harness.sent)
-    }
-
-    @Test
     fun replayRowCountCountsOnlyRowsToSendForIncidentAndPhone() = runBlocking {
         harness.record(ACCOUNT_A, "a-pending")
         harness.setStatus(harness.record(ACCOUNT_A, "a-sending"), "SENDING")
@@ -196,13 +177,6 @@ class OtherAccountUnsentRecordsTest {
             MarkerWriteContext(INCIDENT_ID, OP_ID, POLICE_PHONE_ID, accountId = authorAccountId),
             MarkerUpsertInput(type = "CLUE", location = MarkerLocation(126.9, 35.1))
         )
-    }
-
-    private suspend fun recordPackageInstallation(idempotencyKey: String): String {
-        harness.record(authorAccountId = null, idempotencyKey = idempotencyKey)
-        val row = outboxDao.findByIdempotencyKey(idempotencyKey)!!
-        outboxDao.upsert(row.copy(dependencyGroup = DependencyGroup.PACKAGE_INSTALLATION.name))
-        return idempotencyKey
     }
 
     private suspend fun summary(accountId: String) =
