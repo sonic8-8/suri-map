@@ -35,7 +35,6 @@ public class Sc03PackageTileHarnessRunner {
                     "S2:overall_search_area",
                     "S5:initial_marker",
                     "S8:operational_period",
-                    "S6:outbox_status_write",
                     "S7:mock_tile_catalog",
                     "S7:mock_tile_server_adapter",
                     "S7:maplibre_render_stub");
@@ -115,14 +114,6 @@ public class Sc03PackageTileHarnessRunner {
                                 op ->
                                         Objects.equals(
                                                 op.opId(), OfflinePackageManifestFixtures.OP_ID)));
-        evidence.put(
-                "S6:outbox_status_write",
-                Objects.equals(
-                                sourceConstants.commonOutboxDependencyGroup(),
-                                "PACKAGE_INSTALLATION")
-                        && Objects.equals(
-                                sourceConstants.commonOutboxEntityType(),
-                                "offline_package_installation"));
         evidence.put(
                 "S7:mock_tile_catalog",
                 Objects.equals(
@@ -334,9 +325,7 @@ public class Sc03PackageTileHarnessRunner {
             String commonFixturesZoomRange,
             String commonFixturesTileKeyRange,
             String commonFixturesBlobUriTemplate,
-            String commonFixturesOverallAreaHash,
-            String commonOutboxDependencyGroup,
-            String commonOutboxEntityType) {
+            String commonFixturesOverallAreaHash) {
 
         static SourceConstants load() {
             try {
@@ -345,8 +334,6 @@ public class Sc03PackageTileHarnessRunner {
                         OBJECT_MAPPER.readTree(
                                 root.resolve("test-fixtures/common-fixtures.json").toFile());
                 JsonNode commonFixtures = commonRoot.at("/confirmed/tileManifest");
-                JsonNode packageReplay = commonRoot.at("/confirmed/outboxReplay/sc09PackageReplay");
-                JsonNode writeOperation = packageReplay.path("writeOperation");
 
                 return new SourceConstants(
                         commonFixtures.path("manifestId").asText(),
@@ -355,9 +342,7 @@ public class Sc03PackageTileHarnessRunner {
                                 commonFixtures.path("tileKeyRange").path("maxZ").asInt()),
                         tileKeyRange(commonFixtures.path("tileKeyRange")),
                         commonFixtures.path("blobUriTemplate").asText(),
-                        commonFixtures.path("overallAreaHash").asText(),
-                        packageReplay.path("dependencyGroup").asText(),
-                        writeOperation.path("entityType").asText());
+                        commonFixtures.path("overallAreaHash").asText());
             } catch (IOException exception) {
                 throw new UncheckedIOException("Failed to read SC-03 source constants", exception);
             }

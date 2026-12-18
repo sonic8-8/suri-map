@@ -77,7 +77,7 @@ function getNodeClassName(
 }
 
 function getStateClassName(state: SearchAreaDisplayState) {
-  if (state === 'completed' || state === 'cancelled') return `${styles.stateBadge} ${styles.stateCompleted}`;
+  if (state === 'cancelled') return `${styles.stateBadge} ${styles.stateCompleted}`;
   if (state === 'assignmentDone' || state === 'geometrySaved') return `${styles.stateBadge} ${styles.stateActive}`;
   if (state === 'assignmentPending' || state === 'geometryPending')
     return `${styles.stateBadge} ${styles.stateRequired}`;
@@ -99,7 +99,7 @@ function getDisplayState(
 }
 
 function isSelectableArea(area: AreaTreeNode, assignedAreaIds: Set<string>) {
-  return area.status !== 'COMPLETED' && area.status !== 'CANCELLED' && !isSavedGeometryArea(area, assignedAreaIds);
+  return area.status !== 'CANCELLED' && !isSavedGeometryArea(area, assignedAreaIds);
 }
 
 function getAreaNoticeMessage(
@@ -186,7 +186,6 @@ function canShowBoundaryAction(
 ) {
   return (
     isAssignmentEnabled &&
-    area.status !== 'COMPLETED' &&
     area.status !== 'CANCELLED' &&
     area.id === selectedAreaId &&
     !isSavedGeometryArea(area, assignedAreaIds)

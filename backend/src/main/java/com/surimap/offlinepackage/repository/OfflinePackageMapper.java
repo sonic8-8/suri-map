@@ -7,10 +7,6 @@ import org.apache.ibatis.annotations.Param;
 @Mapper
 public interface OfflinePackageMapper {
 
-    int countPurgeTargetManifestsByIncident(
-            @Param("incidentId") String incidentId,
-            @Param("purgedManifestHash") String purgedManifestHash);
-
     void insertManifest(
             @Param("manifestId") String manifestId,
             @Param("incidentId") String incidentId,
@@ -21,17 +17,6 @@ public interface OfflinePackageMapper {
             @Param("manifestHash") String manifestHash,
             @Param("expiresAt") OffsetDateTime expiresAt,
             @Param("createdAt") OffsetDateTime createdAt);
-
-    void deleteInstallationForPhone(
-            @Param("manifestId") String manifestId, @Param("policePhoneId") String policePhoneId);
-
-    void insertInstallation(@Param("record") OfflinePackageInstallationRecord record);
-
-    int countActiveInstallationsByManifest(@Param("manifestId") String manifestId);
-
-    int countPurgedInstallationsByManifest(@Param("manifestId") String manifestId);
-
-    int countPurgeTargetInstallationsByIncident(@Param("incidentId") String incidentId);
 
     OfflinePackageManifestRecord findCurrentManifestByIncident(
             @Param("incidentId") String incidentId);
@@ -45,16 +30,6 @@ public interface OfflinePackageMapper {
             @Param("manifestHash") String manifestHash,
             @Param("expiresAt") OffsetDateTime expiresAt,
             @Param("createdAt") OffsetDateTime createdAt);
-
-    int markReadyAndPartialInstallationsStale(
-            @Param("sourceManifestId") String sourceManifestId,
-            @Param("updatedAt") OffsetDateTime updatedAt);
-
-    OfflinePackageInstallationRecord findInstallationForPhone(
-            @Param("manifestId") String manifestId, @Param("policePhoneId") String policePhoneId);
-
-    int tombstoneInstallationsByIncident(
-            @Param("incidentId") String incidentId, @Param("updatedAt") OffsetDateTime updatedAt);
 
     int sanitizeManifestPayloadsByIncident(
             @Param("incidentId") String incidentId,

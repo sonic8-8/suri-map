@@ -21,13 +21,13 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 /**
- * SC-10 domain harness: radio_report_received → commander_decision_recorded → area_completed →
- * op_transitioned → handover_saved → board_api_refetched 순서 검증.
+ * SC-10 domain harness: radio_report_received → commander_decision_recorded → op_transitioned →
+ * handover_saved → board_api_refetched 순서 검증.
  *
  * <p>기준 문서: docs/spec/specs/S8.json §harness_fixtures.sc10_op_transition_convergence,
  * docs/spec/harness-scenarios.md §2 SC-10.
  *
- * <p>L2/S4/S3-2 mock 으로만 동작한다. 실제 DB/Spring 없음. 이 harness는 SC-10 시나리오 6단계 순서와 OP/handover board
+ * <p>L2/S4/S3-2 mock 으로만 동작한다. 실제 DB/Spring 없음. 이 harness는 SC-10 시나리오 5단계 순서와 OP/handover board
  * convergence evidence를 생성한다.
  */
 @DisplayName("SC-10 OP 전환·인수인계 harness")
@@ -84,10 +84,10 @@ class Sc10OpHandoverHarnessTest {
         }
     }
 
-    // ── Step 3~4: area_completed + op_transitioned ───────────────────────────
+    // ── Step 3: op_transitioned ──────────────────────────────────────────────
 
     @Nested
-    @DisplayName("SC-10 Step-3~4: 구역 완료·OP 전환")
+    @DisplayName("SC-10 Step-3: OP 전환")
     class OpTransitionStep {
 
         private ManualOpTransitionRequest validRequest() {
@@ -103,7 +103,6 @@ class Sc10OpHandoverHarnessTest {
         @DisplayName("OP 전환 후 새 OP2가 ACTIVE 상태로 반환된다")
         void opTransitionYieldsActiveNewOp() {
             opTransitionPort.stubSuccess();
-            executionLog.add(Sc10Fixtures.STEP_AREA_COMPLETED);
 
             ManualOpTransitionResult result = opTransitionPort.transition(validRequest());
             executionLog.add(Sc10Fixtures.STEP_OP_TRANSITIONED);
@@ -170,10 +169,10 @@ class Sc10OpHandoverHarnessTest {
         }
     }
 
-    // ── Step 5: handover_saved ───────────────────────────────────────────────
+    // ── Step 4: handover_saved ───────────────────────────────────────────────
 
     @Nested
-    @DisplayName("SC-10 Step-5: 인수인계 메모 저장")
+    @DisplayName("SC-10 Step-4: 인수인계 메모 저장")
     class HandoverSavedStep {
 
         private HandoverMemoCreateRequest validMemoRequest() {
@@ -212,10 +211,10 @@ class Sc10OpHandoverHarnessTest {
         }
     }
 
-    // ── Step 6: board_api_refetched (convergence) ────────────────────────────
+    // ── Step 5: board_api_refetched (convergence) ────────────────────────────
 
     @Nested
-    @DisplayName("SC-10 Step-6: board convergence evidence")
+    @DisplayName("SC-10 Step-5: board convergence evidence")
     class BoardConvergenceStep {
 
         @Test
@@ -263,7 +262,7 @@ class Sc10OpHandoverHarnessTest {
         }
 
         @Test
-        @DisplayName("전체 SC-10 시나리오 6단계가 mock으로 순서대로 통과한다")
+        @DisplayName("전체 SC-10 시나리오 5단계가 구역 완료 없이 mock으로 순서대로 통과한다")
         void fullSc10ScenarioPasses() {
             opTransitionPort.stubSuccess();
 
@@ -274,10 +273,7 @@ class Sc10OpHandoverHarnessTest {
             // Step-2: commander_decision_recorded (trigger for OP transition)
             executionLog.add(Sc10Fixtures.STEP_COMMANDER_DECISION_RECORDED);
 
-            // Step-3: area_completed
-            executionLog.add(Sc10Fixtures.STEP_AREA_COMPLETED);
-
-            // Step-4: op_transitioned
+            // Step-3: op_transitioned
             var transitionReq =
                     new ManualOpTransitionRequest(
                             Sc10Fixtures.INCIDENT_ID,
@@ -293,7 +289,7 @@ class Sc10OpHandoverHarnessTest {
             assertThat(transitionResult.publishedEvent().type()).isEqualTo("OP_TRANSITIONED");
             assertThat(transitionResult.publishedEvent().fromOpId()).isEqualTo(Sc10Fixtures.OP1_ID);
 
-            // Step-5: handover_saved
+            // Step-4: handover_saved
             handoverMemoPort.create(
                     new HandoverMemoCreateRequest(
                             Sc10Fixtures.INCIDENT_ID,
@@ -306,7 +302,7 @@ class Sc10OpHandoverHarnessTest {
                             Instant.parse("2026-04-28T09:00:00Z")));
             executionLog.add(Sc10Fixtures.STEP_HANDOVER_SAVED);
 
-            // Step-6: board_api_refetched (convergence query)
+            // Step-5: board_api_refetched (convergence query)
             List<HandoverMemoRow> boardRows =
                     handoverMemoPort.byContext(
                             Sc10Fixtures.INCIDENT_ID, Sc10Fixtures.OP1_ID, null, null);
@@ -315,12 +311,11 @@ class Sc10OpHandoverHarnessTest {
             assertThat(boardRows).hasSize(1);
             assertThat(boardRows.get(0).opId()).isEqualTo(Sc10Fixtures.OP1_ID);
 
-            // harness_execution_log: SC-10 6단계 순서 검증
+            // harness_execution_log: SC-10 5단계 순서 검증
             assertThat(executionLog)
                     .containsExactly(
                             Sc10Fixtures.STEP_RADIO_REPORT_RECEIVED,
                             Sc10Fixtures.STEP_COMMANDER_DECISION_RECORDED,
-                            Sc10Fixtures.STEP_AREA_COMPLETED,
                             Sc10Fixtures.STEP_OP_TRANSITIONED,
                             Sc10Fixtures.STEP_HANDOVER_SAVED,
                             Sc10Fixtures.STEP_BOARD_API_REFETCHED);

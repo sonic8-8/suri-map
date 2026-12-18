@@ -2,7 +2,6 @@ import type { CSSProperties, ReactNode } from 'react';
 import {
   CalendarClock,
   Car,
-  CircleCheckBig,
   Clock3,
   MessageSquarePlus,
   MapPin,
@@ -243,8 +242,6 @@ function getSearchAreaStatusLabel(status: SearchAreaTreeNode['status']) {
   switch (status) {
     case 'ACTIVE':
       return '진행 중';
-    case 'COMPLETED':
-      return '완료';
     case 'CANCELLED':
       return '중단';
     default:
@@ -256,8 +253,6 @@ function getSearchAreaStatusIcon(status: SearchAreaTreeNode['status']) {
   switch (status) {
     case 'ACTIVE':
       return <Clock3 size={14} strokeWidth={2.4} aria-hidden="true" />;
-    case 'COMPLETED':
-      return <CircleCheckBig size={14} strokeWidth={2.4} aria-hidden="true" />;
     case 'CANCELLED':
       return <X size={14} strokeWidth={2.4} aria-hidden="true" />;
     default:
@@ -269,8 +264,6 @@ function getSearchAreaStatusToneClassName(status: SearchAreaTreeNode['status']) 
   switch (status) {
     case 'ACTIVE':
       return styles.statusActive;
-    case 'COMPLETED':
-      return styles.statusClosed;
     case 'CANCELLED':
       return styles.statusDanger;
     default:

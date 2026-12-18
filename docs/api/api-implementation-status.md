@@ -61,7 +61,6 @@ API 문서와 이 표는 Spring REST Docs 전환 전까지 임시 보존한다. 
 | `POST /api/sync/clock` | S6 | 구현 |
 | `POST /api/sync/outbox/requeue` | S6 | 구현 |
 | `GET /api/incidents/{incidentId}/offline-package/manifest` | S7 | 구현 |
-| `POST /api/incidents/{incidentId}/offline-package/installations` | S7 | 구현 |
 | `POST /api/operational-periods` | S8 | 부분 |
 | `GET /api/incidents/{incidentId}/operational-periods` | S8 | 부분 |
 | `POST /api/operational-periods/comparisons` | S8 | 부분 |

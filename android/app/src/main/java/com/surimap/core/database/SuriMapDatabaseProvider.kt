@@ -24,7 +24,8 @@ object SuriMapDatabaseProvider {
                 MIGRATION_6_7,
                 MIGRATION_7_8,
                 MIGRATION_8_9,
-                MIGRATION_9_10
+                MIGRATION_9_10,
+                MIGRATION_10_11
             )
             .build().also { database ->
                 instance = database
@@ -293,6 +294,24 @@ object SuriMapDatabaseProvider {
                       )
                     """.trimIndent()
                 )
+            }
+        }
+
+    // 설치 상태 보고를 없앴으므로 아직 보내지 않은 보고 행과 그 초안을 지운다(#82).
+    // 다른 기록의 행과 초안, 로컬 설치 상태와 항목 상태는 남긴다.
+    internal val MIGRATION_10_11 =
+        object : Migration(10, 11) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    DELETE FROM `local_write_draft`
+                    WHERE `draftId` IN (
+                        SELECT `outbox_id` FROM `android_outbox_row`
+                        WHERE `dependency_group` = 'PACKAGE_INSTALLATION'
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("DELETE FROM `android_outbox_row` WHERE `dependency_group` = 'PACKAGE_INSTALLATION'")
             }
         }
 

@@ -166,7 +166,6 @@ class OfflinePackageManifestContractTest {
                             assertThat(item.itemKey()).isNotBlank();
                             assertThat(item.itemType())
                                     .isIn(OfflinePackageManifestFixtures.PACKAGE_ITEM_TYPES);
-                            assertThat(item.status()).isEqualTo("PENDING");
                             assertThat(item.sourceVersion()).isGreaterThanOrEqualTo(0);
                             assertThat(item.sourceHash()).matches(SHA256_HEX);
                         });

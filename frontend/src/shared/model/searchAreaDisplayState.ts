@@ -4,7 +4,6 @@ import type { SearchAreaHierarchyStatus } from './searchAreaHierarchy';
 export type SearchAreaGeometryState = 'saved' | 'pending';
 
 export type SearchAreaDisplayState =
-  | 'completed'
   | 'cancelled'
   | 'geometrySaved'
   | 'geometryPending'
@@ -20,7 +19,6 @@ export type SearchAreaDisplayStateInput = {
 };
 
 export const searchAreaDisplayStateLabel: Record<SearchAreaDisplayState, string> = {
-  completed: '완료',
   cancelled: '취소됨',
   geometrySaved: '범위 저장됨',
   geometryPending: '범위 지정 필요',
@@ -29,7 +27,6 @@ export const searchAreaDisplayStateLabel: Record<SearchAreaDisplayState, string>
 };
 
 export const searchAreaDisplayStateTone: Record<SearchAreaDisplayState, 'active' | 'closed' | 'neutral' | 'danger'> = {
-  completed: 'closed',
   cancelled: 'closed',
   geometrySaved: 'neutral',
   geometryPending: 'danger',
@@ -38,7 +35,6 @@ export const searchAreaDisplayStateTone: Record<SearchAreaDisplayState, 'active'
 };
 
 export function getSearchAreaDisplayState(input: SearchAreaDisplayStateInput): SearchAreaDisplayState {
-  if (input.status === 'COMPLETED') return 'completed';
   if (input.status === 'CANCELLED') return 'cancelled';
 
   const hasSavedGeometry = input.hasSavedGeometry ?? input.geometryState === 'saved';

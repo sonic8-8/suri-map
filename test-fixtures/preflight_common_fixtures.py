@@ -149,7 +149,6 @@ DB_ALIAS_TO_UUID = {
     "area-precinct-a1": "cccccccc-cccc-cccc-cccc-cccccccc0001",
     "area-precinct-a1-v1": "cccccccc-cccc-cccc-cccc-cccccccc0001",
     "tile-manifest-inc-precinct-001": "77777777-0000-4000-8000-000000000701",
-    "pkg-status-precinct-001": "77777777-0000-4000-8000-000000000901",
     "acct-precinct-cmd": "11111111-1111-1111-1111-111111110001",
     "acct-precinct-car": "11111111-1111-1111-1111-111111110002",
     "acct-precinct-team": "11111111-1111-1111-1111-111111110003",
@@ -170,7 +169,6 @@ DB_ALIAS_TO_UUID = {
     "op-outbox-marker-001": "66666666-0000-4000-8000-000000000601",
     "op-outbox-photo-001": "66666666-0000-4000-8000-000000000602",
     "op-outbox-support-001": "66666666-0000-4000-8000-000000000801",
-    "op-outbox-package-001": "66666666-0000-4000-8000-000000000901",
     "op-outbox-preclose-path-001": "66666666-0000-4000-8000-000000001201",
     "op-outbox-postclose-marker-001": "66666666-0000-4000-8000-000000001202",
     "op-fail-clock-001": "66666666-0000-4000-8000-000000001701",
@@ -792,55 +790,6 @@ def check_internal_consistency(common: dict):
         tile_manifest.get("overallAreaHash") == "overall-area-hash-precinct-current",
         "tileManifest.overallAreaHash must match the current fixture hash (overall-area-hash-precinct-current)",
     )
-
-    package_replay = confirmed["outboxReplay"]["sc09PackageReplay"]
-    package_payload = package_replay["requestPayload"]
-    package_write_operation = package_replay["writeOperation"]
-    package_owner_response = package_replay["expectedOwnerResponse"]
-    ensure(package_replay["idempotencyKey"].startswith("idem-"), "SC-09 package replay idempotencyKey must be fixture-like")
-    ensure(package_replay["dependencyGroup"] == "PACKAGE_INSTALLATION", "SC-09 package replay dependencyGroup mismatch")
-    ensure(package_replay["sourceSpecEndpoint"] == "POST /incidents/{incidentId}/offline-package/installations", "SC-09 package sourceSpecEndpoint mismatch")
-    ensure(package_replay["canonicalApiEndpoint"] == "POST /api/incidents/{incidentId}/offline-package/installations", "SC-09 package canonicalApiEndpoint mismatch")
-    ensure(package_replay["requestMethod"] == "POST", "SC-09 package requestMethod mismatch")
-    ensure(
-        package_replay["requestPath"] == f"/api/incidents/{package_replay['incidentId']}/offline-package/installations",
-        "SC-09 package requestPath mismatch",
-    )
-    ensure(package_replay["requestBodyHash"] == package_replay["bodyHash"], "SC-09 package requestBodyHash/bodyHash mismatch")
-    ensure(package_replay["manifestId"] == confirmed["tileManifest"]["manifestId"], "SC-09 package manifestId mismatch")
-    ensure(package_payload["policePhoneId"] == package_replay["policePhoneId"], "SC-09 package payload policePhoneId mismatch")
-    ensure(package_payload["manifestId"] == package_replay["manifestId"], "SC-09 package payload manifestId mismatch")
-    ensure(package_payload["manifestVersion"] == package_owner_response["manifestVersion"], "SC-09 package payload manifestVersion mismatch")
-    ensure(package_payload["status"] == package_owner_response["status"], "SC-09 package payload status mismatch")
-    ensure(package_payload["version"] == package_owner_response["version"], "SC-09 package payload version mismatch")
-    ensure(package_payload["readyForOfflineUse"] == package_owner_response["readyForOfflineUse"], "SC-09 package payload readyForOfflineUse mismatch")
-    ensure(package_payload["sequence"] == package_replay["sequence"], "SC-09 package payload sequence mismatch")
-    ensure(package_payload["clientTs"] == package_replay["clientTs"], "SC-09 package payload clientTs mismatch")
-    ensure(package_payload["clockOffsetMs"] == package_replay["clockOffsetMs"], "SC-09 package payload clockOffsetMs mismatch")
-    ensure(package_payload["completedItems"] + package_payload["failedItems"] <= package_payload["totalItems"], "SC-09 package payload item counts mismatch")
-    ensure(package_payload["status"] != "READY" or package_payload["completedItems"] == package_payload["totalItems"], "SC-09 READY package must complete all items")
-    ensure(package_payload["status"] != "READY" or package_payload["failedItems"] == 0, "SC-09 READY package must not have failed items")
-    required_write_operation = {
-        "operationId": package_replay["operationId"],
-        "incidentId": package_replay["incidentId"],
-        "policePhoneId": package_replay["policePhoneId"],
-        "dependencyGroup": package_replay["dependencyGroup"],
-        "sequence": package_replay["sequence"],
-        "request_method": package_replay["requestMethod"],
-        "request_path": package_replay["requestPath"],
-        "payload": package_payload,
-        "requestBodyHash": package_replay["requestBodyHash"],
-        "idempotencyKey": package_replay["idempotencyKey"],
-        "clientTs": package_replay["clientTs"],
-        "clockOffsetMs": package_replay["clockOffsetMs"],
-        "clockSyncedAt": package_replay["clockSyncedAt"],
-    }
-    for key, expected in required_write_operation.items():
-        ensure(package_write_operation.get(key) == expected, f"SC-09 package writeOperation {key} mismatch")
-    ensure(package_write_operation["entityId"] == package_owner_response["id"], "SC-09 package writeOperation entityId mismatch")
-    ensure(package_write_operation["entityType"] == "offline_package_installation", "SC-09 package writeOperation entityType mismatch")
-    ensure(isinstance(package_owner_response.get("serverTs"), str) and package_owner_response["serverTs"], "SC-09 package owner response serverTs missing")
-
 
 def check_mock112_seed_alignment(common: dict):
     seed = load_json(MOCK112_SEED_FILE)

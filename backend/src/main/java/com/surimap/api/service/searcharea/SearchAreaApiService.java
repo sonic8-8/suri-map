@@ -61,7 +61,6 @@ public class SearchAreaApiService implements SearchAreaQuery {
 
     private static final String ACTIVE = "ACTIVE";
     private static final String CANCELLED = "CANCELLED";
-    private static final String COMPLETED = "COMPLETED";
     private static final String OVERALL = "OVERALL";
     private static final String UNIT = "UNIT";
     private static final String TEAM = "TEAM";
@@ -543,17 +542,9 @@ public class SearchAreaApiService implements SearchAreaQuery {
                         }
                         geometry = request.geometry();
                     }
-                    String nextStatus = existing.status();
-                    if (request.nextStatus() != null) {
-                        requireOpId(request.opId());
-                        if (!Objects.equals(existing.opId(), request.opId())) {
-                            throw SearchAreaApiException.writeConflict();
-                        }
-                        nextStatus = requireStatus(request.nextStatus());
-                    }
                     SearchAreaRecord updated =
                             existing.withMutation(
-                                    nextStatus,
+                                    existing.status(),
                                     existing.historyCount() + 1,
                                     existing.version() + 1,
                                     geometry);
@@ -854,22 +845,11 @@ public class SearchAreaApiService implements SearchAreaQuery {
             nextGeoJsonGeometry = request.geometry();
         }
 
-        String nextStatus = existing.status();
-        boolean statusChanged = false;
-        if (request.nextStatus() != null) {
-            requireOpId(request.opId());
-            if (!Objects.equals(existing.operationalPeriodId(), request.opId())) {
-                throw SearchAreaApiException.writeConflict();
-            }
-            nextStatus = requireStatus(request.nextStatus());
-            statusChanged = !Objects.equals(existing.status(), nextStatus);
-        }
-
         Instant now = Instant.now();
         long nextVersion = existing.version() + 1;
         int updated =
                 searchAreaMapper.updateMutation(
-                        searchAreaId, nextStatus, nextGeometry, nextVersion, now);
+                        searchAreaId, existing.status(), nextGeometry, nextVersion, now);
         if (updated != 1) {
             throw SearchAreaApiException.writeConflict();
         }
@@ -880,9 +860,9 @@ public class SearchAreaApiService implements SearchAreaQuery {
                 new SearchAreaHistoryPersistenceRecord(
                         UUID.randomUUID(),
                         searchAreaId,
-                        statusChanged ? "STATUS_CHANGED" : "GEOMETRY_UPDATED",
+                        "GEOMETRY_UPDATED",
                         existing.status(),
-                        nextStatus,
+                        existing.status(),
                         existing.geometry(),
                         nextGeometry,
                         request.memo(),
@@ -1093,13 +1073,6 @@ public class SearchAreaApiService implements SearchAreaQuery {
             return areaLevel;
         }
         throw SearchAreaApiException.writeConflict();
-    }
-
-    private String requireStatus(String status) {
-        if (ACTIVE.equals(status) || COMPLETED.equals(status) || CANCELLED.equals(status)) {
-            return status;
-        }
-        throw SearchAreaApiException.areaStateConflict();
     }
 
     private void requireOpId(UUID opId) {

@@ -338,7 +338,7 @@ function readSearchAreaLevel(
 
 function readSearchAreaStatus(row: Record<string, unknown>): SearchAreaHierarchyStatus {
   const status = readString(row, 'status');
-  return status === 'COMPLETED' || status === 'CANCELLED' ? status : 'ACTIVE';
+  return status === 'CANCELLED' ? status : 'ACTIVE';
 }
 
 function readAssignedAccounts(row: Record<string, unknown>): SearchAreaAssignedAccount[] {

@@ -66,8 +66,8 @@ public class OverallSearchAreaService {
     /**
      * overall_search_area를 수정한다.
      *
-     * <p>entity ID를 유지한 채 version을 증가시키고 이전 버전 row를 CANCELLED history로 보존한다. S2.json
-     * §state_machines 허용 상태: ACTIVE|COMPLETED|CANCELLED.
+     * <p>entity ID를 유지한 채 version을 증가시키고 이전 버전 row를 CANCELLED history로 보존한다. 수색 구역 상태는 ACTIVE와
+     * CANCELLED 두 가지다.
      */
     public OverallSearchAreaCommandResponse update(UpdateOverallSearchAreaServiceRequest request) {
         OverallSearchAreaRow existing = findActiveById(request.overallSearchAreaId());

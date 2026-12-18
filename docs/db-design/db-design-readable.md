@@ -69,8 +69,7 @@
 | 데이터 | 의미와 구분 |
 |---|---|
 | `idempotency_record` | 같은 쓰기 요청의 중복 생성 방지와 기존 응답 재사용. 현재 고유 키는 `idempotency_key + request_path + request_method`이며 키 하나만으로 전역 유일한 구조는 아니다. |
-| `offline_package_manifest` | 사건·실종자·차수·구역·초기 마커·타일을 내려받기 위한 구성표. 구성 버전·해시와 단말 설치 상태를 분리한다. |
-| `offline_package_installation` | 특정 manifest를 특정 업무폰에 적재한 상태. 서버가 받은 상태 보고이지 실제 오프라인 재열람 성공 증거는 아니다. |
+| `offline_package_manifest` | 사건, 실종자, 수색 차수, 수색 구역, 초기 마커, 타일을 내려받기 위한 구성표다. 서버에는 구성 버전, 해시, manifest payload, 만료 시각과 파기 표식이 저장된다. 파기할 때는 manifest payload가 정리된다. 설치 상태는 서버에 두지 않는다. |
 | `fcm_token` | 계정·업무폰·앱 설치 인스턴스에 연결된 Android 푸시 토큰. 인증용 refresh token과 다르다. |
 | `event_dispatch_job` | 업무 변경에 따라 전송할 이벤트와 작업 상태. 작업 완료를 브라우저 표시·FCM 수신 완료로 해석하지 않는다. |
 | `incident_data_purge` | 사건별 민감 데이터 파기 진행·기한·오류. 사건 자체를 없애는 테이블이 아니다. |

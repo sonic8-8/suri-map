@@ -18,10 +18,6 @@ export function filterSearchAreasByLegendFilters(
         return selectedFilterIdSet.has('unit_area');
       }
 
-      if (feature.properties.areaLevel === 'TEAM' && feature.properties.status === 'COMPLETED') {
-        return selectedFilterIdSet.has('completed_team_area');
-      }
-
       if (feature.properties.areaLevel === 'TEAM') {
         return selectedFilterIdSet.has('team_area');
       }

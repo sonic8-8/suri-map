@@ -5,11 +5,8 @@ import com.surimap.core.database.SuriMapDatabase
 import com.surimap.core.map.OfflineTileCache
 import com.surimap.core.network.AccessTokenProvider
 import com.surimap.core.network.SuriMapApiClient
-import com.surimap.core.sync.RoomSyncClient
 import java.io.File
-import java.nio.charset.StandardCharsets
 import java.time.Instant
-import java.util.UUID
 import kotlin.reflect.KClass
 import kotlinx.coroutines.runBlocking
 import okhttp3.Call
@@ -54,7 +51,7 @@ class RoomOfflinePackageWorkerInstallerTest {
     }
 
     @Test
-    fun installsManifestItemsIntoRoomAndReportsReadyInstallation() = runBlocking {
+    fun installsManifestItemsIntoRoomWithoutQueuingInstallationReport() = runBlocking {
         val installer =
             roomInstaller(
                 manifestBody =
@@ -79,8 +76,6 @@ class RoomOfflinePackageWorkerInstallerTest {
             manifestId = MANIFEST_ID
         )
         val installation = database.offlinePackageInstallationDao().find(INCIDENT_ID, POLICE_PHONE_ID)
-        val outboxRows = database.outboxDao().findByIncidentId(INCIDENT_ID)
-        val outboxRow = outboxRows.single()
 
         assertEquals(listOf("incident-meta", "tile-1"), items.map { it.itemKey })
         assertTrue(items.all { it.status == "DOWNLOADED" || it.status == "SKIPPED" })
@@ -90,17 +85,9 @@ class RoomOfflinePackageWorkerInstallerTest {
         )
         assertEquals("READY", installation!!.status)
         assertTrue(installation.readyForOfflineUse)
-        assertEquals("PACKAGE_INSTALLATION", outboxRow.dependencyGroup)
-        assertEquals("e54c8c5a-802f-352d-b366-ee430f0bbea5", outboxRow.operationId)
-        assertEquals(125L, outboxRow.clockOffsetMs)
-        assertEquals(CLOCK_SYNCED_AT.toEpochMilli(), outboxRow.clockSyncedAt)
-        assertEquals(
-            "/api/incidents/$INCIDENT_ID/offline-package/installations",
-            outboxRow.requestPath
-        )
-        val draft = database.localWriteDraftDao().findById(outboxRow.outboxId)
-        assertEquals("offline_package_installation", draft!!.entityType)
-        assertEquals(expectedInstallationEntityId(), draft.entityId)
+        assertEquals(18, installation.readyManifestVersion)
+        assertTrue(database.outboxDao().findByIncidentId(INCIDENT_ID).isEmpty())
+        assertEquals(0L, localWriteDraftCount())
     }
 
     @Test
@@ -222,6 +209,12 @@ class RoomOfflinePackageWorkerInstallerTest {
         )
     }
 
+    private fun localWriteDraftCount(): Long =
+        database.openHelper.readableDatabase.query("SELECT COUNT(*) FROM local_write_draft").use { cursor ->
+            cursor.moveToFirst()
+            cursor.getLong(0)
+        }
+
     private fun roomInstaller(
         manifestBody: String,
         tileBytes: ByteArray,
@@ -229,7 +222,6 @@ class RoomOfflinePackageWorkerInstallerTest {
     ): RoomOfflinePackageWorkerInstaller {
         val repository =
             OfflinePackageRepository(
-                syncClient = RoomSyncClient(database),
                 apiClient =
                 SuriMapApiClient(
                     baseUrl = "https://suri-map.internal",
@@ -258,7 +250,6 @@ class RoomOfflinePackageWorkerInstallerTest {
             {
               "itemKey": "incident-meta",
               "itemType": "INCIDENT_META",
-              "status": "PENDING",
               "sourceVersion": 7,
               "sourceHash": "sha256:incident",
               "payload": {"title": "광주 북구 산악 실종"}
@@ -266,7 +257,6 @@ class RoomOfflinePackageWorkerInstallerTest {
             {
               "itemKey": "tile-1",
               "itemType": "TILE",
-              "status": "PENDING",
               "sourceVersion": 18,
               "sourceHash": "$tileSourceHash",
               "tile": {
@@ -300,7 +290,6 @@ class RoomOfflinePackageWorkerInstallerTest {
             {
               "itemKey": "incident-meta",
               "itemType": "INCIDENT_META",
-              "status": "PENDING",
               "sourceVersion": 7,
               "sourceHash": "sha256:incident",
               "payload": {"title": "광주 북구 산악 실종"}
@@ -308,7 +297,6 @@ class RoomOfflinePackageWorkerInstallerTest {
             {
               "itemKey": "tile-manifest:tile-manifest-inc-precinct-001",
               "itemType": "TILE",
-              "status": "PENDING",
               "sourceVersion": 18,
               "sourceHash": "sha256:tile-manifest"
             }
@@ -353,10 +341,5 @@ class RoomOfflinePackageWorkerInstallerTest {
         const val POLICE_PHONE_ID = "50000000-0000-0000-0000-000000000001"
         const val MANIFEST_ID = "77777777-0000-4000-8000-000000000701"
         val CLOCK_SYNCED_AT: Instant = Instant.parse("2026-05-11T06:00:00.125Z")
-
-        fun expectedInstallationEntityId(): String = UUID.nameUUIDFromBytes(
-            "offline-package-installation:$INCIDENT_ID:$POLICE_PHONE_ID:$MANIFEST_ID"
-                .toByteArray(StandardCharsets.UTF_8)
-        ).toString()
     }
 }

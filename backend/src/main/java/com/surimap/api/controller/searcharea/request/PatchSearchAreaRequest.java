@@ -10,5 +10,4 @@ public record PatchSearchAreaRequest(
         GeoJsonPolygon geometry,
         String memo,
         Long expectedVersion,
-        String nextStatus,
         @NotNull OffsetDateTime clientTs) {}

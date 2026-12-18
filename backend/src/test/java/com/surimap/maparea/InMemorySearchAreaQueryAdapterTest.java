@@ -183,17 +183,17 @@ class InMemorySearchAreaQueryAdapterTest {
                 BoundaryAreaFixtures.INCIDENT_ID,
                 BoundaryAreaFixtures.OP1_ID,
                 null,
-                "COMPLETED",
+                "CANCELLED",
                 4L,
                 GeometryFixtures.validSearchAreaPolygon(),
                 now,
                 now);
 
         SearchAreaFilters filters =
-                new SearchAreaFilters(List.of("ACTIVE"), null, null, null, null, false);
+                new SearchAreaFilters(List.of("ACTIVE"), null, null, null, null, true);
         SearchAreaCollection col = adapter.byIncident(BoundaryAreaFixtures.INCIDENT_ID, filters);
         assertThat(col.areas()).allMatch(r -> "ACTIVE".equals(r.status()));
-        assertThat(col.areas()).noneMatch(r -> "COMPLETED".equals(r.status()));
+        assertThat(col.areas()).noneMatch(r -> "CANCELLED".equals(r.status()));
     }
 
     @Test

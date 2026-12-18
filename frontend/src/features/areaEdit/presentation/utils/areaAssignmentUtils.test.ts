@@ -40,10 +40,9 @@ describe('areaAssignmentUtils', () => {
     expect(isAssignableSearchAreaLeaf(team, new Set())).toBe(true);
   });
 
-  it('does not assign overall, pending, completed, or cancelled areas', () => {
+  it('does not assign overall, pending, or cancelled areas', () => {
     expect(isAssignableSearchAreaLeaf(areaNode({ kind: 'overall' }), new Set())).toBe(false);
     expect(isAssignableSearchAreaLeaf(areaNode({ geometryState: 'pending' }), new Set())).toBe(false);
-    expect(isAssignableSearchAreaLeaf(areaNode({ status: 'COMPLETED' }), new Set())).toBe(false);
     expect(isAssignableSearchAreaLeaf(areaNode({ status: 'CANCELLED' }), new Set())).toBe(false);
   });
 });

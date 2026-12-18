@@ -146,50 +146,6 @@ class SearchAreaApiContractTest {
             organizationType = OrganizationType.MISSING_TEAM,
             channel = Channel.WEB,
             roles = {Role.MISSING_TEAM_COMMANDER})
-    @DisplayName("status PATCH requires opId even for OVERALL areas")
-    void overallStatusPatchRequiresOperationalPeriod() throws Exception {
-        String areaId =
-                mockMvc.perform(
-                                post("/api/search-areas")
-                                        .header("Authorization", "Bearer commander")
-                                        .header("X-Client-Channel", "WEB")
-                                        .header(
-                                                "Idempotency-Key",
-                                                "idem-area-overall-status-conflict")
-                                        .contentType(MediaType.APPLICATION_JSON)
-                                        .content(overallCreateBody()))
-                        .andExpect(status().isCreated())
-                        .andReturn()
-                        .getResponse()
-                        .getContentAsString()
-                        .replaceAll(".*\"id\"\\s*:\\s*\"([^\"]+)\".*", "$1");
-
-        mockMvc.perform(
-                        patch("/api/search-areas/{searchAreaId}", areaId)
-                                .header("Authorization", "Bearer commander")
-                                .header("X-Client-Channel", "WEB")
-                                .header(
-                                        "Idempotency-Key",
-                                        "idem-area-overall-status-conflict-patch")
-                                .contentType(MediaType.APPLICATION_JSON)
-                                .content(
-                                        """
-                    {
-                      "nextStatus": "COMPLETED",
-                      "expectedVersion": 1,
-                      "clientTs": "2026-05-11T09:32:00+09:00"
-                    }
-                    """))
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.error", is("write_conflict")));
-    }
-
-    @Test
-    @WithMockAccount(
-            accountType = AccountType.COMMAND,
-            organizationType = OrganizationType.MISSING_TEAM,
-            channel = Channel.WEB,
-            roles = {Role.MISSING_TEAM_COMMANDER})
     @DisplayName("non-Polygon geometry returns invalid_geometry")
     void rejectsNonPolygonGeometry() throws Exception {
         mockMvc.perform(
@@ -232,8 +188,8 @@ class SearchAreaApiContractTest {
             organizationType = OrganizationType.MISSING_TEAM,
             channel = Channel.WEB,
             roles = {Role.MISSING_TEAM_COMMANDER})
-    @DisplayName("PATCH /api/search-areas/{searchAreaId} changes status without /state alias")
-    void patchesStatusOnCanonicalSearchAreaPath() throws Exception {
+    @DisplayName("PATCH /api/search-areas/{searchAreaId}는 도형을 바꾸고 nextStatus로는 상태를 바꾸지 않는다")
+    void patchUpdatesGeometryWithoutChangingStatus() throws Exception {
         createOverall();
         String areaId =
                 createUnitArea("idem-area-unit-001")
@@ -242,61 +198,39 @@ class SearchAreaApiContractTest {
                         .getContentAsString()
                         .replaceAll(".*\"id\"\\s*:\\s*\"([^\"]+)\".*", "$1");
 
+        // when: 옛 클라이언트처럼 nextStatus를 함께 보내 도형을 바꾼다.
         mockMvc.perform(
                         patch("/api/search-areas/{searchAreaId}", areaId)
                                 .header("Authorization", "Bearer commander")
                                 .header("X-Client-Channel", "WEB")
-                                .header("Idempotency-Key", "idem-area-complete-001")
+                                .header("Idempotency-Key", "idem-area-geometry-001")
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(
                                         """
                     {
-                      "opId": "70000000-0000-0000-0000-000000000001",
                       "nextStatus": "COMPLETED",
-                      "memo": "구역 수색 완료",
+                      "geometry": {
+                        "type": "Polygon",
+                        "coordinates": [[
+                          [126.905000, 35.158000],
+                          [126.914000, 35.158000],
+                          [126.914000, 35.165000],
+                          [126.905000, 35.165000],
+                          [126.905000, 35.158000]
+                        ]]
+                      },
+                      "memo": "도형 조정",
                       "expectedVersion": 1,
                       "clientTs": "2026-05-11T09:30:00+09:00"
                     }
                     """))
+                // then: 도형과 버전만 바뀌고 상태는 ACTIVE로 남는다.
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id", is(areaId)))
-                .andExpect(jsonPath("$.status", is("COMPLETED")))
+                .andExpect(jsonPath("$.status", is("ACTIVE")))
+                .andExpect(jsonPath("$.geometry.coordinates[0][1][0]", is(126.914)))
                 .andExpect(jsonPath("$.historyCount", is(2)))
                 .andExpect(jsonPath("$.version", is(2)));
-    }
-
-    @Test
-    @WithMockAccount(
-            accountType = AccountType.COMMAND,
-            organizationType = OrganizationType.MISSING_TEAM,
-            channel = Channel.WEB,
-            roles = {Role.MISSING_TEAM_COMMANDER})
-    @DisplayName("status PATCH requires matching operational period")
-    void statusPatchRequiresMatchingOperationalPeriod() throws Exception {
-        createOverall();
-        String areaId =
-                createUnitArea("idem-area-unit-status-conflict")
-                        .andReturn()
-                        .getResponse()
-                        .getContentAsString()
-                        .replaceAll(".*\"id\"\\s*:\\s*\"([^\"]+)\".*", "$1");
-
-        mockMvc.perform(
-                        patch("/api/search-areas/{searchAreaId}", areaId)
-                                .header("Authorization", "Bearer commander")
-                                .header("X-Client-Channel", "WEB")
-                                .header("Idempotency-Key", "idem-area-status-conflict")
-                                .contentType(MediaType.APPLICATION_JSON)
-                                .content(
-                                        """
-                    {
-                      "nextStatus": "COMPLETED",
-                      "expectedVersion": 1,
-                      "clientTs": "2026-05-11T09:31:00+09:00"
-                    }
-                    """))
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.error", is("write_conflict")));
     }
 
     @Test

@@ -51,7 +51,7 @@ function getAreaIdentityColorStyle(colorToken: AreaColorToken): AreaIdentityColo
 }
 
 function getStateClassName(state: SearchAreaDisplayState) {
-  if (state === 'completed' || state === 'cancelled') return `${styles.stateBadge} ${styles.stateCompleted}`;
+  if (state === 'cancelled') return `${styles.stateBadge} ${styles.stateCompleted}`;
   if (state === 'assignmentDone' || state === 'geometrySaved') return `${styles.stateBadge} ${styles.stateActive}`;
   if (state === 'geometryPending') return `${styles.stateBadge} ${styles.stateRequired}`;
   return styles.stateBadge;
@@ -137,10 +137,10 @@ function getDisplayState(area: SearchAreaTreeNode, assignedAreaIds: Set<string>)
   });
 }
 
-function getNodeClassName(area: SearchAreaTreeNode, assignedAreaIds: Set<string>) {
+function getNodeClassName(area: SearchAreaTreeNode) {
   if (area.kind === 'overall') return styles.nodeRow;
   if (area.kind === 'unit') return area.children?.length ? styles.unitToggle : styles.unitStaticRow;
-  return `${styles.teamNode}${getDisplayState(area, assignedAreaIds) === 'completed' ? ` ${styles.teamCompleted}` : ''}`;
+  return styles.teamNode;
 }
 
 function getStructureLabel(area: SearchAreaTreeNode) {
@@ -160,7 +160,6 @@ function getNextActionLabel(area: SearchAreaTreeNode, displayState: SearchAreaDi
   const hasChildren = (area.children ?? []).length > 0;
   const assignedCount = getAssignedCount(area);
 
-  if (displayState === 'completed') return '수색 완료';
   if (displayState === 'cancelled') return '운영 중지';
   if (area.geometryState !== 'saved') return '구역 저장 필요';
   if (hasChildren) return '하위 구역 확인';
@@ -219,7 +218,7 @@ function AreaNode({
   const areaTitle = getAreaTitle(area, assignedAccountNames);
   const areaKindLabel = null;
   const rowClassName = [
-    getNodeClassName(area, assignedAreaIds),
+    getNodeClassName(area),
     styles.areaRowButton,
     selectedSearchAreaId === area.id ? styles.areaRowSelected : '',
   ]

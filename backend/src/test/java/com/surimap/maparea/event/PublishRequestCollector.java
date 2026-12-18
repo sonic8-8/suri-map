@@ -1,8 +1,6 @@
 package com.surimap.maparea.event;
 
-import com.surimap.maparea.event.SearchAreaEventPublisher.StateTransitionPublishRequest;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -18,7 +16,6 @@ import java.util.stream.Collectors;
 public class PublishRequestCollector implements SearchAreaEventPublisher {
 
     private final List<SearchAreaEventPublisher.PublishRequest> collected = new ArrayList<>();
-    private final List<StateTransitionPublishRequest> stateTransitions = new ArrayList<>();
     private final Set<String> recordedMutatedTables = new LinkedHashSet<>();
 
     @Override
@@ -30,23 +27,8 @@ public class PublishRequestCollector implements SearchAreaEventPublisher {
     }
 
     @Override
-    public void publish(StateTransitionPublishRequest request) {
-        stateTransitions.add(request);
-        SearchAreaEventPublisher.super.publish(request);
-    }
-
-    @Override
     public void recordMutatedTable(String tableName) {
         recordedMutatedTables.add(tableName);
-    }
-
-    /**
-     * 상태 전이 이벤트 발행 요청 목록을 반환한다.
-     *
-     * @return 상태 전이 발행 요청 목록
-     */
-    public List<StateTransitionPublishRequest> collected() {
-        return Collections.unmodifiableList(stateTransitions);
     }
 
     /**
@@ -122,7 +104,6 @@ public class PublishRequestCollector implements SearchAreaEventPublisher {
     /** 수집된 데이터를 초기화한다. */
     public void clear() {
         collected.clear();
-        stateTransitions.clear();
         recordedMutatedTables.clear();
     }
 
@@ -132,6 +113,6 @@ public class PublishRequestCollector implements SearchAreaEventPublisher {
      * @return 수집된 이벤트가 없으면 true
      */
     public boolean isEmpty() {
-        return collected.isEmpty() && stateTransitions.isEmpty() && recordedMutatedTables.isEmpty();
+        return collected.isEmpty() && recordedMutatedTables.isEmpty();
     }
 }

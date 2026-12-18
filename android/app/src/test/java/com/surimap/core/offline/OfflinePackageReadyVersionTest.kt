@@ -4,10 +4,6 @@ import androidx.room.Room
 import com.surimap.core.database.SuriMapDatabase
 import com.surimap.core.map.OfflineTileCache
 import com.surimap.core.network.SuriMapApiClient
-import com.surimap.core.sync.EnqueueResult
-import com.surimap.core.sync.LocalWriteOperation
-import com.surimap.core.sync.RoomSyncClient
-import com.surimap.core.sync.SyncClient
 import com.surimap.testing.StubCallFactory
 import java.io.File
 import java.io.IOException
@@ -17,7 +13,6 @@ import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertThrows
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -104,26 +99,6 @@ class OfflinePackageReadyVersionTest {
     }
 
     @Test
-    fun installationReportFailureKeepsReadyVersion() {
-        val failingSyncClient =
-            object : SyncClient {
-                override suspend fun enqueue(writeOperation: LocalWriteOperation): EnqueueResult =
-                    throw IOException("report failed")
-            }
-
-        assertThrows(IOException::class.java) {
-            runBlocking {
-                install(
-                    callFactory = StubCallFactory { 200 to manifest(version = 1) },
-                    syncClient = failingSyncClient
-                ) { TILE_BYTES }
-            }
-        }
-
-        assertEquals(1, runBlocking { installation() }?.readyManifestVersion)
-    }
-
-    @Test
     fun manifestNetworkFailureAndServerErrorAreRetried() = runBlocking {
         assertEquals(
             OfflinePackageInstallResult.Retry,
@@ -155,13 +130,11 @@ class OfflinePackageReadyVersionTest {
 
     private suspend fun install(
         callFactory: StubCallFactory,
-        syncClient: SyncClient = RoomSyncClient(database),
         fetchBytes: (OfflinePackageDownloadItem) -> ByteArray
     ): OfflinePackageInstallResult = RoomOfflinePackageWorkerInstaller(
         database = database,
         repository =
         OfflinePackageRepository(
-            syncClient = syncClient,
             apiClient = SuriMapApiClient(baseUrl = "https://suri-map.internal", callFactory = callFactory)
         ),
         fetchBytes = { item -> fetchBytes(item) },
@@ -181,7 +154,7 @@ class OfflinePackageReadyVersionTest {
               "manifestVersion": $version,
               "tileItems": [$tiles],
               "packageItems": [
-                {"itemKey": "incident-meta", "itemType": "INCIDENT_META", "status": "PENDING",
+                {"itemKey": "incident-meta", "itemType": "INCIDENT_META",
                  "sourceVersion": 1, "sourceHash": "sha256:incident"}
               ]
             }

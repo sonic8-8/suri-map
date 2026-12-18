@@ -1,20 +1,21 @@
 # 수색 구역과 담당 배정
 
-전체 수색 범위, 하위 구역, 담당 배정·완료·분할을 바꿀 때 확인한다. 옛 S2 요구와 2026-09-21 정적 코드 대조 결과다. 문서 정리 중 API·상태·도형 규칙을 새로 확정하거나 구현에 맞춰 없애지 않았다.
+전체 수색 범위, 하위 구역, 담당 배정과 분할을 바꿀 때 확인한다. 옛 S2 요구와 2026-09-21 정적 코드 대조 결과다. 2026-09-21 문서 정리 당시에는 API, 상태, 도형 규칙을 새로 확정하거나 구현에 맞춰 없애지 않았다.
 
 ## 사람이 정하는 수색 범위와 상태
 
 - 전체 수색 범위는 `search_area.area_level=OVERALL`, 하위 구역은 `UNIT`·`TEAM`으로 표현한다. 사건 참여 배정과 구역 담당 배정은 다른 개념이다. 경로가 지나갔다고 구역을 자동 완료하거나 누락·다음 투입 구역을 판단하지 않는다.
-- **기존 요구**: 웹 지휘자가 생성·수정·분할·담당 배정·완료를 결정하고 앱은 받은 구역을 조회한다. 상태·도형 변경에는 이전/이후 값, 처리 계정, 시각, 메모를 남긴다. 완료 후 재개는 명시적 결정이며, 취소 상태의 임의 전이는 허용하지 않는다.
-- 원문은 `OVERALL` 통합 모델과 옛 별도 `overall_search_area`·`SUPERSEDED`·`state` 설명이 섞여 있었다. 현재 [SQL](../../backend/src/main/resources/mapper/maparea/SearchAreaMapper.xml)의 `status`·계층 구조와 대조하며 과거 설명을 그대로 복원하지 않는다. `historyCount`는 전체 이력 행 수이므로 완료 횟수와 동일하다고 가정하지 않는다.
+- **기존 요구**: 지휘관은 웹에서 수색 구역의 생성, 수정, 분할, 담당 배정을 결정한다. 현장 경찰관은 앱에서 받은 수색 구역을 조회한다. 상태와 도형을 바꿀 때는 이전 값, 이후 값, 처리 계정, 시각, 메모를 남긴다.
+- **현재 규칙 (2026-12-18 #81)**: 수색 구역의 완료와 완료 후 재개 요구를 없앴다. 수색 구역 상태는 `ACTIVE`와 `CANCELLED`뿐이다. `CANCELLED`는 분할로 더 쓰지 않는 원래 구역이다. 지휘관은 얼마나 수색됐는지 수색 경로와 수색 이력 요약으로 본다.
+- 원문에는 `OVERALL` 통합 모델과 옛 별도 `overall_search_area`, `SUPERSEDED`, `state` 설명이 섞여 있었다. 현재 [SQL](../../backend/src/main/resources/mapper/maparea/SearchAreaMapper.xml)의 `status` 및 계층 구조와 대조한다. 과거 설명을 그대로 복원하지 않는다. `historyCount`는 전체 이력 행 수다.
 
 ## 실제 API에 연결된 검증
 
-- [Controller](../../backend/src/main/java/com/surimap/api/controller/searcharea/SearchAreaController.java)는 [SearchAreaApiService](../../backend/src/main/java/com/surimap/api/service/searcharea/SearchAreaApiService.java)를 호출한다. 별도 구역·상태 전이·공간 검증 클래스가 있다는 사실만으로 공개 API가 그 규칙을 사용하는 것은 아니다.
+- [Controller](../../backend/src/main/java/com/surimap/api/controller/searcharea/SearchAreaController.java)는 [SearchAreaApiService](../../backend/src/main/java/com/surimap/api/service/searcharea/SearchAreaApiService.java)를 호출한다. 별도 구역 클래스와 공간 검증 클래스가 있다는 사실만으로 공개 API에 그 규칙이 적용되는 것은 아니다. 별도 상태 전이 클래스는 2026-12-18 #81에서 지웠다.
 - **기존 도형 요구**: `[경도, 위도]`, EPSG:4326, 닫힌 Polygon, 연속 중복점 제거·소수 6자리 정규화, 빈 도형·자기 교차·최소 면적 미달 거부, 상위 범위 내부 포함, 분할 자식 간 면적 중복 거부다.
 - **현재 차이**: API Service는 [기본 Validator](../../backend/src/main/java/com/surimap/maparea/geometry/validation/GeometryValidator.java)를 호출하지만 반환된 정규화 좌표를 저장에 사용하지 않는다. 면적·상위 포함·자식 겹침을 검사하는 [GeometryValidationService](../../backend/src/main/java/com/surimap/maparea/geometry/validation/GeometryValidationService.java)도 이 API의 호출 경로에 없다. 실제 HTTP 입력부터 DB 제약까지 재현해 확인해야 한다.
 - **범위값의 차이**: 원문 fixture bbox는 서울 일대지만 [현재 기본 정책](../../backend/src/main/java/com/surimap/maparea/geometry/policy/GeometryPolicy.java)의 `s2HarnessDefault()`는 광주 일대 좌표를 사용한다. 400㎡·소수 6자리·시험 bbox를 실제 모든 사건에 적용할 정책으로 자동 채택하지 않는다.
-- 사건별 권한·종료 차단·현재 차수 검증도 각 write에서 확인한다. 공용 권한 검사의 한계는 [인증 기록](./authentication.md#권한-검사와-실패-순서)에 있다. 현재 API의 상태 변경은 허용 문자열을 확인하지만 기존 상태에서의 전이표를 검사하지 않는다.
+- 사건별 권한, 종료 차단, 현재 수색 차수 검증도 각 write에서 확인한다. 공용 권한 검사의 한계는 [인증 기록](./authentication.md#권한-검사와-실패-순서)에 있다. 2026-12-18 #81부터 수색 구역 수정 요청(PATCH)에서는 도형과 변경 메모만 바꾼다. 수색 구역 상태는 분할 요청에서만 바뀐다.
 - **경계 알림 생성의 사건 권한 확인 누락 (2026-11-17 확인)**: `POST /api/search-area-boundary-alerts` 요청에서는 요청 계정의 구역 담당 배정(`search_area_assignment`)만 확인된다. 사건 참여 배정(`incident_assignment`)은 확인되지 않는다. 그래서 사건 참여 배정이 회수돼도 구역 담당 배정이 남은 계정은 경계 알림을 저장할 수 있다. 요구는 그 사건에 사건 권한이 있는 계정만 경계 알림을 보내는 것이다. 이 요구는 아직 구현되지 않았다. 사건 권한의 뜻은 [수색 경로 기능 정의 문서](search-path.md#경로의-주체와-생명주기)를 따른다. 근거는 [spec #44 댓글](https://github.com/sonic8-8/suri-map/issues/44#issuecomment-6931471546)이다.
   - 검수자는 테스트용 PostGIS에서 새 요청을 재현했다. 검수자는 모의 인증 계정으로 MockMvc 요청을 보냈다. 보안 필터는 끈 상태였다. JWT 인증 필터에 사건 참여 배정 확인이 없다는 점은 코드로만 확인했다.
   - 재현에 쓴 회수된 배정은 검수자가 테스트 DB에서 만들었다. 운영 코드에는 사건 참여 배정을 회수하는 흐름이 없다. 자세한 내용은 같은 수색 경로 기능 정의 문서에 적었다.

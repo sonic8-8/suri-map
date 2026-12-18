@@ -29,7 +29,7 @@
       "S3-2": "confirmed board response rows and board assembly failure fixtures",
       "S4": "confirmed event IDs plus fanout, replay-gap, dedupe, and closed-stream fixtures",
       "S5": "confirmed marker/photo/notification fixtures and SC-06 attach expectations",
-      "S6": "confirmed path replay, terminal-state fixtures, shared outbox rules, and SC-09 package outbox replay using the S7-owned package-status form",
+      "S6": "confirmed path replay, terminal-state fixtures, and shared outbox rules",
       "S7": "confirmed tile IDs, manifest download pending fixture, board package badge row, SC-09 package status convergence, and overallAreaHash current/stale fixture names",
       "S8": "confirmed current-op contract, OP/search-history IDs, idempotent replay fixtures, and source-owned domain fixtures; board projection event IDs stay separated inside boardAssembly"
     }
@@ -1023,96 +1023,6 @@
         "expectedEventId": "evt-s5-support-request-001",
         "markerAlias": "mk-precinct-support-001",
         "notificationDeliveryAlias": "notif-precinct-support-001"
-      },
-      "sc09PackageReplay": {
-        "operationAlias": "op-outbox-package-001",
-        "operationId": "66666666-0000-4000-8000-000000000901",
-        "outboxId": "outbox-package-001",
-        "idempotencyKey": "idem-package-001",
-        "bodyHash": "sha256:package-status-ready-001",
-        "requestBodyHash": "sha256:package-status-ready-001",
-        "incidentAlias": "inc-precinct-first-001",
-        "incidentId": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaa0001",
-        "policePhoneCode": "dev-precinct-phone-01",
-        "policePhoneName": "경찰서 팀폰",
-        "policePhoneId": "00000000-0000-0000-0000-000000000101",
-        "manifestAlias": "tile-manifest-inc-precinct-001",
-        "manifestId": "77777777-0000-4000-8000-000000000701",
-        "dependencyGroup": "PACKAGE_INSTALLATION",
-        "sequence": 901,
-        "sourceSpecEndpoint": "POST /incidents/{incidentId}/offline-package/installations",
-        "canonicalApiEndpoint": "POST /api/incidents/{incidentId}/offline-package/installations",
-        "requestMethod": "POST",
-        "requestPathAlias": "/api/incidents/inc-precinct-first-001/offline-package/installations",
-        "requestPath": "/api/incidents/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaa0001/offline-package/installations",
-        "clientTs": "2026-04-28T09:00:40+09:00",
-        "clockOffsetMs": 0,
-        "clockSyncedAt": "2026-04-28T09:00:35+09:00",
-        "requestPayload": {
-          "policePhoneCode": "dev-precinct-phone-01",
-          "policePhoneId": "00000000-0000-0000-0000-000000000101",
-          "manifestAlias": "tile-manifest-inc-precinct-001",
-          "manifestId": "77777777-0000-4000-8000-000000000701",
-          "manifestVersion": 1,
-          "status": "READY",
-          "totalItems": 7,
-          "completedItems": 7,
-          "failedItems": 0,
-          "version": 3,
-          "clientTs": "2026-04-28T09:00:40+09:00",
-          "readyForOfflineUse": true,
-          "failedItemKeys": [],
-          "sequence": 901,
-          "clockOffsetMs": 0
-        },
-        "writeOperation": {
-          "operationAlias": "op-outbox-package-001",
-          "operationId": "66666666-0000-4000-8000-000000000901",
-          "incidentAlias": "inc-precinct-first-001",
-          "incidentId": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaa0001",
-          "policePhoneCode": "dev-precinct-phone-01",
-          "policePhoneName": "경찰서 팀폰",
-          "policePhoneId": "00000000-0000-0000-0000-000000000101",
-          "dependencyGroup": "PACKAGE_INSTALLATION",
-          "sequence": 901,
-          "request_method": "POST",
-          "request_pathAlias": "/api/incidents/inc-precinct-first-001/offline-package/installations",
-          "request_path": "/api/incidents/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaa0001/offline-package/installations",
-          "payload": {
-            "policePhoneCode": "dev-precinct-phone-01",
-            "policePhoneId": "00000000-0000-0000-0000-000000000101",
-            "manifestAlias": "tile-manifest-inc-precinct-001",
-            "manifestId": "77777777-0000-4000-8000-000000000701",
-            "manifestVersion": 1,
-            "status": "READY",
-            "totalItems": 7,
-            "completedItems": 7,
-            "failedItems": 0,
-            "version": 3,
-            "clientTs": "2026-04-28T09:00:40+09:00",
-            "readyForOfflineUse": true,
-            "failedItemKeys": [],
-            "sequence": 901,
-            "clockOffsetMs": 0
-          },
-          "requestBodyHash": "sha256:package-status-ready-001",
-          "idempotencyKey": "idem-package-001",
-          "clientTs": "2026-04-28T09:00:40+09:00",
-          "clockOffsetMs": 0,
-          "clockSyncedAt": "2026-04-28T09:00:35+09:00",
-          "entityAlias": "pkg-status-precinct-001",
-          "entityId": "77777777-0000-4000-8000-000000000901",
-          "entityType": "offline_package_installation"
-        },
-        "expectedOwnerResponse": {
-          "id": "77777777-0000-4000-8000-000000000901",
-          "status": "READY",
-          "version": 3,
-          "manifestVersion": 1,
-          "readyForOfflineUse": true,
-          "serverTs": "2026-04-28T09:00:41+09:00",
-          "idAlias": "pkg-status-precinct-001"
-        }
       }
     },
     "terminalStateRules": {
@@ -1731,14 +1641,13 @@
       "message": "1구역 수색 완료, 북측 미확인 동선 존재",
       "receivedAt": "2026-04-28T10:15:00+09:00",
       "decisionId": "dec-op-transition-001",
-      "decision": "COMPLETE_AREA_AND_OPEN_NEXT_OP",
+      "decision": "OPEN_NEXT_OP",
       "nextOpAlias": "op-precinct-001-op2",
       "nextOpId": "88888888-8888-8888-8888-888888880002",
       "handoverMemoId": "eeeeeeee-eeee-eeee-eeee-eeeeeeee0001",
       "expectedExecutionSequence": [
         "radio_report_received",
         "commander_decision_recorded",
-        "area_completed",
         "op_transitioned",
         "handover_saved",
         "board_api_refetched"
@@ -1764,7 +1673,6 @@
         ],
         "forbiddenS8Writes": [
           "offline_package_manifest",
-          "offline_package_installation",
           "search_path",
           "search_path",
           "search_path_segment",
@@ -2251,18 +2159,13 @@
         "incidentSeed.policePhoneCodes[2]",
         "markerAndNotification.personFoundNotification.policePhoneCode",
         "markerAndNotification.supportRequestNotification.policePhoneCode",
-        "offlinePackageUi.manifestDownloadPending.policePhoneCode",
-        "outboxReplay.sc09PackageReplay.policePhoneCode",
-        "outboxReplay.sc09PackageReplay.requestPayload.policePhoneCode",
-        "outboxReplay.sc09PackageReplay.writeOperation.payload.policePhoneCode",
-        "outboxReplay.sc09PackageReplay.writeOperation.policePhoneCode"
+        "offlinePackageUi.manifestDownloadPending.policePhoneCode"
       ],
-      "kind": "outbox_or_sync_fixture_id",
+      "kind": "seed_id",
       "groups": [
         "incidentSeed",
         "markerAndNotification",
-        "offlinePackageUi",
-        "outboxReplay"
+        "offlinePackageUi"
       ]
     },
     {
@@ -2790,17 +2693,6 @@
       ]
     },
     {
-      "id": "idem-package-001",
-      "paths": [
-        "outboxReplay.sc09PackageReplay.idempotencyKey",
-        "outboxReplay.sc09PackageReplay.writeOperation.idempotencyKey"
-      ],
-      "kind": "outbox_or_sync_fixture_id",
-      "groups": [
-        "outboxReplay"
-      ]
-    },
-    {
       "id": "idem-path-001",
       "paths": [
         "outboxReplay.sc05PathReplay.idempotencyKey"
@@ -2874,9 +2766,7 @@
         "markerAndNotification.supportRequestNotification.incidentAlias",
         "offlinePackageUi.manifestDownloadPending.incidentAlias",
         "opTransition.currentOpConsumerContract.incidentAlias",
-        "outboxReplay.sc05PathReplay.incidentAlias",
-        "outboxReplay.sc09PackageReplay.incidentAlias",
-        "outboxReplay.sc09PackageReplay.writeOperation.incidentAlias"
+        "outboxReplay.sc05PathReplay.incidentAlias"
       ],
       "kind": "board_or_projection_id",
       "groups": [
@@ -3108,17 +2998,6 @@
       ]
     },
     {
-      "id": "op-outbox-package-001",
-      "paths": [
-        "outboxReplay.sc09PackageReplay.operationAlias",
-        "outboxReplay.sc09PackageReplay.writeOperation.operationAlias"
-      ],
-      "kind": "outbox_or_sync_fixture_id",
-      "groups": [
-        "outboxReplay"
-      ]
-    },
-    {
       "id": "op-outbox-path-001",
       "paths": [
         "outboxReplay.sc05PathReplay.operationAlias"
@@ -3234,16 +3113,6 @@
       ]
     },
     {
-      "id": "outbox-package-001",
-      "paths": [
-        "outboxReplay.sc09PackageReplay.outboxId"
-      ],
-      "kind": "outbox_or_sync_fixture_id",
-      "groups": [
-        "outboxReplay"
-      ]
-    },
-    {
       "id": "outbox-path-001",
       "paths": [
         "outboxReplay.sc05PathReplay.outboxId"
@@ -3316,17 +3185,6 @@
       "groups": [
         "markerAndNotification",
         "objectStorageUpload",
-        "outboxReplay"
-      ]
-    },
-    {
-      "id": "pkg-status-precinct-001",
-      "paths": [
-        "outboxReplay.sc09PackageReplay.expectedOwnerResponse.idAlias",
-        "outboxReplay.sc09PackageReplay.writeOperation.entityAlias"
-      ],
-      "kind": "outbox_or_sync_fixture_id",
-      "groups": [
         "outboxReplay"
       ]
     },
@@ -3418,16 +3276,12 @@
       "id": "tile-manifest-inc-precinct-001",
       "paths": [
         "offlinePackageUi.manifestDownloadPending.manifestAlias",
-        "outboxReplay.sc09PackageReplay.manifestAlias",
-        "outboxReplay.sc09PackageReplay.requestPayload.manifestAlias",
-        "outboxReplay.sc09PackageReplay.writeOperation.payload.manifestAlias",
         "tileManifest.fixtureId",
         "tileManifest.manifestAlias"
       ],
-      "kind": "outbox_or_sync_fixture_id",
+      "kind": "fixture_id",
       "groups": [
         "offlinePackageUi",
-        "outboxReplay",
         "tileManifest"
       ]
     },

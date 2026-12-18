@@ -40,7 +40,7 @@ Spring REST Docs 전환 전까지 요청·응답 설명을 임시 보존한다. 
 - access token에는 개인 계정 식별자인 `accountId`와 권한 projection 보조값인 `accountType`, `organizationType`이 있어야 한다. APP channel의 폴리폰 식별자는 token claim이 아니라 MDM/managed config에서 읽은 `X-PolicePhone-Id` header로 전달한다.
 - 표시용 claim은 `accountCode`, `personName`, `displayName`, `organizationCode`, `organizationName`, `rankCode`, `rankName`을 사용한다. `organizationName`은 `광주경찰청 여성청소년과 실종팀`처럼 시연 계정이 실제로 속한 운용 leaf 조직 경로를 담고, `displayName`은 `소속 + 계급 + 이름` 조합의 UI label이다. `displayName`은 권한 판정에는 쓰지 않는다. 권한 판정은 `accountId`, `accountType`, `organizationType`, 사건 배정, backend-derived Suri-Map role 기준으로 수행한다. `accountType`은 개인 계정의 파생 분류일 뿐 팀/순찰차 공유 계정 식별자가 아니다. `MISSING_TEAM_COMMANDER`, `FIELD_COMMANDER`, `MEMBER` 같은 role은 Keycloak/기관 SSO role claim이 아니라 Suri-Map backend가 개인 계정, 소속, 사건 배정으로 파생하는 API 접근 제어용 authority다.
 - 계급, 직책, 소속의 source of truth는 Keycloak/기관 SSO claim이다. Suri-Map 운영 DB의 `account` 값은 사건 배정 FK와 조회 성능을 위한 local projection이며, 기관 계급/직책/전역 권한을 결정하지 않는다. 업무폰은 MDM 같은 인프라 계층에서 관리한다. 2026-11-26 #61에서 운영 DB의 `police_phone` 테이블을 지웠으므로, 서버에는 업무폰마다 두는 기록이 없다.
-- APP 전용 write에서는 채널(`@RequireChannel(APP)`)과 사건 배정을 확인해야 한다. 2026-12-02 #67부터 마커, 사진, 수색 경로, 근무, 인수인계 메모 쓰기에서는 `X-PolicePhone-Id`를 확인하지 않는다. 앱에서는 이 쓰기를 `X-PolicePhone-Id` 없이 보낸다. 이전 앱에서 `X-PolicePhone-Id`를 붙여 보낸 쓰기는 값의 형식이 틀려도 거절되지 않는다. FCM 토큰 등록과 해제, 통신 상태, 오프라인 패키지 설치 보고, 수색 구역 경계 알림, 시각 동기화, Outbox 재요청에서는 `X-PolicePhone-Id`가 계속 필요하다.
+- APP 전용 write에서는 채널(`@RequireChannel(APP)`)과 사건 배정을 확인해야 한다. 2026-12-02 #67부터 마커, 사진, 수색 경로, 근무, 인수인계 메모 쓰기에서는 `X-PolicePhone-Id`를 확인하지 않는다. 앱에서는 이 쓰기를 `X-PolicePhone-Id` 없이 보낸다. 이전 앱에서 `X-PolicePhone-Id`를 붙여 보낸 쓰기는 값의 형식이 틀려도 거절되지 않는다. FCM 토큰 등록과 해제, 통신 상태, 수색 구역 경계 알림, 시각 동기화, Outbox 재요청에서는 `X-PolicePhone-Id`가 계속 필요하다.
 - WEB 지휘 write는 `@RequireChannel(WEB)`, role guard, 사건 접근 guard를 통과해야 한다.
 - 서버 내부 호출자와 S1-3 purge/audit/query port는 public API가 아니다.
 
@@ -82,7 +82,7 @@ Field validation 상세 노출 여부는 아직 확정하지 않는다. 아래 �
 | `incidents/{incidentId}/events` | S4 SSE endpoint는 incident 하위 events resource로 둔다. `events/stream`은 만들지 않는다. |
 | `photos/upload-url`, `photos/{photoId}/attach` | API 용어는 upload URL/attach로 유지한다. 여기서 `uploadUrl`은 S3-compatible object storage presigned URL for upload다. harness의 `presign`/`finalize` 표현은 endpoint 이름으로 쓰지 않는다. |
 | `sync/outbox/requeue` | Android local Outbox 진단·재큐잉 동기화 endpoint로 유지한다. `sync-requeue-requests` resource를 만들지 않는다. |
-| `offline-package/manifest`, `offline-package/installations` | S7 offline package 하위 resource로 유지한다. flat `offline-package-manifest` 형태로 바꾸지 않는다. |
+| `offline-package/manifest` | S7 offline package 하위 resource로 유지한다. flat `offline-package-manifest` 형태로 바꾸지 않는다. |
 
 이번 검토에서 제거한 새 표현: `sessions`, `incident-imports`, `closure`, `overall-search-area`, `search-area-splits`, `point-batches`, `events/stream`, `photo-upload-urls`, `attachment`, `clock-syncs`, `sync-requeue-requests`, `offline-package-manifest`, `offline-package-installations`.
 
@@ -240,6 +240,7 @@ Field validation 상세 노출 여부는 아직 확정하지 않는다. 아래 �
 - Response for not found overall query: `409 {error: "overall_search_area_required"}`
 - Errors: `channel_not_allowed`, `incident_access_denied`, `team_not_assigned`, `overall_search_area_required`
 - Canonical active overall query: `GET /api/search-areas?incidentId={incidentId}&areaLevel=OVERALL&status=ACTIVE`
+- Note (2026-12-18 #81): `GET /api/search-areas`의 `status` 필터 값은 `ACTIVE`와 `CANCELLED`뿐이다. `status=COMPLETED`를 따로 거절하는 규칙은 두지 않았다. `status=COMPLETED`로 조회할 때의 응답은 실행해 확인하지 않았다.
 
 #### PATCH `/api/search-areas/{searchAreaId}`
 
@@ -248,10 +249,9 @@ Field validation 상세 노출 여부는 아직 확정하지 않는다. 아래 �
 - Guard: `web-command`, `incident-read`, `write-common`
 - Idempotency-Key: yes
 - Request for geometry/memo update: `opId?`, `geometry`, optional `memo`, `expectedVersion`, `clientTs`
-- Request for status update: `opId`, `nextStatus`, optional `memo`, `clientTs`
 - Response: `200 {id, incidentId?, opId?, areaLevel?, colorToken, status, historyCount?, version, geometry?}`
-- Errors: `invalid_geometry`, `overall_search_area_required`, `area_state_conflict`, `channel_not_allowed`, `role_denied`, `incident_access_denied`, `team_not_assigned`, `incident_closed`, `idempotency_mismatch`, `write_conflict`
-- Note: status 변경도 `search_area.status`와 `search_area_history` 변경으로 처리한다. `/state`와 `/status` endpoint는 canonical에서 제외한다.
+- Errors: `invalid_geometry`, `overall_search_area_required`, `channel_not_allowed`, `role_denied`, `incident_access_denied`, `team_not_assigned`, `incident_closed`, `idempotency_mismatch`, `write_conflict`
+- Note (2026-12-18 #81): 수색 구역 수정 요청에서는 도형과 변경 메모만 바꾼다. 요청 본문에 옛 `nextStatus` 필드를 함께 보내도 거절되지 않고 무시되어 `200` 응답이 돌아온다. 수색 구역 상태는 분할 요청에서만 바뀐다. `/state`와 `/status` endpoint는 canonical에서 제외한다.
 
 #### POST `/api/search-areas/{searchAreaId}/split`
 
@@ -498,25 +498,13 @@ Field validation 상세 노출 여부는 아직 확정하지 않는다. 아래 �
 - Guard: `public-session`, 요청한 `incidentId`의 사건 권한 확인, `policePhoneId`를 보냈을 때 UUID 형식인지 확인
 - Idempotency-Key: no
 - Query: optional `policePhoneId`, `knownManifestRevision`
-- Response: `200 {manifestId, incidentId, manifestVersion, expiresAt, packageHash, incident, missingPerson, operationalPeriods, assignedAreas, initialMarkers, overallSearchArea, tileItems, packageItems}`
+- Response: `200 {manifestId, incidentId, manifestVersion, expiresAt, packageHash, incident, missingPerson, operationalPeriods, assignedAreas, initialMarkers, overallSearchArea, tileItems, packageItems}`. `packageItems`의 각 항목에는 `itemKey`, `itemType`, `sourceVersion`, `sourceHash`만 담긴다. 항목별 설치 상태(`status`)는 포함되지 않는다.
 - Incident access: 토큰의 계정이 요청한 사건에 사건 권한을 가질 때만 manifest를 받는다. 사건 권한의 기준은 `GET /api/search-paths`와 같다. 사건 권한이 없거나 `incidentId`가 UUID가 아니면 403 `incident_access_denied`다.
-- PolicePhone: 업무폰 인증은 MDM 같은 인프라 계층이 맡으므로(ADR-0037) 서버는 업무폰의 등록 여부를 확인하지 않는다. `policePhoneId`를 보내면 UUID 형식인지만 확인한다. UUID가 아닌 값은 400 `police_phone_required`다. 서버에는 업무폰마다 두는 기록이 없다. `assignedAreas`에는 요청한 계정에 배정된 구역만 담긴다. 업무폰 ID를 보냈는지, 그 업무폰을 누가 썼는지와 관계없이 `assignedAreas`는 같다. 2026-11-26 #61에서 응답의 `policePhoneContext`를 없앴다. `policePhoneId`를 보내지 않으면 `packageItems`의 설치 상태는 지금처럼 고정 업무폰 ID로 조회된다.
-- Check order: 거절 조건은 사건 권한(403 `incident_access_denied`), 업무폰 ID 형식(400 `police_phone_required`), 준비 전(409 `package_manifest_not_ready`), 파기(410 `package_purged`), 원천 없음(409 `package_manifest_not_ready`) 순서로 확인된다. 원천 없음은 manifest가 이미 있지만 사건, 수색 차수, `ACTIVE`인 사건 전체 구역 가운데 하나를 찾지 못한 경우다. 사건 권한이 없으면 패키지가 준비되지 않았거나 파기된 사건도 `incident_access_denied`로 거절된다.
+- PolicePhone: 업무폰 인증은 MDM 같은 인프라 계층이 맡으므로(ADR-0037) 서버는 업무폰의 등록 여부를 확인하지 않는다. `policePhoneId`를 보내면 UUID 형식인지만 확인한다. UUID가 아닌 값은 400 `police_phone_required`다. 서버에는 업무폰마다 두는 기록이 없다. `assignedAreas`에는 요청한 계정에 배정된 구역만 담긴다. 업무폰 ID를 보냈는지, 그 업무폰을 누가 썼는지와 관계없이 `assignedAreas`는 같다. 2026-11-26 #61에서 응답의 `policePhoneContext`를 없앴다.
+- Check order: 거절 조건은 사건 권한(403 `incident_access_denied`), 업무폰 ID 형식(400 `police_phone_required`), 준비 전(409 `package_manifest_not_ready`), 파기(410 `package_purged`), 원천 없음(409 `package_manifest_not_ready`) 순서로 확인된다. 파기(410 `package_purged`)는 현재 manifest의 해시가 파기용 해시(0 64개)일 때만 나간다. 원천 없음은 manifest가 이미 있지만 사건, 수색 차수, `ACTIVE`인 사건 전체 구역 가운데 하나를 찾지 못한 경우다. 사건 권한이 없으면 패키지가 준비되지 않았거나 파기된 사건도 `incident_access_denied`로 거절된다.
 - Errors: `channel_not_allowed`, `incident_access_denied`, `team_not_assigned`, `police_phone_required`, `package_manifest_not_ready`, `package_purged`, `overall_search_area_required`, `tile_unavailable`
 - Note: 오프라인 패키지는 사건 전체 구역과 타일 기준 범위가 준비된 뒤 생성된다. `ACTIVE`인 사건 전체 구역이 없으면 manifest 요청에 `409 {error: "package_manifest_not_ready"}` 또는 기존 호환 오류 `overall_search_area_required`를 응답한다. 이때 고정 타일은 내려가지 않는다. 2026-12-02 Issue #70부터 업무폰에 다 받아 둔 버전이 없으면 이 응답을 받은 사건에 들어갈 수 없다. 이때 앱에는 패키지 대기 상태가 표시된다. 다 받아 둔 버전이 있으면 그 버전으로 사건에 들어간다.
 
-#### POST `/api/incidents/{incidentId}/offline-package/installations`
-
-- Consumer: APP
-- Headers: `Authorization`, `Idempotency-Key`, `X-PolicePhone-Id`
-- Guard: 헤더 확인(`Authorization`, APP 채널, `Idempotency-Key`, 헤더와 본문의 업무폰 일치), 요청한 `incidentId`의 사건 권한 확인, 본문의 `policePhoneId`가 UUID 형식인지 확인
-- Idempotency-Key: yes
-- Request: `policePhoneId`, `manifestId`, `manifestVersion`, `status`, `totalItems`, `completedItems`, `failedItems`, `version`, `clientTs`, optional `readyForOfflineUse`, `failedItemKeys`, `lastError`, `sequence`, `clockOffsetMs`
-- Response: `200 {id, status, version, manifestVersion, readyForOfflineUse, serverTs}`
-- Incident access: 토큰의 계정이 요청한 사건에 사건 권한을 가질 때만 설치 상태가 저장된다. 사건 권한의 기준은 `GET /api/search-paths`와 같다. 사건 권한이 없거나 `incidentId`가 UUID가 아니면 403 `incident_access_denied`다.
-- PolicePhone: 본문의 `policePhoneId`는 UUID 형식이어야 한다. 확인 기준은 manifest와 같다. UUID가 아닌 값은 400 `police_phone_required`다. 등록 기록이 없는 업무폰 ID도 그대로 설치 상태에 저장된다. 헤더와 본문의 업무폰이 다르면 지금처럼 헤더 확인에서 403 `police_phone_not_assigned`다.
-- Check order: 거절 조건은 헤더 확인, 사건 권한(403 `incident_access_denied`), 업무폰 ID 형식(400 `police_phone_required`), 같은 `Idempotency-Key`의 저장된 응답, 사건 종료(409 `incident_closed`), manifest 불일치(409 `write_conflict`), 파기(409 `incident_closed`) 순서로 확인된다. 같은 `Idempotency-Key`의 저장된 응답이 있어도 사건 권한과 업무폰 ID 형식을 확인한 뒤에만 저장된 응답이 돌아간다. 종료 전에 저장된 같은 `Idempotency-Key`의 응답은 사건이 종료된 뒤에도 그대로 돌아온다. 종료된 사건의 새 보고는 패키지가 파기되기 전이어도 409 `incident_closed`로 거절된다. 거절된 요청에서는 설치 상태 행과 요청 처리 기록이 바뀌지 않는다.
-- Errors: `tile_unavailable`, `channel_not_allowed`, `police_phone_required`, `police_phone_not_assigned`, `incident_access_denied`, `team_not_assigned`, `incident_closed`, `idempotency_mismatch`, `write_conflict`
 
 ### 4.8 Operational Period / Duty Shift / Handover
 
