@@ -123,9 +123,7 @@ class OfflinePackageRepositoryReadOnlyQueryTest {
                                 .markers(List.of())
                                 .build());
 
-        OfflinePackageManifestResponse manifest =
-                repository.manifest(
-                        incidentId.toString(), OfflinePackageRepository.POLICE_PHONE_ID, null);
+        OfflinePackageManifestResponse manifest = repository.manifest(incidentId.toString(), null);
 
         assertThat(manifest.tileItems()).hasSize(20);
         assertThat(tileKeys(manifest.tileItems()))
@@ -151,7 +149,6 @@ class OfflinePackageRepositoryReadOnlyQueryTest {
         UUID incidentId = UUID.fromString("10000000-0000-4000-8000-000000003201");
         UUID opId = UUID.fromString("88888888-0000-4000-8000-000000003201");
         UUID overallAreaId = UUID.fromString("bbbbbbbb-0000-4000-8000-000000003201");
-        UUID phoneId = UUID.fromString("00000000-0000-4000-8000-000000003201");
         UUID requestingAccountId = UUID.fromString("11111111-0000-4000-8000-000000003201");
         UUID otherAccountId = UUID.fromString("11111111-0000-4000-8000-000000003202");
         UUID assignedAreaId = UUID.fromString("cccccccc-0000-4000-8000-000000003201");
@@ -260,7 +257,7 @@ class OfflinePackageRepositoryReadOnlyQueryTest {
                                 .build());
 
         OfflinePackageManifestResponse manifest =
-                repository.manifest(incidentId.toString(), phoneId.toString(), requestingAccountId);
+                repository.manifest(incidentId.toString(), requestingAccountId);
 
         assertThat(manifest.assignedAreas())
                 .extracting(OfflinePackageManifestResponse.AssignedArea::areaId)

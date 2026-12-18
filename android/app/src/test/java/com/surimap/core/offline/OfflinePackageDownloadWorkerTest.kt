@@ -38,7 +38,7 @@ class OfflinePackageDownloadWorkerTest {
     }
 
     @Test
-    fun workerDelegatesManifestInstallToRuntimeInstaller() = runBlocking {
+    fun workerDelegatesManifestInstallToRuntimeInstallerWithoutSchedulingOutboxReplay() = runBlocking {
         val installs = mutableListOf<OfflinePackageWorkerInstallRequest>()
         val replayRequests = mutableListOf<OutboxReplayWorkRequest>()
         OfflinePackageDownloadRuntime.installer =
@@ -74,13 +74,7 @@ class OfflinePackageDownloadWorkerTest {
             ),
             installs.single()
         )
-        assertEquals(
-            OutboxReplayWorkRequest(
-                incidentId = INCIDENT_ID,
-                policePhoneId = POLICE_PHONE_ID
-            ),
-            replayRequests.single()
-        )
+        assertTrue(replayRequests.isEmpty())
     }
 
     @Test

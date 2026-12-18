@@ -12,16 +12,14 @@ import org.junit.Test
 class OfflinePackageItemInstallerTest {
 
     @Test
-    fun checksumMatchMarksDownloadableItemDownloadedAndReportsFinalStatuses() = runBlocking {
+    fun checksumMatchMarksDownloadableItemDownloadedAndPersistsFinalStatuses() = runBlocking {
         val persisted = mutableListOf<List<OfflinePackageItemStatus>>()
-        val reported = mutableListOf<List<OfflinePackageItemStatus>>()
         val persistedPayloads = mutableListOf<Pair<OfflinePackageDownloadItem, ByteArray>>()
         val installer =
             OfflinePackageItemInstaller(
                 fetchBytes = { "tile-bytes".encodeToByteArray() },
                 persistDownloadedBytes = { item, bytes -> persistedPayloads += item to bytes },
-                persistItemStatuses = { statuses -> persisted += statuses },
-                reportInstallationProgress = { statuses -> reported += statuses }
+                persistItemStatuses = { statuses -> persisted += statuses }
             )
 
         val result =
@@ -40,7 +38,6 @@ class OfflinePackageItemInstallerTest {
         assertEquals(10L, result.single().bytesTotal)
         assertEquals(10L, result.single().bytesDownloaded)
         assertEquals(result, persisted.single())
-        assertEquals(result, reported.single())
         assertEquals("tile-1", persistedPayloads.single().first.itemKey)
         assertArrayEquals("tile-bytes".encodeToByteArray(), persistedPayloads.single().second)
     }
@@ -52,8 +49,7 @@ class OfflinePackageItemInstallerTest {
             OfflinePackageItemInstaller(
                 fetchBytes = { "different-bytes".encodeToByteArray() },
                 persistDownloadedBytes = { item, bytes -> persistedPayloads += item to bytes },
-                persistItemStatuses = {},
-                reportInstallationProgress = {}
+                persistItemStatuses = {}
             )
 
         val result =
@@ -75,13 +71,12 @@ class OfflinePackageItemInstallerTest {
     }
 
     @Test
-    fun fetchFailureMarksItemFailedAndStillReportsProgress() = runBlocking {
-        val reported = mutableListOf<List<OfflinePackageItemStatus>>()
+    fun fetchFailureMarksItemFailedAndStillPersistsStatus() = runBlocking {
+        val persisted = mutableListOf<List<OfflinePackageItemStatus>>()
         val installer =
             OfflinePackageItemInstaller(
                 fetchBytes = { error("network unavailable") },
-                persistItemStatuses = {},
-                reportInstallationProgress = { statuses -> reported += statuses }
+                persistItemStatuses = { statuses -> persisted += statuses }
             )
 
         val result = installer.install(command(listOf(item(itemKey = "tile-1"))))
@@ -89,7 +84,7 @@ class OfflinePackageItemInstallerTest {
         assertEquals("FAILED", result.single().status)
         assertEquals(null, result.single().bytesTotal)
         assertEquals(null, result.single().bytesDownloaded)
-        assertEquals(result, reported.single())
+        assertEquals(result, persisted.single())
     }
 
     @Test
@@ -97,8 +92,7 @@ class OfflinePackageItemInstallerTest {
         val installer =
             OfflinePackageItemInstaller(
                 fetchBytes = { error("should not fetch payload-only item") },
-                persistItemStatuses = {},
-                reportInstallationProgress = {}
+                persistItemStatuses = {}
             )
 
         val result =

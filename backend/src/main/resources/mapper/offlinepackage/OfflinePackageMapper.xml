@@ -4,30 +4,6 @@
         "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 
 <mapper namespace="com.surimap.offlinepackage.repository.OfflinePackageMapper">
-    <resultMap id="installationRecordMap"
-               type="com.surimap.offlinepackage.repository.OfflinePackageInstallationRecord">
-        <constructor>
-            <arg column="id" javaType="java.util.UUID"/>
-            <arg column="offline_package_manifest_id" javaType="java.util.UUID"/>
-            <arg column="incident_id" javaType="java.util.UUID"/>
-            <arg column="police_phone_id" javaType="java.util.UUID"/>
-            <arg column="last_reported_by_account_id" javaType="java.util.UUID"/>
-            <arg column="status" javaType="string"/>
-            <arg column="total_item_count" javaType="_int"/>
-            <arg column="completed_item_count" javaType="_int"/>
-            <arg column="failed_item_count" javaType="_int"/>
-            <arg column="failed_item_keys" javaType="java.util.List"
-                 typeHandler="com.surimap.config.mybatis.StringListArrayTypeHandler"/>
-            <arg column="last_error_code" javaType="string"/>
-            <arg column="last_reported_at" javaType="java.time.OffsetDateTime"/>
-            <arg column="version" javaType="_long"/>
-            <arg column="sequence_number" javaType="_long"/>
-            <arg column="ready_for_offline_use" javaType="_boolean"/>
-            <arg column="created_at" javaType="java.time.OffsetDateTime"/>
-            <arg column="updated_at" javaType="java.time.OffsetDateTime"/>
-        </constructor>
-    </resultMap>
-
     <resultMap id="manifestRecordMap"
                type="com.surimap.offlinepackage.repository.OfflinePackageManifestRecord">
         <constructor>
@@ -40,13 +16,6 @@
             <arg column="expires_at" javaType="java.time.OffsetDateTime"/>
         </constructor>
     </resultMap>
-
-    <select id="countPurgeTargetManifestsByIncident" resultType="int">
-        SELECT COUNT(*)
-        FROM offline_package_manifest
-        WHERE incident_id = CAST(#{incidentId} AS UUID)
-          AND manifest_hash &lt;&gt; #{purgedManifestHash}
-    </select>
 
     <insert id="insertManifest">
         INSERT INTO offline_package_manifest (
@@ -78,78 +47,6 @@
             #{createdAt}
         )
     </insert>
-
-    <delete id="deleteInstallationForPhone">
-        DELETE FROM offline_package_installation
-        WHERE offline_package_manifest_id = CAST(#{manifestId} AS UUID)
-          AND police_phone_id = CAST(#{policePhoneId} AS UUID)
-    </delete>
-
-    <insert id="insertInstallation">
-        INSERT INTO offline_package_installation (
-            id,
-            offline_package_manifest_id,
-            police_phone_id,
-            last_reported_by_account_id,
-            status,
-            total_item_count,
-            completed_item_count,
-            failed_item_count,
-            failed_item_keys,
-            last_error_code,
-            last_reported_at,
-            version,
-            created_at,
-            updated_at
-        )
-        VALUES (
-            CAST(#{record.id} AS UUID),
-            CAST(#{record.manifestId} AS UUID),
-            CAST(#{record.policePhoneId} AS UUID),
-            CAST(#{record.lastReportedByAccountId,jdbcType=VARCHAR} AS UUID),
-            #{record.status},
-            #{record.totalItemCount},
-            #{record.completedItemCount},
-            #{record.failedItemCount},
-            #{record.failedItemKeys,
-              typeHandler=com.surimap.config.mybatis.StringListArrayTypeHandler},
-            #{record.lastErrorCode},
-            #{record.lastReportedAt},
-            #{record.version},
-            #{record.createdAt},
-            #{record.updatedAt}
-        )
-    </insert>
-
-    <select id="countActiveInstallationsByManifest" resultType="int">
-        SELECT COUNT(*)
-        FROM offline_package_installation
-        WHERE offline_package_manifest_id = CAST(#{manifestId} AS UUID)
-          AND status &lt;&gt; 'PURGED'
-    </select>
-
-    <select id="countPurgedInstallationsByManifest" resultType="int">
-        SELECT COUNT(*)
-        FROM offline_package_installation
-        WHERE offline_package_manifest_id = CAST(#{manifestId} AS UUID)
-          AND status = 'PURGED'
-    </select>
-
-    <select id="countPurgeTargetInstallationsByIncident" resultType="int">
-        SELECT COUNT(*)
-        FROM offline_package_installation i
-        JOIN offline_package_manifest m ON m.id = i.offline_package_manifest_id
-        WHERE m.incident_id = CAST(#{incidentId} AS UUID)
-          AND (
-              i.status &lt;&gt; 'PURGED'
-              OR i.total_item_count &lt;&gt; 0
-              OR i.completed_item_count &lt;&gt; 0
-              OR i.failed_item_count &lt;&gt; 0
-              OR i.failed_item_keys IS NOT NULL
-              OR i.last_error_code IS NOT NULL
-              OR i.last_reported_by_account_id IS NOT NULL
-          )
-    </select>
 
     <select id="findCurrentManifestByIncident" resultMap="manifestRecordMap">
         SELECT
@@ -197,69 +94,6 @@
         FROM offline_package_manifest
         WHERE id = CAST(#{sourceManifestId} AS UUID)
     </insert>
-
-    <update id="markReadyAndPartialInstallationsStale">
-        UPDATE offline_package_installation
-        SET
-            status = 'STALE',
-            version = version + 1,
-            updated_at = #{updatedAt}
-        WHERE offline_package_manifest_id = CAST(#{sourceManifestId} AS UUID)
-          AND status IN ('READY', 'PARTIAL', 'DOWNLOADING')
-    </update>
-
-    <select id="findInstallationForPhone" resultMap="installationRecordMap">
-        SELECT
-            i.id,
-            i.offline_package_manifest_id,
-            m.incident_id,
-            i.police_phone_id,
-            i.last_reported_by_account_id,
-            i.status,
-            i.total_item_count,
-            i.completed_item_count,
-            i.failed_item_count,
-            i.failed_item_keys,
-            i.last_error_code,
-            i.last_reported_at,
-            i.version,
-            901 AS sequence_number,
-            i.status = 'READY' AS ready_for_offline_use,
-            i.created_at,
-            i.updated_at
-        FROM offline_package_installation i
-        JOIN offline_package_manifest m ON m.id = i.offline_package_manifest_id
-        WHERE i.offline_package_manifest_id = CAST(#{manifestId} AS UUID)
-          AND i.police_phone_id = CAST(#{policePhoneId} AS UUID)
-    </select>
-
-    <update id="tombstoneInstallationsByIncident">
-        UPDATE offline_package_installation
-        SET
-            status = 'PURGED',
-            total_item_count = 0,
-            completed_item_count = 0,
-            failed_item_count = 0,
-            failed_item_keys = NULL,
-            last_error_code = NULL,
-            last_reported_by_account_id = NULL,
-            last_reported_at = NULL,
-            updated_at = #{updatedAt}
-        WHERE offline_package_manifest_id IN (
-            SELECT id
-            FROM offline_package_manifest
-            WHERE incident_id = CAST(#{incidentId} AS UUID)
-        )
-          AND (
-              status &lt;&gt; 'PURGED'
-              OR total_item_count &lt;&gt; 0
-              OR completed_item_count &lt;&gt; 0
-              OR failed_item_count &lt;&gt; 0
-              OR failed_item_keys IS NOT NULL
-              OR last_error_code IS NOT NULL
-              OR last_reported_by_account_id IS NOT NULL
-          )
-    </update>
 
     <update id="sanitizeManifestPayloadsByIncident">
         UPDATE offline_package_manifest

@@ -12,11 +12,6 @@ CREATE EXTENSION IF NOT EXISTS postgis;
 BEGIN;
 
 -- Remove previous test3 rows in dependency order.
-DELETE FROM offline_package_installation
-WHERE offline_package_manifest_id IN (
-    SELECT id FROM offline_package_manifest WHERE incident_id = 'e3000000-0000-4000-8000-000000000001'
-);
-
 DELETE FROM offline_package_manifest
 WHERE incident_id = 'e3000000-0000-4000-8000-000000000001';
 
@@ -758,75 +753,5 @@ ON CONFLICT (id) DO UPDATE SET
     manifest_payload = EXCLUDED.manifest_payload,
     expires_at = EXCLUDED.expires_at,
     updated_at = EXCLUDED.updated_at;
-
-INSERT INTO offline_package_installation (
-    id,
-    offline_package_manifest_id,
-    police_phone_id,
-    last_reported_by_account_id,
-    status,
-    total_item_count,
-    completed_item_count,
-    failed_item_count,
-    failed_item_keys,
-    last_error_code,
-    last_reported_at,
-    version,
-    created_at,
-    updated_at
-)
-SELECT
-    ('e3b00000-0000-4000-8000-' || lpad(gs::text, 12, '0'))::uuid,
-    'e3a00000-0000-4000-8000-000000000001',
-    ('e2000000-0000-4000-8000-' || lpad(gs::text, 12, '0'))::uuid,
-    ('e1000000-0000-4000-8000-' || lpad(gs::text, 12, '0'))::uuid,
-    CASE
-        WHEN gs IN (6, 13) THEN 'FAILED'
-        WHEN gs IN (9, 16) THEN 'STALE'
-        WHEN gs IN (10, 19) THEN 'PARTIAL'
-        WHEN gs = 20 THEN 'NOT_STARTED'
-        ELSE 'READY'
-    END,
-    48,
-    CASE
-        WHEN gs IN (6, 13) THEN 21
-        WHEN gs IN (10, 19) THEN 39
-        WHEN gs = 20 THEN 0
-        ELSE 48
-    END,
-    CASE
-        WHEN gs IN (6, 13) THEN 4
-        WHEN gs IN (10, 19) THEN 2
-        ELSE 0
-    END,
-    CASE
-        WHEN gs IN (6, 13) THEN ARRAY['tiles:mudeungsan:16/55740/25341', 'manifest:checksum']::text[]
-        WHEN gs IN (10, 19) THEN ARRAY['tiles:mudeungsan:17/111481/50682']::text[]
-        ELSE ARRAY[]::text[]
-    END,
-    CASE
-        WHEN gs IN (6, 13) THEN 'storage_write_failed'
-        WHEN gs IN (9, 16) THEN 'manifest_version_outdated'
-        WHEN gs IN (10, 19) THEN 'radio_link_unstable'
-        ELSE NULL
-    END,
-    CASE WHEN gs = 20 THEN NULL ELSE '2026-05-19T13:00:00+09:00'::timestamptz + (gs || ' minutes')::interval END,
-    gs,
-    '2026-05-19T12:36:00+09:00',
-    CURRENT_TIMESTAMP
-FROM generate_series(1, 20) AS gs
-ON CONFLICT (id) DO UPDATE SET
-    offline_package_manifest_id = EXCLUDED.offline_package_manifest_id,
-    police_phone_id = EXCLUDED.police_phone_id,
-    last_reported_by_account_id = EXCLUDED.last_reported_by_account_id,
-    status = EXCLUDED.status,
-    total_item_count = EXCLUDED.total_item_count,
-    completed_item_count = EXCLUDED.completed_item_count,
-    failed_item_count = EXCLUDED.failed_item_count,
-    failed_item_keys = EXCLUDED.failed_item_keys,
-    last_error_code = EXCLUDED.last_error_code,
-    last_reported_at = EXCLUDED.last_reported_at,
-    version = EXCLUDED.version,
-    updated_at = CURRENT_TIMESTAMP;
 
 COMMIT;

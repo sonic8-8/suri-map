@@ -111,34 +111,33 @@ class OutboxRetryDiagnosticsFixtureTest {
                 CommonFixtureJson.required(
                         CommonFixtureJson.required(commonFixtureOutboxReplay(), "sc05PathReplay"),
                         "operationId");
-        var packageReplay =
+        var markerReplay =
                 CommonFixtureJson.required(
                         CommonFixtureJson.required(
-                                commonFixtureOutboxReplay(), "sc09PackageReplay"),
-                        "operationId");
+                                commonFixtureOutboxReplay(), "sc06MarkerPhotoReplay"),
+                        "markerOperationId");
 
         assertThat(OutboxRetryDiagnosticsFixtures.NETWORK_RESTORED_REQUEUE.operationId())
                 .isEqualTo(pathReplay.asText());
         assertThat(OutboxRetryDiagnosticsFixtures.NETWORK_RESTORED_REQUEUE.reason())
                 .isEqualTo("NETWORK_RESTORED");
         assertThat(OutboxRetryDiagnosticsFixtures.PARTIAL_FAILURE_REQUEUE.operationId())
-                .isEqualTo(packageReplay.asText());
+                .isEqualTo(markerReplay.asText());
         assertThat(OutboxRetryDiagnosticsFixtures.PARTIAL_FAILURE_REQUEUE.reason())
                 .isEqualTo("PARTIAL_FAILURE");
     }
 
     @Test
-    @DisplayName("공용 재전송 fixture는 작업 식별자와 경로·패키지 유형을 유지한다")
+    @DisplayName("공용 재전송 fixture에는 경로, 마커, 사진의 작업 식별자와 의존 그룹이 그대로 남아 있다")
     void replay_fixtures_keep_operation_ids_and_dependency_groups() {
         // given: 공용 재전송 fixture를 준비한다.
         JsonNode replay = commonFixtureOutboxReplay();
 
-        // when: 경로, 마커, 사진, 패키지의 재전송 입력을 읽는다.
+        // when: 경로, 마커, 사진의 재전송 입력을 읽는다.
         JsonNode path = CommonFixtureJson.required(replay, "sc05PathReplay");
         JsonNode markerPhoto = CommonFixtureJson.required(replay, "sc06MarkerPhotoReplay");
-        JsonNode packageReplay = CommonFixtureJson.required(replay, "sc09PackageReplay");
 
-        // then: 기존 작업 식별자와 의존 그룹과 대상 유형이 유지된다.
+        // then: 기존 작업 식별자와 의존 그룹이 유지된다.
         assertThat(CommonFixtureJson.required(path, "dependencyGroup").asText()).isEqualTo("PATH");
         assertThat(CommonFixtureJson.required(markerPhoto, "markerOperationAlias").asText())
                 .isEqualTo("op-outbox-marker-001");
@@ -148,14 +147,6 @@ class OutboxRetryDiagnosticsFixtureTest {
                 .isEqualTo("op-outbox-photo-001");
         assertThat(CommonFixtureJson.required(markerPhoto, "photoOperationId").asText())
                 .isEqualTo("66666666-0000-4000-8000-000000000602");
-        assertThat(CommonFixtureJson.required(packageReplay, "dependencyGroup").asText())
-                .isEqualTo("PACKAGE_INSTALLATION");
-        assertThat(
-                        CommonFixtureJson.required(
-                                        CommonFixtureJson.required(packageReplay, "writeOperation"),
-                                        "entityType")
-                                .asText())
-                .isEqualTo("offline_package_installation");
     }
 
     @Test

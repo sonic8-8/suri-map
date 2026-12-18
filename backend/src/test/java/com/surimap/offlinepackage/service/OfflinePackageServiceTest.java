@@ -138,14 +138,6 @@ class OfflinePackageServiceTest extends PostGisIntegrationTestSupport {
 
     private void deleteSeededRows() {
         jdbcTemplate.update(
-                """
-        DELETE FROM offline_package_installation
-        WHERE offline_package_manifest_id IN (
-          SELECT id FROM offline_package_manifest WHERE incident_id = ?::uuid
-        )
-        """,
-                INCIDENT_ID.toString());
-        jdbcTemplate.update(
                 "DELETE FROM offline_package_manifest WHERE incident_id = ?::uuid",
                 INCIDENT_ID.toString());
         jdbcTemplate.update(

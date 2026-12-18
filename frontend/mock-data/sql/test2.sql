@@ -29,25 +29,6 @@ WHERE id IN (
                           '50000000-0000-0000-0000-000000000001'
     );
 
-DELETE FROM offline_package_installation
-WHERE offline_package_manifest_id IN (
-                                      '70000000-0000-0000-0000-000000002101',
-                                      '70000000-0000-0000-0000-000000002201',
-                                      '70000000-0000-0000-0000-000000002401',
-                                      '70000000-0000-0000-0000-000000002501'
-    )
-   OR offline_package_manifest_id IN (
-    SELECT id
-    FROM offline_package_manifest
-    WHERE incident_id IN (
-                          '8d5b4a0b-7f72-43c4-a5d8-7ff3be3d1c01',
-                          'e2f0dc65-5e14-4a4c-9bf6-93453443f7d2',
-                          '6a28ddad-6a5b-4b2b-a676-fac5c2a3656f',
-                          'bd57c6d4-a791-4617-b15b-40dd0a5137aa',
-                          '9f7911d7-7c68-4c4d-9d66-8df46e0f36fb'
-        )
-);
-
 DELETE FROM offline_package_manifest
 WHERE id IN (
              '70000000-0000-0000-0000-000000002101',
@@ -893,41 +874,6 @@ ON CONFLICT (id) DO UPDATE SET
                                manifest_format_version = EXCLUDED.manifest_format_version,
                                manifest_payload = EXCLUDED.manifest_payload,
                                expires_at = EXCLUDED.expires_at,
-                               updated_at = EXCLUDED.updated_at;
-
-INSERT INTO offline_package_installation (
-    id,
-    offline_package_manifest_id,
-    police_phone_id,
-    last_reported_by_account_id,
-    status,
-    total_item_count,
-    completed_item_count,
-    failed_item_count,
-    failed_item_keys,
-    last_error_code,
-    last_reported_at,
-    version,
-    created_at,
-    updated_at
-)
-VALUES
-    ('71000000-0000-0000-0000-000000002101', '70000000-0000-0000-0000-000000002101', '00000000-0000-0000-0000-000000000205', '11111111-1111-1111-1111-111111110005', 'READY', 48, 48, 0, ARRAY[]::text[], NULL, '2026-05-16T10:25:00+09:00', 3, '2026-05-16T09:54:00+09:00', '2026-05-16T10:25:00+09:00'),
-    ('71000000-0000-0000-0000-000000002102', '70000000-0000-0000-0000-000000002101', '00000000-0000-0000-0000-000000000208', '11111111-1111-1111-1111-111111110008', 'PARTIAL', 48, 39, 2, ARRAY['tiles/mudeung/16/56012/25844.pbf','photos/pending/water-bottle.jpg']::text[], 'network_timeout', '2026-05-16T10:20:00+09:00', 2, '2026-05-16T10:01:00+09:00', '2026-05-16T10:20:00+09:00'),
-    ('71000000-0000-0000-0000-000000002201', '70000000-0000-0000-0000-000000002201', '00000000-0000-0000-0000-000000000207', '11111111-1111-1111-1111-111111110007', 'DOWNLOADING', 36, 24, 0, ARRAY[]::text[], NULL, '2026-05-16T10:16:00+09:00', 2, '2026-05-16T09:33:00+09:00', '2026-05-16T10:16:00+09:00'),
-    ('71000000-0000-0000-0000-000000002401', '70000000-0000-0000-0000-000000002401', '00000000-0000-0000-0000-000000000101', '11111111-1111-1111-1111-111111110003', 'STALE', 30, 30, 0, ARRAY[]::text[], NULL, '2026-05-15T17:21:00+09:00', 2, '2026-05-15T16:12:00+09:00', '2026-05-15T17:21:00+09:00')
-ON CONFLICT (id) DO UPDATE SET
-                               offline_package_manifest_id = EXCLUDED.offline_package_manifest_id,
-                               police_phone_id = EXCLUDED.police_phone_id,
-                               last_reported_by_account_id = EXCLUDED.last_reported_by_account_id,
-                               status = EXCLUDED.status,
-                               total_item_count = EXCLUDED.total_item_count,
-                               completed_item_count = EXCLUDED.completed_item_count,
-                               failed_item_count = EXCLUDED.failed_item_count,
-                               failed_item_keys = EXCLUDED.failed_item_keys,
-                               last_error_code = EXCLUDED.last_error_code,
-                               last_reported_at = EXCLUDED.last_reported_at,
-                               version = EXCLUDED.version,
                                updated_at = EXCLUDED.updated_at;
 
 COMMIT;

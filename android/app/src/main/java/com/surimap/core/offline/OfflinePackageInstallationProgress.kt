@@ -1,21 +1,11 @@
 package com.surimap.core.offline
 
-import com.surimap.core.sync.EnqueueResult
-import java.time.Instant
-
 data class OfflinePackageInstallationProgressCommand(
-    val operationId: String,
     val incidentId: String,
     val policePhoneId: String,
-    val idempotencyKey: String,
-    val sequence: Long,
     val manifestId: String,
     val manifestVersion: Int,
-    val version: Long,
-    val clientTs: Instant,
-    val clockOffsetMs: Long? = null,
-    val clockSyncedAt: Instant? = null,
-    val items: List<OfflinePackageItemStatus>
+    val version: Long
 )
 
 data class OfflinePackageInstallationAggregate(
@@ -25,36 +15,9 @@ data class OfflinePackageInstallationAggregate(
     val failedItems: Int,
     val failedItemKeys: List<String>,
     val readyForOfflineUse: Boolean
-)
-
-class OfflinePackageInstallationProgressReporter(private val repository: OfflinePackageRepository) {
-    suspend fun report(command: OfflinePackageInstallationProgressCommand): EnqueueResult {
-        val aggregate = aggregate(command.items)
-        return repository.reportInstallation(
-            OfflinePackageInstallationCommand(
-                operationId = command.operationId,
-                incidentId = command.incidentId,
-                policePhoneId = command.policePhoneId,
-                idempotencyKey = command.idempotencyKey,
-                sequence = command.sequence,
-                manifestId = command.manifestId,
-                manifestVersion = command.manifestVersion,
-                status = aggregate.status,
-                totalItems = aggregate.totalItems,
-                completedItems = aggregate.completedItems,
-                failedItems = aggregate.failedItems,
-                version = command.version,
-                readyForOfflineUse = aggregate.readyForOfflineUse,
-                failedItemKeys = aggregate.failedItemKeys,
-                clientTs = command.clientTs,
-                clockOffsetMs = command.clockOffsetMs,
-                clockSyncedAt = command.clockSyncedAt
-            )
-        )
-    }
-
+) {
     companion object {
-        fun aggregate(items: List<OfflinePackageItemStatus>): OfflinePackageInstallationAggregate {
+        fun of(items: List<OfflinePackageItemStatus>): OfflinePackageInstallationAggregate {
             val totalItems = items.size
             val completedItems = items.count { item -> item.status.isCompletePackageItemStatus() }
             val failedItemKeys = items

@@ -5,8 +5,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.fail;
 
 import com.surimap.global.event.EventPublishRequest;
-import com.surimap.offlinepackage.dto.OfflinePackageInstallationReportRequest;
-import com.surimap.offlinepackage.dto.OfflinePackageManifestResponse;
 import com.surimap.offlinepackage.exception.OfflinePackageApiException;
 import com.surimap.offlinepackage.service.OfflinePackageService;
 import com.surimap.retention.purge.PurgeHook;
@@ -26,11 +24,12 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationContext;
+import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
 
-/** L6-T09A RED tests for S7 offline package purge hook and tombstone transition. */
+/** L6-T09A RED tests for S7 offline package purge hook and manifest payload sanitization. */
 @SpringBootTest
 @ActiveProfiles("test")
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
@@ -46,10 +45,10 @@ class OfflinePackagePurgeHookRedTest {
     private static final String MANIFEST_ID = "77777777-0000-4000-8000-0000000009c1";
     private static final String OP_ID = "77777777-0000-4000-8000-0000000009c2";
     private static final String OVERALL_SEARCH_AREA_ID = "77777777-0000-4000-8000-0000000009c3";
-    private static final String LAST_REPORTED_BY_ACCOUNT_ID =
-            "11111111-1111-1111-1111-111111119903";
-    private static final List<String> PRE_PURGE_STATUSES =
-            List.of("NOT_STARTED", "DOWNLOADING", "PARTIAL", "READY", "STALE", "FAILED");
+    private static final String MANIFEST_V2_ID = "77777777-0000-4000-8000-0000000009c4";
+    private static final UUID OTHER_INCIDENT_ID =
+            UUID.fromString("77777777-0000-4000-8000-0000000009a3");
+    private static final String OTHER_MANIFEST_ID = "77777777-0000-4000-8000-0000000009c5";
 
     @Autowired private ApplicationContext applicationContext;
 
@@ -59,7 +58,6 @@ class OfflinePackagePurgeHookRedTest {
 
     @BeforeEach
     void resetPackageTables() {
-        jdbcTemplate.update("DELETE FROM offline_package_installation");
         jdbcTemplate.update("DELETE FROM offline_package_manifest");
     }
 
@@ -87,46 +85,23 @@ class OfflinePackagePurgeHookRedTest {
     }
 
     @Test
-    @DisplayName("PackagePurgeHook transitions every incident installation row to PURGED tombstone")
-    void purgeHookTransitionsInstallationsToPurgedTombstoneAndReturnsSucceededCounts() {
-        seedPackageRows();
-        long manifestCount = count("offline_package_manifest");
-        long installationCount = count("offline_package_installation");
+    @DisplayName("파기 건수는 파기한 사건에서 이번에 payload를 정리한 manifest 버전 수다")
+    void purge_sanitizesEveryManifestVersion_andReportsSanitizedManifestCount() {
+        // given: 파기할 사건에 manifest 버전 2개, 다른 사건에 manifest 1개가 있다.
+        seedManifest(MANIFEST_ID, INCIDENT_ID, 1);
+        seedManifest(MANIFEST_V2_ID, INCIDENT_ID, 2);
+        seedManifest(OTHER_MANIFEST_ID, OTHER_INCIDENT_ID, 1);
 
+        // when
         PurgeHookResult result = packageHookFromS13Boundary().purge(purgeRequest());
 
+        // then: 파기한 사건의 두 버전만 정리된다. 다른 사건의 manifest는 그대로다.
         assertThat(result.status()).isEqualTo(PurgeHookStatus.SUCCEEDED);
-        assertThat(result.purgedCount()).isEqualTo(manifestCount + installationCount);
+        assertThat(result.purgedCount()).isEqualTo(2);
         assertThat(result.retainedCount()).isZero();
         assertThat(result.errorCode()).isNull();
-
-        assertThat(installationRows())
-                .hasSize(PRE_PURGE_STATUSES.size())
-                .allSatisfy(
-                        row -> {
-                            assertThat(row).containsEntry("STATUS", "PURGED");
-                            assertThat(row).containsEntry("TOTAL_ITEM_COUNT", 0);
-                            assertThat(row).containsEntry("COMPLETED_ITEM_COUNT", 0);
-                            assertThat(row).containsEntry("FAILED_ITEM_COUNT", 0);
-                            assertThat(row.get("FAILED_ITEM_KEYS")).isNull();
-                            assertThat(row.get("LAST_ERROR_CODE")).isNull();
-                            assertThat(row.get("LAST_REPORTED_BY_ACCOUNT_ID")).isNull();
-                        });
-    }
-
-    @Test
-    @DisplayName("purged package manifest no longer exposes missing_person package data")
-    void purgeHookBlocksOrSanitizesManifestMissingPersonPayload() {
-        seedPackageRows();
-
-        packageHookFromS13Boundary().purge(purgeRequest());
-
-        List<String> remainingPayloads =
-                jdbcTemplate.queryForList(
-                        "SELECT manifest_payload FROM offline_package_manifest WHERE incident_id = ?",
-                        String.class,
-                        INCIDENT_ID.toString());
-        assertThat(remainingPayloads)
+        assertThat(manifestPayloads(INCIDENT_ID))
+                .hasSize(2)
                 .allSatisfy(
                         payload ->
                                 assertThat(payload)
@@ -137,66 +112,43 @@ class OfflinePackagePurgeHookRedTest {
                                                 "가상 실종자",
                                                 "lastSeenLocationText",
                                                 "photoObjectKey"));
-
-        assertManifestReadBlockedOrSanitized();
-    }
-
-    @Test
-    @DisplayName(
-            "purged manifest rejects later package installation reports without resurrecting state")
-    void purgeHookPreventsPostPurgeInstallationWrites() {
-        seedPackageRows();
-
-        packageHookFromS13Boundary().purge(purgeRequest());
-
-        assertThatThrownBy(
-                        () ->
-                                offlinePackageService.reportInstallation(
-                                        INCIDENT_ID.toString(),
-                                        "idem-purged-package-ready",
-                                        readyReport(),
-                                        true,
-                                        UUID.randomUUID()))
-                .isInstanceOf(OfflinePackageApiException.class)
-                .hasMessageContaining("incident_closed");
-
-        assertThat(installationRows())
-                .hasSize(PRE_PURGE_STATUSES.size())
-                .allSatisfy(row -> assertThat(row).containsEntry("STATUS", "PURGED"));
-    }
-
-    @Test
-    @DisplayName("manifest-only package purge counts and blocks sanitized manifest reads")
-    void purgeHookSanitizesManifestEvenWhenNoInstallationRowsExist() {
-        seedManifest();
-
-        PurgeHookResult result = packageHookFromS13Boundary().purge(purgeRequest());
-
-        assertThat(result.status()).isEqualTo(PurgeHookStatus.SUCCEEDED);
-        assertThat(result.purgedCount()).isEqualTo(1);
-        assertThat(result.retainedCount()).isZero();
-        assertThat(remainingManifestPayloads())
+        assertThat(manifestPayloads(OTHER_INCIDENT_ID))
                 .singleElement()
-                .satisfies(
-                        payload ->
-                                assertThat(payload)
-                                        .doesNotContain(
-                                                "missing_person",
-                                                "MISSING_PERSON_CACHE",
-                                                "가상 실종자"));
-        assertManifestReadBlockedOrSanitized();
+                .satisfies(payload -> assertThat(payload).contains("가상 실종자"));
+        assertManifestReadIsPackagePurged();
+    }
+
+    @Test
+    @DisplayName("이미 파기한 사건을 다시 파기하면 파기 건수는 0이다")
+    void purge_repeatedCall_reportsZeroAndKeepsSanitizedPayloads() {
+        // given: 사건의 manifest 버전 2개를 한 번 파기했다.
+        seedManifest(MANIFEST_ID, INCIDENT_ID, 1);
+        seedManifest(MANIFEST_V2_ID, INCIDENT_ID, 2);
+        PurgeHook hook = packageHookFromS13Boundary();
+        hook.purge(purgeRequest());
+        List<String> payloadsAfterFirst = manifestPayloads(INCIDENT_ID);
+
+        // when
+        PurgeHookResult second = hook.purge(purgeRequest());
+
+        // then
+        assertThat(second.status()).isEqualTo(PurgeHookStatus.SUCCEEDED);
+        assertThat(second.purgedCount()).isZero();
+        assertThat(second.retainedCount()).isZero();
+        assertThat(second.errorCode()).isNull();
+        assertThat(manifestPayloads(INCIDENT_ID)).isEqualTo(payloadsAfterFirst);
     }
 
     @Test
     @DisplayName(
             "post-purge SEARCH_AREA_CHANGED does not create a new manifest with missing_person data")
     void purgeHookPreventsPostPurgeManifestRevisionFromSearchAreaChanged() {
-        seedPackageRows();
+        seedManifest(MANIFEST_ID, INCIDENT_ID, 1);
 
         packageHookFromS13Boundary().purge(purgeRequest());
         offlinePackageService.consumeSearchAreaChanged(searchAreaChangedEvent());
 
-        assertThat(remainingManifestPayloads())
+        assertThat(manifestPayloads(INCIDENT_ID))
                 .hasSize(1)
                 .allSatisfy(
                         payload ->
@@ -205,49 +157,17 @@ class OfflinePackagePurgeHookRedTest {
                                                 "missing_person",
                                                 "MISSING_PERSON_CACHE",
                                                 "가상 실종자"));
-        assertManifestReadBlockedOrSanitized();
+        assertManifestReadIsPackagePurged();
     }
 
-    @Test
-    @DisplayName("PackagePurgeHook is idempotent for repeated S1-3 calls")
-    void purgeHookIsIdempotentOnRepeatedCalls() {
-        seedPackageRows();
-        PurgeHook hook = packageHookFromS13Boundary();
-
-        PurgeHookResult first = hook.purge(purgeRequest());
-        List<Map<String, Object>> rowsAfterFirst = installationRows();
-        List<String> payloadsAfterFirst = remainingManifestPayloads();
-
-        PurgeHookResult second = hook.purge(purgeRequest());
-
-        assertThat(second.status()).isEqualTo(PurgeHookStatus.SUCCEEDED);
-        assertThat(second.retainedCount()).isZero();
-        assertThat(second.errorCode()).isNull();
-        assertThat(second.purgedCount()).isBetween(0L, first.purgedCount());
-        assertThat(installationRows()).isEqualTo(rowsAfterFirst);
-        assertThat(remainingManifestPayloads()).isEqualTo(payloadsAfterFirst);
-    }
-
-    private void assertManifestReadBlockedOrSanitized() {
-        try {
-            OfflinePackageManifestResponse manifest =
-                    offlinePackageService.manifest(
-                            INCIDENT_ID.toString(), "dev-purge-phone-01", null);
-            assertThat(manifest.missingPerson()).isNull();
-            assertThat(manifest.packageItems())
-                    .noneSatisfy(
-                            item -> {
-                                assertThat(item.itemType()).isEqualTo("MISSING_PERSON_CACHE");
-                                assertThat(item.itemKey()).containsIgnoringCase("missing");
-                            });
-        } catch (RuntimeException exception) {
-            assertThat(exception.getMessage())
-                    .containsAnyOf(
-                            "offline package manifest not found",
-                            "incident_closed",
-                            "package_purged",
-                            "package_unavailable");
-        }
+    private void assertManifestReadIsPackagePurged() {
+        assertThatThrownBy(() -> offlinePackageService.manifest(INCIDENT_ID.toString(), null))
+                .isInstanceOfSatisfying(
+                        OfflinePackageApiException.class,
+                        exception -> {
+                            assertThat(exception.status()).isEqualTo(HttpStatus.GONE);
+                            assertThat(exception.errorCode()).isEqualTo("package_purged");
+                        });
     }
 
     private PurgeHook packageHookFromS13Boundary() {
@@ -282,15 +202,7 @@ class OfflinePackagePurgeHookRedTest {
         return new PurgeHookRequest(INCIDENT_ID, PURGE_RUN_ID, CLOSED_AT, PURGE_DEADLINE_TS);
     }
 
-    private void seedPackageRows() {
-        seedManifest();
-        int index = 0;
-        for (String status : PRE_PURGE_STATUSES) {
-            seedInstallation(status, ++index);
-        }
-    }
-
-    private void seedManifest() {
+    private void seedManifest(String manifestId, UUID incidentId, int manifestVersion) {
         jdbcTemplate.update(
                 """
         INSERT INTO offline_package_manifest (
@@ -307,52 +219,22 @@ class OfflinePackagePurgeHookRedTest {
             created_at,
             updated_at
         )
-        VALUES (?, ?, 1, ?, ?, 1,
+        VALUES (?, ?, ?, ?, ?, 1,
                 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 1,
                 ?, ?, ?, ?)
         """,
-                MANIFEST_ID,
-                INCIDENT_ID.toString(),
+                manifestId,
+                incidentId.toString(),
+                manifestVersion,
                 OP_ID,
                 OVERALL_SEARCH_AREA_ID,
-                manifestPayloadWithMissingPerson(),
+                manifestPayloadWithMissingPerson(incidentId),
                 NOW.plusHours(24),
                 NOW,
                 NOW);
     }
 
-    private void seedInstallation(String status, int index) {
-        jdbcTemplate.update(
-                """
-        INSERT INTO offline_package_installation (
-            id,
-            offline_package_manifest_id,
-            police_phone_id,
-            last_reported_by_account_id,
-            status,
-            total_item_count,
-            completed_item_count,
-            failed_item_count,
-            failed_item_keys,
-            last_error_code,
-            last_reported_at,
-            version,
-            created_at,
-            updated_at
-        )
-        VALUES (?, ?, ?, ?, ?, 7, 3, 2, NULL, 'tile-timeout', ?, 1, ?, ?)
-        """,
-                installationId(index),
-                MANIFEST_ID,
-                policePhoneId(index),
-                LAST_REPORTED_BY_ACCOUNT_ID,
-                status,
-                NOW,
-                NOW,
-                NOW);
-    }
-
-    private static String manifestPayloadWithMissingPerson() {
+    private static String manifestPayloadWithMissingPerson(UUID incidentId) {
         return """
         {
           "incident": {"id": "%s", "status": "OPEN"},
@@ -366,77 +248,19 @@ class OfflinePackagePurgeHookRedTest {
           ]
         }
         """
-                .formatted(INCIDENT_ID, INCIDENT_ID);
+                .formatted(incidentId, incidentId);
     }
 
-    private long count(String tableName) {
-        return jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM "
-                        + tableName
-                        + " WHERE "
-                        + ("offline_package_manifest".equals(tableName)
-                                ? "incident_id = ?"
-                                : "offline_package_manifest_id = ?"),
-                Long.class,
-                "offline_package_manifest".equals(tableName)
-                        ? INCIDENT_ID.toString()
-                        : MANIFEST_ID);
-    }
-
-    private List<Map<String, Object>> installationRows() {
-        return jdbcTemplate.queryForList(
-                """
-        SELECT
-            status,
-            total_item_count,
-            completed_item_count,
-            failed_item_count,
-            failed_item_keys,
-            last_error_code,
-            last_reported_by_account_id
-        FROM offline_package_installation
-        WHERE offline_package_manifest_id = ?
-        ORDER BY id
-        """,
-                MANIFEST_ID);
-    }
-
-    private List<String> remainingManifestPayloads() {
+    private List<String> manifestPayloads(UUID incidentId) {
         return jdbcTemplate.queryForList(
                 """
         SELECT manifest_payload
         FROM offline_package_manifest
         WHERE incident_id = ?
-        ORDER BY id
+        ORDER BY manifest_version
         """,
                 String.class,
-                INCIDENT_ID.toString());
-    }
-
-    private static OfflinePackageInstallationReportRequest readyReport() {
-        return new OfflinePackageInstallationReportRequest(
-                policePhoneId(1),
-                MANIFEST_ID,
-                1,
-                "READY",
-                7,
-                7,
-                0,
-                2,
-                NOW,
-                true,
-                List.of(),
-                null,
-                902,
-                0L);
-    }
-
-    private static String installationId(int index) {
-        return "77777777-0000-4000-8000-0000000009%02d".formatted(index);
-    }
-
-    private static String policePhoneId(int index) {
-        return "00000000-0000-0000-0000-0000000099%02d".formatted(index);
+                incidentId.toString());
     }
 
     private static EventPublishRequest searchAreaChangedEvent() {

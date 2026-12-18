@@ -2,17 +2,9 @@ package com.surimap.core.offline
 
 import com.surimap.core.network.AccessTokenProvider
 import com.surimap.core.network.SuriMapApiClient
-import com.surimap.core.sync.DependencyGroup
-import com.surimap.core.sync.EnqueueResult
-import com.surimap.core.sync.HarnessSyncStatus
-import com.surimap.core.sync.LocalWriteOperation
-import com.surimap.core.sync.OutboxStatus
-import com.surimap.core.sync.SyncClient
 import com.surimap.testing.incidentIdFixture
 import com.surimap.testing.manifestIdFixture
-import com.surimap.testing.operationIdFixture
 import com.surimap.testing.policePhoneIdFixture
-import java.time.Instant
 import kotlin.reflect.KClass
 import kotlinx.coroutines.runBlocking
 import okhttp3.Call
@@ -59,62 +51,6 @@ class OfflinePackageRepositoryTest {
         assertNull(request.header("Idempotency-Key"))
     }
 
-    @Test
-    fun reportInstallationEnqueuesCanonicalOutboxOperation() = runBlocking {
-        val syncClient = CapturingSyncClient()
-        val repository = OfflinePackageRepository(syncClient = syncClient)
-
-        repository.reportInstallation(
-            OfflinePackageInstallationCommand(
-                operationId = operationIdFixture("package-install-001"),
-                incidentId = INCIDENT_ID,
-                policePhoneId = POLICE_PHONE_ID,
-                idempotencyKey = "idem-package-install-001",
-                sequence = 30,
-                installationId = INSTALLATION_ID,
-                manifestId = MANIFEST_ID,
-                manifestVersion = 4,
-                status = "READY",
-                totalItems = 120,
-                completedItems = 120,
-                failedItems = 0,
-                version = 7,
-                readyForOfflineUse = true,
-                failedItemKeys = emptyList(),
-                lastError = null,
-                clientTs = CLIENT_TS,
-                clockOffsetMs = 50,
-                clockSyncedAt = CLOCK_SYNCED_AT
-            )
-        )
-
-        val operation = syncClient.lastOperation!!
-        assertEquals(DependencyGroup.PACKAGE_INSTALLATION, operation.dependencyGroup)
-        assertEquals("POST", operation.method)
-        assertEquals("/api/incidents/$INCIDENT_ID/offline-package/installations", operation.endpoint)
-        assertEquals(POLICE_PHONE_ID, operation.policePhoneId)
-        assertEquals("offline_package_installation", operation.entityType)
-        assertEquals(INSTALLATION_ID, operation.entityId)
-        assertEquals(
-            """{"policePhoneId":"$POLICE_PHONE_ID","manifestId":"$MANIFEST_ID","manifestVersion":4,"status":"READY","totalItems":120,"completedItems":120,"failedItems":0,"version":7,"clientTs":"2026-05-11T06:00:00Z","readyForOfflineUse":true,"failedItemKeys":[],"sequence":30,"clockOffsetMs":50}""",
-            operation.payload
-        )
-    }
-
-    private class CapturingSyncClient : SyncClient {
-        var lastOperation: LocalWriteOperation? = null
-
-        override suspend fun enqueue(writeOperation: LocalWriteOperation): EnqueueResult {
-            lastOperation = writeOperation
-            return EnqueueResult(
-                outboxId = "outbox-001",
-                operationId = writeOperation.operationId,
-                status = OutboxStatus.PENDING,
-                harnessStatus = HarnessSyncStatus.PENDING_SEND
-            )
-        }
-    }
-
     private class CapturingCallFactory(private val response: Response) : Call.Factory {
         var lastRequest: Request? = null
 
@@ -151,8 +87,5 @@ class OfflinePackageRepositoryTest {
         val INCIDENT_ID = incidentIdFixture("precinct-first-001")
         val POLICE_PHONE_ID = policePhoneIdFixture("precinct-001")
         val MANIFEST_ID = manifestIdFixture("precinct-first-rev-4")
-        val INSTALLATION_ID = manifestIdFixture("precinct-first-installation-4")
-        val CLIENT_TS: Instant = Instant.parse("2026-05-11T06:00:00Z")
-        val CLOCK_SYNCED_AT: Instant = Instant.parse("2026-05-11T05:59:30Z")
     }
 }

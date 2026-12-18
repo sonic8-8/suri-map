@@ -6,11 +6,7 @@ import com.surimap.core.database.SuriMapDatabaseProvider
 import com.surimap.core.map.OfflineTileCache
 import com.surimap.core.network.AccessTokenProvider
 import com.surimap.core.network.NoAccessTokenProvider
-import com.surimap.core.sync.RoomSyncClient
-import com.surimap.core.sync.toClockInstantOrNull
 import java.io.IOException
-import java.time.Instant
-import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.Call
@@ -60,15 +56,12 @@ class RoomOfflinePackageWorkerInstaller(
                         )
                     }
                 },
-                persistItemStatuses = {},
-                reportInstallationProgress = {}
+                persistItemStatuses = {}
             )
         val statuses =
             installer.install(plan.installCommand(request.incidentId, request.policePhoneId))
-        val issuedAt = nowMillis()
-        val progressCommand = progressCommand(request, plan, statuses, issuedAt)
-        persistProgress(progressCommand, statuses, issuedAt)
-        reportProgress(progressCommand)
+        val updatedAt = nowMillis()
+        persistProgress(progressCommand(request, plan, updatedAt), statuses, updatedAt)
         return if (statuses.allTilesDownloaded()) {
             OfflinePackageInstallResult.Installed
         } else {
@@ -78,7 +71,7 @@ class RoomOfflinePackageWorkerInstaller(
 
     private fun List<OfflinePackageItemStatus>.allTilesDownloaded(): Boolean =
         any { it.itemType == "TILE" && it.status == "DOWNLOADED" } &&
-            OfflinePackageInstallationProgressReporter.aggregate(this).readyForOfflineUse
+            OfflinePackageInstallationAggregate.of(this).readyForOfflineUse
 
     private suspend fun persistProgress(
         command: OfflinePackageInstallationProgressCommand,
@@ -91,7 +84,7 @@ class RoomOfflinePackageWorkerInstaller(
         val installationDao = database.offlinePackageInstallationDao()
         installationDao.upsert(
             command.toOfflinePackageInstallationEntity(
-                aggregate = OfflinePackageInstallationProgressReporter.aggregate(statuses),
+                aggregate = OfflinePackageInstallationAggregate.of(statuses),
                 updatedAt = updatedAt,
                 readyManifestVersion =
                 if (statuses.allTilesDownloaded()) {
@@ -103,35 +96,17 @@ class RoomOfflinePackageWorkerInstaller(
         )
     }
 
-    private suspend fun reportProgress(command: OfflinePackageInstallationProgressCommand) {
-        OfflinePackageInstallationProgressReporter(repository).report(command)
-    }
-
     private fun progressCommand(
         request: OfflinePackageWorkerInstallRequest,
         plan: OfflinePackageDownloadPlan,
-        statuses: List<OfflinePackageItemStatus>,
-        issuedAt: Long
-    ): OfflinePackageInstallationProgressCommand {
-        val clientTs = Instant.ofEpochMilli(issuedAt)
-        val operationKey =
-            "offline-package-installation:${request.incidentId}:${request.policePhoneId}:${plan.manifestId}:$issuedAt"
-        val operationId = UUID.nameUUIDFromBytes(operationKey.toByteArray(Charsets.UTF_8)).toString()
-        return OfflinePackageInstallationProgressCommand(
-            operationId = operationId,
-            incidentId = request.incidentId,
-            policePhoneId = request.policePhoneId,
-            idempotencyKey = "$operationId:idempotency",
-            sequence = issuedAt,
-            manifestId = plan.manifestId,
-            manifestVersion = plan.manifestVersion,
-            version = issuedAt,
-            clientTs = clientTs,
-            clockOffsetMs = request.clockOffsetMs ?: 0L,
-            clockSyncedAt = request.clockSyncedAt?.toClockInstantOrNull() ?: clientTs,
-            items = statuses
-        )
-    }
+        updatedAt: Long
+    ): OfflinePackageInstallationProgressCommand = OfflinePackageInstallationProgressCommand(
+        incidentId = request.incidentId,
+        policePhoneId = request.policePhoneId,
+        manifestId = plan.manifestId,
+        manifestVersion = plan.manifestVersion,
+        version = updatedAt
+    )
 
     companion object {
         fun fromContext(
@@ -149,7 +124,6 @@ class RoomOfflinePackageWorkerInstaller(
                 database = database,
                 repository =
                 OfflinePackageRepository(
-                    syncClient = RoomSyncClient(database),
                     apiClient = slowManifestApiClient(apiBaseUrl),
                     accessTokenProvider = accessTokenProvider
                 ),

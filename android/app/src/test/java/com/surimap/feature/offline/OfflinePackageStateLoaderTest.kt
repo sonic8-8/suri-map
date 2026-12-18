@@ -54,21 +54,18 @@ class OfflinePackageStateLoaderTest {
                         {
                           "itemKey": "incident-meta",
                           "itemType": "INCIDENT_META",
-                          "status": "DOWNLOADED",
                           "sourceVersion": 7,
                           "sourceHash": "sha256:incident"
                         },
                         {
                           "itemKey": "missing-person",
                           "itemType": "MISSING_PERSON_CACHE",
-                          "status": "PENDING",
                           "sourceVersion": 3,
                           "sourceHash": "sha256:missing"
                         },
                         {
                           "itemKey": "tile-1",
                           "itemType": "TILE",
-                          "status": "FAILED",
                           "sourceVersion": 18,
                           "sourceHash": "sha256:tile"
                         }
@@ -102,7 +99,6 @@ class OfflinePackageStateLoaderTest {
         assertEquals(POLICE_PHONE_ID, request.header("X-PolicePhone-Id"))
         assertEquals("광주 북구 산악 실종", state.incidentTitle)
         assertEquals(18, state.manifestRevision)
-        // 서버 manifest의 항목 상태는 이 업무폰에 받은 결과가 아니므로 화면에 쓰지 않는다.
         assertEquals(OfflinePackageDownloadStatus.ManifestChanged, state.status)
         assertFalse(state.readyForOfflineUse)
         assertFalse(state.canOpenSearchMap)
@@ -247,14 +243,12 @@ class OfflinePackageStateLoaderTest {
                         {
                           "itemKey": "incident-meta",
                           "itemType": "INCIDENT_META",
-                          "status": "PENDING",
                           "sourceVersion": 7,
                           "sourceHash": "sha256:incident"
                         },
                         {
                           "itemKey": "tile-1",
                           "itemType": "TILE",
-                          "status": "PENDING",
                           "sourceVersion": 18,
                           "sourceHash": "sha256:tile"
                         }
@@ -432,14 +426,12 @@ class OfflinePackageStateLoaderTest {
                         {
                           "itemKey": "incident-meta",
                           "itemType": "INCIDENT_META",
-                          "status": "PENDING",
                           "sourceVersion": 8,
                           "sourceHash": "sha256:incident"
                         },
                         {
                           "itemKey": "tile-1",
                           "itemType": "TILE",
-                          "status": "DOWNLOADED",
                           "sourceVersion": 19,
                           "sourceHash": "sha256:tile"
                         }
@@ -541,7 +533,6 @@ class OfflinePackageStateLoaderTest {
                                     {
                                       "itemKey": "tile-1",
                                       "itemType": "TILE",
-                                      "status": "PENDING",
                                       "sourceVersion": 19,
                                       "sourceHash": "sha256:tile",
                                       "tile": {

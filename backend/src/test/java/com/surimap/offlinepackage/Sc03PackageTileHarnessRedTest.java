@@ -55,7 +55,6 @@ class Sc03PackageTileHarnessRedTest {
                         "S2:overall_search_area",
                         "S5:initial_marker",
                         "S8:operational_period",
-                        "S6:outbox_status_write",
                         "S7:mock_tile_catalog",
                         "S7:mock_tile_server_adapter",
                         "S7:maplibre_render_stub");
