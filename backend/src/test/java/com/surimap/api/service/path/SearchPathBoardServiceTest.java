@@ -43,6 +43,7 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.io.ClassPathResource;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.jdbc.Sql;
@@ -412,15 +413,16 @@ class SearchPathBoardServiceTest extends PostGisIntegrationTestSupport {
     @TestPropertySource(properties = "path-query-test.segments-per-path=2")
     class TwoSegmentsPerPath {
         @Autowired private SearchPathBoardService twoSegmentsService;
+        @Autowired private JdbcTemplate twoSegmentsJdbcTemplate;
 
         @Test
         @DisplayName("순번이 이어지는 경로 구간 두 개를 한 범위로 읽어도 경로 구간마다 첫 GPS 좌표와 끝 GPS 좌표의 측정 시각이 나온다")
         void contiguous_segments_in_one_range_keep_their_own_boundary_times() {
             // given: 경로 구간 0..1과 2..3이 이어져 있다. 경계 좌표의 측정 시각은 마이크로초까지 다르다.
-            seedPath();
-            jdbcTemplate.update(
+            seedPath(twoSegmentsJdbcTemplate);
+            twoSegmentsJdbcTemplate.update(
                     "UPDATE search_path_gps_point SET client_ts = '2026-04-28T00:00:05.000001Z' WHERE point_order = 1");
-            jdbcTemplate.update(
+            twoSegmentsJdbcTemplate.update(
                     "UPDATE search_path_gps_point SET client_ts = '2026-04-28T00:00:10.000002Z' WHERE point_order = 2");
             // when: 두 경로 구간을 한 페이지로 조회한다.
             List<SearchPathPageServiceResponse.Segment> segments =
@@ -1139,6 +1141,10 @@ class SearchPathBoardServiceTest extends PostGisIntegrationTestSupport {
     }
 
     private void seedPath() {
+        seedPath(jdbcTemplate);
+    }
+
+    private void seedPath(JdbcTemplate jdbcTemplate) {
         jdbcTemplate.execute(
                 """
         INSERT INTO search_path(id,duty_shift_id,account_id,status,version,started_at,created_at,updated_at)
