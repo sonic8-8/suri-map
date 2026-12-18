@@ -1,5 +1,5 @@
 export type SearchAreaHierarchyLevel = 'OVERALL' | 'UNIT' | 'TEAM';
-export type SearchAreaHierarchyStatus = 'ACTIVE' | 'COMPLETED' | 'CANCELLED';
+export type SearchAreaHierarchyStatus = 'ACTIVE' | 'CANCELLED';
 
 export type SearchAreaHierarchyInput = {
   id: string;

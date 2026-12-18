@@ -16,7 +16,7 @@ export type AreaEditPageState =
   | 'error';
 
 export type AreaEditTool = { id: AreaEditToolId; label: string; description: string; Icon: LucideIcon };
-export type SearchAreaStatus = 'ACTIVE' | 'COMPLETED' | 'CANCELLED';
+export type SearchAreaStatus = 'ACTIVE' | 'CANCELLED';
 export type AreaGeometryState = 'saved' | 'pending';
 export type AreaTreeNode = {
   id: string;

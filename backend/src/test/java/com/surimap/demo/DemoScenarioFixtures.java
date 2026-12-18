@@ -69,7 +69,6 @@ public final class DemoScenarioFixtures {
 
     public static final UUID AREA_ID = BoundaryAreaFixtures.AREA_ID;
     public static final String AREA_STATUS_ACTIVE = "ACTIVE";
-    public static final String AREA_STATUS_COMPLETED = "COMPLETED";
     public static final long AREA_VERSION_CREATED = BoundaryAreaFixtures.AREA_CREATED_VERSION;
     public static final String AREA_CREATED_EVENT_ID = BoundaryAreaFixtures.AREA_CREATED_EVENT_ID;
     public static final long AREA_CREATED_EVENT_SEQUENCE =

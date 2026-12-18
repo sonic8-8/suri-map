@@ -92,8 +92,6 @@ const FOCUSED_SEARCH_AREA_FIT_MAX_ZOOM = 16;
 const MARKER_SELECTED_POPUP_OFFSET_PX = 60;
 const OVERALL_SEARCH_AREA_SOURCE_ID = 'operational-overall_search_area';
 const SEARCH_AREA_FILL_LAYER_ID = 'operational-overall_search_area-fill';
-const SEARCH_AREA_COMPLETED_HATCH_PATTERN_ID = 'operational-completed-search-area-hatch';
-const SEARCH_AREA_COMPLETED_HATCH_LAYER_ID = 'operational-overall_search_area-completed-hatch';
 const SEARCH_AREA_LINE_LAYER_IDS = {
   overall: 'operational-overall_search_area-line-overall',
   unit: 'operational-overall_search_area-line-unit',
@@ -104,11 +102,7 @@ const SEARCH_AREA_LINE_LAYER_ORDER = [
   SEARCH_AREA_LINE_LAYER_IDS.unit,
   SEARCH_AREA_LINE_LAYER_IDS.team,
 ] as const;
-const SEARCH_AREA_RENDER_LAYER_IDS = [
-  SEARCH_AREA_FILL_LAYER_ID,
-  SEARCH_AREA_COMPLETED_HATCH_LAYER_ID,
-  ...SEARCH_AREA_LINE_LAYER_ORDER,
-];
+const SEARCH_AREA_RENDER_LAYER_IDS = [SEARCH_AREA_FILL_LAYER_ID, ...SEARCH_AREA_LINE_LAYER_ORDER];
 const SEARCH_AREA_LINE_LAYER_STYLES: Array<{
   id: (typeof SEARCH_AREA_LINE_LAYER_ORDER)[number];
   areaLevel: SearchAreaLevel;
@@ -404,32 +398,6 @@ function hasSearchAreaLayers(map: maplibregl.Map) {
   return SEARCH_AREA_RENDER_LAYER_IDS.every((layerId) => Boolean(map.getLayer(layerId)));
 }
 
-function addCompletedSearchAreaHatchPattern(map: maplibregl.Map) {
-  if (map.hasImage(SEARCH_AREA_COMPLETED_HATCH_PATTERN_ID)) {
-    return;
-  }
-
-  const canvas = document.createElement('canvas');
-  canvas.width = 16;
-  canvas.height = 16;
-  const context = canvas.getContext('2d');
-  if (!context) {
-    return;
-  }
-
-  context.clearRect(0, 0, canvas.width, canvas.height);
-  context.strokeStyle = 'rgba(15, 23, 42, 0.46)';
-  context.lineWidth = 1;
-  context.beginPath();
-  context.moveTo(-4, 16);
-  context.lineTo(16, -4);
-  context.moveTo(0, 20);
-  context.lineTo(20, 0);
-  context.stroke();
-
-  map.addImage(SEARCH_AREA_COMPLETED_HATCH_PATTERN_ID, context.getImageData(0, 0, canvas.width, canvas.height));
-}
-
 function addLayer(map: maplibregl.Map, layer: LayerSpecification) {
   if (map.getLayer(layer.id)) {
     return;
@@ -454,7 +422,6 @@ function syncBaseMapOpacity(map: maplibregl.Map) {
 
 function addSearchAreaLayers(map: maplibregl.Map, overallSearchArea: OperationalFeatureCollection) {
   addGeoJsonSource(map, OVERALL_SEARCH_AREA_SOURCE_ID, overallSearchArea);
-  addCompletedSearchAreaHatchPattern(map);
 
   addLayer(map, {
     id: SEARCH_AREA_FILL_LAYER_ID,
@@ -463,17 +430,6 @@ function addSearchAreaLayers(map: maplibregl.Map, overallSearchArea: Operational
     paint: {
       'fill-color': ['get', 'fillColor'],
       'fill-opacity': 0.12,
-    },
-  });
-
-  addLayer(map, {
-    id: SEARCH_AREA_COMPLETED_HATCH_LAYER_ID,
-    type: 'fill',
-    source: OVERALL_SEARCH_AREA_SOURCE_ID,
-    filter: ['==', ['get', 'status'], 'COMPLETED'],
-    paint: {
-      'fill-pattern': SEARCH_AREA_COMPLETED_HATCH_PATTERN_ID,
-      'fill-opacity': 0.45,
     },
   });
 
@@ -786,7 +742,6 @@ function setLayerVisibility(map: maplibregl.Map, layerId: string, isVisible: boo
 
 function syncLayerVisibility(map: maplibregl.Map, layerVisibility: LayerVisibility) {
   setLayerVisibility(map, SEARCH_AREA_FILL_LAYER_ID, layerVisibility.searchArea);
-  setLayerVisibility(map, SEARCH_AREA_COMPLETED_HATCH_LAYER_ID, layerVisibility.searchArea);
   SEARCH_AREA_LINE_LAYER_ORDER.forEach((layerId) => setLayerVisibility(map, layerId, layerVisibility.searchArea));
   setLayerVisibility(
     map,

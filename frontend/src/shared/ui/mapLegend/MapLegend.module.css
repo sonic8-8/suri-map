@@ -208,22 +208,6 @@
   background: rgba(148, 163, 184, 0.08);
 }
 
-/* 완료 처리된 팀 구역의 해칭 표시. */
-.areaCompleted {
-  width: 24px;
-  height: 18px;
-  border: 1px solid #94a3b8;
-  background: repeating-linear-gradient(
-    45deg,
-    transparent 0,
-    transparent 6px,
-    rgba(148, 163, 184, 0.46) 6px,
-    rgba(148, 163, 184, 0.46) 8px,
-    transparent 8px,
-    transparent 13px
-  );
-}
-
 /* 차량, 도보, 비교 OP 경로 swatch의 선형 표시. */
 .routeVehicle,
 .routeWalk,

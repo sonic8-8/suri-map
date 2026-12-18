@@ -72,13 +72,22 @@ class SearchAreaApiServiceQueryTest {
     void by_op_honors_cancelled_and_min_version_filters() {
         service.create(overallCreateRequest(), "idem-overall-query-002");
         SearchAreaResponse unitArea = service.create(unitCreateRequest(), "idem-unit-query-002");
-        service.patch(
+        // given: 분할로 부모 구역이 CANCELLED가 된다.
+        service.split(
                 unitArea.id(),
-                new PatchSearchAreaRequest(
-                        OP_ID, null, null, 1L, "CANCELLED", CLIENT_TS.plusMinutes(1)),
+                new SplitSearchAreaRequest(
+                        OP_ID,
+                        List.of(
+                                polygon("126.911100", "35.161100"),
+                                polygon("126.911500", "35.161100")),
+                        "unit split",
+                        1L,
+                        CLIENT_TS.plusMinutes(1)),
                 "idem-unit-cancel-query-002");
 
-        assertThat(service.byOp(OP_ID, SearchAreaFilters.empty()).areas()).isEmpty();
+        assertThat(service.byOp(OP_ID, SearchAreaFilters.empty()).areas())
+                .extracting(row -> row.id())
+                .doesNotContain(unitArea.id());
 
         SearchAreaCollection collection =
                 service.byOp(OP_ID, new SearchAreaFilters(null, null, null, 2L, null, true));
@@ -110,7 +119,6 @@ class SearchAreaApiServiceQueryTest {
                         polygon("126.912000", "35.163000"),
                         "overall geometry update",
                         1L,
-                        null,
                         CLIENT_TS.plusMinutes(2)),
                 "idem-overall-patch-publish-query-004");
 

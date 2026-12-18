@@ -123,11 +123,10 @@ class OfflinePackageManifestVersionTest extends PostGisIntegrationTestSupport {
     }
 
     @Test
-    @DisplayName("사건 전체 구역의 상태만 바꾸거나 같은 도형을 다시 저장하면 manifest 버전이 오르지 않는다")
+    @DisplayName("사건 전체 구역에 같은 도형을 다시 저장하면 manifest 버전이 오르지 않는다")
     void overall_geometry_unchanged_keeps_manifest_version() throws Exception {
-        // when: 같은 도형을 다시 저장한 뒤 상태만 바꾼다.
+        // when: 같은 도형을 다시 저장한다.
         patchGeometry(overallId, OVERALL, 1);
-        completeOverall(2);
 
         // then: manifest 버전은 그대로다.
         assertThat(manifestVersion()).isEqualTo(1);
@@ -213,10 +212,12 @@ class OfflinePackageManifestVersionTest extends PostGisIntegrationTestSupport {
     }
 
     @Test
-    @DisplayName("사건 전체 구역이 ACTIVE가 아니면 manifest 요청은 고정 타일 대신 package_manifest_not_ready로 거절된다")
+    @DisplayName("ACTIVE인 사건 전체 구역이 없으면 manifest 요청은 고정 타일 대신 package_manifest_not_ready로 거절된다")
     void overall_not_active_returns_manifest_not_ready() throws Exception {
-        // given: 사건 전체 구역이 완료됐다.
-        completeOverall(1);
+        // given: 사건 전체 구역을 아직 만들지 않은 다른 사건이 있다.
+        incidentId = UUID.randomUUID();
+        opId = UUID.randomUUID();
+        insertIncident();
 
         // when & then: manifest를 요청한다.
         mockMvc.perform(manifestRequest())
@@ -350,16 +351,6 @@ class OfflinePackageManifestVersionTest extends PostGisIntegrationTestSupport {
          "clientTs": "2026-12-02T09:05:00+09:00"}
         """
                         .formatted(opId, first, second, version));
-    }
-
-    private void completeOverall(int version) throws Exception {
-        send(
-                patch("/api/search-areas/{searchAreaId}", overallId),
-                """
-        {"opId": "%s", "nextStatus": "COMPLETED", "expectedVersion": %d,
-         "clientTs": "2026-12-02T09:10:00+09:00"}
-        """
-                        .formatted(opId, version));
     }
 
     private Answer<Object> patchOverallOnce(ExecutorService executor) {

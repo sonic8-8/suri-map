@@ -59,7 +59,6 @@ public final class Sc10Fixtures {
 
     public static final String STEP_RADIO_REPORT_RECEIVED = "radio_report_received";
     public static final String STEP_COMMANDER_DECISION_RECORDED = "commander_decision_recorded";
-    public static final String STEP_AREA_COMPLETED = "area_completed";
     public static final String STEP_OP_TRANSITIONED = "op_transitioned";
     public static final String STEP_HANDOVER_SAVED = "handover_saved";
     public static final String STEP_BOARD_API_REFETCHED = "board_api_refetched";

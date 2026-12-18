@@ -88,6 +88,16 @@ class SearchHistorySummaryMapperIntegrationTest extends PostGisIntegrationTestSu
     }
 
     @Test
+    @DisplayName("수색 이력 요약 생성 입력에는 완료 구역 수와 완료 구역 목록이 없다")
+    void sourceEvidenceHasNoCompletedAreaFields() throws Exception {
+        JsonNode root = OBJECT_MAPPER.readTree(mapper.sourceEvidenceForScope(OP_ID, null));
+
+        assertThat(root.path("metrics").has("areaCount")).isTrue();
+        assertThat(root.path("metrics").has("completedAreaCount")).isFalse();
+        assertThat(root.has("completedAreas")).isFalse();
+    }
+
+    @Test
     @DisplayName("기존 경로 도형보다 GPS 좌표를 우선해 수색 거리를 계산한다")
     void sourceEvidencePrefersOrderedGpsPointsToStoredPathGeometry() throws Exception {
         seedPointBackedPath();

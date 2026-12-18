@@ -269,8 +269,8 @@ class SearchAreaApiServicePersistenceRedTest extends PostGisIntegrationTestSuppo
     }
 
     @Test
-    @DisplayName("status PATCH updates search_area version and appends STATUS_CHANGED history")
-    void status_patch_persists_status_version_and_status_changed_history() {
+    @DisplayName("도형 PATCH는 상태를 ACTIVE로 둔 채 버전을 올리고 GEOMETRY_UPDATED 이력을 남긴다")
+    void geometry_patch_keeps_active_status_and_appends_geometry_updated_history() {
         seedOpenIncidentWithActiveOperationalPeriod(PATCH_INCIDENT_ID, PATCH_OP_ID);
         service.create(
                 overallCreateRequest(PATCH_INCIDENT_ID),
@@ -285,14 +285,13 @@ class SearchAreaApiServicePersistenceRedTest extends PostGisIntegrationTestSuppo
                         created.id(),
                         new PatchSearchAreaRequest(
                                 PATCH_OP_ID,
-                                null,
-                                "구역 수색 완료",
+                                polygon("126.910200", "35.160200"),
+                                "구역 도형 조정",
                                 1L,
-                                "COMPLETED",
                                 CLIENT_TS.plusMinutes(15)),
                         "idem-search-area-unit-patch-248");
 
-        assertThat(patched.status()).isEqualTo("COMPLETED");
+        assertThat(patched.status()).isEqualTo("ACTIVE");
         assertThat(patched.version()).isEqualTo(2L);
         assertThat(patched.historyCount()).isEqualTo(2L);
 
@@ -304,7 +303,7 @@ class SearchAreaApiServicePersistenceRedTest extends PostGisIntegrationTestSuppo
             WHERE id = ?::uuid
             """,
                         created.id().toString());
-        assertThat(row.get("status")).isEqualTo("COMPLETED");
+        assertThat(row.get("status")).isEqualTo("ACTIVE");
         assertThat(row.get("version")).isEqualTo(2L);
 
         Map<String, Object> history =
@@ -321,10 +320,10 @@ class SearchAreaApiServicePersistenceRedTest extends PostGisIntegrationTestSuppo
             LIMIT 1
             """,
                         created.id().toString());
-        assertThat(history.get("change_type")).isEqualTo("STATUS_CHANGED");
+        assertThat(history.get("change_type")).isEqualTo("GEOMETRY_UPDATED");
         assertThat(history.get("previous_status")).isEqualTo("ACTIVE");
-        assertThat(history.get("next_status")).isEqualTo("COMPLETED");
-        assertThat(history.get("change_memo")).isEqualTo("구역 수색 완료");
+        assertThat(history.get("next_status")).isEqualTo("ACTIVE");
+        assertThat(history.get("change_memo")).isEqualTo("구역 도형 조정");
         assertThat(history.get("changed_by_account_id")).isEqualTo(COMMANDER_ID);
     }
 
