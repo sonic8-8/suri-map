@@ -1731,14 +1731,13 @@
       "message": "1구역 수색 완료, 북측 미확인 동선 존재",
       "receivedAt": "2026-04-28T10:15:00+09:00",
       "decisionId": "dec-op-transition-001",
-      "decision": "COMPLETE_AREA_AND_OPEN_NEXT_OP",
+      "decision": "OPEN_NEXT_OP",
       "nextOpAlias": "op-precinct-001-op2",
       "nextOpId": "88888888-8888-8888-8888-888888880002",
       "handoverMemoId": "eeeeeeee-eeee-eeee-eeee-eeeeeeee0001",
       "expectedExecutionSequence": [
         "radio_report_received",
         "commander_decision_recorded",
-        "area_completed",
         "op_transitioned",
         "handover_saved",
         "board_api_refetched"

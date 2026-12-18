@@ -3,7 +3,7 @@ import { apiClient, type ApiClient, type ApiQuery } from '../../../shared/api';
 import type { AreaColorToken } from '../../../shared/constants/areaColorTokens';
 
 export type SearchAreaLevel = 'OVERALL' | 'UNIT' | 'TEAM';
-export type SearchAreaStatus = 'ACTIVE' | 'COMPLETED' | 'CANCELLED';
+export type SearchAreaStatus = 'ACTIVE' | 'CANCELLED';
 
 export interface GeoJsonPolygon {
   type: 'Polygon';
@@ -24,7 +24,6 @@ export interface UpdateSearchAreaRequest {
   geometry?: GeoJsonPolygon;
   memo?: string;
   expectedVersion?: number;
-  nextStatus?: SearchAreaStatus;
   clientTs: string;
 }
 

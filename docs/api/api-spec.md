@@ -240,6 +240,7 @@ Field validation 상세 노출 여부는 아직 확정하지 않는다. 아래 �
 - Response for not found overall query: `409 {error: "overall_search_area_required"}`
 - Errors: `channel_not_allowed`, `incident_access_denied`, `team_not_assigned`, `overall_search_area_required`
 - Canonical active overall query: `GET /api/search-areas?incidentId={incidentId}&areaLevel=OVERALL&status=ACTIVE`
+- Note (2026-12-18 #81): `GET /api/search-areas`의 `status` 필터 값은 `ACTIVE`와 `CANCELLED`뿐이다. `status=COMPLETED`를 따로 거절하는 규칙은 두지 않았다. `status=COMPLETED`로 조회할 때의 응답은 실행해 확인하지 않았다.
 
 #### PATCH `/api/search-areas/{searchAreaId}`
 
@@ -248,10 +249,9 @@ Field validation 상세 노출 여부는 아직 확정하지 않는다. 아래 �
 - Guard: `web-command`, `incident-read`, `write-common`
 - Idempotency-Key: yes
 - Request for geometry/memo update: `opId?`, `geometry`, optional `memo`, `expectedVersion`, `clientTs`
-- Request for status update: `opId`, `nextStatus`, optional `memo`, `clientTs`
 - Response: `200 {id, incidentId?, opId?, areaLevel?, colorToken, status, historyCount?, version, geometry?}`
-- Errors: `invalid_geometry`, `overall_search_area_required`, `area_state_conflict`, `channel_not_allowed`, `role_denied`, `incident_access_denied`, `team_not_assigned`, `incident_closed`, `idempotency_mismatch`, `write_conflict`
-- Note: status 변경도 `search_area.status`와 `search_area_history` 변경으로 처리한다. `/state`와 `/status` endpoint는 canonical에서 제외한다.
+- Errors: `invalid_geometry`, `overall_search_area_required`, `channel_not_allowed`, `role_denied`, `incident_access_denied`, `team_not_assigned`, `incident_closed`, `idempotency_mismatch`, `write_conflict`
+- Note (2026-12-18 #81): 수색 구역 수정 요청에서는 도형과 변경 메모만 바꾼다. 요청 본문에 옛 `nextStatus` 필드를 함께 보내도 거절되지 않고 무시되어 `200` 응답이 돌아온다. 수색 구역 상태는 분할 요청에서만 바뀐다. `/state`와 `/status` endpoint는 canonical에서 제외한다.
 
 #### POST `/api/search-areas/{searchAreaId}/split`
 

@@ -63,11 +63,8 @@ const PATH_SOURCE_ID = 'handover-comparison-path';
 const MARKER_SOURCE_ID = 'handover-comparison-marker';
 const REGION_HIGHLIGHT_SOURCE_ID = 'handover-comparison-region-highlight';
 const OVERALL_AREA_FILL_LAYER_ID = 'handover-comparison-overall-area-fill';
-const OVERALL_AREA_COMPLETED_HATCH_LAYER_ID = 'handover-comparison-overall-area-completed-hatch';
 const OVERALL_AREA_LINE_LAYER_ID = 'handover-comparison-overall-area-line';
 const AREA_FILL_LAYER_ID = 'handover-comparison-area-fill';
-const AREA_COMPLETED_HATCH_PATTERN_ID = 'handover-comparison-completed-area-hatch';
-const AREA_COMPLETED_HATCH_LAYER_ID = 'handover-comparison-area-completed-hatch';
 const AREA_LINE_LAYER_IDS = {
   overall: 'handover-comparison-area-line-overall',
   unit: 'handover-comparison-area-line-unit',
@@ -482,7 +479,6 @@ function addComparisonLayers(map: maplibregl.Map) {
   addGeoJsonSource(map, PATH_SOURCE_ID, emptyFeatureCollection());
   addGeoJsonSource(map, MARKER_SOURCE_ID, emptyFeatureCollection());
   addGeoJsonSource(map, REGION_HIGHLIGHT_SOURCE_ID, emptyFeatureCollection());
-  addCompletedAreaHatchPattern(map);
 
   addLayer(map, {
     id: OVERALL_AREA_FILL_LAYER_ID,
@@ -491,17 +487,6 @@ function addComparisonLayers(map: maplibregl.Map) {
     paint: {
       'fill-color': ['get', 'fillColor'],
       'fill-opacity': 0.12,
-    },
-  });
-
-  addLayer(map, {
-    id: OVERALL_AREA_COMPLETED_HATCH_LAYER_ID,
-    type: 'fill',
-    source: OVERALL_AREA_SOURCE_ID,
-    filter: ['==', ['get', 'status'], 'COMPLETED'],
-    paint: {
-      'fill-pattern': AREA_COMPLETED_HATCH_PATTERN_ID,
-      'fill-opacity': 0.45,
     },
   });
 
@@ -524,17 +509,6 @@ function addComparisonLayers(map: maplibregl.Map) {
     paint: {
       'fill-color': ['get', 'fillColor'],
       'fill-opacity': 0.12,
-    },
-  });
-
-  addLayer(map, {
-    id: AREA_COMPLETED_HATCH_LAYER_ID,
-    type: 'fill',
-    source: AREA_SOURCE_ID,
-    filter: ['==', ['get', 'status'], 'COMPLETED'],
-    paint: {
-      'fill-pattern': AREA_COMPLETED_HATCH_PATTERN_ID,
-      'fill-opacity': 0.45,
     },
   });
 
@@ -643,32 +617,6 @@ function addComparisonLayers(map: maplibregl.Map) {
       'circle-stroke-opacity': 0.98,
     },
   } as LayerSpecification);
-}
-
-function addCompletedAreaHatchPattern(map: maplibregl.Map) {
-  if (map.hasImage(AREA_COMPLETED_HATCH_PATTERN_ID)) {
-    return;
-  }
-
-  const canvas = document.createElement('canvas');
-  canvas.width = 16;
-  canvas.height = 16;
-  const context = canvas.getContext('2d');
-  if (!context) {
-    return;
-  }
-
-  context.clearRect(0, 0, canvas.width, canvas.height);
-  context.strokeStyle = 'rgba(15, 23, 42, 0.46)';
-  context.lineWidth = 1;
-  context.beginPath();
-  context.moveTo(-4, 16);
-  context.lineTo(16, -4);
-  context.moveTo(0, 20);
-  context.lineTo(20, 0);
-  context.stroke();
-
-  map.addImage(AREA_COMPLETED_HATCH_PATTERN_ID, context.getImageData(0, 0, canvas.width, canvas.height));
 }
 
 function syncOverallAreaSource(map: maplibregl.Map, data: ComparisonFeatureCollection) {

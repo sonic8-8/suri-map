@@ -121,8 +121,8 @@ describe('search area API', () => {
       api.update(
         'area-001',
         {
-          opId: 'op-001',
-          nextStatus: 'COMPLETED',
+          geometry: polygon(),
+          memo: '도형 조정',
           expectedVersion: 1,
           clientTs: '2026-05-11T09:20:00+09:00',
         },
@@ -157,8 +157,8 @@ describe('search area API', () => {
     expect(client.patch).toHaveBeenCalledWith(
       '/search-areas/area-001',
       {
-        opId: 'op-001',
-        nextStatus: 'COMPLETED',
+        geometry: polygon(),
+        memo: '도형 조정',
         expectedVersion: 1,
         clientTs: '2026-05-11T09:20:00+09:00',
       },
@@ -236,7 +236,7 @@ describe('search area API', () => {
     const updateHook = renderMutationHook(() => useUpdateSearchAreaMutation(searchAreaApi));
     updateHook.result.current.mutate({
       searchAreaId: 'area-001',
-      request: { nextStatus: 'COMPLETED', clientTs: '2026-05-11T09:20:00+09:00' },
+      request: { geometry: polygon(), clientTs: '2026-05-11T09:20:00+09:00' },
       idempotencyKey: 'idem-update',
     });
     await waitFor(() => expect(updateHook.result.current.isSuccess).toBe(true));

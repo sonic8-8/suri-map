@@ -58,8 +58,7 @@ public final class BoundaryAreaFixtures {
     public static final String BOARD_AREA_ROW_ID = "board-area-precinct-a1";
 
     /** search_area.status에 실제 저장되는 상태 enum (S2.json entity). */
-    public static final List<String> SEARCH_AREA_STATUSES =
-            List.of("ACTIVE", "COMPLETED", "CANCELLED");
+    public static final List<String> SEARCH_AREA_STATUSES = List.of("ACTIVE", "CANCELLED");
 
     /** search_area_history.change_type에 남기는 이벤트 종류 (S2.json entity). */
     public static final List<String> SEARCH_AREA_HISTORY_CHANGE_TYPES =

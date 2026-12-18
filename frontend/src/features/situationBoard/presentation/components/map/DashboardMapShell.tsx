@@ -112,9 +112,8 @@ export function DashboardMapShell({
         movementPaths,
         recentMarkers,
         savedAreaDrafts,
-        searchAreaTree,
       }),
-    [activeOperationalPeriodId, movementPaths, recentMarkers, savedAreaDrafts, searchAreaTree],
+    [activeOperationalPeriodId, movementPaths, recentMarkers, savedAreaDrafts],
   );
 
   const handleMapReady = useCallback((map: maplibregl.Map | null) => {
@@ -238,25 +237,16 @@ function createLegendAvailabilityByClassName({
   movementPaths,
   recentMarkers,
   savedAreaDrafts,
-  searchAreaTree,
 }: {
   activeOperationalPeriodId: string | null;
   movementPaths: MovementPath[];
   recentMarkers: RecentMarker[];
   savedAreaDrafts: CompletedAreaDraft[];
-  searchAreaTree: SearchAreaTreeNode;
 }): LegendAvailabilityByClassName {
-  const searchAreaStatusById = collectSearchAreaStatusById(searchAreaTree);
-
   return {
     'legend-swatch area-overall': savedAreaDrafts.some((draft) => draft.kind === 'overall'),
     'legend-swatch area-unit': savedAreaDrafts.some((draft) => draft.kind === 'unit'),
-    'legend-swatch area-team': savedAreaDrafts.some(
-      (draft) => draft.kind === 'team' && searchAreaStatusById.get(draft.areaId) !== 'COMPLETED',
-    ),
-    'legend-swatch area-completed': savedAreaDrafts.some(
-      (draft) => draft.kind === 'team' && searchAreaStatusById.get(draft.areaId) === 'COMPLETED',
-    ),
+    'legend-swatch area-team': savedAreaDrafts.some((draft) => draft.kind === 'team'),
     'legend-swatch route-vehicle': movementPaths.some((path) => path.movementType === 'VEHICLE'),
     'legend-swatch route-walk': movementPaths.some((path) => path.movementType === 'FOOT'),
     'legend-swatch device-active': movementPaths.some(
@@ -279,13 +269,4 @@ function createLegendAvailabilityByClassName({
     ),
     'legend-swatch marker-note': recentMarkers.some((marker) => marker.markerType === 'NOTE'),
   };
-}
-
-function collectSearchAreaStatusById(
-  searchArea: SearchAreaTreeNode,
-  statusById = new Map<string, SearchAreaTreeNode['status']>(),
-) {
-  statusById.set(searchArea.id, searchArea.status);
-  searchArea.children?.forEach((childArea) => collectSearchAreaStatusById(childArea, statusById));
-  return statusById;
 }

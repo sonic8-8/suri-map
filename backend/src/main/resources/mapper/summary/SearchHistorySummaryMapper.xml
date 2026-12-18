@@ -278,12 +278,7 @@
                 ),
                 'markerCount', (SELECT COUNT(*) FROM scoped_markers),
                 'handoverMemoCount', (SELECT COUNT(*) FROM scoped_memos),
-                'areaCount', (SELECT COUNT(*) FROM scoped_areas),
-                'completedAreaCount', (
-                    SELECT COUNT(*)
-                    FROM scoped_areas
-                    WHERE status = 'COMPLETED'
-                )
+                'areaCount', (SELECT COUNT(*) FROM scoped_areas)
             ),
             'paths', COALESCE((
                 SELECT jsonb_agg(path_row.item ORDER BY path_row.started_at NULLS LAST, path_row.path_id)
@@ -343,24 +338,6 @@
                     ORDER BY hm.created_at NULLS LAST, hm.id
                     LIMIT 12
                 ) memo_row
-            ), '[]'::jsonb),
-            'completedAreas', COALESCE((
-                SELECT jsonb_agg(area_row.item ORDER BY area_row.name, area_row.area_id)
-                FROM (
-                    SELECT
-                        sa.id AS area_id,
-                        sa.name,
-                        jsonb_build_object(
-                            'areaId', sa.id::text,
-                            'name', sa.name,
-                            'level', sa.area_level,
-                            'status', sa.status
-                        ) AS item
-                    FROM scoped_areas sa
-                    WHERE sa.status = 'COMPLETED'
-                    ORDER BY sa.name, sa.id
-                    LIMIT 10
-                ) area_row
             ), '[]'::jsonb),
             'sourceRefs', jsonb_build_object(
                 'opId', op.id::text,

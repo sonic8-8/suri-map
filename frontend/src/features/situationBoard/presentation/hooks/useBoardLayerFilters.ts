@@ -21,7 +21,6 @@ const DEFAULT_SELECTED_SEARCH_AREA_LEGEND_FILTERS: SearchAreaLegendFilterId[] = 
   'overall_area',
   'unit_area',
   'team_area',
-  'completed_team_area',
 ];
 const DEFAULT_SELECTED_POLICE_PHONE_LEGEND_FILTERS: PolicePhoneLegendFilterId[] = [
   'active_account',
