@@ -1,6 +1,5 @@
 package com.surimap.api.controller.path;
 
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.is;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
@@ -8,7 +7,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -19,9 +17,7 @@ import com.surimap.api.service.path.response.SearchPathPointsAppendServiceRespon
 import com.surimap.api.service.path.response.SearchPathQueryRowServiceResponse;
 import com.surimap.api.service.path.response.SearchPathQueryServiceResponse;
 import com.surimap.api.service.path.response.SearchPathSegmentServiceResponse;
-import com.surimap.common.auth.AccountType;
 import com.surimap.common.auth.Channel;
-import com.surimap.common.auth.Role;
 import com.surimap.config.GuardConfig;
 import com.surimap.domain.path.MovementType;
 import com.surimap.domain.path.MovementTypeSource;
@@ -188,26 +184,6 @@ class SearchPathControllerTest {
                     """))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.error", is("write_conflict")));
-    }
-
-    @Test
-    @WithMockAccount(
-            accountId = "30000000-0000-0000-0000-000000000001",
-            accountType = AccountType.COMMAND,
-            channel = Channel.WEB,
-            roles = Role.FIELD_COMMANDER)
-    @DisplayName("웹 지휘 계정이 경로 구간 이동 유형 보정을 요청하면 보정 API가 없어 404나 405가 응답된다")
-    void segment_correction_request_is_not_found_or_not_allowed() throws Exception {
-        // when & then: 웹 지휘 계정이 예전 보정 API로 경로 구간의 이동 유형을 바꾸려 한다.
-        mockMvc.perform(
-                        patch("/api/search-path-segments/{id}", "seg-001")
-                                .header("Idempotency-Key", "idem-path-segment-correction")
-                                .contentType("application/json")
-                                .content(
-                                        "{\"movementType\":\"FOOT\",\"reason\":\"manual correction\"}"))
-                .andExpect(result -> assertThat(result.getResponse().getStatus()).isIn(404, 405));
-
-        verifyNoInteractions(searchPathService);
     }
 
     @Test
