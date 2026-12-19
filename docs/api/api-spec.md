@@ -339,7 +339,7 @@ Field validation 상세 노출 여부는 아직 확정하지 않는다. 아래 �
 
 #### PATCH `/api/search-path-segments/{searchPathSegmentId}`
 
-- Consumer: WEB. 운영 화면에는 아직 연결되지 않았다. Frontend에는 호출 함수만 있다.
+- Consumer: WEB (제품 화면 미사용). 웹에서 이동 유형을 보정하는 요구는 2026-12-19에 없앴다. Frontend에는 호출 함수만 남아 있다. 이 API와 호출 함수의 제거는 별도 작업으로 진행한다.
 - Headers: `Authorization`, `Idempotency-Key`
 - Guard: `@RequireChannel(WEB)`, `@RequireRole`, 대상 경로 구간이 속한 사건의 사건 권한 확인, 사건 종료 확인
 - Idempotency-Key: yes

@@ -16,7 +16,7 @@ Suri-Map Android 현장 앱 전용 규칙이다. 저장소 공통 규칙은 `../
 - Android 앱은 현장 입력 채널이다.
 - 앱 전용 write: SearchPath 시작/종료, GPS batch, 현장 마커 생성, 사진 첨부, heartbeat, FCM token 등록.
 - 앱+웹 공통: 사건 조회, 마커 조회/수정/삭제, 인수인계 메모 작성.
-- 웹 전용 command인 사건 import/close, 전체 수색 구역 조정, 구역 완료, OP 생성, 차량/도보 보정을 앱에서 구현하지 않는다.
+- 웹 전용 command인 사건 import/close, 전체 수색 구역 조정, OP 생성을 앱에서 구현하지 않는다.
 - 자동 누락 판단, 다음 수색 구역 추천, 위험도 판단을 앱에서 만들지 않는다.
 
 ## 구조 / 아키텍처
@@ -79,7 +79,7 @@ Outbox 상태와 전이 조건은 `app/src/main/java/com/surimap/core/sync/Outbo
 - 모든 현장 write는 현재 `incidentId`, `opId`, `accountId`, 필요 시 `dutyShiftId`에 귀속된다.
 - SearchPath는 수색 시작부터 종료까지의 경로 단위다. 기록 종료 후 다시 시작하면 새 SearchPath다.
 - GPS 수집 주기, 좌표 묶음 조건, HTTP 전송 간격을 구분한다. 각각 `LocationRecorder.kt`, `SearchPathGpsBatchRecorder.kt`, `OutboxWorker.kt`와 호출·설정 경로에서 확인한다. 묶음 조건을 고정 전송 간격으로 해석하거나 부하테스트 가정을 제품 설정으로 취급하지 않는다.
-- 차량/도보 자동 분류 결과는 표시할 수 있지만, 수동 보정 command는 웹 전용이다.
+- 차량과 도보 자동 분류 결과는 표시할 수 있다. 이동 유형을 고르거나 보정하는 입력은 앱에 만들지 않는다.
 
 ## Marker / Photo
 
