@@ -86,14 +86,14 @@ test.each([
           {
             eventId: 'new-segment-1',
             incidentId: 'incident-1',
-            type: 'SEARCH_PATH_SEGMENT_UPDATED',
+            type: 'PATH_APPENDED',
             payloadFormatVersion: 1,
-            sourceEntityType: 'search_path_segment',
-            sourceEntityId: 'segment-1',
+            sourceEntityType: 'search_path',
+            sourceEntityId: 'path-1',
             occurredAt: '2026-10-07T00:00:01Z',
             payload: { version: 2 },
           },
-          { eventType: 'SEARCH_PATH_SEGMENT_UPDATED', lastEventId: '1' },
+          { eventType: 'PATH_APPENDED', lastEventId: '1' },
         );
         expect(pathFetchStatus()).toBe('fetching');
       };
@@ -253,14 +253,14 @@ test.each([
           {
             eventId: 'new-segment-2',
             incidentId: 'incident-1',
-            type: 'SEARCH_PATH_SEGMENT_UPDATED',
+            type: 'PATH_APPENDED',
             payloadFormatVersion: 1,
-            sourceEntityType: 'search_path_segment',
-            sourceEntityId: 'segment-2',
+            sourceEntityType: 'search_path',
+            sourceEntityId: 'path-1',
             occurredAt: '2026-10-07T00:00:01Z',
             payload: { version: 2 },
           },
-          { eventType: 'SEARCH_PATH_SEGMENT_UPDATED', lastEventId: '2' },
+          { eventType: 'PATH_APPENDED', lastEventId: '2' },
         );
         for (let i = 0; i < 100 && pending.length === 0; i++) await Promise.resolve();
         expect(pending).toHaveLength(1);
@@ -445,14 +445,14 @@ test.each([
           {
             eventId: 'new-segment-2',
             incidentId: 'incident-1',
-            type: 'SEARCH_PATH_SEGMENT_UPDATED',
+            type: 'PATH_APPENDED',
             payloadFormatVersion: 1,
-            sourceEntityType: 'search_path_segment',
-            sourceEntityId: 'segment-2',
+            sourceEntityType: 'search_path',
+            sourceEntityId: 'path-1',
             occurredAt: '2026-10-07T00:00:01Z',
             payload: { version: 2 },
           },
-          { eventType: 'SEARCH_PATH_SEGMENT_UPDATED', lastEventId: '2' },
+          { eventType: 'PATH_APPENDED', lastEventId: '2' },
         );
       });
       await waitFor(() => expect(client.getQueryState(key)?.status).toBe('error'));

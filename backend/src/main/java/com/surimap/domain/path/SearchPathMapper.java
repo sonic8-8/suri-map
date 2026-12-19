@@ -82,11 +82,6 @@ public interface SearchPathMapper {
 
     Optional<SearchPathSegment> findSegmentById(@Param("id") UUID id);
 
-    int updateSegmentCorrection(
-            @Param("segment") SearchPathSegment segment,
-            @Param("expectedVersion") long expectedVersion,
-            @Param("updatedAt") Instant updatedAt);
-
     Optional<SearchPathSegment> findLastSegment(@Param("pathId") UUID pathId);
 
     int updateSegmentExtension(

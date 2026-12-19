@@ -1,5 +1,6 @@
 package com.surimap.api.controller.path;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.is;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
@@ -14,11 +15,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.surimap.api.service.path.SearchPathService;
 import com.surimap.api.service.path.request.SearchPathQueryServiceRequest;
-import com.surimap.api.service.path.request.SearchPathSegmentCorrectionServiceRequest;
 import com.surimap.api.service.path.response.SearchPathPointsAppendServiceResponse;
 import com.surimap.api.service.path.response.SearchPathQueryRowServiceResponse;
 import com.surimap.api.service.path.response.SearchPathQueryServiceResponse;
-import com.surimap.api.service.path.response.SearchPathSegmentCorrectionServiceResponse;
 import com.surimap.api.service.path.response.SearchPathSegmentServiceResponse;
 import com.surimap.common.auth.AccountType;
 import com.surimap.common.auth.Channel;
@@ -30,7 +29,6 @@ import com.surimap.domain.path.SearchPathStatus;
 import com.surimap.support.auth.GuardPortTestStubs;
 import com.surimap.support.auth.WithMockAccount;
 import java.time.Instant;
-import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
@@ -198,72 +196,16 @@ class SearchPathControllerTest {
             accountType = AccountType.COMMAND,
             channel = Channel.WEB,
             roles = Role.FIELD_COMMANDER)
-    @DisplayName("PATCH /api/search-path-segments/{id} returns manual correction response")
-    void correctSegmentContract() throws Exception {
-        UUID accountId = UUID.fromString("30000000-0000-0000-0000-000000000001");
-        UUID opId = UUID.fromString("70000000-0000-0000-0000-000000000001");
-        when(searchPathService.correctSegmentWithIncidentAccess(
-                        any(SearchPathSegmentCorrectionServiceRequest.class)))
-                .thenReturn(
-                        SearchPathSegmentCorrectionServiceResponse.builder()
-                                .id("seg-001")
-                                .movementType(MovementType.FOOT)
-                                .movementTypeSource(MovementTypeSource.MANUAL)
-                                .opId(opId)
-                                .correctedByAccountId(accountId)
-                                .correctedAt(OffsetDateTime.parse("2026-04-28T09:12:00+09:00"))
-                                .version(2L)
-                                .build());
-
+    @DisplayName("웹 지휘 계정이 경로 구간 이동 유형 보정을 요청하면 보정 API가 없어 404나 405가 응답된다")
+    void segment_correction_request_is_not_found_or_not_allowed() throws Exception {
+        // when & then: 웹 지휘 계정이 예전 보정 API로 경로 구간의 이동 유형을 바꾸려 한다.
         mockMvc.perform(
                         patch("/api/search-path-segments/{id}", "seg-001")
                                 .header("Idempotency-Key", "idem-path-segment-correction")
                                 .contentType("application/json")
                                 .content(
                                         "{\"movementType\":\"FOOT\",\"reason\":\"manual correction\"}"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.id", is("seg-001")))
-                .andExpect(jsonPath("$.movementType", is("FOOT")))
-                .andExpect(jsonPath("$.movementTypeSource", is("MANUAL")))
-                .andExpect(jsonPath("$.opId", is(opId.toString())))
-                .andExpect(jsonPath("$.policePhoneId").doesNotExist())
-                .andExpect(jsonPath("$.correctedByAccountId", is(accountId.toString())))
-                .andExpect(jsonPath("$.version", is(2)));
-
-        verify(searchPathService)
-                .correctSegmentWithIncidentAccess(
-                        argThat(
-                                request ->
-                                        "seg-001".equals(request.getSearchPathSegmentId())
-                                                && request.getMovementType() == MovementType.FOOT
-                                                && "manual correction".equals(request.getReason())
-                                                && accountId.equals(
-                                                        request.getCorrectedByAccountId())
-                                                && accountId
-                                                        .toString()
-                                                        .equals(
-                                                                request.getAuthentication()
-                                                                        .getAccountId())
-                                                && "idem-path-segment-correction"
-                                                        .equals(request.getIdempotencyKey())));
-    }
-
-    @Test
-    @WithMockAccount(
-            accountId = "30000000-0000-0000-0000-000000000001",
-            accountType = AccountType.COMMAND,
-            channel = Channel.WEB,
-            roles = Role.FIELD_COMMANDER)
-    @DisplayName(
-            "PATCH /api/search-path-segments/{id} missing Idempotency-Key returns write_conflict")
-    void correctSegmentRequiresIdempotencyKey() throws Exception {
-        mockMvc.perform(
-                        patch("/api/search-path-segments/{id}", "seg-001")
-                                .contentType("application/json")
-                                .content(
-                                        "{\"movementType\":\"FOOT\",\"reason\":\"manual correction\"}"))
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.error", is("write_conflict")));
+                .andExpect(result -> assertThat(result.getResponse().getStatus()).isIn(404, 405));
 
         verifyNoInteractions(searchPathService);
     }
