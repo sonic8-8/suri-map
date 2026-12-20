@@ -18,6 +18,7 @@ import com.surimap.offlinepackage.dto.OfflinePackageManifestResponse;
 import com.surimap.offlinepackage.dto.OfflinePackageManifestResponse.AssignedArea;
 import com.surimap.offlinepackage.dto.OfflinePackageManifestResponse.IncidentMetadata;
 import com.surimap.offlinepackage.dto.OfflinePackageManifestResponse.InitialMarker;
+import com.surimap.offlinepackage.dto.OfflinePackageManifestResponse.MapAssetItem;
 import com.surimap.offlinepackage.dto.OfflinePackageManifestResponse.MissingPerson;
 import com.surimap.offlinepackage.dto.OfflinePackageManifestResponse.OperationalPeriod;
 import com.surimap.offlinepackage.dto.OfflinePackageManifestResponse.OverallSearchArea;
@@ -50,6 +51,8 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import java.util.zip.GZIPInputStream;
 import org.locationtech.jts.geom.Point;
 import org.springframework.beans.factory.ObjectProvider;
@@ -65,9 +68,18 @@ public class OfflinePackageRepository {
     public static final String MANIFEST_ALIAS = "tile-manifest-inc-precinct-001";
     public static final String MANIFEST_ID = "77777777-0000-4000-8000-000000000701";
     private static final long GENERATED_MANIFEST_TTL_HOURS = 6L;
-    private static final String TILE_STYLE_ID = "osm-local";
-    private static final int TILE_MIN_Z = 15;
-    private static final int TILE_MAX_Z = 16;
+    // 값은 infra/docker/tileserver/styles/osm-local/style.json의 소스 정의와 같다.
+    private static final List<TileSourceRange> TILE_SOURCES =
+            List.of(
+                    new TileSourceRange("osm-local", 8, 16),
+                    new TileSourceRange("gwangju-building-labels", 16, 16));
+    private static final String MAP_STYLE_ID = "osm-local";
+    private static final String GLYPH_FONT_STACK = "Pretendard GOV";
+    // 영문과 기본 문장 부호, 일반 문장 부호, CJK 기호, 한글 호환 자모, 한글 음절(U+AC00~U+D7A3) 블록이다.
+    private static final List<String> GLYPH_RANGES =
+            Stream.concat(Stream.of(0, 32, 48, 49), IntStream.rangeClosed(172, 215).boxed())
+                    .map(block -> "%d-%d".formatted(block * 256, block * 256 + 255))
+                    .toList();
     private static final String INCIDENT_DB_ID = INCIDENT_ID;
     private static final String OP_ALIAS = "op-precinct-001-op1";
     private static final String OP_DB_ID = "88888888-8888-8888-8888-888888880001";
@@ -327,7 +339,8 @@ public class OfflinePackageRepository {
                                         + source.overallSearchArea().version()),
                         source.overallSearchArea().geometry().outerRing()),
                 tileItems(source.overallSearchArea().geometry()),
-                sourcePackageItems(manifestId, source));
+                sourcePackageItems(manifestId, source),
+                mapAssetItems());
     }
 
     private static MissingPerson missingPersonFromSource(MissingPersonRecord missingPerson) {
@@ -473,9 +486,15 @@ public class OfflinePackageRepository {
         if (tileService instanceof LocalTileService) {
             return fixtureTileItems();
         }
-        return OverallSearchAreaTileCoverage.covering(
-                        overallSearchArea, TILE_STYLE_ID, TILE_MIN_Z, TILE_MAX_Z)
-                .stream()
+        return TILE_SOURCES.stream()
+                .flatMap(
+                        source ->
+                                OverallSearchAreaTileCoverage.covering(
+                                        overallSearchArea,
+                                        source.styleId(),
+                                        source.minZ(),
+                                        source.maxZ())
+                                        .stream())
                 .map(tile -> tile(tile.styleId(), tile.z(), tile.x(), tile.y()))
                 .toList();
     }
@@ -504,6 +523,33 @@ public class OfflinePackageRepository {
         } catch (IOException exception) {
             throw new TileUnavailableException();
         }
+    }
+
+    private List<MapAssetItem> mapAssetItems() {
+        List<MapAssetItem> items = new ArrayList<>();
+        items.add(
+                new MapAssetItem(
+                        "style:" + MAP_STYLE_ID,
+                        "STYLE",
+                        "/tiles/styles/%s.json".formatted(MAP_STYLE_ID),
+                        null,
+                        null));
+        // fixture 모드에서는 글꼴 요청이 거절된다. fixture 스타일에는 글자 레이어도 없다.
+        if (tileService instanceof LocalTileService) {
+            return items;
+        }
+        GLYPH_RANGES.forEach(range -> items.add(glyph(range)));
+        return items;
+    }
+
+    private MapAssetItem glyph(String range) {
+        byte[] downloadableBytes = downloadableBytes(tileService.getGlyph(GLYPH_FONT_STACK, range));
+        return new MapAssetItem(
+                "glyph:%s:%s".formatted(GLYPH_FONT_STACK, range),
+                "GLYPH",
+                "/tiles/fonts/%s/%s.pbf".formatted(GLYPH_FONT_STACK.replace(" ", "%20"), range),
+                prefixedSha256(downloadableBytes),
+                downloadableBytes.length);
     }
 
     private static List<BigDecimal> coordinate(Point point) {
@@ -625,6 +671,8 @@ public class OfflinePackageRepository {
             throw new IllegalStateException("MD5 digest is unavailable", exception);
         }
     }
+
+    private record TileSourceRange(String styleId, int minZ, int maxZ) {}
 
     private record SourceSnapshot(
             IncidentRecord incident,

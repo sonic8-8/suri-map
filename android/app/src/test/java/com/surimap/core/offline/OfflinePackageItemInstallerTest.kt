@@ -8,7 +8,10 @@ import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 
+@RunWith(RobolectricTestRunner::class)
 class OfflinePackageItemInstallerTest {
 
     @Test
@@ -111,6 +114,47 @@ class OfflinePackageItemInstallerTest {
         assertEquals("SKIPPED", result.single().status)
         assertTrue(result.single().sourceHash.isNotBlank())
     }
+
+    @Test
+    fun styleItemIsDownloadedWhenStyleJsonHasSourcesAndLayers() = runBlocking {
+        val styleJson =
+            """{"version":8,"sources":{"osm-local":{"type":"vector"}},"layers":[],"glyphs":"/tiles/fonts/{fontstack}/{range}.pbf"}"""
+        val persistedPayloads = mutableListOf<Pair<OfflinePackageDownloadItem, ByteArray>>()
+        val installer =
+            OfflinePackageItemInstaller(
+                fetchBytes = { styleJson.encodeToByteArray() },
+                persistDownloadedBytes = { item, bytes -> persistedPayloads += item to bytes },
+                persistItemStatuses = {}
+            )
+
+        val result = installer.install(command(listOf(styleItem())))
+
+        assertEquals("DOWNLOADED", result.single().status)
+        assertEquals("style:osm-local", persistedPayloads.single().first.itemKey)
+    }
+
+    @Test
+    fun styleItemWithBrokenJsonIsFailed() = runBlocking {
+        val persistedPayloads = mutableListOf<Pair<OfflinePackageDownloadItem, ByteArray>>()
+        val installer =
+            OfflinePackageItemInstaller(
+                fetchBytes = { "<html>502 Bad Gateway</html>".encodeToByteArray() },
+                persistDownloadedBytes = { item, bytes -> persistedPayloads += item to bytes },
+                persistItemStatuses = {}
+            )
+
+        val result = installer.install(command(listOf(styleItem())))
+
+        assertEquals("FAILED", result.single().status)
+        assertTrue(persistedPayloads.isEmpty())
+    }
+
+    private fun styleItem(): OfflinePackageDownloadItem = item(
+        itemKey = "style:osm-local",
+        itemType = "STYLE",
+        sourceHash = "",
+        downloadUrl = "/tiles/styles/osm-local.json"
+    )
 
     private fun command(items: List<OfflinePackageDownloadItem>): OfflinePackageItemInstallCommand =
         OfflinePackageItemInstallCommand(

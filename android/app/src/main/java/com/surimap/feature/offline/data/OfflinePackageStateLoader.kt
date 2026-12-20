@@ -132,7 +132,7 @@ class OfflinePackageStateLoader(
         "ASSIGNED_AREA" -> "담당 구역"
         "INITIAL_MARKER" -> "마커"
         "OVERALL_SEARCH_AREA" -> "전체 수색 구역"
-        "TILE" -> "타일"
+        "TILE", "STYLE", "GLYPH" -> "타일"
         else -> null
     }
 

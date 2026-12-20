@@ -81,6 +81,7 @@ data class OfflinePackageDownloadPlan(
                                 )
                             }
                     )
+                    addAll(manifestMapAssetItems(json.optJSONArray("mapAssetItems"), manifestVersion))
                 }
                 OfflinePackageDownloadPlan(
                     manifestId = manifestId,
@@ -125,6 +126,33 @@ private fun manifestTileItems(tileItems: JSONArray?): List<ManifestTileDownload>
         }
     }
 }
+
+private fun manifestMapAssetItems(mapAssetItems: JSONArray?, manifestVersion: Int): List<OfflinePackageDownloadItem> {
+    if (mapAssetItems == null) {
+        return emptyList()
+    }
+    return buildList {
+        repeat(mapAssetItems.length()) { index ->
+            val item = mapAssetItems.optJSONObject(index) ?: return@repeat
+            val itemKey = item.optStringOrNull("itemKey") ?: return@repeat
+            val itemType = item.optStringOrNull("itemType") ?: return@repeat
+            val url = item.optStringOrNull("url") ?: return@repeat
+            add(
+                OfflinePackageDownloadItem(
+                    itemKey = itemKey,
+                    itemType = itemType,
+                    sourceVersion = manifestVersion,
+                    sourceHash = item.optStringOrNull("checksum") ?: "",
+                    downloadUrl = url,
+                    bytesTotal = item.optLongOrNull("bytes")
+                )
+            )
+        }
+    }
+}
+
+private fun JSONObject.optStringOrNull(name: String): String? =
+    if (has(name) && !isNull(name)) optString(name).takeIf(String::isNotBlank) else null
 
 private fun JSONObject.optIntOrNull(name: String): Int? = if (has(name) && !isNull(name)) optInt(name) else null
 

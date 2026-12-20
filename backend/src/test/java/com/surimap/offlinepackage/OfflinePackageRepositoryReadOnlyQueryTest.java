@@ -53,6 +53,74 @@ class OfflinePackageRepositoryReadOnlyQueryTest {
     @Test
     @DisplayName("source manifest tile items are computed from overall search area coverage")
     void sourceManifestTileItemsUseOverallSearchAreaCoverage() {
+        OfflinePackageManifestResponse manifest = sourceManifestForOverallSearchArea();
+
+        assertThat(manifest.tileItems()).hasSize(48);
+        assertThat(manifest.tileItems())
+                .filteredOn(tile -> "osm-local".equals(tile.styleId()))
+                .hasSize(32)
+                .extracting(OfflinePackageManifestResponse.TileItem::z)
+                .containsOnly(8, 9, 10, 11, 12, 13, 14, 15, 16);
+        assertThat(manifest.tileItems())
+                .filteredOn(tile -> "gwangju-building-labels".equals(tile.styleId()))
+                .hasSize(16)
+                .extracting(OfflinePackageManifestResponse.TileItem::z)
+                .containsOnly(16);
+        assertThat(tileKeys(manifest.tileItems()))
+                .contains(
+                        "tile:osm-local:8:218:101",
+                        "tile:gwangju-building-labels:16:55870:25920",
+                        "tile:osm-local:15:27935:12960",
+                        "tile:osm-local:15:27936:12961",
+                        "tile:osm-local:16:55870:25920",
+                        "tile:osm-local:16:55873:25923")
+                .doesNotContain("tile:osm-local:16:27925:12681");
+        assertThat(manifest.tileItems())
+                .allSatisfy(
+                        tile -> {
+                            byte[] expected =
+                                    tilePayload(tile.styleId(), tile.z(), tile.x(), tile.y());
+                            assertThat(tile.bytes()).isEqualTo(expected.length);
+                            assertThat(tile.checksum()).isEqualTo(prefixedSha256(expected));
+                        });
+    }
+
+    @Test
+    @DisplayName("manifest에는 스타일 1개와 Pretendard GOV 글꼴 48개가 지도 자료 항목으로 담긴다")
+    void sourceManifest_mapAssetItems_containStyleAndPretendardGlyphRanges() {
+        OfflinePackageManifestResponse manifest = sourceManifestForOverallSearchArea();
+
+        assertThat(manifest.mapAssetItems()).hasSize(49);
+        OfflinePackageManifestResponse.MapAssetItem style = manifest.mapAssetItems().get(0);
+        assertThat(style.itemKey()).isEqualTo("style:osm-local");
+        assertThat(style.itemType()).isEqualTo("STYLE");
+        assertThat(style.url()).isEqualTo("/tiles/styles/osm-local.json");
+        assertThat(style.checksum()).isNull();
+        assertThat(style.bytes()).isNull();
+        assertThat(manifest.mapAssetItems())
+                .filteredOn(item -> "GLYPH".equals(item.itemType()))
+                .hasSize(48)
+                .extracting(OfflinePackageManifestResponse.MapAssetItem::itemKey)
+                .contains(
+                        "glyph:Pretendard GOV:0-255",
+                        "glyph:Pretendard GOV:8192-8447",
+                        "glyph:Pretendard GOV:12288-12543",
+                        "glyph:Pretendard GOV:12544-12799",
+                        "glyph:Pretendard GOV:44032-44287",
+                        "glyph:Pretendard GOV:55040-55295")
+                .doesNotContain("glyph:Pretendard GOV:19968-20223");
+        OfflinePackageManifestResponse.MapAssetItem hangulGlyph =
+                manifest.mapAssetItems().stream()
+                        .filter(item -> item.itemKey().equals("glyph:Pretendard GOV:44032-44287"))
+                        .findFirst()
+                        .orElseThrow();
+        byte[] expected = glyphPayload("Pretendard GOV", "44032-44287");
+        assertThat(hangulGlyph.url()).isEqualTo("/tiles/fonts/Pretendard%20GOV/44032-44287.pbf");
+        assertThat(hangulGlyph.bytes()).isEqualTo(expected.length);
+        assertThat(hangulGlyph.checksum()).isEqualTo(prefixedSha256(expected));
+    }
+
+    private static OfflinePackageManifestResponse sourceManifestForOverallSearchArea() {
         UUID incidentId = UUID.fromString("10000000-0000-4000-8000-000000003101");
         UUID opId = UUID.fromString("88888888-0000-4000-8000-000000003101");
         UUID overallAreaId = UUID.fromString("bbbbbbbb-0000-4000-8000-000000003101");
@@ -123,24 +191,7 @@ class OfflinePackageRepositoryReadOnlyQueryTest {
                                 .markers(List.of())
                                 .build());
 
-        OfflinePackageManifestResponse manifest = repository.manifest(incidentId.toString(), null);
-
-        assertThat(manifest.tileItems()).hasSize(20);
-        assertThat(tileKeys(manifest.tileItems()))
-                .contains(
-                        "tile:osm-local:15:27935:12960",
-                        "tile:osm-local:15:27936:12961",
-                        "tile:osm-local:16:55870:25920",
-                        "tile:osm-local:16:55873:25923")
-                .doesNotContain("tile:osm-local:16:27925:12681");
-        assertThat(manifest.tileItems())
-                .allSatisfy(
-                        tile -> {
-                            byte[] expected =
-                                    tilePayload(tile.styleId(), tile.z(), tile.x(), tile.y());
-                            assertThat(tile.bytes()).isEqualTo(expected.length);
-                            assertThat(tile.checksum()).isEqualTo(prefixedSha256(expected));
-                        });
+        return repository.manifest(incidentId.toString(), null);
     }
 
     @Test
@@ -268,6 +319,10 @@ class OfflinePackageRepositoryReadOnlyQueryTest {
         return "downloaded:%s:%d:%d:%d".formatted(style, z, x, y).getBytes(StandardCharsets.UTF_8);
     }
 
+    private static byte[] glyphPayload(String fontStack, String range) {
+        return "glyph:%s:%s".formatted(fontStack, range).getBytes(StandardCharsets.UTF_8);
+    }
+
     private static GeoJsonPolygon polygon(
             String x1,
             String y1,
@@ -354,7 +409,10 @@ class OfflinePackageRepositoryReadOnlyQueryTest {
 
         @Override
         public TileBlobResponse getGlyph(String fontStack, String range) {
-            throw new UnsupportedOperationException("glyph is not used by this test");
+            return new TileBlobResponse(
+                    MediaType.valueOf("application/x-protobuf"),
+                    gzip(glyphPayload(fontStack, range)),
+                    "gzip");
         }
     }
 

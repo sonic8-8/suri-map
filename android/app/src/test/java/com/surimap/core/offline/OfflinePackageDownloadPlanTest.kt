@@ -110,6 +110,55 @@ class OfflinePackageDownloadPlanTest {
     }
 
     @Test
+    fun manifestMapAssetItemsMapToStyleAndGlyphDownloads() {
+        val plan =
+            OfflinePackageDownloadPlan.fromManifestJson(
+                """
+                {
+                  "manifestId": "$MANIFEST_ID",
+                  "manifestVersion": 18,
+                  "packageItems": [],
+                  "mapAssetItems": [
+                    {
+                      "itemKey": "style:osm-local",
+                      "itemType": "STYLE",
+                      "url": "/tiles/styles/osm-local.json",
+                      "checksum": null,
+                      "bytes": null
+                    },
+                    {
+                      "itemKey": "glyph:Pretendard GOV:44032-44287",
+                      "itemType": "GLYPH",
+                      "url": "/tiles/fonts/Pretendard%20GOV/44032-44287.pbf",
+                      "checksum": "sha256:glyph",
+                      "bytes": 2048
+                    },
+                    {
+                      "itemKey": "glyph:without-url",
+                      "itemType": "GLYPH",
+                      "checksum": "sha256:glyph"
+                    }
+                  ]
+                }
+                """.trimIndent()
+            )
+
+        assertEquals(
+            listOf("style:osm-local", "glyph:Pretendard GOV:44032-44287"),
+            plan!!.items.map { it.itemKey }
+        )
+        val style = plan.items.single { it.itemType == "STYLE" }
+        assertEquals("/tiles/styles/osm-local.json", style.downloadUrl)
+        assertEquals("", style.sourceHash)
+        assertEquals(18, style.sourceVersion)
+        assertNull(style.bytesTotal)
+        val glyph = plan.items.single { it.itemType == "GLYPH" }
+        assertEquals("/tiles/fonts/Pretendard%20GOV/44032-44287.pbf", glyph.downloadUrl)
+        assertEquals("sha256:glyph", glyph.sourceHash)
+        assertEquals(2048L, glyph.bytesTotal)
+    }
+
+    @Test
     fun blankOrMalformedManifestDoesNotCreateDownloadPlan() {
         assertNull(OfflinePackageDownloadPlan.fromManifestJson(""))
         assertNull(OfflinePackageDownloadPlan.fromManifestJson("""{"manifestId":"","packageItems":[]}"""))

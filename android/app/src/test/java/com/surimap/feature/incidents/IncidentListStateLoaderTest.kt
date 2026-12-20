@@ -197,6 +197,43 @@ class IncidentListStateLoaderTest {
     }
 
     @Test
+    fun networkFailureRecalculatesSavedCardPackageStatusFromReadyVersion() = runBlocking {
+        val state = offlineLoaderWithLocalStatus(IncidentPackageStatus.Ready).load()
+
+        assertEquals(IncidentListStatus.Stale, state.status)
+        assertEquals(IncidentPackageStatus.Ready, state.incidents.single().packageStatus)
+    }
+
+    @Test
+    fun networkFailureKeepsNotInstalledWithoutReadyVersion() = runBlocking {
+        val state = offlineLoaderWithLocalStatus(IncidentPackageStatus.NotInstalled).load()
+
+        assertEquals(IncidentPackageStatus.NotInstalled, state.incidents.single().packageStatus)
+    }
+
+    private fun offlineLoaderWithLocalStatus(localStatus: IncidentPackageStatus) = IncidentListStateLoader(
+        repository =
+        IncidentReadRepository(
+            apiClient = SuriMapApiClient(baseUrl = "https://suri-map.internal", callFactory = FailingCallFactory())
+        ),
+        policePhoneLabel = "지구대 순찰차 폴리폰",
+        accountId = ACCOUNT_ID,
+        cachedIncidents = {
+            listOf(
+                AssignedIncidentUiModel(
+                    incidentId = INCIDENT_ID,
+                    title = "광주 북구 산악 실종",
+                    summary = "실종자",
+                    packageStatus = IncidentPackageStatus.NotInstalled
+                )
+            )
+        },
+        localPackageStatus = { incidentId ->
+            if (incidentId == INCIDENT_ID) localStatus else IncidentPackageStatus.NotInstalled
+        }
+    )
+
+    @Test
     fun serverErrorUsesLastIncidentListForSameAccount() = runBlocking {
         val cachedIncident =
             AssignedIncidentUiModel(incidentId = INCIDENT_ID, title = "광주 북구 산악 실종", summary = "실종자")
