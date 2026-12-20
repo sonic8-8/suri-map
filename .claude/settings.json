@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "if": "Bash(gh pr create *)",
+            "command": "python3 -I \"$CLAUDE_PROJECT_DIR/agents/scripts/check-record-review.py\""
+          }
+        ]
+      }
+    ]
+  }
+}
