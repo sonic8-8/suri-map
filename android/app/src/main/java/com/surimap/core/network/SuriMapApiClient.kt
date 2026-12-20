@@ -43,9 +43,12 @@ object NoAccessTokenProvider : AccessTokenProvider {
     override fun accessToken(): String? = null
 }
 
+/** 요청마다 연결을 다시 맺지 않도록 앱의 서버 요청에는 이 클라이언트의 연결 풀이 같이 쓰인다. 설정이 다른 클라이언트는 newBuilder()로 만든다. */
+val sharedOkHttpClient: OkHttpClient = OkHttpClient()
+
 class SuriMapApiClient(
     private val baseUrl: String = BuildConfig.SURI_MAP_API_BASE_URL,
-    private val callFactory: Call.Factory = OkHttpClient(),
+    internal val callFactory: Call.Factory = sharedOkHttpClient,
     private val nowMillis: () -> Long = System::currentTimeMillis
 ) {
     suspend fun execute(request: SuriMapApiRequest): SuriMapApiResponse = withContext(Dispatchers.IO) {

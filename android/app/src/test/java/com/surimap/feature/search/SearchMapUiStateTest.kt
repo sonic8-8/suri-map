@@ -8,9 +8,11 @@ import com.surimap.feature.search.ui.SearchLifecycleStatus
 import com.surimap.feature.search.ui.SearchMapLayerUiState
 import com.surimap.feature.search.ui.SearchMapSyncStatus
 import com.surimap.feature.search.ui.SearchMapUiState
+import com.surimap.feature.search.ui.SearchMapViewportBounds
 import com.surimap.testing.markerIdFixture
 import com.surimap.testing.pathIdFixture
 import com.surimap.ui.preserveMapContentFrom
+import com.surimap.ui.withOverallSearchAreaFrom
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -293,6 +295,67 @@ class SearchMapUiStateTest {
     }
 
     @Test
+    fun emptyMapShowsOverallSearchAreaAsSoonAsItArrives() {
+        val empty =
+            SearchMapUiState.opRequired().copy(
+                viewportBounds = null,
+                layers =
+                listOf(
+                    SearchMapLayerUiState("전체 수색 구역", SearchLayerKind.Overall),
+                    SearchMapLayerUiState("담당 구역 확인 중", SearchLayerKind.Team, highlighted = true)
+                )
+            )
+        val overallBounds = SearchMapViewportBounds(south = 35.05, west = 126.64, north = 35.25, east = 127.01)
+        val overallLayer =
+            SearchMapLayerUiState(
+                label = "전체 수색 구역",
+                kind = SearchLayerKind.Overall,
+                overlayId = "overall-1",
+                geoJson = OVERALL_GEOJSON
+            )
+        val overallLoaded =
+            SearchMapUiState.active().copy(
+                viewportBounds = overallBounds,
+                layers = listOf(overallLayer, SearchMapLayerUiState("담당 구역 확인 중", SearchLayerKind.Team))
+            )
+
+        val shown = empty.withOverallSearchAreaFrom(overallLoaded)
+
+        assertEquals(
+            listOf(overallLayer, SearchMapLayerUiState("담당 구역 확인 중", SearchLayerKind.Team, highlighted = true)),
+            shown.layers
+        )
+        assertEquals(overallBounds, shown.viewportBounds)
+        assertEquals(empty.copy(layers = shown.layers, viewportBounds = overallBounds), shown)
+        assertFalse(shown.canWritePath)
+    }
+
+    @Test
+    fun mapAlreadyShowingOverallSearchAreaIsNotChangedWhenOverallArrivesAgain() {
+        val shown =
+            SearchMapUiState.active().copy(
+                viewportBounds = SearchMapViewportBounds(south = 35.10, west = 126.70, north = 35.20, east = 126.90),
+                layers =
+                listOf(
+                    SearchMapLayerUiState("전체 수색 구역", SearchLayerKind.Overall, geoJson = OVERALL_GEOJSON),
+                    SearchMapLayerUiState(
+                        label = "현재 경로",
+                        kind = SearchLayerKind.Path,
+                        overlayId = PATH_ID,
+                        geoJson = """{"type":"LineString","coordinates":[[126.91,35.16],[126.92,35.17]]}"""
+                    )
+                )
+            )
+        val overallLoaded =
+            SearchMapUiState.active().copy(
+                viewportBounds = SearchMapViewportBounds(south = 35.05, west = 126.64, north = 35.25, east = 127.01),
+                layers = listOf(SearchMapLayerUiState("전체 수색 구역", SearchLayerKind.Overall, geoJson = OVERALL_GEOJSON))
+            )
+
+        assertEquals(shown, shown.withOverallSearchAreaFrom(overallLoaded))
+    }
+
+    @Test
     fun appSearchMapRouteConnectsLocalWarningMonitorToActualUiState() {
         val source = File("src/main/java/com/surimap/ui/SuriMapApp.kt").readText()
         val routeIndex = source.indexOf("private fun SearchMapRoute")
@@ -508,5 +571,7 @@ class SearchMapUiStateTest {
     private companion object {
         val MARKER_ID = markerIdFixture("person-found-001")
         val PATH_ID = pathIdFixture("001")
+        const val OVERALL_GEOJSON =
+            """{"type":"Polygon","coordinates":[[[126.64,35.05],[127.01,35.05],[127.01,35.25],[126.64,35.25],[126.64,35.05]]]}"""
     }
 }

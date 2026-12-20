@@ -1,11 +1,13 @@
 package com.surimap.core.map
 
+import com.surimap.core.network.sharedOkHttpClient
 import com.surimap.testing.policePhoneIdFixture
 import kotlin.io.path.createTempDirectory
 import kotlin.reflect.KClass
 import kotlinx.coroutines.runBlocking
 import okhttp3.Call
 import okhttp3.Callback
+import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.Response
@@ -13,10 +15,28 @@ import okhttp3.ResponseBody.Companion.toResponseBody
 import okio.Timeout
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Test
 
 class MapLibreTileHttpTest {
+
+    @Test
+    fun mapRequestsUseConnectionsSeparateFromApiAndAreNotLimitedToFivePerHost() {
+        val delegate = MapLibreTileCallFactory().delegate as OkHttpClient
+
+        assertNotSame(sharedOkHttpClient.connectionPool, delegate.connectionPool)
+        assertEquals(20, delegate.dispatcher.maxRequestsPerHost)
+    }
+
+    @Test
+    fun mapRequestsKeepConnectionsWhenTileCallFactoryIsRecreated() {
+        val first = MapLibreTileCallFactory().delegate as OkHttpClient
+        val second = MapLibreTileCallFactory().delegate as OkHttpClient
+
+        assertSame(first.connectionPool, second.connectionPool)
+    }
 
     @Test
     fun mapLibreTileRequestFactoryAddsAppHeadersOnlyForTilesRoutes() {

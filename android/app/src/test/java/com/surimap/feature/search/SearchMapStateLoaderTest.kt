@@ -11,6 +11,7 @@ import com.surimap.feature.search.data.SearchMapStateLoader
 import com.surimap.feature.search.ui.SearchLayerKind
 import com.surimap.feature.search.ui.SearchLifecycleStatus
 import com.surimap.feature.search.ui.SearchMapSyncStatus
+import com.surimap.feature.search.ui.SearchMapUiState
 import com.surimap.feature.search.ui.SearchMapViewportBounds
 import com.surimap.testing.areaIdFixture
 import com.surimap.testing.dutyShiftIdFixture
@@ -19,7 +20,10 @@ import com.surimap.testing.markerIdFixture
 import com.surimap.testing.opIdFixture
 import com.surimap.testing.pathIdFixture
 import com.surimap.testing.policePhoneIdFixture
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -312,6 +316,70 @@ class SearchMapStateLoaderTest {
         assertTrue(state.layers[0].geoJson!!.contains("\"Polygon\""))
         assertEquals("전체 수색 구역", state.layers[0].label)
         assertFalse(state.layers[0].highlighted)
+    }
+
+    @Test
+    fun overallSearchAreaIsHandedOverBeforeRemainingRequestsFinish() = runBlocking {
+        val opSearchAreasGate = CompletableDeferred<Unit>()
+        val overallLoaded = CompletableDeferred<SearchMapUiState>()
+        val loader =
+            SearchMapStateLoader(
+                incidentDetail = { notFoundResponse() },
+                overallSearchArea = {
+                    SuriMapApiResponse(
+                        statusCode = 200,
+                        body =
+                        """
+                        {
+                          "id": "$OVERALL_AREA_ID",
+                          "incidentId": "$INCIDENT_ID",
+                          "status": "ACTIVE",
+                          "geometry": {
+                            "type": "Polygon",
+                            "coordinates": [[
+                              [126.647507, 35.052595],
+                              [127.017482, 35.052595],
+                              [127.017482, 35.256837],
+                              [126.647507, 35.256837],
+                              [126.647507, 35.052595]
+                            ]]
+                          }
+                        }
+                        """.trimIndent(),
+                        errorCode = null
+                    )
+                },
+                opSearchAreas = { _, _ ->
+                    opSearchAreasGate.await()
+                    notFoundResponse()
+                }
+            )
+
+        val loading =
+            async {
+                loader.load(
+                    SearchMapSessionContext(
+                        incidentId = INCIDENT_ID,
+                        currentOpId = OP_ID,
+                        currentDutyShiftId = DUTY_SHIFT_ID
+                    ),
+                    onOverallLoaded = { state -> overallLoaded.complete(state) }
+                )
+            }
+
+        val handedOver = withTimeout(5_000) { overallLoaded.await() }
+        assertTrue(loading.isActive)
+        val overallLayer = handedOver.layers.single { layer -> layer.kind == SearchLayerKind.Overall }
+        assertEquals(OVERALL_AREA_ID, overallLayer.overlayId)
+        assertTrue(overallLayer.geoJson!!.contains("\"Polygon\""))
+        assertEquals(
+            SearchMapViewportBounds(south = 35.052595, west = 126.647507, north = 35.256837, east = 127.017482),
+            handedOver.viewportBounds
+        )
+
+        opSearchAreasGate.complete(Unit)
+        val loaded = loading.await()
+        assertEquals(SearchLayerKind.Overall, loaded.layers[0].kind)
     }
 
     @Test

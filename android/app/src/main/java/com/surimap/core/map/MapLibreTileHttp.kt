@@ -11,6 +11,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.Call
 import okhttp3.Callback
+import okhttp3.Dispatcher
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
@@ -23,9 +24,19 @@ import okio.Timeout
 import org.maplibre.android.module.http.HttpRequestUtil
 
 private const val MAP_LIBRE_TILE_LOG_TAG = "SuriMapTiles"
+private const val MAP_REQUESTS_PER_HOST = 20
+
+// 타일, 스타일, 글꼴 요청은 모두 같은 서버로 보내진다. OkHttp 기본값(호스트당 5개)으로 두면 글꼴 요청이 타일 요청 뒤에 밀린다.
+private fun mapRequestDispatcher(): Dispatcher = Dispatcher().apply { maxRequestsPerHost = MAP_REQUESTS_PER_HOST }
+
+// 지도 요청과 API 요청을 같은 연결 풀로 보내면 수색 차수를 바꿀 때 두 요청이 모두 늦어질 수 있어 지도 요청용 연결 풀을 따로 둔다.
+// 스타일이 바뀔 때마다 MapLibreTileCallFactory를 새로 만들므로, 지도 연결을 다시 쓰도록 클라이언트는 하나만 둔다.
+private val mapOkHttpClient: OkHttpClient = OkHttpClient.Builder()
+    .dispatcher(mapRequestDispatcher())
+    .build()
 
 class MapLibreTileCallFactory(
-    private val delegate: Call.Factory = OkHttpClient(),
+    internal val delegate: Call.Factory = mapOkHttpClient,
     tileBaseUrl: String = BuildConfig.SURI_MAP_API_BASE_URL,
     private val accessTokenProvider: () -> String? = { null },
     private val policePhoneIdProvider: () -> String? = { null },

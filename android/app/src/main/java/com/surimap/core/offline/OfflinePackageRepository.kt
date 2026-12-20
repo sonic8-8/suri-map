@@ -5,10 +5,10 @@ import com.surimap.core.network.NoAccessTokenProvider
 import com.surimap.core.network.SuriMapApiClient
 import com.surimap.core.network.SuriMapApiRequest
 import com.surimap.core.network.SuriMapApiResponse
+import com.surimap.core.network.sharedOkHttpClient
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 import java.util.concurrent.TimeUnit
-import okhttp3.OkHttpClient
 import org.json.JSONObject
 
 data class OfflinePackageManifestQuery(
@@ -47,7 +47,7 @@ class OfflinePackageRepository(
 /** 서버에서는 타일을 하나씩 조회해 manifest를 만든다. 그래서 OkHttp 기본 읽기 제한(10초)보다 오래 기다린다. */
 fun slowManifestApiClient(baseUrl: String): SuriMapApiClient = SuriMapApiClient(
     baseUrl = baseUrl,
-    callFactory = OkHttpClient.Builder().readTimeout(2, TimeUnit.MINUTES).build()
+    callFactory = sharedOkHttpClient.newBuilder().readTimeout(2, TimeUnit.MINUTES).build()
 )
 
 /** 서버 오류 때문에 서버의 manifest 버전을 확인하지 못한 응답이다. */

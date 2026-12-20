@@ -69,17 +69,17 @@ class SearchMapStateLoader(
     private val recordingStateStore: RoomSearchRecordingStateStore? = null,
     private val nowMs: () -> Long = { System.currentTimeMillis() }
 ) {
-    suspend fun load(context: SearchMapSessionContext): SearchMapUiState {
+    // 사건 전체 구역은 나머지 요청을 기다리지 않고 화면에 먼저 그릴 수 있도록 onOverallLoaded로 넘긴다.
+    suspend fun load(
+        context: SearchMapSessionContext,
+        onOverallLoaded: (SearchMapUiState) -> Unit = {}
+    ): SearchMapUiState {
         val areaColorRegistry = WebAreaColorRegistry(context.incidentId)
         val initialState = cached(context, areaColorRegistry) ?: fallback(context)
         val revisionSnapshot = revisionSnapshot(context)
-        val areaState =
-            withOpSearchAreas(
-                context,
-                withOverallSearchArea(context, initialState, revisionSnapshot, areaColorRegistry),
-                revisionSnapshot,
-                areaColorRegistry
-            )
+        val overallState = withOverallSearchArea(context, initialState, revisionSnapshot, areaColorRegistry)
+        onOverallLoaded(overallState)
+        val areaState = withOpSearchAreas(context, overallState, revisionSnapshot, areaColorRegistry)
         val mapState = withSearchPaths(context, areaState, revisionSnapshot)
         val liveMarkerResult = withLiveMarkers(context, mapState, revisionSnapshot)
         val serverMarkerState =
