@@ -1,6 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { apiClient, type ApiClient, type ApiQuery } from '../../../shared/api';
-import { refreshSearchPathPages } from './searchPathPagesApi';
 
 export interface SearchPathListQuery {
   incidentId: string;
@@ -27,34 +26,8 @@ export interface SearchPathItem {
   version: number;
 }
 
-export interface CorrectSearchPathSegmentRequest {
-  movementType: string;
-  reason?: string;
-}
-
-export interface CorrectSearchPathSegmentResponse {
-  id: string;
-  movementType: string;
-  movementTypeSource: string;
-  opId: string;
-  correctedByAccountId: string;
-  correctedAt: string;
-  version: number;
-}
-
-export interface CorrectSearchPathSegmentMutationVariables {
-  searchPathSegmentId: string;
-  request: CorrectSearchPathSegmentRequest;
-  idempotencyKey: string;
-}
-
 export interface SearchPathApi {
   list(query: SearchPathListQuery): Promise<SearchPathListResponse>;
-  correctSegment(
-    searchPathSegmentId: string,
-    request: CorrectSearchPathSegmentRequest,
-    idempotencyKey: string,
-  ): Promise<CorrectSearchPathSegmentResponse>;
 }
 
 export const searchPathQueryKeys = {
@@ -68,12 +41,6 @@ export function createSearchPathApi(client: ApiClient = apiClient): SearchPathAp
       client.get<SearchPathListResponse>('/search-paths', {
         query: toApiQuery(query),
       }),
-    correctSegment: (searchPathSegmentId, request, idempotencyKey) =>
-      client.patch<CorrectSearchPathSegmentResponse, CorrectSearchPathSegmentRequest>(
-        `/search-path-segments/${searchPathSegmentId}`,
-        request,
-        idempotencyOptions(idempotencyKey),
-      ),
   };
 }
 
@@ -85,26 +52,6 @@ export function useSearchPathListQuery(query: SearchPathListQuery, api: SearchPa
     queryFn: () => api.list(query),
     enabled: Boolean(query.incidentId),
   });
-}
-
-export function useCorrectSearchPathSegmentMutation(api: SearchPathApi = searchPathApi) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: ({ searchPathSegmentId, request, idempotencyKey }: CorrectSearchPathSegmentMutationVariables) =>
-      api.correctSegment(searchPathSegmentId, request, idempotencyKey),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: searchPathQueryKeys.all });
-      refreshSearchPathPages(queryClient);
-    },
-  });
-}
-
-function idempotencyOptions(idempotencyKey: string) {
-  return {
-    headers: {
-      'Idempotency-Key': idempotencyKey,
-    },
-  };
 }
 
 function toApiQuery(query: SearchPathListQuery): ApiQuery {

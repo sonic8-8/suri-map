@@ -106,19 +106,4 @@ public class SearchPath {
         Instant end = start != null && start.isAfter(dutyShiftEndedAt) ? start : dutyShiftEndedAt;
         return toBuilder().status(SearchPathStatus.ENDED).endedAt(end).build();
     }
-
-    public SearchPathSegment correctSegment(
-            String segmentId,
-            MovementType movementType,
-            UUID correctedByAccountId,
-            OffsetDateTime correctedAt) {
-        for (int i = 0; i < segments.size(); i++) {
-            SearchPathSegment current = segments.get(i);
-            if (current.getId() != null && current.getId().toString().equals(segmentId)) {
-                current.correct(movementType, correctedByAccountId, correctedAt);
-                return current;
-            }
-        }
-        throw new SearchPathApiException("write_conflict");
-    }
 }

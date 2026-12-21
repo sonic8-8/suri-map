@@ -1,15 +1,12 @@
 package com.surimap.api.controller.path;
 
 import com.surimap.api.controller.path.request.SearchPathPointsAppendRequest;
-import com.surimap.api.controller.path.request.SearchPathSegmentCorrectionRequest;
 import com.surimap.api.controller.path.response.SearchPathPointsAppendResponse;
 import com.surimap.api.controller.path.response.SearchPathQueryResponse;
-import com.surimap.api.controller.path.response.SearchPathSegmentCorrectionResponse;
 import com.surimap.api.service.path.SearchPathService;
 import com.surimap.api.service.path.request.SearchPathQueryServiceRequest;
 import com.surimap.common.auth.Channel;
 import com.surimap.common.auth.RequireChannel;
-import com.surimap.common.auth.RequireRole;
 import com.surimap.common.auth.SuriMapAuthentication;
 import com.surimap.domain.path.SearchPathApiException;
 import com.surimap.global.error.BusinessException;
@@ -19,8 +16,6 @@ import java.util.UUID;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PatchMapping;
-import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -65,46 +60,12 @@ public class SearchPathController {
                                         .build())));
     }
 
-    @PatchMapping("/api/search-path-segments/{searchPathSegmentId}")
-    @RequireChannel(Channel.WEB)
-    @RequireRole
-    public ResponseEntity<SearchPathSegmentCorrectionResponse> correctSegment(
-            @PathVariable String searchPathSegmentId,
-            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
-            @RequestBody SearchPathSegmentCorrectionRequest request) {
-        requireIdempotencyKey(idempotencyKey);
-        if (request == null || request.getMovementType() == null) {
-            throw new SearchPathApiException("write_conflict");
-        }
-        SuriMapAuthentication authentication = currentAuthentication();
-        UUID accountId = parseAccountId(authentication.getAccountId());
-        return ResponseEntity.ok(
-                SearchPathSegmentCorrectionResponse.from(
-                        searchPathService.correctSegmentWithIncidentAccess(
-                                request.toServiceRequest(
-                                        searchPathSegmentId,
-                                        accountId,
-                                        authentication,
-                                        idempotencyKey))));
-    }
-
     private SuriMapAuthentication currentAuthentication() {
         if (SecurityContextHolder.getContext().getAuthentication()
                 instanceof SuriMapAuthentication authentication) {
             return authentication;
         }
         throw new BusinessException(ErrorCode.CHANNEL_NOT_ALLOWED);
-    }
-
-    private UUID parseAccountId(String accountId) {
-        if (accountId == null || accountId.isBlank()) {
-            throw new SearchPathApiException("incident_access_denied");
-        }
-        try {
-            return UUID.fromString(accountId);
-        } catch (IllegalArgumentException exception) {
-            throw new SearchPathApiException("incident_access_denied");
-        }
     }
 
     private void requireIdempotencyKey(String idempotencyKey) {

@@ -3,7 +3,6 @@ package com.surimap.global.event;
 import com.surimap.domain.path.SearchPath;
 import com.surimap.domain.path.SearchPathApiException;
 import com.surimap.domain.path.SearchPathEventType;
-import com.surimap.domain.path.SearchPathSegment;
 import com.surimap.domain.path.exception.SearchPathGuardException;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
@@ -17,7 +16,6 @@ public class SearchPathEventPublisher {
 
     private static final int PAYLOAD_FORMAT_VERSION = 1;
     private static final String PATH_APPENDED = "PATH_APPENDED";
-    private static final String SEARCH_PATH_SEGMENT_UPDATED = "SEARCH_PATH_SEGMENT_UPDATED";
 
     private final EventPublisher eventHub;
 
@@ -33,26 +31,6 @@ public class SearchPathEventPublisher {
     public void publishPathAppended(SearchPath path) {
         validatePath(path);
         publishPathEvent(PATH_APPENDED, path);
-    }
-
-    public void publishSegmentUpdated(SearchPath path, SearchPathSegment segment) {
-        validateSegment(path, segment);
-        Instant occurredAt = Instant.now();
-        eventHub.publish(
-                EventPublishRequest.builder()
-                        .eventId(
-                                eventIdFor(
-                                        SEARCH_PATH_SEGMENT_UPDATED,
-                                        segment.getId(),
-                                        path.getVersion()))
-                        .incidentId(path.getIncidentId())
-                        .type(SEARCH_PATH_SEGMENT_UPDATED)
-                        .payloadFormatVersion(PAYLOAD_FORMAT_VERSION)
-                        .sourceEntityType("search_path_segment")
-                        .sourceEntityId(segment.getId())
-                        .occurredAt(occurredAt)
-                        .payload(segmentPayload(path, segment, occurredAt))
-                        .build());
     }
 
     private void publishPathEvent(String eventType, SearchPath path) {
@@ -89,16 +67,6 @@ public class SearchPathEventPublisher {
         }
     }
 
-    private static void validateSegment(SearchPath path, SearchPathSegment segment) {
-        if (invalidPath(path)
-                || segment == null
-                || segment.getId() == null
-                || segment.getMovementType() == null
-                || segment.getMovementTypeSource() == null) {
-            throw new SearchPathApiException("write_conflict");
-        }
-    }
-
     private static boolean invalidPath(SearchPath path) {
         return path == null
                 || path.getId() == null
@@ -112,15 +80,6 @@ public class SearchPathEventPublisher {
     private static UUID eventIdFor(String type, UUID sourceId, long version) {
         String seed = "event:%s:%s:v%d".formatted(type, sourceId, version);
         return UUID.nameUUIDFromBytes(seed.getBytes(StandardCharsets.UTF_8));
-    }
-
-    private static Map<String, Object> segmentPayload(
-            SearchPath path, SearchPathSegment segment, Instant occurredAt) {
-        Map<String, Object> payload = basePayload(path, occurredAt);
-        payload.put("segmentId", segment.getId().toString());
-        payload.put("movementType", segment.getMovementType().name());
-        payload.put("movementTypeSource", segment.getMovementTypeSource().name());
-        return payload;
     }
 
     private static Map<String, Object> basePayload(SearchPath path, Instant occurredAt) {

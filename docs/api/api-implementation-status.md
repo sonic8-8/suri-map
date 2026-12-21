@@ -47,7 +47,6 @@ API 문서와 이 표는 Spring REST Docs 전환 전까지 임시 보존한다. 
 | `POST /api/search-paths/batch` | S3-1 | 구현 |
 | `POST /api/search-area-boundary-alerts` | S3-1 | 구현 |
 | `GET /api/search-paths` | S3-1 | 구현 |
-| `PATCH /api/search-path-segments/{searchPathSegmentId}` | S3-1 | 구현 |
 | `GET /api/incidents/{incidentId}/board` | S3-2 | 부분 |
 | `GET /api/incidents/{incidentId}/events` | S4 | 구현 |
 | `GET /api/incidents/events` | S4 | 구현 |
