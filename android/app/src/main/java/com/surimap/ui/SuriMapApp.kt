@@ -2716,7 +2716,10 @@ private fun SearchMapRoute(
         lastSeenHandoverAt = context.readLastSeenHandoverAt(sessionContext)
     }
 
-    suspend fun loadServerStatePreservingMapContent(): SearchMapUiState = loader.load(sessionContext)
+    suspend fun loadServerStatePreservingMapContent(): SearchMapUiState = loader
+        .load(sessionContext) { overallLoaded ->
+            searchMapState = searchMapState.withOverallSearchAreaFrom(overallLoaded)
+        }
         .withFocusedMarker(focusMarkerId ?: searchMapState.focusedMarkerId)
         .preserveMapContentFrom(searchMapState)
 
@@ -4614,6 +4617,18 @@ internal fun SearchMapUiState.preserveMapContentFrom(previous: SearchMapUiState)
         activeSearchPathStartedAtEpochMs =
         previous.activeSearchPathStartedAtEpochMs ?: activeSearchPathStartedAtEpochMs,
         focusedMarkerId = focusedMarkerId ?: previous.focusedMarkerId
+    )
+}
+
+// 지도에 사건 전체 구역이 아직 없을 때만 그 층과 viewport를 넣는다. 다른 층과 쓰기 가능 여부는 그대로 둔다.
+internal fun SearchMapUiState.withOverallSearchAreaFrom(loaded: SearchMapUiState): SearchMapUiState {
+    if (layers.any { layer -> layer.kind == SearchLayerKind.Overall && !layer.geoJson.isNullOrBlank() }) return this
+    val overallLayer =
+        loaded.layers.firstOrNull { layer -> layer.kind == SearchLayerKind.Overall && !layer.geoJson.isNullOrBlank() }
+            ?: return this
+    return copy(
+        layers = listOf(overallLayer) + layers.filterNot { layer -> layer.kind == SearchLayerKind.Overall },
+        viewportBounds = viewportBounds ?: loaded.viewportBounds
     )
 }
 

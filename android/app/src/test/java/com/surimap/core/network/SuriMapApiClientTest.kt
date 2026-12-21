@@ -1,11 +1,13 @@
 package com.surimap.core.network
 
+import com.surimap.core.offline.slowManifestApiClient
 import com.surimap.testing.policePhoneIdFixture
 import java.io.IOException
 import kotlin.reflect.KClass
 import kotlinx.coroutines.runBlocking
 import okhttp3.Call
 import okhttp3.Callback
+import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.Response
@@ -13,10 +15,22 @@ import okhttp3.ResponseBody.Companion.toResponseBody
 import okio.Timeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SuriMapApiClientTest {
+
+    @Test
+    fun apiClientsCreatedWithDefaultsShareOneConnectionPool() {
+        val first = SuriMapApiClient(baseUrl = "https://suri-map.example.com/api").callFactory as OkHttpClient
+        val second = SuriMapApiClient(baseUrl = "https://suri-map.example.com/api").callFactory as OkHttpClient
+        val manifest = slowManifestApiClient("https://suri-map.example.com/api").callFactory as OkHttpClient
+
+        assertSame(first.connectionPool, second.connectionPool)
+        assertSame(first.connectionPool, manifest.connectionPool)
+        assertEquals(120_000, manifest.readTimeoutMillis)
+    }
 
     @Test
     fun executeAddsAppHeadersAndJsonBody() = runBlocking {
