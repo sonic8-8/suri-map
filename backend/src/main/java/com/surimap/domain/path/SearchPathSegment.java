@@ -85,19 +85,6 @@ public class SearchPathSegment {
         this.endPointId = endPointId;
     }
 
-    public void correct(
-            MovementType movementType, UUID correctedByAccountId, OffsetDateTime correctedAt) {
-        this.movementType = movementType;
-        this.movementTypeSource = MovementTypeSource.MANUAL;
-        this.correctedByAccountId = correctedByAccountId;
-        this.correctedAt = correctedAt;
-        this.version += 1L;
-    }
-
-    public void recordPathChange(long pathVersion) {
-        this.lastChangedPathVersion = pathVersion;
-    }
-
     public boolean canExtendWith(SearchPathSegment next) {
         return movementTypeSource == MovementTypeSource.AUTO
                 && movementType == next.movementType

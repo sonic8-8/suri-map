@@ -99,6 +99,42 @@ class OfflinePackageReadyVersionTest {
     }
 
     @Test
+    fun missingStyleLeavesNoReadyVersion() = runBlocking {
+        val result = install(manifest(version = 1, withStyle = false)) { TILE_BYTES }
+
+        assertEquals(OfflinePackageInstallResult.Retry, result)
+        assertNull(installation()?.readyManifestVersion)
+    }
+
+    @Test
+    fun failedGlyphLeavesNoReadyVersion() = runBlocking {
+        val result =
+            install(
+                manifest(version = 1),
+                assetBytes = { item ->
+                    if (item.itemType == "GLYPH") throw IOException("network lost") else STYLE_BYTES
+                }
+            ) { TILE_BYTES }
+
+        assertEquals(OfflinePackageInstallResult.Retry, result)
+        assertNull(installation()?.readyManifestVersion)
+    }
+
+    @Test
+    fun downloadedStyleAndGlyphAreReadFromTileCache() = runBlocking {
+        install(manifest(version = 1)) { TILE_BYTES }
+
+        assertArrayEquals(
+            STYLE_BYTES,
+            tileCache.readTile("https://suri-map.internal/tiles/styles/osm-local.json".toHttpUrl())
+        )
+        assertArrayEquals(
+            GLYPH_BYTES,
+            tileCache.readTile("https://suri-map.internal/tiles/fonts/Pretendard%20GOV/0-255.pbf".toHttpUrl())
+        )
+    }
+
+    @Test
     fun manifestNetworkFailureAndServerErrorAreRetried() = runBlocking {
         assertEquals(
             OfflinePackageInstallResult.Retry,
@@ -125,11 +161,14 @@ class OfflinePackageReadyVersionTest {
 
     private suspend fun install(
         manifestBody: String,
+        assetBytes: (OfflinePackageDownloadItem) -> ByteArray = ::validAssetBytes,
         fetchBytes: (OfflinePackageDownloadItem) -> ByteArray
-    ): OfflinePackageInstallResult = install(StubCallFactory { 200 to manifestBody }, fetchBytes = fetchBytes)
+    ): OfflinePackageInstallResult =
+        install(StubCallFactory { 200 to manifestBody }, assetBytes = assetBytes, fetchBytes = fetchBytes)
 
     private suspend fun install(
         callFactory: StubCallFactory,
+        assetBytes: (OfflinePackageDownloadItem) -> ByteArray = ::validAssetBytes,
         fetchBytes: (OfflinePackageDownloadItem) -> ByteArray
     ): OfflinePackageInstallResult = RoomOfflinePackageWorkerInstaller(
         database = database,
@@ -137,22 +176,31 @@ class OfflinePackageReadyVersionTest {
         OfflinePackageRepository(
             apiClient = SuriMapApiClient(baseUrl = "https://suri-map.internal", callFactory = callFactory)
         ),
-        fetchBytes = { item -> fetchBytes(item) },
+        fetchBytes = { item -> if (item.itemType == "TILE") fetchBytes(item) else assetBytes(item) },
         offlineTileCache = tileCache
     ).install(OfflinePackageWorkerInstallRequest(incidentId = INCIDENT_ID, policePhoneId = POLICE_PHONE_ID))
 
     private suspend fun installation() = database.offlinePackageInstallationDao().find(INCIDENT_ID, POLICE_PHONE_ID)
 
-    private fun manifest(version: Int, tileColumns: List<Int> = listOf(27935)): String {
+    private fun validAssetBytes(item: OfflinePackageDownloadItem): ByteArray =
+        if (item.itemType == "STYLE") STYLE_BYTES else GLYPH_BYTES
+
+    private fun manifest(version: Int, tileColumns: List<Int> = listOf(27935), withStyle: Boolean = true): String {
         val tiles =
             tileColumns.joinToString(",") { x ->
                 """{"styleId":"osm-local","z":15,"x":$x,"y":12960,"checksum":"$TILE_HASH","bytes":10}"""
             }
+        val style =
+            """{"itemKey":"style:osm-local","itemType":"STYLE","url":"/tiles/styles/osm-local.json","checksum":null,"bytes":null}"""
+        val glyph =
+            """{"itemKey":"glyph:Pretendard GOV:0-255","itemType":"GLYPH","url":"/tiles/fonts/Pretendard%20GOV/0-255.pbf","checksum":"$GLYPH_HASH","bytes":10}"""
+        val mapAssets = if (withStyle) "$style,$glyph" else glyph
         return """
             {
               "manifestId": "manifest-$version",
               "manifestVersion": $version,
               "tileItems": [$tiles],
+              "mapAssetItems": [$mapAssets],
               "packageItems": [
                 {"itemKey": "incident-meta", "itemType": "INCIDENT_META",
                  "sourceVersion": 1, "sourceHash": "sha256:incident"}
@@ -166,5 +214,8 @@ class OfflinePackageReadyVersionTest {
         const val POLICE_PHONE_ID = "50000000-0000-0000-0000-000000000001"
         const val TILE_HASH = "sha256:256aa026a53e12257562cb73c6a1e4ce769566957c1823773028e08cf6ddb355"
         val TILE_BYTES = "tile-bytes".encodeToByteArray()
+        val STYLE_BYTES = """{"version":8,"sources":{},"layers":[]}""".encodeToByteArray()
+        val GLYPH_BYTES = "tile-bytes".encodeToByteArray()
+        const val GLYPH_HASH = TILE_HASH
     }
 }

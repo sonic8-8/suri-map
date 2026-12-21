@@ -8,14 +8,12 @@ import com.surimap.api.service.path.SearchPathService;
 import com.surimap.api.service.path.request.SearchPathPointServiceRequest;
 import com.surimap.api.service.path.request.SearchPathPointsAppendServiceRequest;
 import com.surimap.api.service.path.request.SearchPathQueryServiceRequest;
-import com.surimap.api.service.path.request.SearchPathSegmentCorrectionServiceRequest;
 import com.surimap.api.service.path.response.SearchPathQueryRowServiceResponse;
 import com.surimap.app.service.path.request.SearchPathLifecycleAction;
 import com.surimap.app.service.path.request.SearchPathStartServiceRequest;
 import com.surimap.app.service.path.request.SearchPathStatusUpdateServiceRequest;
 import com.surimap.app.service.path.response.SearchPathStartServiceResponse;
 import com.surimap.app.service.path.response.SearchPathStatusUpdateServiceResponse;
-import com.surimap.domain.path.MovementType;
 import com.surimap.domain.path.SearchPath;
 import com.surimap.domain.path.SearchPathApiException;
 import com.surimap.domain.path.SearchPathMapper;
@@ -138,79 +136,6 @@ class AppSearchPathServiceTest extends PostGisIntegrationTestSupport {
                 .isEqualTo(response);
         assertThat(rowCount("event_dispatch_job")).isEqualTo(expectedVersion);
         assertThat(idempotencyStatus("status-concurrent")).isEqualTo("COMPLETED");
-    }
-
-    @ParameterizedTest(name = "상태 변경={0}")
-    @CsvSource({"PAUSE,PAUSED,4", "RESUME,RECORDING,5", "END,ENDED,4"})
-    @DisplayName("구간 보정 중 상태를 변경해도 보정 내용과 두 변경의 경로 버전을 보존한다")
-    void update_status_during_segment_correction_preserves_both_changes(
-            SearchPathLifecycleAction action, SearchPathStatus expectedStatus, int expectedVersion)
-            throws Exception {
-        // given: 좌표를 저장한 경로이며 재개를 검증할 때는 먼저 일시정지한다.
-        appSearchPathService.start(startRequest("start-correction"));
-        String segmentId =
-                searchPathService
-                        .appendPoints(batchRequest(0))
-                        .getSegments()
-                        .get(0)
-                        .getId()
-                        .toString();
-        if (action == SearchPathLifecycleAction.RESUME) {
-            appSearchPathService.updateStatus(
-                    statusRequest(
-                            SearchPathLifecycleAction.PAUSE,
-                            STARTED_AT.plusSeconds(10),
-                            "pause-before-correction"));
-        }
-        SearchPathStatusUpdateServiceRequest request =
-                statusRequest(action, STARTED_AT.plusSeconds(30), "status-after-correction");
-
-        // when: 실제 보정 저장과 상태 변경이 같은 경로에서 겹친다.
-        SearchPathStatusUpdateServiceResponse response =
-                commitFirstWriteWhileSecondWaits(
-                        () ->
-                                searchPathService.correctSegment(
-                                        SearchPathSegmentCorrectionServiceRequest.builder()
-                                                .searchPathSegmentId(segmentId)
-                                                .movementType(MovementType.VEHICLE)
-                                                .correctedByAccountId(ACCOUNT_ID)
-                                                .reason("이동 유형 보정")
-                                                .idempotencyKey("concurrent-correction")
-                                                .build()),
-                        () -> appSearchPathService.updateStatus(request));
-
-        // then: 구간 자체의 버전과 경로 버전을 구분하며 실제 보정, 상태, 이벤트를 보존한다.
-        SearchPathQueryRowServiceResponse saved = queryPath();
-        assertThat(response.getVersion()).isEqualTo(expectedVersion);
-        assertThat(saved.getVersion()).isEqualTo(expectedVersion);
-        assertThat(saved.getStatus()).isEqualTo(expectedStatus);
-        assertThat(saved.getGeometry()).hasSize(2);
-        assertThat(
-                        searchPathService
-                                .findByQuery(INCIDENT_ID, OP_ID, ACCOUNT_ID)
-                                .get(0)
-                                .getSegments())
-                .singleElement()
-                .satisfies(
-                        segment ->
-                                assertThat(segment.getLastChangedPathVersion())
-                                        .isEqualTo((long) expectedVersion - 1));
-        assertThat(saved.getSegments())
-                .singleElement()
-                .satisfies(
-                        segment -> {
-                            assertThat(segment.getId()).isEqualTo(segmentId);
-                            assertThat(segment.getVersion()).isEqualTo(2);
-                            assertThat(segment.getMovementType()).isEqualTo(MovementType.VEHICLE);
-                        });
-        assertThat(
-                        jdbcTemplate.queryForList(
-                                "SELECT (payload->>'version')::bigint FROM event_dispatch_job ORDER BY insertion_order",
-                                Long.class))
-                .containsExactlyElementsOf(
-                        LongStream.rangeClosed(1, expectedVersion).boxed().toList());
-        assertThat(idempotencyStatus("concurrent-correction")).isEqualTo("COMPLETED");
-        assertThat(idempotencyStatus("status-after-correction")).isEqualTo("COMPLETED");
     }
 
     @Test

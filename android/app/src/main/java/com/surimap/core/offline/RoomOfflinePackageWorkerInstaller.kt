@@ -48,7 +48,7 @@ class RoomOfflinePackageWorkerInstaller(
             OfflinePackageItemInstaller(
                 fetchBytes = fetchBytes,
                 persistDownloadedBytes = { item, bytes ->
-                    if (item.itemType == "TILE") {
+                    if (item.itemType in MAP_FILE_ITEM_TYPES) {
                         offlineTileCache?.writeTile(
                             itemKey = item.itemKey,
                             downloadUrl = item.downloadUrl,
@@ -62,15 +62,16 @@ class RoomOfflinePackageWorkerInstaller(
             installer.install(plan.installCommand(request.incidentId, request.policePhoneId))
         val updatedAt = nowMillis()
         persistProgress(progressCommand(request, plan, updatedAt), statuses, updatedAt)
-        return if (statuses.allTilesDownloaded()) {
+        return if (statuses.allMapFilesDownloaded()) {
             OfflinePackageInstallResult.Installed
         } else {
             OfflinePackageInstallResult.Retry
         }
     }
 
-    private fun List<OfflinePackageItemStatus>.allTilesDownloaded(): Boolean =
+    private fun List<OfflinePackageItemStatus>.allMapFilesDownloaded(): Boolean =
         any { it.itemType == "TILE" && it.status == "DOWNLOADED" } &&
+            any { it.itemType == "STYLE" && it.status == "DOWNLOADED" } &&
             OfflinePackageInstallationAggregate.of(this).readyForOfflineUse
 
     private suspend fun persistProgress(
@@ -87,7 +88,7 @@ class RoomOfflinePackageWorkerInstaller(
                 aggregate = OfflinePackageInstallationAggregate.of(statuses),
                 updatedAt = updatedAt,
                 readyManifestVersion =
-                if (statuses.allTilesDownloaded()) {
+                if (statuses.allMapFilesDownloaded()) {
                     command.manifestVersion
                 } else {
                     installationDao.find(command.incidentId, command.policePhoneId)?.readyManifestVersion
@@ -109,6 +110,8 @@ class RoomOfflinePackageWorkerInstaller(
     )
 
     companion object {
+        private val MAP_FILE_ITEM_TYPES = setOf("TILE", "STYLE", "GLYPH")
+
         fun fromContext(
             context: Context,
             apiBaseUrl: String,

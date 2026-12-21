@@ -7,22 +7,17 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.surimap.api.service.path.SearchPathService;
 import com.surimap.api.service.path.request.SearchPathQueryServiceRequest;
-import com.surimap.api.service.path.request.SearchPathSegmentCorrectionServiceRequest;
 import com.surimap.api.service.path.response.SearchPathPointsAppendServiceResponse;
 import com.surimap.api.service.path.response.SearchPathQueryRowServiceResponse;
 import com.surimap.api.service.path.response.SearchPathQueryServiceResponse;
-import com.surimap.api.service.path.response.SearchPathSegmentCorrectionServiceResponse;
 import com.surimap.api.service.path.response.SearchPathSegmentServiceResponse;
-import com.surimap.common.auth.AccountType;
 import com.surimap.common.auth.Channel;
-import com.surimap.common.auth.Role;
 import com.surimap.config.GuardConfig;
 import com.surimap.domain.path.MovementType;
 import com.surimap.domain.path.MovementTypeSource;
@@ -30,7 +25,6 @@ import com.surimap.domain.path.SearchPathStatus;
 import com.surimap.support.auth.GuardPortTestStubs;
 import com.surimap.support.auth.WithMockAccount;
 import java.time.Instant;
-import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
@@ -190,82 +184,6 @@ class SearchPathControllerTest {
                     """))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.error", is("write_conflict")));
-    }
-
-    @Test
-    @WithMockAccount(
-            accountId = "30000000-0000-0000-0000-000000000001",
-            accountType = AccountType.COMMAND,
-            channel = Channel.WEB,
-            roles = Role.FIELD_COMMANDER)
-    @DisplayName("PATCH /api/search-path-segments/{id} returns manual correction response")
-    void correctSegmentContract() throws Exception {
-        UUID accountId = UUID.fromString("30000000-0000-0000-0000-000000000001");
-        UUID opId = UUID.fromString("70000000-0000-0000-0000-000000000001");
-        when(searchPathService.correctSegmentWithIncidentAccess(
-                        any(SearchPathSegmentCorrectionServiceRequest.class)))
-                .thenReturn(
-                        SearchPathSegmentCorrectionServiceResponse.builder()
-                                .id("seg-001")
-                                .movementType(MovementType.FOOT)
-                                .movementTypeSource(MovementTypeSource.MANUAL)
-                                .opId(opId)
-                                .correctedByAccountId(accountId)
-                                .correctedAt(OffsetDateTime.parse("2026-04-28T09:12:00+09:00"))
-                                .version(2L)
-                                .build());
-
-        mockMvc.perform(
-                        patch("/api/search-path-segments/{id}", "seg-001")
-                                .header("Idempotency-Key", "idem-path-segment-correction")
-                                .contentType("application/json")
-                                .content(
-                                        "{\"movementType\":\"FOOT\",\"reason\":\"manual correction\"}"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.id", is("seg-001")))
-                .andExpect(jsonPath("$.movementType", is("FOOT")))
-                .andExpect(jsonPath("$.movementTypeSource", is("MANUAL")))
-                .andExpect(jsonPath("$.opId", is(opId.toString())))
-                .andExpect(jsonPath("$.policePhoneId").doesNotExist())
-                .andExpect(jsonPath("$.correctedByAccountId", is(accountId.toString())))
-                .andExpect(jsonPath("$.version", is(2)));
-
-        verify(searchPathService)
-                .correctSegmentWithIncidentAccess(
-                        argThat(
-                                request ->
-                                        "seg-001".equals(request.getSearchPathSegmentId())
-                                                && request.getMovementType() == MovementType.FOOT
-                                                && "manual correction".equals(request.getReason())
-                                                && accountId.equals(
-                                                        request.getCorrectedByAccountId())
-                                                && accountId
-                                                        .toString()
-                                                        .equals(
-                                                                request.getAuthentication()
-                                                                        .getAccountId())
-                                                && "idem-path-segment-correction"
-                                                        .equals(request.getIdempotencyKey())));
-    }
-
-    @Test
-    @WithMockAccount(
-            accountId = "30000000-0000-0000-0000-000000000001",
-            accountType = AccountType.COMMAND,
-            channel = Channel.WEB,
-            roles = Role.FIELD_COMMANDER)
-    @DisplayName(
-            "PATCH /api/search-path-segments/{id} missing Idempotency-Key returns write_conflict")
-    void correctSegmentRequiresIdempotencyKey() throws Exception {
-        mockMvc.perform(
-                        patch("/api/search-path-segments/{id}", "seg-001")
-                                .contentType("application/json")
-                                .content(
-                                        "{\"movementType\":\"FOOT\",\"reason\":\"manual correction\"}"))
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.error", is("write_conflict")));
-
-        verifyNoInteractions(searchPathService);
     }
 
     @Test

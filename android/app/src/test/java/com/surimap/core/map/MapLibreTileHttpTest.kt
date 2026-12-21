@@ -2,11 +2,13 @@ package com.surimap.core.map
 
 import com.surimap.core.network.sharedOkHttpClient
 import com.surimap.testing.policePhoneIdFixture
+import java.io.File
 import kotlin.io.path.createTempDirectory
 import kotlin.reflect.KClass
 import kotlinx.coroutines.runBlocking
 import okhttp3.Call
 import okhttp3.Callback
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Request
@@ -135,6 +137,80 @@ class MapLibreTileHttpTest {
             cacheDir.deleteRecursively()
         }
     }
+
+    @Test
+    fun mapLibreTileRequestFactoryServesDownloadedStyleJson() = runBlocking {
+        val styleBytes = """{"version":8,"sources":{},"layers":[]}""".encodeToByteArray()
+        val cacheDir = createTempDirectory(prefix = "suri-map-offline-tiles").toFile()
+        val cache = OfflineTileCache(cacheDir)
+        cache.writeTile("style:osm-local", "/tiles/styles/osm-local.json", styleBytes)
+        val delegate = CapturingCallFactory()
+
+        try {
+            val response =
+                cachedFactory(delegate, cache).newCall(
+                    Request.Builder().url("https://suri-map.example.com/tiles/styles/osm-local.json").build()
+                ).execute()
+
+            assertArrayEquals(styleBytes, response.body.bytes())
+            assertEquals("application/json", response.body.contentType()?.toString())
+            assertNull(delegate.lastRequest)
+        } finally {
+            cacheDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun mapLibreTileRequestFactoryServesDownloadedGlyphRange() = runBlocking {
+        val glyphBytes = byteArrayOf(0x0A, 0x05)
+        val cacheDir = createTempDirectory(prefix = "suri-map-offline-tiles").toFile()
+        val cache = OfflineTileCache(cacheDir)
+        cache.writeTile(
+            "glyph:Pretendard GOV:44032-44287",
+            "/tiles/fonts/Pretendard%20GOV/44032-44287.pbf",
+            glyphBytes
+        )
+        val delegate = CapturingCallFactory()
+
+        try {
+            val response =
+                cachedFactory(delegate, cache).newCall(
+                    Request.Builder()
+                        .url("https://suri-map.example.com/tiles/fonts/Pretendard%20GOV/44032-44287.pbf")
+                        .build()
+                ).execute()
+
+            assertArrayEquals(glyphBytes, response.body.bytes())
+            assertEquals("application/x-protobuf", response.body.contentType()?.toString())
+            assertNull(delegate.lastRequest)
+        } finally {
+            cacheDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun offlineTileCacheIgnoresPathTraversal() = runBlocking {
+        val cacheRoot = createTempDirectory(prefix = "suri-map-offline-root").toFile()
+        val cacheDir = File(cacheRoot, "cache").apply { mkdirs() }
+        val cache = OfflineTileCache(cacheDir)
+
+        try {
+            cache.writeTile("glyph:escape", "/tiles/fonts/..%2F..%2Fescape.pbf", byteArrayOf(0x01))
+            cache.writeTile("glyph:dot-dot", "/tiles/../escape.pbf", byteArrayOf(0x01))
+
+            assertEquals(listOf("cache"), cacheRoot.list()!!.toList())
+            assertEquals(0, cacheDir.walk().count { it.isFile })
+            assertNull(cache.readTile("https://suri-map.example.com/tiles/fonts/..%2Fcache.pbf".toHttpUrl()))
+        } finally {
+            cacheRoot.deleteRecursively()
+        }
+    }
+
+    private fun cachedFactory(delegate: Call.Factory, cache: OfflineTileCache) = MapLibreTileCallFactory(
+        delegate = delegate,
+        tileBaseUrl = "https://suri-map.example.com/api",
+        offlineTileCache = cache
+    )
 
     private class CapturingCallFactory : Call.Factory {
         var lastRequest: Request? = null

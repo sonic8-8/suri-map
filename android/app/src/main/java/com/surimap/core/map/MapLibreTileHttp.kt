@@ -103,8 +103,7 @@ class OfflineTileCache(private val rootDir: File) {
     }
 
     fun readTile(url: HttpUrl): ByteArray? {
-        val itemKey = url.toTileItemKey() ?: return null
-        val tileFile = tileFileForItemKey(itemKey) ?: return null
+        val tileFile = fileForUrl(url) ?: return null
         return runCatching {
             if (tileFile.isFile) {
                 tileFile.readBytes()
@@ -120,44 +119,33 @@ class OfflineTileCache(private val rootDir: File) {
             return null
         }
         val (_, style, z, x, y) = parts
-        if (listOf(style, z, x, y).any { it.isBlank() || it.contains("..") || it.contains('/') }) {
-            return null
-        }
-        return File(rootDir, "$style/$z/$x/$y.pbf")
+        return fileForTilesPath(listOf(style, z, x, "$y.pbf"))
     }
 
     private fun tileFileForDownloadUrl(downloadUrl: String): File? {
-        val path =
-            when {
-                downloadUrl.startsWith("http://") || downloadUrl.startsWith("https://") ->
-                    downloadUrl.toHttpUrlOrNull()?.encodedPath
-                downloadUrl.startsWith("/") -> downloadUrl.substringBefore("?")
-                else -> "/${downloadUrl.substringBefore("?")}"
+        val url =
+            if (downloadUrl.startsWith("http://") || downloadUrl.startsWith("https://")) {
+                downloadUrl.toHttpUrlOrNull()
+            } else {
+                "http://localhost/${downloadUrl.removePrefix("/")}".toHttpUrlOrNull()
             } ?: return null
-        val segments = path.trim('/').split("/")
-        if (segments.size != 5 || segments[0] != "tiles") {
-            return null
-        }
-        val style = segments[1]
-        val z = segments[2]
-        val x = segments[3]
-        val y = segments[4].removeSuffix(".pbf")
-        return tileFileForItemKey("tile:$style:$z:$x:$y")
+        return fileForUrl(url)
     }
 
-    private fun HttpUrl.toTileItemKey(): String? {
-        val segments = encodedPathSegments
-        if (segments.size != 5 || segments[0] != "tiles") {
+    // 타일, 스타일 JSON, 글꼴 모두 /tiles/ 뒤의 경로를 그대로 파일 경로로 쓴다.
+    private fun fileForUrl(url: HttpUrl): File? {
+        val segments = url.pathSegments
+        if (segments.size < 2 || segments[0] != "tiles") {
             return null
         }
-        val style = segments[1]
-        val z = segments[2]
-        val x = segments[3]
-        val y = segments[4].removeSuffix(".pbf")
-        if (listOf(style, z, x, y).any(String::isBlank)) {
+        return fileForTilesPath(segments.drop(1))
+    }
+
+    private fun fileForTilesPath(segments: List<String>): File? {
+        if (segments.any { it.isBlank() || it == "." || it == ".." || it.contains('/') || it.contains('\\') }) {
             return null
         }
-        return "tile:$style:$z:$x:$y"
+        return File(rootDir, segments.joinToString("/"))
     }
 
     companion object {
@@ -208,13 +196,16 @@ private class CachedMapTileCall(private val request: Request, private val bytes:
 
     override fun clone(): Call = CachedMapTileCall(request, bytes)
 
+    private fun contentType(): String =
+        if (request.url.encodedPath.endsWith(".json")) "application/json" else "application/x-protobuf"
+
     private fun response(): Response = Response.Builder()
         .request(request)
         .protocol(Protocol.HTTP_1_1)
         .code(200)
         .message("OK")
         .header("X-SuriMap-Offline-Cache", "HIT")
-        .body(bytes.toResponseBody("application/x-protobuf".toMediaType()))
+        .body(bytes.toResponseBody(contentType().toMediaType()))
         .build()
 }
 

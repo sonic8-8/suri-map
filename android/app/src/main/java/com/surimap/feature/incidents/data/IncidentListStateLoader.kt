@@ -19,7 +19,8 @@ class IncidentListStateLoader(
     private val operationalPeriods: suspend (String) -> SuriMapApiResponse = { incidentId ->
         OperationalPeriodReadRepository().list(incidentId)
     },
-    private val packageStatus: suspend (String) -> IncidentPackageStatus = { IncidentPackageStatus.NotInstalled }
+    private val packageStatus: suspend (String) -> IncidentPackageStatus = { IncidentPackageStatus.NotInstalled },
+    private val localPackageStatus: suspend (String) -> IncidentPackageStatus = { IncidentPackageStatus.NotInstalled }
 ) {
     suspend fun load(): IncidentListUiState = try {
         val response = repository.list(status = "OPEN")
@@ -48,6 +49,8 @@ class IncidentListStateLoader(
         ?.takeIf(String::isNotBlank)
         ?.let { cachedIncidents(it) }
         ?.takeIf { it.isNotEmpty() }
+        // 저장한 카드의 설치 상태는 목록을 저장한 때의 값이라, 그 뒤에 다 받은 패키지를 반영하려고 다시 계산한다.
+        ?.map { incident -> incident.copy(packageStatus = localPackageStatus(incident.incidentId)) }
         ?.let { IncidentListUiState.stale(policePhoneLabel = policePhoneLabel, incidents = it) }
 
     private fun errorState(): IncidentListUiState = IncidentListUiState.error(

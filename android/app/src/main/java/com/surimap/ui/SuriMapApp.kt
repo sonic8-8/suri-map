@@ -3956,6 +3956,13 @@ private fun IncidentListRoute(
                         installationDao = offlinePackageInstallationDao,
                         repository = offlinePackageRepository
                     )
+                },
+                localPackageStatus = { incidentId ->
+                    localIncidentPackageStatus(
+                        incidentId = incidentId,
+                        policePhoneId = policePhoneContext?.policePhoneId,
+                        installationDao = offlinePackageInstallationDao
+                    )
                 }
             )
         }
@@ -4057,11 +4064,10 @@ private suspend fun RoomOutboxReplay.flushPendingIfReady(
     return flushPending(policePhoneId = readyPolicePhoneId, incidentId = readyIncidentId)
 }
 
-private suspend fun resolveIncidentPackageStatus(
+private suspend fun localIncidentPackageStatus(
     incidentId: String,
     policePhoneId: String?,
-    installationDao: OfflinePackageInstallationDao,
-    repository: OfflinePackageRepository
+    installationDao: OfflinePackageInstallationDao
 ): IncidentPackageStatus {
     val readyPolicePhoneId = policePhoneId?.takeIf(String::isNotBlank) ?: return IncidentPackageStatus.NotInstalled
     val local =
@@ -4069,14 +4075,27 @@ private suspend fun resolveIncidentPackageStatus(
             incidentId = incidentId,
             policePhoneId = readyPolicePhoneId
         ) ?: return IncidentPackageStatus.NotInstalled
-    val readyVersion = local.readyManifestVersion
-    if (readyVersion == null) {
-        return if (local.failedItems > 0 || local.status == "FAILED") {
-            IncidentPackageStatus.Failed
-        } else {
-            IncidentPackageStatus.NotInstalled
-        }
+    return when {
+        local.readyManifestVersion != null -> IncidentPackageStatus.Ready
+        local.failedItems > 0 || local.status == "FAILED" -> IncidentPackageStatus.Failed
+        else -> IncidentPackageStatus.NotInstalled
     }
+}
+
+private suspend fun resolveIncidentPackageStatus(
+    incidentId: String,
+    policePhoneId: String?,
+    installationDao: OfflinePackageInstallationDao,
+    repository: OfflinePackageRepository
+): IncidentPackageStatus {
+    val localStatus = localIncidentPackageStatus(incidentId, policePhoneId, installationDao)
+    if (localStatus != IncidentPackageStatus.Ready) {
+        return localStatus
+    }
+    val readyPolicePhoneId = policePhoneId ?: return localStatus
+    val readyVersion =
+        installationDao.find(incidentId = incidentId, policePhoneId = readyPolicePhoneId)?.readyManifestVersion
+            ?: return localStatus
 
     val manifestVersion =
         runCatching {

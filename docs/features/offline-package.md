@@ -8,17 +8,17 @@
 
 - 필요한 자료의 범위는 [PRD의 오프라인 사용 요구](../prd.md#오프라인-사용동기화)에 남겼고, 타일만 받던 범위를 사건 자료로 넓힌 이유는 [ADR-0019·0028 이력](../adr/README.md#요약으로-남긴-이력)에 보존했다. 전체 수색 구역은 필요하지만, 담당 구역이 아직 없는 초동 수색도 준비할 수 있어야 한다는 요구가 있었다.
 - [Backend Repository](../../backend/src/main/java/com/surimap/offlinepackage/service/OfflinePackageRepository.java)에서 사건, 실종자, 수색 차수, 수색 구역, 초기 마커를 조회해 응답을 조립한다. 2026-12-02 Issue #70부터 사건, 수색 차수, `ACTIVE`인 사건 전체 구역 가운데 하나라도 찾지 못하면 409 `package_manifest_not_ready`로 거절된다. 이전에는 이때 고정 fixture와 고정 타일을 응답했다. 고정 타일이 다 받은 버전으로 저장되지 않게 하려고 작업자는 그 분기를 없앴다.
-- [Android 설치 처리](../../android/app/src/main/java/com/surimap/core/offline/RoomOfflinePackageWorkerInstaller.kt)는 타일 바이트를 캐시에 저장하고 항목별 진행 상태를 Room에 기록한다. URL 없는 항목은 [항목 설치기](../../android/app/src/main/java/com/surimap/core/offline/OfflinePackageItemInstaller.kt)에서 `SKIPPED`가 된다. 진행 상태만으로 실종자 정보·사진·지도 스타일·글꼴까지 통신 없이 다시 열 수 있다고 판단하지 않는다.
+- [Android 설치 처리](../../android/app/src/main/java/com/surimap/core/offline/RoomOfflinePackageWorkerInstaller.kt)에서는 받은 타일, 스타일 JSON, 글꼴을 앱 파일 캐시에 저장한다(2026-12-20 #75부터 스타일 JSON과 글꼴도 저장한다). 항목별 진행 상태는 Room에 기록한다. URL 없는 항목은 [항목 설치기](../../android/app/src/main/java/com/surimap/core/offline/OfflinePackageItemInstaller.kt)에서 `SKIPPED`가 된다. 진행 상태만으로 실종자 정보와 사진까지 통신 없이 다시 열 수 있다고 판단하지 않는다.
 
 ## 사건에 들어가기 전에 타일을 모두 받는다
 
-2026-12-02 Issue #70에서 정한 규칙이다. 수색 중에 통신이 끊겨도 받아 둔 지도 타일로 수색 지도를 보게 하려는 것이다. 그런데 2026-12-02 에뮬레이터에서 타일을 다 받은 뒤 통신을 끊고 수색 지도를 열었을 때 지도 타일과 글자가 나오지 않았다. develop 빌드에서도 같았다. 이 문제는 #75에서 고친다.
+2026-12-02 Issue #70에서 정한 규칙이다. 수색 중에 통신이 끊겨도 받아 둔 지도 타일로 수색 지도를 보게 하려는 것이다. 그런데 2026-12-02 에뮬레이터에서 타일을 다 받은 뒤 통신을 끊고 수색 지도를 열었을 때 지도 타일과 글자가 나오지 않았다. develop 빌드에서도 같았다. 이 문제는 2026-12-20 #75에서 고쳤다([통신이 끊겨도 수색 지도를 그린다](#통신이-끊겨도-수색-지도를-그린다) 참고).
 
 - **들어가는 조건**: 현장 경찰관은 사건의 지도 타일을 업무폰에 다 받은 버전이 있을 때만 사건에 들어간다. 다 받은 버전이 없으면 준비 화면을 뺀 그 사건의 화면에 들어갈 수 없다. 사건 카드, 버튼, 하단 탭, 뒤로 가기, 마커 알림, 앱을 다시 켤 때의 수색 복구에서 모두 같다. 통신이 약한 곳에서도, 앱을 업데이트하기 전에 타일 없이 수색을 시작한 사람에게도 같다.
   - 사건 전체 구역이 정해지지 않은 사건에는 받을 타일이 없으므로 들어갈 수 없다.
   - 일부 타일을 받지 못했고 다 받은 버전도 없으면 들어갈 수 없다. 사용자는 준비 화면의 "실패 항목 다시 받기"로 다시 받는다.
   - 작업자는 사건 화면을 모두 [`SuriMapApp.kt`](../../android/app/src/main/java/com/surimap/ui/SuriMapApp.kt)의 `incidentScreen`으로 감쌌다. 들어갈 수 있는지는 [`IncidentEntryCoordinator`](../../android/app/src/main/java/com/surimap/feature/incidents/data/IncidentEntryCoordinator.kt)에서 정해진다.
-- **다 받았다는 기준**: 업무폰의 Room에 저장한 `readyManifestVersion`으로 확인한다. 설치 상태는 서버로 보고하지 않는다(2026-12-18 #82). 타일을 모두 받았을 때만 이 값을 새 버전으로 바꾼다. 새 버전을 받다가 실패하면 이전에 다 받은 버전이 그대로 남는다. 앱을 업데이트할 때는 `READY`이면서 타일을 모두 받은 설치 기록만 다 받은 버전으로 옮긴다.
+- **다 받았다는 기준**: 업무폰의 Room에 저장한 `readyManifestVersion`으로 확인한다. 설치 상태는 서버로 보고하지 않는다(2026-12-18 #82). 지도 타일, 스타일 JSON, 글꼴을 모두 받았을 때만 이 값을 새 버전으로 바꾼다(2026-12-20 #75부터 스타일 JSON과 글꼴도 조건에 들어간다). 새 버전을 받다가 실패하면 이전에 다 받은 버전이 그대로 남는다. 앱을 업데이트할 때는 `READY`이면서 타일을 모두 받은 설치 기록만 다 받은 버전으로 옮긴다.
 - **새 버전이 있을 때**: 사건에 들어갈 때 서버 manifest 버전이 다 받은 버전보다 높으면, 새 버전의 타일을 다 받은 뒤에 들어간다. 앱을 다시 켜서 수색을 이어 갈 때도 같다. 수색 경로 기록도 사건에 들어간 뒤에 다시 시작한다. 들어가기 전에는 이미 켜져 있던 수색 경로 기록도 멈춘다.
   - 통신이 끊기거나 서버 오류가 나서 새 버전을 확인할 수 없으면 다 받아 둔 버전으로 들어간다. 5xx, 408, 429 응답과 버전을 읽을 수 없는 성공 응답이 여기에 들어간다.
   - 사건 목록을 받다가 통신이 끊기거나 5xx 응답이 오면 업무폰에 마지막으로 저장한 목록이 보인다. 그래서 이때도 사건 카드를 눌러 들어갈 수 있다.
@@ -41,6 +41,28 @@ Issue #70에서는 다음을 정하지 않았다.
 - 수색 차수가 바뀔 때 수색 지도, 수색 경로 기록, 근무를 새 수색 차수로 넘기는 처리
 - manifest 버전이 바뀔 때의 큰 업데이트와 작은 업데이트를 나누는 기준
 - 설치 상태 보고를 없앨지. 2026-12-17에 사용자는 지휘관이 신경 쓸 내용을 덜어 주려고 없애기로 정했다. 2026-12-18 #82에서 구현했다. 사건에 들어갈 수 있는지는 업무폰에 저장한 다 받은 버전으로 판단한다. 지휘관 화면의 설치 상태 표시는 #55에서 없앴다. 앱에서는 설치 상태 보고를 Outbox에 넣는 코드와 다운로드 작업 뒤의 Outbox 재전송 예약을 지웠다. 업무폰의 로컬 설치 상태와 항목 상태 저장, `readyManifestVersion` 갱신은 유지했다. `DependencyGroup.PACKAGE_INSTALLATION`을 지웠다. Room 버전을 10에서 11로 올렸다. `MIGRATION_10_11`에서는 `PACKAGE_INSTALLATION` 그룹의 Outbox 행과 그 `outbox_id`에 연결된 로컬 쓰기 초안만 지우도록 했다. 다른 Outbox 행과 초안, 로컬 설치 상태와 항목 상태는 유지된다. 서버에서는 `POST /api/incidents/{incidentId}/offline-package/installations` API를 구버전 앱 호환 경로 없이 지웠다. `V20261218_002__drop_offline_package_installation.sql`로 `offline_package_installation` 테이블을 지웠다. manifest의 `packageItems`에는 `itemKey`, `itemType`, `sourceVersion`, `sourceHash`만 남겼다. 항목별 설치 상태(`status`)는 지웠다. 410 `package_purged`는 현재 manifest의 해시가 파기용 해시(0 64개)일 때만 나가도록 바꿨다(`OfflinePackagePurgeHookRedTest`로 상태 410과 오류 이름 확인). 사건 전체 구역 도형이 바뀌면 새 manifest 버전만 만들어진다. 기존 `STALE` 전환은 지웠다. 서버 파기 처리에서는 정리한 manifest 행 수만 공통 파기 조율자로 넘기도록 바꿨다. 이미 파기용 해시인 행은 제외되므로 다시 호출하면 0이 반환된다. 공용 fixture에서 `outboxReplay.sc09PackageReplay`와 `forbiddenS8Writes`의 `offline_package_installation`을 지웠다.
+
+## 통신이 끊겨도 수색 지도를 그린다
+
+2026-12-20 #75에서 사용자가 정한 규칙이다. 통신이 끊긴 상태에서도 수색하는 데 문제가 없게 지도가 보여야 한다. 그래서 지도를 그리는 데 필요한 스타일 JSON, 글꼴, 스타일의 모든 소스 타일을 오프라인 패키지에 넣는다. 지도 요청 주소는 지금처럼 HTTP 주소다. 받은 자료는 앱 파일 캐시에서 응답된다.
+
+- **받는 자료**: manifest의 `tileItems`에는 `osm-local` 타일이 줌 8부터 16까지 담긴다. 줌마다 사건 전체 구역과 겹치는 타일이다. 건물 이름을 그리는 `gwangju-building-labels` 타일은 줌 16만 담긴다. 이 줌 범위는 [osm-local 스타일](../../infra/docker/tileserver/styles/osm-local/style.json)의 소스 정의와 같다. 새 배열 `mapAssetItems`에는 스타일 JSON 1개와 `Pretendard GOV` 글꼴 48개가 담긴다.
+  - 글꼴은 영문과 기본 문장 부호(`0-255`), 일반 문장 부호(`8192-8447`), CJK 기호(`12288-12543`), 한글 호환 자모(`12544-12799`), 한글 음절 전체(`44032-44287`부터 `55040-55295`까지 44개)를 받는다. 구역 이름은 지휘관이 입력하는 값이라 미리 글자를 알 수 없다. 그래서 글자 단위가 아니라 유니코드 블록 단위로 정했다.
+  - 스타일 JSON 항목에는 체크섬이 없다. 서버에서 스타일의 타일 주소를 요청 origin으로 바꿔 내보내므로, manifest를 만들 때는 같은 바이트를 계산할 수 없기 때문이다. 앱에서는 받은 본문이 `sources`와 `layers`를 가진 JSON 객체인지 확인한다. 글꼴과 타일은 지금처럼 SHA-256을 비교한다.
+  - `tileserver.mode=fixture`에서는 스타일 JSON만 담기고 글꼴은 담기지 않는다. fixture 모드에서는 글꼴 요청이 거절된다. fixture 스타일에는 글자 레이어도 없다.
+- **저장과 응답**: 앱에서는 받은 타일, 스타일 JSON, 글꼴을 같은 앱 파일 캐시에 저장한다. 파일 경로는 요청 주소의 `/tiles/` 뒤 경로와 같다(예: `styles/osm-local.json`, `fonts/Pretendard GOV/0-255.pbf`). MapLibre 요청은 통신 상태와 상관없이 이 파일에서 먼저 응답된다. 파일이 없을 때만 네트워크로 요청이 나간다.
+  - 그래서 다 받은 사건은 통신이 될 때도 첫 화면의 타일, 글꼴, 스타일 JSON을 네트워크로 받지 않는다.
+- **연결 상태**: 작업자는 수색 지도를 열 때 빌드 종류와 서버 주소에 상관없이 `MapLibre.setConnected(true)`를 부르게 했다. 통신이 끊겼다고 표시되면 MapLibre 요청이 앱 파일 캐시까지 오지 않기 때문이다.
+- **최소 줌**: 수색 지도와 인수인계 화면의 지도는 줌 8보다 작게 축소되지 않는다. 통신 상태와 상관없이 같다. `osm-local` 소스는 줌 8부터 있어서, 그보다 작게 축소하면 통신이 될 때도 기본 지도가 그려지지 않는다.
+- **다 받았다는 기준**: 지도 타일을 하나 이상 받고 스타일 JSON을 받아야 `readyManifestVersion`이 새 버전으로 바뀐다. 글꼴이나 타일이 하나라도 실패하면 바뀌지 않는다. 준비 화면에서는 스타일 JSON과 글꼴의 진행 상태가 "타일" 항목에 함께 보인다.
+- **통신이 끊긴 사건 목록**: 사건 목록을 받지 못해 저장한 목록이 보일 때, 카드의 설치 상태는 업무폰 Room의 `readyManifestVersion`으로 다시 계산된다. 다 받은 버전이 있으면 "준비 완료"가 보인다. 다 받은 버전이 없고 실패 항목이 있으면 "설치 실패"가 보인다. 그 밖에는 "미설치"가 보인다. 이때는 서버 버전을 확인할 수 없으므로 "확인 필요"는 보이지 않는다.
+- **검증 범위**: Backend 단위 테스트(`OfflinePackageRepositoryReadOnlyQueryTest`), [manifest API 테스트](../../backend/src/test/java/com/surimap/offlinepackage/OfflinePackageManifestApiTest.java), Android 단위 테스트로 확인했다. 에뮬레이터와 실서버에서는 확인하지 않았다.
+- **남은 한계**
+  - 지도 자료 범위를 바꾼 이번 배포에서는 manifest 버전을 올리지 않는다(2026-12-20 사용자 결정). 그래서 이미 그 버전을 다 받은 업무폰은 다시 받지 않는다. 그 업무폰의 앱 파일 캐시에는 z15~16 타일만 들어 있다. 스타일 JSON과 글꼴은 없다. 통신이 끊긴 채 수색 지도를 열면 앱 파일 캐시에서 스타일 JSON 응답을 받지 못해 수색 지도 전체가 비어 보일 수 있다(Issue #75 원래 증상과 같다). 이때 manifest 버전이 같으므로 사건 카드에는 "준비 완료"가 보인다. MapLibre 자체 캐시에 남은 스타일 JSON이 쓰이는지는 확인하지 않았다. 앱을 다시 설치하면 오프라인 패키지를 새로 받는다.
+  - 받은 글꼴 범위 밖의 글자(한자, 일본어, 이모지)가 구역 이름에 있으면, 통신이 끊긴 동안 그 글자가 보이지 않을 수 있다.
+  - 첫 화면이 사건 전체 구역보다 넓게 잡히면, 구역과 겹치지 않는 가장자리 타일은 패키지에 없다. 통신이 끊긴 동안 그 부분은 비어 보인다.
+  - 새 버전을 받는 동안 파일은 하나씩 바뀐다. 받다가 실패하면 Room에는 이전 버전이 남는다. 이때 파일 일부는 새 버전일 수 있다. 같은 tileserver의 자료라 서로 호환된다고 보고 그대로 둔다.
+  - `mapAssetItems`가 없는 옛 Backend의 manifest로 받으면 스타일 JSON이 없어 다 받은 버전이 기록되지 않는다. develop에 병합하면 Backend가 먼저 배포되므로 새 앱을 설치할 때는 이 조합이 생기지 않는다.
 
 ## 다운로드 완료와 서버 반영 완료를 구분
 

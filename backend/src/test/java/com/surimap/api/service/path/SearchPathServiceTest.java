@@ -7,12 +7,10 @@ import static org.awaitility.Awaitility.await;
 import com.surimap.api.service.path.request.SearchPathPointServiceRequest;
 import com.surimap.api.service.path.request.SearchPathPointsAppendServiceRequest;
 import com.surimap.api.service.path.request.SearchPathQueryServiceRequest;
-import com.surimap.api.service.path.request.SearchPathSegmentCorrectionServiceRequest;
 import com.surimap.api.service.path.response.SearchPathPointsAppendServiceResponse;
 import com.surimap.api.service.path.response.SearchPathQueryRowServiceResponse;
 import com.surimap.api.service.path.response.SearchPathQuerySegmentServiceResponse;
 import com.surimap.api.service.path.response.SearchPathQueryServiceResponse;
-import com.surimap.api.service.path.response.SearchPathSegmentCorrectionServiceResponse;
 import com.surimap.api.service.path.response.SearchPathSegmentServiceResponse;
 import com.surimap.app.service.path.AppSearchPathService;
 import com.surimap.app.service.path.request.SearchPathLifecycleAction;
@@ -90,13 +88,12 @@ class SearchPathServiceTest extends PostGisIntegrationTestSupport {
     @Autowired private PathQueryPause queryPause;
 
     @Test
-    @DisplayName("좌표 추가와 구간 보정이 롤백되면 순번·변경 버전도 함께 되돌린다")
-    void rolled_back_append_and_correction_preserve_segment_progress() {
+    @DisplayName("좌표 추가가 롤백되면 순번과 변경 버전도 함께 되돌린다")
+    void rolled_back_append_preserves_segment_progress() {
         // given: 기존 두 구간이 경로 버전 2에서 저장되어 있다.
-        SearchPathPointsAppendServiceResponse first =
-                searchPathService.appendPoints(batchRequest("progress-before-rollback"));
+        searchPathService.appendPoints(batchRequest("progress-before-rollback"));
 
-        // when: 추가 및 보정 저장 후 바깥 트랜잭션의 실패로 전체 작업을 되돌린다.
+        // when: 좌표를 추가한 뒤 바깥 트랜잭션의 실패로 전체 작업을 되돌린다.
         assertThatThrownBy(
                         () ->
                                 new TransactionTemplate(transactionManager)
@@ -104,12 +101,6 @@ class SearchPathServiceTest extends PostGisIntegrationTestSupport {
                                                 status -> {
                                                     searchPathService.appendPoints(
                                                             nextVehicleBatchRequest());
-                                                    searchPathService.correctSegment(
-                                                            segmentCorrectionRequest(
-                                                                    first.getSegments()
-                                                                            .get(0)
-                                                                            .getId(),
-                                                                    "progress-rollback-correction"));
                                                     throw new IllegalStateException("rollback");
                                                 }))
                 .isInstanceOf(IllegalStateException.class)
@@ -185,33 +176,6 @@ class SearchPathServiceTest extends PostGisIntegrationTestSupport {
                 .extracting(SearchPathSegment::getLastChangedPathVersion)
                 .containsExactly(2L, 2L, 3L);
         assertThat(queryPaths().getPaths().get(0).getVersion()).isEqualTo(3L);
-    }
-
-    @Test
-    @DisplayName("구간을 보정하면 대상의 변경 경로 버전만 갱신하고 GPS 범위와 다른 구간은 유지한다")
-    void correction_updates_only_target_path_version_and_keeps_point_ranges() {
-        // given: 서로 다른 경로 버전에서 생성한 세 구간이다.
-        SearchPathPointsAppendServiceResponse first =
-                searchPathService.appendPoints(batchRequest("idem-path-progress-correction"));
-        searchPathService.appendPoints(nextVehicleBatchRequest());
-        SearchPathSegmentCorrectionServiceRequest correction =
-                segmentCorrectionRequest(
-                        first.getSegments().get(0).getId(), "idem-progress-correction");
-
-        // when: 첫 구간을 보정하고 같은 요청을 재전송한다.
-        searchPathService.correctSegment(correction);
-        searchPathService.correctSegment(correction);
-
-        // then: 보정 대상만 경로 버전 4를 기록하고 자체 버전은 2로 증가한다.
-        List<SearchPathSegment> segments =
-                searchPathService.findByQuery(INCIDENT_ID, OP_ID, ACCOUNT_ID).get(0).getSegments();
-        assertThat(segments)
-                .extracting(SearchPathSegment::getLastChangedPathVersion)
-                .containsExactly(4L, 2L, 3L);
-        assertThat(segments).extracting(SearchPathSegment::getVersion).containsExactly(2L, 1L, 1L);
-        assertThat(segments).extracting(SearchPathSegment::getStartIndex).containsExactly(0, 4, 8);
-        assertThat(segments).extracting(SearchPathSegment::getEndIndex).containsExactly(3, 7, 10);
-        assertThat(queryPaths().getPaths().get(0).getVersion()).isEqualTo(4L);
     }
 
     @ParameterizedTest(name = "전체 조회={0}, 기존 트랜잭션={1}")
@@ -343,53 +307,6 @@ class SearchPathServiceTest extends PostGisIntegrationTestSupport {
     }
 
     @Test
-    @DisplayName("manual segment correction stages SEARCH_PATH_SEGMENT_UPDATED EventPublisher job")
-    void segment_correction_stages_event_dispatch_job() {
-        SearchPathPointsAppendServiceResponse batch =
-                searchPathService.appendPoints(batchRequest("idem-path-event-segment-batch"));
-        String segmentId = batch.getSegments().get(0).getId().toString();
-
-        searchPathService.correctSegment(
-                segmentCorrectionRequest(segmentId, "idem-path-event-segment-correction"));
-
-        Map<String, Object> eventRow =
-                jdbcTemplate.queryForMap(
-                        """
-            SELECT event_type,
-                   source_entity_type,
-                   source_entity_id,
-                   dispatch_status,
-                   payload ->> 'id' AS payload_id,
-                   payload ->> 'incidentId' AS payload_incident_id,
-                   payload ->> 'opId' AS payload_op_id,
-                   jsonb_exists(payload, 'policePhoneId') AS has_police_phone_id,
-                   payload ->> 'segmentId' AS payload_segment_id,
-                   payload ->> 'movementType' AS payload_movement_type,
-                   payload ->> 'movementTypeSource' AS payload_movement_type_source,
-                   (payload ->> 'version')::bigint AS payload_version,
-                   jsonb_exists(payload, 'sequence') AS has_sequence
-            FROM event_dispatch_job
-            WHERE event_type = 'SEARCH_PATH_SEGMENT_UPDATED'
-              AND source_entity_id = ?::uuid
-            """,
-                        segmentId);
-
-        assertThat(eventRow.get("event_type")).isEqualTo("SEARCH_PATH_SEGMENT_UPDATED");
-        assertThat(eventRow.get("source_entity_type")).isEqualTo("search_path_segment");
-        assertThat(eventRow.get("source_entity_id").toString()).isEqualTo(segmentId);
-        assertThat(eventRow.get("dispatch_status")).isEqualTo("PENDING");
-        assertThat(eventRow.get("payload_id")).isEqualTo(PATH_ID.toString());
-        assertThat(eventRow.get("payload_incident_id")).isEqualTo(INCIDENT_ID.toString());
-        assertThat(eventRow.get("payload_op_id")).isEqualTo(OP_ID.toString());
-        assertThat(eventRow.get("has_police_phone_id")).isEqualTo(false);
-        assertThat(eventRow.get("payload_segment_id")).isEqualTo(segmentId);
-        assertThat(eventRow.get("payload_movement_type")).isEqualTo("FOOT");
-        assertThat(eventRow.get("payload_movement_type_source")).isEqualTo("MANUAL");
-        assertThat(eventRow.get("payload_version")).isEqualTo(3L);
-        assertThat(eventRow.get("has_sequence")).isEqualTo(true);
-    }
-
-    @Test
     @DisplayName("같은 좌표 묶음을 재전송해도 GPS 좌표를 중복 저장하지 않는다")
     void batch_append_idempotency_replay_does_not_append_twice() {
         SearchPathPointsAppendServiceResponse first =
@@ -433,64 +350,6 @@ class SearchPathServiceTest extends PostGisIntegrationTestSupport {
         assertThat(pathRow.get("geometry_is_null")).isEqualTo(true);
         assertThat(rowCount("search_path_gps_point")).isEqualTo(8);
         assertThat(rowCount("event_dispatch_job")).isEqualTo(1);
-    }
-
-    @Test
-    @DisplayName("segment correction idempotency replay does not increment segment twice")
-    void segment_correction_idempotency_replay_does_not_increment_twice() {
-        SearchPathPointsAppendServiceResponse batch =
-                searchPathService.appendPoints(batchRequest("idem-path-batch-for-correction"));
-        String segmentId = batch.getSegments().get(0).getId().toString();
-        SearchPathSegmentCorrectionServiceRequest request =
-                segmentCorrectionRequest(segmentId, "idem-path-segment-db-replay");
-
-        SearchPathSegmentCorrectionServiceResponse first =
-                searchPathService.correctSegment(request);
-        SearchPathSegmentCorrectionServiceResponse replayed =
-                searchPathService.correctSegment(request);
-
-        assertThat(replayed).usingRecursiveComparison().isEqualTo(first);
-        Long segmentVersion =
-                jdbcTemplate.queryForObject(
-                        """
-            SELECT version
-            FROM search_path_segment
-            WHERE id = ?::uuid
-            """,
-                        Long.class,
-                        segmentId);
-        assertThat(segmentVersion).isEqualTo(2L);
-        assertThat(idempotencyStatus("idem-path-segment-db-replay")).isEqualTo("COMPLETED");
-    }
-
-    @Test
-    @DisplayName("segment correction rejects a changed request with the same idempotency key")
-    void segment_correction_rejects_same_idempotency_key_with_changed_request() {
-        SearchPathPointsAppendServiceResponse batch =
-                searchPathService.appendPoints(batchRequest("idem-path-batch-for-mismatch"));
-        String segmentId = batch.getSegments().get(0).getId().toString();
-        String idempotencyKey = "idem-path-segment-mismatch";
-        SearchPathSegmentCorrectionServiceRequest request =
-                segmentCorrectionRequest(segmentId, idempotencyKey);
-        searchPathService.correctSegment(request);
-        SearchPathSegmentCorrectionServiceRequest changed =
-                request.toBuilder().movementType(MovementType.VEHICLE).build();
-
-        assertThatThrownBy(() -> searchPathService.correctSegment(changed))
-                .isInstanceOf(IdempotencyMismatchException.class);
-
-        Map<String, Object> segmentRow =
-                jdbcTemplate.queryForMap(
-                        """
-            SELECT movement_type,
-                   version
-            FROM search_path_segment
-            WHERE id = ?::uuid
-            """,
-                        segmentId);
-        assertThat(segmentRow.get("movement_type")).isEqualTo("FOOT");
-        assertThat(segmentRow.get("version")).isEqualTo(2L);
-        assertThat(rowCount("event_dispatch_job")).isEqualTo(2);
     }
 
     @Test
@@ -547,72 +406,6 @@ class SearchPathServiceTest extends PostGisIntegrationTestSupport {
                             assertThat(row.get("srid")).isEqualTo(4326);
                             assertThat(row.get("version")).isEqualTo(1L);
                         });
-    }
-
-    @Test
-    @DisplayName(
-            "segment correction persists MANUAL movement source and increments segment version")
-    void segment_correction_persists_manual_update() {
-        SearchPathPointsAppendServiceResponse response =
-                searchPathService.appendPoints(batchRequest("idem-path-segment-update"));
-        SearchPathSegmentServiceResponse target = response.getSegments().get(0);
-
-        SearchPathSegmentCorrectionServiceResponse corrected =
-                searchPathService.correctSegment(
-                        segmentCorrectionRequest(
-                                target.getId().toString(), "idem-path-segment-persist"));
-
-        Map<String, Object> row =
-                jdbcTemplate.queryForMap(
-                        """
-            SELECT movement_type,
-                   movement_type_source,
-                   corrected_by_account_id,
-                   corrected_at,
-                   version
-            FROM search_path_segment
-            WHERE search_path_id = ?::uuid
-              AND movement_type_source = 'MANUAL'
-            """,
-                        PATH_ID.toString());
-
-        assertThat(corrected.getMovementType()).isEqualTo(MovementType.FOOT);
-        assertThat(row.get("movement_type")).isEqualTo("FOOT");
-        assertThat(row.get("movement_type_source")).isEqualTo("MANUAL");
-        assertThat(row.get("corrected_by_account_id")).isEqualTo(CORRECTED_BY_ACCOUNT_ID);
-        assertThat(row.get("corrected_at")).isNotNull();
-        assertThat(row.get("version")).isEqualTo(2L);
-    }
-
-    @Test
-    @DisplayName("구간을 보정하면 다른 구간의 수정 시각은 유지된다")
-    void segment_correction_keeps_other_segment_rows_unchanged() {
-        SearchPathPointsAppendServiceResponse response =
-                searchPathService.appendPoints(batchRequest("idem-path-segment-isolation"));
-        String correctedSegmentId = response.getSegments().get(0).getId();
-        jdbcTemplate.update(
-                """
-        UPDATE search_path_segment
-        SET updated_at = '2000-01-01T00:00:00Z'::timestamptz
-        WHERE search_path_id = ?::uuid
-        """,
-                PATH_ID.toString());
-
-        searchPathService.correctSegment(
-                segmentCorrectionRequest(
-                        correctedSegmentId, "idem-path-segment-isolation-correction"));
-
-        Integer unchangedSegmentCount =
-                jdbcTemplate.queryForObject(
-                        """
-            SELECT COUNT(*)
-            FROM search_path_segment
-            WHERE search_path_id = ?::uuid
-              AND updated_at = '2000-01-01T00:00:00Z'::timestamptz
-            """,
-                        Integer.class,
-                        PATH_ID.toString());
-        assertThat(unchangedSegmentCount).isEqualTo(1);
     }
 
     @Test
@@ -776,55 +569,6 @@ class SearchPathServiceTest extends PostGisIntegrationTestSupport {
                                 PATH_ID.toString()))
                 .isEqualTo("LINESTRING(126.91 35.16,126.92 35.17)");
         assertThat(rowCount("search_path_gps_point")).isZero();
-    }
-
-    @Test
-    @DisplayName("GPS row가 없는 기존 segment 보정은 저장 geometry와 시간을 유지한다")
-    void legacy_segment_correction_preserves_persisted_geometry_and_time() {
-        insertLegacyPath();
-
-        searchPathService.correctSegment(
-                segmentCorrectionRequest(
-                                LEGACY_SEGMENT_ID.toString(), "idem-path-legacy-correction")
-                        .toBuilder()
-                        .movementType(MovementType.VEHICLE)
-                        .build());
-
-        Map<String, Object> pathRow =
-                jdbcTemplate.queryForMap(
-                        """
-            SELECT ST_AsText(geometry) AS geometry, version,
-                   EXTRACT(EPOCH FROM started_at)::bigint AS started_epoch
-            FROM search_path
-            WHERE id = ?::uuid
-            """,
-                        PATH_ID.toString());
-        Map<String, Object> segmentRow =
-                jdbcTemplate.queryForMap(
-                        """
-            SELECT movement_type, movement_type_source, version,
-                   ST_AsText(geometry) AS geometry,
-                   EXTRACT(EPOCH FROM started_at)::bigint AS started_epoch,
-                   EXTRACT(EPOCH FROM ended_at)::bigint AS ended_epoch
-            FROM search_path_segment
-            WHERE id = ?::uuid
-            """,
-                        LEGACY_SEGMENT_ID.toString());
-
-        assertThat(pathRow.get("geometry")).isEqualTo("LINESTRING(126.91 35.16,126.92 35.17)");
-        assertThat(pathRow.get("version")).isEqualTo(2L);
-        assertThat(pathRow.get("started_epoch"))
-                .isEqualTo(OffsetDateTime.parse("2026-04-28T00:00:00Z").toEpochSecond());
-        assertThat(segmentRow.get("movement_type")).isEqualTo("VEHICLE");
-        assertThat(segmentRow.get("movement_type_source")).isEqualTo("MANUAL");
-        assertThat(segmentRow.get("version")).isEqualTo(2L);
-        assertThat(segmentRow.get("geometry")).isEqualTo("LINESTRING(126.91 35.16,126.915 35.165)");
-        assertThat(segmentRow.get("started_epoch"))
-                .isEqualTo(OffsetDateTime.parse("2026-04-28T00:00:00Z").toEpochSecond());
-        assertThat(segmentRow.get("ended_epoch"))
-                .isEqualTo(OffsetDateTime.parse("2026-04-28T00:01:00Z").toEpochSecond());
-        assertThat(searchPathService.findByQuery(INCIDENT_ID, OP_ID, ACCOUNT_ID).get(0).getPoints())
-                .isEmpty();
     }
 
     @Test
@@ -1117,11 +861,20 @@ class SearchPathServiceTest extends PostGisIntegrationTestSupport {
     @Test
     @DisplayName("마지막 구간이 보정한 구간이면 새 구간을 만들고 보정한 구간은 바꾸지 않는다")
     void manual_last_segment_is_kept_and_new_segment_is_created() {
-        // given: 사용자가 보정한 도보 구간이 마지막 구간이다.
+        // given: 기존 데이터처럼 출처가 MANUAL인 도보 구간이 마지막 구간이다.
         SearchPathPointsAppendServiceResponse first =
                 searchPathService.appendPoints(trackBatch("manual-first", 0, 6, FOOT_SPEED));
-        searchPathService.correctSegment(
-                segmentCorrectionRequest(first.getSegments().get(0).getId(), "manual-correction"));
+        jdbcTemplate.update(
+                """
+        UPDATE search_path_segment
+        SET movement_type_source = 'MANUAL',
+            corrected_by_account_id = ?::uuid,
+            corrected_at = NOW(),
+            version = version + 1
+        WHERE id = ?::uuid
+        """,
+                CORRECTED_BY_ACCOUNT_ID.toString(),
+                first.getSegments().get(0).getId());
         SavedSegment corrected = savedSegments().get(0);
 
         // when: 같은 이동 유형의 묶음을 올린다.
@@ -1318,69 +1071,6 @@ class SearchPathServiceTest extends PostGisIntegrationTestSupport {
         assertThat(rowCount("search_path_gps_point")).isEqualTo(18);
     }
 
-    @Test
-    @DisplayName("구간 보정이 먼저 커밋되면 대기한 좌표 추가는 보정한 구간을 늘리지 않고 새 구간을 만든다")
-    void append_waiting_for_correction_creates_new_segment_after_manual_segment() throws Exception {
-        // given: 도보 구간 하나가 있다.
-        SearchPathPointsAppendServiceResponse first =
-                searchPathService.appendPoints(trackBatch("race-correct-first", 0, 6, FOOT_SPEED));
-
-        // when: 보정이 커밋되기 전에 같은 이동 유형의 묶음 저장을 시작한다.
-        commitFirstWriteWhileSecondWaits(
-                () ->
-                        searchPathService.correctSegment(
-                                segmentCorrectionRequest(
-                                        first.getSegments().get(0).getId(), "race-correction")),
-                () ->
-                        searchPathService.appendPoints(
-                                trackBatch("race-after-correction", 6, 6, FOOT_SPEED)));
-
-        // then: 보정 내용과 새 구간, 두 변경의 경로 버전이 모두 남는다.
-        List<SavedSegment> segments = savedSegments();
-        assertThat(segments)
-                .extracting(SavedSegment::range)
-                .containsExactly(List.of(0, 5), List.of(6, 11));
-        assertThat(segments).extracting(SavedSegment::source).containsExactly("MANUAL", "AUTO");
-        assertThat(segments).extracting(SavedSegment::version).containsExactly(2L, 1L);
-        assertThat(segments)
-                .extracting(SavedSegment::lastChangedPathVersion)
-                .containsExactly(3L, 4L);
-        assertThat(pathVersion()).isEqualTo(4L);
-        assertThat(rowCount("search_path_gps_point")).isEqualTo(12);
-    }
-
-    @Test
-    @DisplayName("좌표 추가가 먼저 커밋되면 대기한 구간 보정은 늘어난 구간의 최신 버전에 적용된다")
-    void correction_waiting_for_append_applies_to_extended_segment() throws Exception {
-        // given: 도보 구간 하나가 있다.
-        SearchPathPointsAppendServiceResponse first =
-                searchPathService.appendPoints(trackBatch("race-append-first", 0, 6, FOOT_SPEED));
-
-        // when: 좌표 추가가 커밋되기 전에 같은 구간의 보정을 시작한다.
-        commitFirstWriteWhileSecondWaits(
-                () ->
-                        searchPathService.appendPoints(
-                                trackBatch("race-append-second", 6, 6, FOOT_SPEED)),
-                () ->
-                        searchPathService.correctSegment(
-                                segmentCorrectionRequest(
-                                        first.getSegments().get(0).getId(),
-                                        "race-late-correction")));
-
-        // then: 늘어난 구간 전체가 보정되고 두 변경의 버전이 모두 남는다.
-        assertThat(savedSegments())
-                .singleElement()
-                .satisfies(
-                        segment -> {
-                            assertThat(segment.range()).containsExactly(0, 11);
-                            assertThat(segment.pointCount()).isEqualTo(12);
-                            assertThat(segment.source()).isEqualTo("MANUAL");
-                            assertThat(segment.version()).isEqualTo(3L);
-                            assertThat(segment.lastChangedPathVersion()).isEqualTo(4L);
-                        });
-        assertThat(pathVersion()).isEqualTo(4L);
-    }
-
     private <T> T commitFirstWriteWhileSecondWaits(Runnable firstWrite, Supplier<T> secondWrite)
             throws Exception {
         ExecutorService executor = Executors.newSingleThreadExecutor();
@@ -1493,17 +1183,6 @@ class SearchPathServiceTest extends PostGisIntegrationTestSupport {
         """,
                 LEGACY_SEGMENT_ID.toString(),
                 PATH_ID.toString());
-    }
-
-    private SearchPathSegmentCorrectionServiceRequest segmentCorrectionRequest(
-            String segmentId, String idempotencyKey) {
-        return SearchPathSegmentCorrectionServiceRequest.builder()
-                .searchPathSegmentId(segmentId)
-                .movementType(MovementType.FOOT)
-                .reason("manual correction")
-                .correctedByAccountId(CORRECTED_BY_ACCOUNT_ID)
-                .idempotencyKey(idempotencyKey)
-                .build();
     }
 
     private SearchPathPointsAppendServiceRequest batchRequest(String idempotencyKey) {

@@ -125,6 +125,18 @@ class OfflinePackageManifestApiTest extends PostGisIntegrationTestSupport {
                 .andExpect(jsonPath("$.packageItems[*].status").isEmpty());
     }
 
+    @Test
+    @WithMockAccount(accountId = APP_A, policePhoneId = APP_A_PHONE)
+    @DisplayName("manifest의 지도 자료 항목 첫 번째는 osm-local 스타일 JSON이다")
+    void manifest_mapAssetItems_startWithStyle() throws Exception {
+        // when & then: 사건 A에 배정된 앱 계정 A가 자기 업무폰 ID로 사건 A를 요청한다.
+        mockMvc.perform(manifestRequest(INCIDENT_A).param("policePhoneId", APP_A_PHONE))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.mapAssetItems[0].itemKey", is("style:osm-local")))
+                .andExpect(jsonPath("$.mapAssetItems[0].itemType", is("STYLE")))
+                .andExpect(jsonPath("$.mapAssetItems[0].url", is("/tiles/styles/osm-local.json")));
+    }
+
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"dev-precinct-phone-01", "1-1-1-1-1"})
     @WithMockAccount(accountId = APP_A, policePhoneId = APP_A_PHONE)

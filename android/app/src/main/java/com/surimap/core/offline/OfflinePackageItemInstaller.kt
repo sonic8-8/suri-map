@@ -2,6 +2,8 @@ package com.surimap.core.offline
 
 import java.security.MessageDigest
 import kotlinx.coroutines.CancellationException
+import org.json.JSONException
+import org.json.JSONObject
 
 data class OfflinePackageDownloadItem(
     val itemKey: String,
@@ -46,7 +48,7 @@ class OfflinePackageItemInstaller(
         }
         return runCatching {
             val bytes = fetchBytes(item)
-            val checksumMatches = sha256(bytes) == item.sourceHash.lowercase()
+            val checksumMatches = item.bytesAreValid(bytes)
             if (checksumMatches) {
                 persistDownloadedBytes(item, bytes)
             }
@@ -93,6 +95,20 @@ class OfflinePackageItemInstaller(
         bytesTotal = bytesTotal,
         bytesDownloaded = bytesDownloaded
     )
+}
+
+// 스타일 응답에는 요청 origin이 들어가서 manifest에 체크섬이 없다. 그래서 JSON 구조만 확인한다.
+private fun OfflinePackageDownloadItem.bytesAreValid(bytes: ByteArray): Boolean = if (itemType == "STYLE") {
+    isMapStyleJson(bytes)
+} else {
+    sha256(bytes) == sourceHash.lowercase()
+}
+
+private fun isMapStyleJson(bytes: ByteArray): Boolean = try {
+    val style = JSONObject(bytes.decodeToString())
+    style.optJSONObject("sources") != null && style.optJSONArray("layers") != null
+} catch (_: JSONException) {
+    false
 }
 
 private fun sha256(bytes: ByteArray): String {

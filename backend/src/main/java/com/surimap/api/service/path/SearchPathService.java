@@ -3,13 +3,11 @@ package com.surimap.api.service.path;
 import com.surimap.api.service.path.request.SearchPathPointServiceRequest;
 import com.surimap.api.service.path.request.SearchPathPointsAppendServiceRequest;
 import com.surimap.api.service.path.request.SearchPathQueryServiceRequest;
-import com.surimap.api.service.path.request.SearchPathSegmentCorrectionServiceRequest;
 import com.surimap.api.service.path.response.SearchPathExcludedPointServiceResponse;
 import com.surimap.api.service.path.response.SearchPathPointsAppendServiceResponse;
 import com.surimap.api.service.path.response.SearchPathQueryRowServiceResponse;
 import com.surimap.api.service.path.response.SearchPathQuerySegmentServiceResponse;
 import com.surimap.api.service.path.response.SearchPathQueryServiceResponse;
-import com.surimap.api.service.path.response.SearchPathSegmentCorrectionServiceResponse;
 import com.surimap.api.service.path.response.SearchPathSegmentServiceResponse;
 import com.surimap.domain.path.GpsPoint;
 import com.surimap.domain.path.MovementType;
@@ -25,8 +23,6 @@ import com.surimap.domain.path.validation.GpsPointValidationResult.GpsPointExclu
 import com.surimap.domain.path.validation.GpsPointValidator;
 import com.surimap.dutyshift.DutyShift;
 import com.surimap.dutyshift.DutyShiftMapper;
-import com.surimap.global.error.BusinessException;
-import com.surimap.global.error.ErrorCode;
 import com.surimap.global.event.SearchPathEventPublisher;
 import com.surimap.incident.lifecycle.IncidentLifecycleGuard;
 import com.surimap.incident.service.IncidentAccessService;
@@ -158,38 +154,6 @@ public class SearchPathService {
                                                 .build())
                         .toList();
         return SearchPathQueryServiceResponse.builder().paths(rows).build();
-    }
-
-    // 같은 Idempotency-Key의 저장된 응답이 있어도 거절되도록, 사건 권한과 사건 종료 확인을 replayOrRun보다 앞에 두었다.
-    // 사건 권한이 없는 계정이 사건의 종료 여부를 알 수 없도록, 사건 권한 확인을 사건 종료 확인보다 앞에 두었다.
-    @Transactional
-    public SearchPathSegmentCorrectionServiceResponse correctSegmentWithIncidentAccess(
-            SearchPathSegmentCorrectionServiceRequest request) {
-        SearchPathSegment segment = findSegment(parseSegmentId(request.getSearchPathSegmentId()));
-        UUID incidentId =
-                searchPathMapper
-                        .findPathById(segment.getSearchPathId())
-                        .orElseThrow(() -> new BusinessException(ErrorCode.WRITE_CONFLICT))
-                        .getIncidentId();
-        if (!incidentAccessService.requireIncidentAccess(incidentId, request.getAuthentication())) {
-            throw new BusinessException(ErrorCode.INCIDENT_CLOSED);
-        }
-        return correctSegment(request);
-    }
-
-    @Transactional
-    public SearchPathSegmentCorrectionServiceResponse correctSegment(
-            SearchPathSegmentCorrectionServiceRequest request) {
-        requireIdempotencyKey(request.getIdempotencyKey());
-        return idempotentResponseCache.replayOrRun(
-                "PATCH /api/search-path-segments/" + request.getSearchPathSegmentId(),
-                request.getIdempotencyKey(),
-                request.getCorrectedByAccountId(),
-                request,
-                200,
-                SearchPathSegmentCorrectionServiceResponse.class,
-                () -> correctSegmentOnce(request),
-                this::metadataForSegmentCorrection);
     }
 
     private SearchPath assignSegmentPointRanges(SearchPath record) {
@@ -706,60 +670,6 @@ public class SearchPathService {
                 .correctedByAccountId(segment.getCorrectedByAccountId())
                 .correctedAt(segment.getCorrectedAt())
                 .build();
-    }
-
-    private UUID parseSegmentId(String segmentId) {
-        try {
-            return UUID.fromString(segmentId);
-        } catch (IllegalArgumentException | NullPointerException exception) {
-            throw new SearchPathApiException("write_conflict");
-        }
-    }
-
-    private SearchPathSegment findSegment(UUID segmentId) {
-        return searchPathMapper
-                .findSegmentById(segmentId)
-                .orElseThrow(() -> new SearchPathApiException("write_conflict"));
-    }
-
-    private SearchPathSegmentCorrectionServiceResponse correctSegmentOnce(
-            SearchPathSegmentCorrectionServiceRequest request) {
-        UUID segmentId = parseSegmentId(request.getSearchPathSegmentId());
-        SearchPath owner =
-                searchPathMapper
-                        .findPathMetadataForUpdate(findSegment(segmentId).getSearchPathId())
-                        .orElseThrow(() -> new SearchPathApiException("write_conflict"));
-        // 잠금을 기다리는 동안 다른 요청이 좌표를 추가해 같은 구간이 늘어났을 수 있으므로, 잠근 뒤 최신 구간을 다시 읽는다.
-        SearchPathSegment corrected = findSegment(segmentId);
-        long expectedPathVersion = owner.getVersion();
-        long expectedSegmentVersion = corrected.getVersion();
-        Instant now = Instant.now();
-        corrected.correct(
-                request.getMovementType(),
-                request.getCorrectedByAccountId(),
-                OffsetDateTime.ofInstant(now, ZoneOffset.UTC));
-        owner.bumpVersion();
-        corrected.recordPathChange(owner.getVersion());
-        if (searchPathMapper.updatePathVersion(
-                        owner.getId(), expectedPathVersion, owner.getVersion(), now)
-                == 0) {
-            throw new SearchPathApiException("write_conflict");
-        }
-        if (searchPathMapper.updateSegmentCorrection(corrected, expectedSegmentVersion, now) == 0) {
-            throw new SearchPathApiException("write_conflict");
-        }
-
-        eventPublisher.publishSegmentUpdated(owner, corrected);
-        return SearchPathSegmentCorrectionServiceResponse.from(corrected, owner.getOpId());
-    }
-
-    private ResponseMetadata metadataForSegmentCorrection(
-            SearchPathSegmentCorrectionServiceResponse response) {
-        return new ResponseMetadata(
-                response.getId(),
-                response.getMovementType().name(),
-                response.getVersion(),
-                response.getVersion());
     }
 
     private record SegmentIndexes(int start, int end) {}
