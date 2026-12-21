@@ -17,7 +17,8 @@ public record OfflinePackageManifestResponse(
         List<InitialMarker> initialMarkers,
         OverallSearchArea overallSearchArea,
         List<TileItem> tileItems,
-        List<PackageItem> packageItems) {
+        List<PackageItem> packageItems,
+        List<MapAssetItem> mapAssetItems) {
 
     public record IncidentMetadata(
             String incidentId, String status, String packageContext, String sourceFixture) {}
@@ -60,6 +61,9 @@ public record OfflinePackageManifestResponse(
             String url,
             String checksum,
             int bytes) {}
+
+    public record MapAssetItem(
+            String itemKey, String itemType, String url, String checksum, Integer bytes) {}
 
     public record PackageItem(
             String itemKey, String itemType, long sourceVersion, String sourceHash) {}

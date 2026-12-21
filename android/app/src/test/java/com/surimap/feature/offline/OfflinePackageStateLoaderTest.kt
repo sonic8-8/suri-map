@@ -510,6 +510,57 @@ class OfflinePackageStateLoaderTest {
     }
 
     @Test
+    fun failedGlyphShowsTileGroupAsFailed() = runBlocking {
+        val manifest =
+            """{"manifestId":"$UPDATED_MANIFEST_ID","incidentId":"$INCIDENT_ID","manifestVersion":19,"packageItems":[]}"""
+        val loader =
+            OfflinePackageStateLoader(
+                repository =
+                OfflinePackageRepository(
+                    apiClient =
+                    SuriMapApiClient(
+                        baseUrl = "https://suri-map.internal",
+                        callFactory = CapturingCallFactory(response = response(200, manifest))
+                    )
+                ),
+                incidentId = INCIDENT_ID,
+                policePhoneId = POLICE_PHONE_ID,
+                localPackageItems = { manifestId ->
+                    listOf(
+                        localItem(manifestId, itemKey = "tile-1", itemType = "TILE", status = "DOWNLOADED"),
+                        localItem(manifestId, itemKey = "style:osm-local", itemType = "STYLE", status = "DOWNLOADED"),
+                        localItem(
+                            manifestId,
+                            itemKey = "glyph:Pretendard GOV:0-255",
+                            itemType = "GLYPH",
+                            status = "FAILED"
+                        )
+                    )
+                }
+            )
+
+        val state = loader.load()
+
+        assertEquals("실패", state.packageItems.single { it.label == "타일" }.statusLabel)
+        assertTrue(state.packageItems.single { it.label == "타일" }.failed)
+    }
+
+    private fun localItem(manifestId: String, itemKey: String, itemType: String, status: String) =
+        OfflinePackageItemStatus(
+            incidentId = INCIDENT_ID,
+            policePhoneId = POLICE_PHONE_ID,
+            manifestId = manifestId,
+            manifestVersion = 19,
+            itemKey = itemKey,
+            itemType = itemType,
+            status = status,
+            sourceVersion = 19,
+            sourceHash = "sha256:$itemKey",
+            bytesTotal = 10,
+            bytesDownloaded = if (status == "DOWNLOADED") 10 else null
+        )
+
+    @Test
     fun manifestLoadPublishesDownloadPlanForDaoSeedAndScheduling() = runBlocking {
         val capturedPlans = mutableListOf<OfflinePackageDownloadPlan>()
         val loader =

@@ -77,7 +77,7 @@ class RoomOfflinePackageWorkerInstallerTest {
         )
         val installation = database.offlinePackageInstallationDao().find(INCIDENT_ID, POLICE_PHONE_ID)
 
-        assertEquals(listOf("incident-meta", "tile-1"), items.map { it.itemKey })
+        assertEquals(listOf("incident-meta", "tile-1", "style:osm-local"), items.map { it.itemKey })
         assertTrue(items.all { it.status == "DOWNLOADED" || it.status == "SKIPPED" })
         assertArrayEquals(
             "tile-bytes".encodeToByteArray(),
@@ -153,7 +153,7 @@ class RoomOfflinePackageWorkerInstallerTest {
         assertEquals("FAILED", tile.status)
         assertEquals("PARTIAL", installation!!.status)
         assertEquals(1, installation.failedItems)
-        assertEquals(2, installation.totalItems)
+        assertEquals(3, installation.totalItems)
     }
 
     @Test
@@ -233,7 +233,7 @@ class RoomOfflinePackageWorkerInstallerTest {
             repository = repository,
             fetchBytes = { item ->
                 onFetch(item)
-                tileBytes
+                if (item.itemType == "STYLE") STYLE_BYTES else tileBytes
             },
             offlineTileCache = offlineTileCache,
             nowMillis = { 1_000L }
@@ -246,6 +246,9 @@ class RoomOfflinePackageWorkerInstallerTest {
           "manifestId": "$MANIFEST_ID",
           "incidentId": "$INCIDENT_ID",
           "manifestVersion": 18,
+          "mapAssetItems": [
+            {"itemKey": "style:osm-local", "itemType": "STYLE", "url": "/tiles/styles/osm-local.json"}
+          ],
           "packageItems": [
             {
               "itemKey": "incident-meta",
@@ -341,5 +344,6 @@ class RoomOfflinePackageWorkerInstallerTest {
         const val POLICE_PHONE_ID = "50000000-0000-0000-0000-000000000001"
         const val MANIFEST_ID = "77777777-0000-4000-8000-000000000701"
         val CLOCK_SYNCED_AT: Instant = Instant.parse("2026-05-11T06:00:00.125Z")
+        val STYLE_BYTES = """{"version":8,"sources":{},"layers":[]}""".encodeToByteArray()
     }
 }

@@ -33,7 +33,6 @@ import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
-import org.maplibre.android.net.ConnectivityReceiver
 import org.maplibre.android.style.expressions.Expression
 import org.maplibre.android.style.layers.CircleLayer
 import org.maplibre.android.style.layers.FillLayer
@@ -594,6 +593,7 @@ fun SuriMapLibreMap(
                     activeMapViewHandle.appliedOverlayStyleIds = emptySet()
                     activeMapViewHandle.appliedCameraSignature = null
                     activeMapViewHandle.appliedStyleUrl = styleUrl
+                    mapLibreMap.setMinZoomPreference(MIN_MAP_ZOOM)
                     mapLibreMap.setStyle(styleUrl) {
                         applyRuntimeState(it)
                     }
@@ -620,9 +620,8 @@ private fun LatLngBounds.toMapLibreViewportBoundsOrNull(): MapLibreViewportBound
 }
 
 private fun installMapLibreTileHttp(context: Context, state: MapLibreRuntimeMapState) {
-    if (BuildConfig.DEBUG && state.apiBaseUrl.isLoopbackHttpBaseUrl()) {
-        ConnectivityReceiver.instance(context.applicationContext).setConnected(true)
-    }
+    // 통신이 끊겨도 MapLibre 요청이 앱 파일 캐시까지 오도록 연결 상태를 항상 켜 둔다.
+    MapLibre.setConnected(true)
     MapLibreTileHttpInstaller.install(
         MapLibreTileCallFactory(
             tileBaseUrl = state.apiBaseUrl,
@@ -631,11 +630,6 @@ private fun installMapLibreTileHttp(context: Context, state: MapLibreRuntimeMapS
             offlineTileCache = OfflineTileCache.fromContext(context)
         )
     )
-}
-
-private fun String.isLoopbackHttpBaseUrl(): Boolean {
-    val normalized = trim().lowercase()
-    return normalized.startsWith("http://127.0.0.1") || normalized.startsWith("http://localhost")
 }
 
 private val MapLibreGeometryOverlay.styleId: String
@@ -1508,6 +1502,9 @@ internal class MapViewLifecycleBridge(private val mapView: MapView) {
 private val UNSAFE_STYLE_ID_CHARS = Regex("[^A-Za-z0-9_-]")
 private const val MAP_FOREGROUND_LOAD_COLOR = -15194566
 private const val INITIAL_BOUNDS_PADDING_PX = 64
+
+// osm-local 소스와 오프라인 패키지의 타일이 줌 8부터 있어서, 그보다 축소하면 기본 지도가 비어 보인다.
+private const val MIN_MAP_ZOOM = 8.0
 private const val COMPASS_TOP_MARGIN_DP = 64
 private const val COMPASS_END_MARGIN_DP = 12
 
