@@ -144,3 +144,14 @@
 - 새 페이지: brain/wiki/lessons/통신을-끊고-처음부터-확인(오프라인 기능의 초기 무통신 확인과 준비 완료 범위 교훈)
 - 남긴 일: 열린 질문(실사용자가 생긴 뒤 오프라인 패키지 내용을 바꿀 때 manifest 버전을 올려 자동으로 다시 받게 할지), 원본에 더하자고 제안할 것(GLOSSARY.md 오프라인 패키지 정의에 스타일 JSON과 글꼴 추가, docs/features/offline-sync.md 수색 지도 캐시 절에 오프라인 패키지 설치 때의 저장 경로 추가), 담당 구역 도형과 초기 마커를 위한 새 Issue 제안
 - 다음에 볼 것: 없음
+
+## [2026-12-23] ingest | docs/problem-solving-records/47-search-path-cache-oom.md
+- 고친 페이지: brain/wiki/domains/수색-경로(앱에서 수색 경로를 하나씩 읽고 해석하는 이유와 한계, 이미 바꾼 수색 경로 재사용, 수색 지도 갱신 순차 실행, 192MiB 메모리 테스트 로컬 실행 수용, 표시 범위 열린 질문, 코드 노드 7개 추가)
+- 새 페이지: brain/wiki/lessons/큰-응답을-통째로-만들지-않기(저장할 때 나눈 큰 응답을 읽기, 해석, 비교까지 유지하고 동시 메모리 점유를 확인하는 교훈)
+- 남긴 일:
+  - 열린 질문: 현장 경찰관이 많아져 앱이 느려지면 본인과 이전 근무자의 수색 경로만 보이게 할지
+  - 원본에 더할 것 제안(docs/features/offline-sync.md 수색 지도 캐시): 수색 경로가 482개보다 훨씬 많아지면 다시 OOM이 발생할 수 있다는 한계 추가
+  - 원본에 더할 것 제안(docs/features/offline-sync.md 수색 지도 캐시): 캐시 읽기를 한 트랜잭션으로 묶지 않는 이유 추가
+  - 원본에 더할 것 제안(docs/problem-solving-records/47-search-path-cache-oom.md 문제 배경): 482행 캐시가 2026-12-02 개발 서버 무등산 사건 1차 수색 데이터와 같을 가능성이 크다는 단서 추가
+  - 원본에 더할 것 제안(docs/problem-solving-records/47-search-path-cache-oom.md 미확인 범위와 남은 위험, docs/features/offline-sync.md): 에뮬레이터 미실행 범위를 수색 경로 482개 조건으로 좁히기
+- 다음에 볼 것: 없음
