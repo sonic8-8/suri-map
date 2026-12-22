@@ -38,7 +38,7 @@ public class InMemoryIncidentDataPurgeStore implements IncidentDataPurgeStore {
 
     @Override
     public synchronized IncidentDataPurgeRun save(IncidentDataPurgeRun run) {
-        runsByIncident.put(run.incidentId(), run);
+        runsByIncident.put(run.getIncidentId(), run);
         return run;
     }
 

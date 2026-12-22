@@ -817,7 +817,7 @@ public class DefaultIncidentBoardSourceRowCollector implements IncidentBoardSour
         long version =
                 purgeRun == null
                         ? incident.getVersion()
-                        : Math.max(incident.getVersion(), purgeRun.version());
+                        : Math.max(incident.getVersion(), purgeRun.getVersion());
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("incidentId", incident.getId().toString());
         payload.put("terminalStatus", terminalStatus);
@@ -1027,7 +1027,7 @@ public class DefaultIncidentBoardSourceRowCollector implements IncidentBoardSour
     }
 
     private static String terminalStatus(IncidentRecord incident, IncidentDataPurgeRun purgeRun) {
-        if (purgeRun != null && purgeRun.status() == IncidentDataPurgeStatus.COMPLETED) {
+        if (purgeRun != null && purgeRun.getStatus() == IncidentDataPurgeStatus.COMPLETED) {
             return "PURGED";
         }
         if (purgeRun != null) {
@@ -1049,7 +1049,7 @@ public class DefaultIncidentBoardSourceRowCollector implements IncidentBoardSour
         if (purgeRun == null) {
             return "not_started";
         }
-        LocalPurgeState state = purgeRun.localPurgeState();
+        LocalPurgeState state = purgeRun.getLocalPurgeState();
         return switch (state) {
             case NOT_STARTED -> "not_started";
             case PURGE_PENDING -> "queued";
@@ -1064,7 +1064,7 @@ public class DefaultIncidentBoardSourceRowCollector implements IncidentBoardSour
         if (purgeRun == null) {
             return eventId("S1-1", "incident-closed", incident.getId().toString(), version);
         }
-        return eventId("S1-3", "incident-purged", purgeRun.purgeRunId().toString(), version);
+        return eventId("S1-3", "incident-purged", purgeRun.getPurgeRunId().toString(), version);
     }
 
     private static String eventId(String sourceSpec, String sourceType, String id, long version) {

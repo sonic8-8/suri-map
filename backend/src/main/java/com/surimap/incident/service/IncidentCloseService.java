@@ -8,7 +8,7 @@ import com.surimap.incident.domain.IncidentImportIdempotencyRecord;
 import com.surimap.incident.domain.IncidentRecord;
 import com.surimap.incident.domain.IncidentStatus;
 import com.surimap.incident.event.IncidentClosedEvent;
-import com.surimap.incident.event.IncidentEventPublisher;
+import com.surimap.incident.event.IncidentEventPublisherPort;
 import com.surimap.incident.exception.IncidentApiException;
 import com.surimap.incident.lifecycle.IncidentLifecycleGuard;
 import com.surimap.incident.repository.IncidentMapper;
@@ -35,7 +35,7 @@ public class IncidentCloseService {
     private final SearchPathMapper searchPathMapper;
     private final DutyShiftMapper dutyShiftMapper;
     private final IncidentLifecycleGuard incidentLifecycleGuard;
-    private final IncidentEventPublisher incidentEventPublisher;
+    private final IncidentEventPublisherPort incidentEventPublisher;
     private final Clock clock;
 
     public IncidentCloseService(
@@ -43,7 +43,7 @@ public class IncidentCloseService {
             SearchPathMapper searchPathMapper,
             DutyShiftMapper dutyShiftMapper,
             IncidentLifecycleGuard incidentLifecycleGuard,
-            IncidentEventPublisher incidentEventPublisher,
+            IncidentEventPublisherPort incidentEventPublisher,
             Clock clock) {
         this.incidentMapper = incidentMapper;
         this.searchPathMapper = searchPathMapper;

@@ -10,25 +10,11 @@ import org.apache.ibatis.annotations.Param;
 @Mapper
 public interface PurgeRunMapper {
 
-    int insertIfAbsent(
-            @Param("id") UUID id,
-            @Param("incidentId") UUID incidentId,
-            @Param("status") IncidentDataPurgeStatus status,
-            @Param("closedAt") Instant closedAt,
-            @Param("purgeDueAt") Instant purgeDueAt,
-            @Param("environmentPolicy") PurgeEnvironmentPolicy environmentPolicy,
-            @Param("now") Instant now);
+    int insertIfAbsent(@Param("run") IncidentDataPurgeRun run, @Param("now") Instant now);
 
-    Optional<PurgeRunRecord> findByIncidentId(UUID incidentId);
+    Optional<IncidentDataPurgeRun> findByIncidentId(UUID incidentId);
 
-    int transition(
-            @Param("purgeRunId") UUID purgeRunId,
-            @Param("status") IncidentDataPurgeStatus status,
-            @Param("lastErrorCode") String lastErrorCode,
-            @Param("completedAt") Instant completedAt,
-            @Param("environmentPolicy") PurgeEnvironmentPolicy environmentPolicy,
-            @Param("version") long version,
-            @Param("now") Instant now);
+    int transition(@Param("run") IncidentDataPurgeRun run, @Param("now") Instant now);
 
     List<PurgeHookStepRecord> findHookSteps(UUID purgeRunId);
 

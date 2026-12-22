@@ -34,12 +34,12 @@ class PurgeCoordinatorRedTest {
                         PurgeEnvironmentPolicy.DEMO_24H_SOFT_DELETE);
 
         assertThat(store.runsByIncident(PurgeLifecycleFixtures.INCIDENT_ID)).hasSize(1);
-        assertThat(replay.purgeRunId()).isEqualTo(first.purgeRunId());
-        assertThat(replay.version()).isEqualTo(first.version());
-        assertThat(replay.status())
+        assertThat(replay.getPurgeRunId()).isEqualTo(first.getPurgeRunId());
+        assertThat(replay.getVersion()).isEqualTo(first.getVersion());
+        assertThat(replay.getStatus())
                 .isIn(IncidentDataPurgeStatus.PENDING, IncidentDataPurgeStatus.RUNNING);
-        assertThat(replay.purgeDeadlineTs()).isEqualTo(PurgeLifecycleFixtures.PURGE_DEADLINE_TS);
-        assertThat(replay.environmentPolicy())
+        assertThat(replay.getPurgeDeadlineTs()).isEqualTo(PurgeLifecycleFixtures.PURGE_DEADLINE_TS);
+        assertThat(replay.getEnvironmentPolicy())
                 .isEqualTo(PurgeEnvironmentPolicy.DEMO_24H_SOFT_DELETE);
     }
 
@@ -61,9 +61,9 @@ class PurgeCoordinatorRedTest {
                                 PurgeLifecycleFixtures.CLOSED_AT,
                                 "incident_closed"));
 
-        assertThat(run.incidentId()).isEqualTo(PurgeLifecycleFixtures.INCIDENT_ID);
-        assertThat(run.status()).isEqualTo(IncidentDataPurgeStatus.PENDING);
-        assertThat(run.purgeDeadlineTs()).isEqualTo(PurgeLifecycleFixtures.PURGE_DEADLINE_TS);
+        assertThat(run.getIncidentId()).isEqualTo(PurgeLifecycleFixtures.INCIDENT_ID);
+        assertThat(run.getStatus()).isEqualTo(IncidentDataPurgeStatus.PENDING);
+        assertThat(run.getPurgeDeadlineTs()).isEqualTo(PurgeLifecycleFixtures.PURGE_DEADLINE_TS);
     }
 
     @Test
@@ -76,9 +76,9 @@ class PurgeCoordinatorRedTest {
         IncidentDataPurgeRun run = openRun(coordinator);
 
         IncidentDataPurgeRun completed =
-                coordinator.purgeIncident(PurgeLifecycleFixtures.INCIDENT_ID, run.purgeRunId());
+                coordinator.purgeIncident(PurgeLifecycleFixtures.INCIDENT_ID, run.getPurgeRunId());
 
-        assertThat(completed.status()).isEqualTo(IncidentDataPurgeStatus.COMPLETED);
+        assertThat(completed.getStatus()).isEqualTo(IncidentDataPurgeStatus.COMPLETED);
         assertThat(eventHub.findByType("INCIDENT_PURGED")).hasSize(1);
         assertThat(eventHub.findByType("INCIDENT_PURGED").get(0))
                 .satisfies(
@@ -87,7 +87,7 @@ class PurgeCoordinatorRedTest {
                                     .isEqualTo(PurgeLifecycleFixtures.INCIDENT_ID);
                             assertThat(event.getSourceEntityType())
                                     .isEqualTo("incident_data_purge");
-                            assertThat(event.getSourceEntityId()).isEqualTo(run.purgeRunId());
+                            assertThat(event.getSourceEntityId()).isEqualTo(run.getPurgeRunId());
                             assertThat(event.getPayload())
                                     .containsAllEntriesOf(
                                             Map.of(
@@ -95,8 +95,8 @@ class PurgeCoordinatorRedTest {
                                                             PurgeLifecycleFixtures.INCIDENT_ID
                                                                     .toString(),
                                                     "status", "PURGED",
-                                                    "version", completed.version(),
-                                                    "purgeRunId", run.purgeRunId().toString()));
+                                                    "version", completed.getVersion(),
+                                                    "purgeRunId", run.getPurgeRunId().toString()));
                             assertThat(event.getPayload()).containsKey("purgedAt");
                         });
     }
@@ -115,10 +115,10 @@ class PurgeCoordinatorRedTest {
         IncidentDataPurgeRun run = openRun(coordinator);
 
         IncidentDataPurgeRun waiting =
-                coordinator.purgeIncident(PurgeLifecycleFixtures.INCIDENT_ID, run.purgeRunId());
+                coordinator.purgeIncident(PurgeLifecycleFixtures.INCIDENT_ID, run.getPurgeRunId());
 
-        assertThat(waiting.status()).isEqualTo(IncidentDataPurgeStatus.WAITING_FOR_SYNC);
-        assertThat(waiting.lastErrorCode())
+        assertThat(waiting.getStatus()).isEqualTo(IncidentDataPurgeStatus.WAITING_FOR_SYNC);
+        assertThat(waiting.getLastErrorCode())
                 .isEqualTo(PurgeLifecycleFixtures.WAITING_FOR_SYNC_ERROR_CODE);
         assertThat(eventHub.findByType("INCIDENT_PURGED")).isEmpty();
     }
@@ -133,18 +133,18 @@ class PurgeCoordinatorRedTest {
         IncidentDataPurgeRun run = openRun(coordinator);
 
         IncidentDataPurgeRun first =
-                coordinator.purgeIncident(PurgeLifecycleFixtures.INCIDENT_ID, run.purgeRunId());
+                coordinator.purgeIncident(PurgeLifecycleFixtures.INCIDENT_ID, run.getPurgeRunId());
         IncidentDataPurgeRun retry =
-                coordinator.purgeIncident(PurgeLifecycleFixtures.INCIDENT_ID, run.purgeRunId());
+                coordinator.purgeIncident(PurgeLifecycleFixtures.INCIDENT_ID, run.getPurgeRunId());
         IncidentDataPurgeRun closeReplay =
                 coordinator.closeIncident(
                         PurgeLifecycleFixtures.INCIDENT_ID,
                         PurgeLifecycleFixtures.CLOSED_AT,
                         PurgeEnvironmentPolicy.DEMO_24H_SOFT_DELETE);
 
-        assertThat(retry.status()).isEqualTo(IncidentDataPurgeStatus.COMPLETED);
-        assertThat(closeReplay.purgeRunId()).isEqualTo(first.purgeRunId());
-        assertThat(closeReplay.version()).isEqualTo(first.version());
+        assertThat(retry.getStatus()).isEqualTo(IncidentDataPurgeStatus.COMPLETED);
+        assertThat(closeReplay.getPurgeRunId()).isEqualTo(first.getPurgeRunId());
+        assertThat(closeReplay.getVersion()).isEqualTo(first.getVersion());
         assertThat(eventHub.findByType("INCIDENT_PURGED")).hasSize(1);
     }
 

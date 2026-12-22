@@ -31,7 +31,7 @@ import com.surimap.external.ExternalSeedMarker;
 import com.surimap.global.error.BusinessException;
 import com.surimap.global.error.ErrorCode;
 import com.surimap.incident.event.IncidentCreatedEvent;
-import com.surimap.incident.event.IncidentEventPublisher;
+import com.surimap.incident.event.IncidentEventPublisherPort;
 import com.surimap.maparea.fixture.BoundaryAreaFixtures;
 import com.surimap.operationalperiod.command.InitialOperationalPeriodCreator;
 import com.surimap.operationalperiod.command.InitialOperationalPeriodResult;
@@ -100,7 +100,7 @@ class IncidentImportApiContractTest {
 
     @MockitoBean private ReferenceMarkerSeed referenceMarkerSeed;
 
-    @MockitoBean private IncidentEventPublisher incidentEventPublisher;
+    @MockitoBean private IncidentEventPublisherPort incidentEventPublisher;
 
     @Test
     @WithMockAccount(

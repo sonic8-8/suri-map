@@ -11,13 +11,13 @@ import org.springframework.stereotype.Component;
 
 /** S8 OP_TRANSITIONED publish 요청을 S4 EventPublisher outbox로 넘기는 adapter. */
 @Component
-public class EventHubOperationalPeriodEventPublisher implements EventPublisherPort {
+public class OperationalPeriodEventPublisher implements EventPublisherPort {
 
     private static final int PAYLOAD_FORMAT_VERSION = 1;
 
     private final EventPublisher eventHub;
 
-    public EventHubOperationalPeriodEventPublisher(EventPublisher eventHub) {
+    public OperationalPeriodEventPublisher(EventPublisher eventHub) {
         this.eventHub = eventHub;
     }
 

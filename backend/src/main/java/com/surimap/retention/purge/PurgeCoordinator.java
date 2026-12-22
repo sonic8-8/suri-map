@@ -50,9 +50,9 @@ public class PurgeCoordinator {
                 new OperationalLogEntry(
                         "incident_data_purge.close_observed",
                         incidentId,
-                        run.purgeRunId(),
+                        run.getPurgeRunId(),
                         clock.instant(),
-                        Map.of("status", run.status().name())));
+                        Map.of("status", run.getStatus().name())));
         return run;
     }
 
@@ -60,72 +60,62 @@ public class PurgeCoordinator {
     public IncidentDataPurgeRun purgeIncident(UUID incidentId, UUID purgeRunId) {
         IncidentDataPurgeRun run =
                 store.findByIncidentId(incidentId)
-                        .filter(candidate -> candidate.purgeRunId().equals(purgeRunId))
+                        .filter(candidate -> candidate.getPurgeRunId().equals(purgeRunId))
                         .orElseThrow(
                                 () -> new IllegalStateException("incident_data_purge를 찾을 수 없습니다"));
-        if (run.status() == IncidentDataPurgeStatus.COMPLETED) {
+        if (run.getStatus() == IncidentDataPurgeStatus.COMPLETED) {
             return run;
         }
 
         Instant now = clock.instant();
-        run =
-                store.save(
-                        run.transition(
-                                IncidentDataPurgeStatus.RUNNING,
-                                null,
-                                null,
-                                run.localPurgeState()));
+        run = store.save(run.transition(IncidentDataPurgeStatus.RUNNING, null, null));
 
         PurgeHookRequest request =
                 new PurgeHookRequest(
-                        run.incidentId(), run.purgeRunId(), run.closedAt(), run.purgeDeadlineTs());
+                        run.getIncidentId(),
+                        run.getPurgeRunId(),
+                        run.getClosedAt(),
+                        run.getPurgeDeadlineTs());
         for (PurgeHook hook : hooks) {
-            if (isSucceeded(run.purgeRunId(), hook.name())) {
+            if (isSucceeded(run.getPurgeRunId(), hook.name())) {
                 continue;
             }
 
             PurgeHookResult result = hook.purge(request);
-            store.saveHookStep(run.purgeRunId(), hook.name(), result, now);
+            store.saveHookStep(run.getPurgeRunId(), hook.name(), result, now);
             if (result.status() == PurgeHookStatus.WAITING_FOR_SYNC) {
                 return store.save(
                         run.transition(
                                 IncidentDataPurgeStatus.WAITING_FOR_SYNC,
                                 null,
-                                result.errorCode(),
-                                LocalPurgeState.WAITING_FOR_SYNC));
+                                result.errorCode()));
             }
             if (result.status() == PurgeHookStatus.FAILED_RETRYABLE) {
                 return store.save(
                         run.transition(
                                 IncidentDataPurgeStatus.FAILED_RETRYABLE,
                                 null,
-                                result.errorCode(),
-                                LocalPurgeState.FAILED_RETRYABLE));
+                                result.errorCode()));
             }
         }
 
         IncidentDataPurgeRun completed =
-                store.save(
-                        run.transition(
-                                IncidentDataPurgeStatus.COMPLETED,
-                                now,
-                                null,
-                                LocalPurgeState.LOCAL_PURGED));
+                store.save(run.transition(IncidentDataPurgeStatus.COMPLETED, now, null));
         eventHub.publish(
                 new IncidentPurgedPublishRequest(
-                                completed.incidentId(),
-                                completed.version(),
-                                completed.purgeRunId(),
+                                completed.getIncidentId(),
+                                completed.getVersion(),
+                                completed.getPurgeRunId(),
                                 Objects.requireNonNullElse(
-                                        completed.completedAt(), clock.instant()))
+                                        completed.getCompletedAt(), clock.instant()))
                         .toPublishRequest());
         operationalLogSink.append(
                 new OperationalLogEntry(
                         "incident_data_purge.completed",
-                        completed.incidentId(),
-                        completed.purgeRunId(),
+                        completed.getIncidentId(),
+                        completed.getPurgeRunId(),
                         clock.instant(),
-                        Map.of("version", completed.version())));
+                        Map.of("version", completed.getVersion())));
         return completed;
     }
 

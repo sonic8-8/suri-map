@@ -4,7 +4,7 @@ import com.surimap.account.AccountIdentityCatalog;
 import com.surimap.external.ExternalAssignment;
 import com.surimap.incident.domain.IncidentRecord;
 import com.surimap.incident.event.IncidentAssignmentChangedEvent;
-import com.surimap.incident.event.IncidentEventPublisher;
+import com.surimap.incident.event.IncidentEventPublisherPort;
 import com.surimap.incident.lifecycle.IncidentLifecycleGuard;
 import com.surimap.incident.repository.IncidentMapper;
 import java.nio.charset.StandardCharsets;
@@ -27,14 +27,14 @@ public class IncidentAssignmentImportService {
 
     private final IncidentMapper incidentMapper;
     private final IncidentLifecycleGuard incidentLifecycleGuard;
-    private final IncidentEventPublisher incidentEventPublisher;
+    private final IncidentEventPublisherPort incidentEventPublisher;
     private final IncidentAssignmentFcmDispatchService fcmDispatchService;
     private final Clock clock;
 
     public IncidentAssignmentImportService(
             IncidentMapper incidentMapper,
             IncidentLifecycleGuard incidentLifecycleGuard,
-            IncidentEventPublisher incidentEventPublisher,
+            IncidentEventPublisherPort incidentEventPublisher,
             IncidentAssignmentFcmDispatchService fcmDispatchService,
             Clock clock) {
         this.incidentMapper = incidentMapper;

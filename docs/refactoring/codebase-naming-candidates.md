@@ -66,7 +66,6 @@
 | [남은 마커 테스트·fixture](../../backend/src/test/java/com/surimap/marker/) | 운영 `com/surimap/marker` 디렉터리는 제거했지만 테스트 디렉터리까지 정리한 것은 아니다. 각 검증의 대상·중복·대역 사용을 확인한다. |
 | [MarkerCreateRuntimeGuardIntegrationTest](../../backend/src/test/java/com/surimap/marker/MarkerCreateRuntimeGuardIntegrationTest.java) | 2026-11-15 [기능 영역별 조사](codebase-survey.md)에서 확인했다. `Integration` 분류 접미사가 붙었다. 운영 `marker` 패키지를 없앤 뒤 남은 테스트 위치다. |
 | [MarkerWriteAccessData](../../backend/src/main/java/com/surimap/domain/marker/MarkerWriteAccessData.java), [MarkerMutationLegacyRequestBody](../../backend/src/main/java/com/surimap/domain/marker/MarkerMutationLegacyRequestBody.java) | 2026-11-15 [기능 영역별 조사](codebase-survey.md)에서 확인했다. 도메인 패키지에 요청 본문 형식이 있다. `LegacyRequestBody`는 저장된 옛 요청 해시와 비교하는 데 쓰이므로 해시 입력은 바꾸지 않는다. 위치와 이름만 검토한다. |
-| [EventHubIncidentEventPublisher](../../backend/src/main/java/com/surimap/incident/event/EventHubIncidentEventPublisher.java), [EventHubOperationalPeriodEventPublisher](../../backend/src/main/java/com/surimap/operationalperiod/event/EventHubOperationalPeriodEventPublisher.java) | 2026-11-15 [기능 영역별 조사](codebase-survey.md)에서 확인했다. 공용 발행자 이름을 `EventPublisher`로 바꾼 뒤에도 옛 `EventHub` 접두사가 남았다. 운영 구현은 각각 하나뿐이다. `Blocking*` 대체 구현은 이 클래스가 `@Component`라서 운영에서 등록되지 않는다. 발행자 정리 때 `{Domain}EventPublisher` 규칙에 맞춘다. |
 | [EventPublisherPort](../../backend/src/main/java/com/surimap/operationalperiod/event/EventPublisherPort.java) | 2026-11-15 [기능 영역별 조사](codebase-survey.md)에서 확인했다. 수색 차수 전용 포트인데 공용 `EventPublisher`와 구분되지 않는 일반 이름이다. 운영 구현과 테스트 대역이 있지만, 바꿔 끼우는 대상이 공용 `EventPublisher`와 같다. 조사 문서에는 두 seam이 겹친다고 적었다. 공용 `EventPublisher`와 합치지 않기로 정할 때만 이름을 정한다. |
 | [FcmDispatcherPort](../../backend/src/main/java/com/surimap/client/fcm/FcmDispatcherPort.java) | 2026-11-15 [기능 영역별 조사](codebase-survey.md)에서 확인했다. `Port` 접미사와 주석의 옛 명세 번호(S4, S5)가 남았다. 운영 구현 `FirebaseFcmDispatcher`와 대역 `MockFcmDispatcher`가 있으므로 interface는 남긴다. 이름과 주석만 정리한다. |
 
@@ -386,6 +385,8 @@ S8 내용·연결 검토 중 다음 후보도 추가했다. 이름만 바꾸면 
 | [prepare-search-path-batch-fixtures.py](../../infra/k6/prepare-search-path-batch-fixtures.py)의 `DEFAULT_POLICE_PHONE_COUNT`, `--police-phone-count`, `police_phone_count`와 [k6 README](../../infra/k6/README.md)의 같은 옵션 | 2026-11-26 #61에서 작업자가 이 도구에서 업무폰 행을 만드는 SQL을 지웠다. 이제 이 값은 부하 테스트 계정과 수색 경로의 수다. 옵션 이름을 바꾸면 README와 실행 명령을 함께 바꿔야 한다. |
 
 ## 반영 이력 요약
+
+- 2026-12-23 #96에서 `EventHubIncidentEventPublisher`를 `IncidentEventPublisher`로, `EventHubOperationalPeriodEventPublisher`를 `OperationalPeriodEventPublisher`로 바꿨다. 사건 쪽 옛 인터페이스 `IncidentEventPublisher`를 `IncidentEventPublisherPort`로 바꿨다. 수색 차수 쪽 포트 `EventPublisherPort`는 그대로 뒀다. 공개 이벤트 이름과 payload는 바꾸지 않았다.
 
 - 2026-11-25 #58에서 DutyShift의 한국어 이름을 "근무 교대"에서 "근무"로 바꿨다(사용자 결정). 근무는 현장 경찰관이 한 수색 차수 안에서 사건에 배정된 계정으로 수색에 참여한 기록이다. 그런데 "근무 교대"라는 말의 뜻은 근무를 서로 바꾸는 일이다. 화면의 "근무 구간"은 지도의 범위처럼 읽혀서 함께 바꿨다. `GLOSSARY.md`에 근무 항목을 추가했다. DutyShift 코드 식별자, ADR, 문제 해결 기록, `docs/research/`의 조사 문서는 그대로 두었다.
 
