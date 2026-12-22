@@ -156,6 +156,45 @@ class IncidentSessionStateTest {
     }
 
     @Test
+    fun selectingCurrentIncidentAgainKeepsItsOperationalPeriod() {
+        // 목록에서 수색 차수를 받지 못했거나 목록이 오래돼도 기록 중인 수색 차수가 바뀌지 않아야 한다.
+        val state = IncidentSessionState()
+        val context = IncidentContext(incidentId = INCIDENT_ID, currentOpId = NEXT_OP_ID, onDuty = true)
+        state.enterIncident(context)
+        state.closeIncidentScreens()
+
+        state.selectIncident(IncidentContext(incidentId = INCIDENT_ID, currentOpId = null))
+        assertSame(context, state.incidentContext)
+
+        state.selectIncident(IncidentContext(incidentId = INCIDENT_ID, currentOpId = OP_ID))
+        assertSame(context, state.incidentContext)
+        assertTrue(state.entered)
+    }
+
+    @Test
+    fun selectingIncidentNotEnteredSinceRestartUsesListOperationalPeriod() {
+        val state = IncidentSessionState(IncidentContext(incidentId = INCIDENT_ID, currentOpId = OP_ID))
+        val selected = IncidentContext(incidentId = INCIDENT_ID, currentOpId = NEXT_OP_ID)
+
+        state.selectIncident(selected)
+
+        assertSame(selected, state.incidentContext)
+    }
+
+    @Test
+    fun selectingAnotherIncidentUsesListContextUntilEntryCheck() {
+        val state = IncidentSessionState()
+        state.enterIncident(IncidentContext(incidentId = "another-incident"))
+        val selected = IncidentContext(incidentId = INCIDENT_ID, currentOpId = OP_ID)
+
+        state.selectIncident(selected)
+
+        assertSame(selected, state.incidentContext)
+        assertFalse(state.entered)
+        assertFalse(state.screensOpen)
+    }
+
+    @Test
     fun entrySurvivesScreenRecreationButNotAppRestart() {
         val entry = IncidentEntryState()
         IncidentSessionState(entry = entry).enterIncident(IncidentContext(incidentId = INCIDENT_ID))

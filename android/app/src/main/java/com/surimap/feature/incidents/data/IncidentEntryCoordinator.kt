@@ -6,6 +6,8 @@ import com.surimap.core.offline.couldNotCheckManifest
 import com.surimap.core.offline.hasNoManifestToDownload
 import com.surimap.core.offline.manifestVersionOrNull
 import com.surimap.ui.navigation.IncidentContext
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 
 sealed interface IncidentEntryResult {
     data class Entered(val context: IncidentContext) : IncidentEntryResult
@@ -23,10 +25,18 @@ class IncidentEntryCoordinator(
     private val resolveContext: suspend (IncidentContext) -> ResolvedIncidentContext
 ) {
     suspend fun enter(context: IncidentContext, openScreens: suspend (IncidentContext) -> Unit): IncidentEntryResult {
-        if (!hasRequiredTiles(context.incidentId)) {
-            return IncidentEntryResult.TilesRequired
-        }
-        val resolved = resolveContext(context)
+        val readyVersion = readyManifestVersion(context.incidentId) ?: return IncidentEntryResult.TilesRequired
+        // 화면을 여는 데 두 응답이 모두 필요하므로 동시에 요청한다. 화면은 타일을 확인한 뒤에만 연다.
+        val resolved =
+            coroutineScope {
+                val resolving = async { resolveContext(context) }
+                if (hasRequiredTiles(context.incidentId, readyVersion)) {
+                    resolving.await()
+                } else {
+                    resolving.cancel()
+                    null
+                }
+            } ?: return IncidentEntryResult.TilesRequired
         if (resolved.operationalPeriodChanged) {
             return IncidentEntryResult.OperationalPeriodChanged(resolved.context)
         }
@@ -34,8 +44,7 @@ class IncidentEntryCoordinator(
         return IncidentEntryResult.Entered(resolved.context)
     }
 
-    private suspend fun hasRequiredTiles(incidentId: String): Boolean {
-        val readyVersion = readyManifestVersion(incidentId) ?: return false
+    private suspend fun hasRequiredTiles(incidentId: String, readyVersion: Int): Boolean {
         val response =
             try {
                 manifest(incidentId)

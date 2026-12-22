@@ -37,10 +37,14 @@ import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -50,6 +54,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
@@ -68,6 +73,8 @@ public class OfflinePackageRepository {
     public static final String MANIFEST_ALIAS = "tile-manifest-inc-precinct-001";
     public static final String MANIFEST_ID = "77777777-0000-4000-8000-000000000701";
     private static final long GENERATED_MANIFEST_TTL_HOURS = 6L;
+    // 타일 서버의 파일을 바꾸면 늦어도 이 시간이 지난 뒤의 요청부터 새 체크섬이 manifest에 담긴다.
+    private static final Duration MAP_FILE_DIGEST_TTL = Duration.ofHours(1);
     // 값은 infra/docker/tileserver/styles/osm-local/style.json의 소스 정의와 같다.
     private static final List<TileSourceRange> TILE_SOURCES =
             List.of(
@@ -106,6 +113,9 @@ public class OfflinePackageRepository {
     private final SearchAreaAssignmentQuery assignmentQuery;
     private final MarkerService markerService;
     private final TileService tileService;
+    private final Clock clock;
+    // manifest()의 lock을 잡은 채로만 읽고 쓴다.
+    private final Map<String, MapFileDigest> mapFileDigests = new HashMap<>();
 
     @Autowired
     public OfflinePackageRepository(
@@ -115,7 +125,8 @@ public class OfflinePackageRepository {
             ObjectProvider<SearchAreaQuery> searchAreaQuery,
             ObjectProvider<SearchAreaAssignmentQuery> assignmentQuery,
             ObjectProvider<MarkerService> markerService,
-            ObjectProvider<TileService> tileService) {
+            ObjectProvider<TileService> tileService,
+            Clock clock) {
         this(
                 mapper,
                 incidentMapper == null ? null : incidentMapper.getIfAvailable(),
@@ -123,7 +134,8 @@ public class OfflinePackageRepository {
                 searchAreaQuery == null ? null : searchAreaQuery.getIfAvailable(),
                 assignmentQuery == null ? null : assignmentQuery.getIfAvailable(),
                 markerService == null ? null : markerService.getIfAvailable(),
-                tileService == null ? null : tileService.getIfAvailable(LocalTileService::new));
+                tileService == null ? null : tileService.getIfAvailable(LocalTileService::new),
+                clock);
     }
 
     private OfflinePackageRepository(
@@ -133,7 +145,8 @@ public class OfflinePackageRepository {
             SearchAreaQuery searchAreaQuery,
             SearchAreaAssignmentQuery assignmentQuery,
             MarkerService markerService,
-            TileService tileService) {
+            TileService tileService,
+            Clock clock) {
         this.mapper = mapper;
         this.incidentMapper = incidentMapper;
         this.operationalPeriodQuery = operationalPeriodQuery;
@@ -141,6 +154,7 @@ public class OfflinePackageRepository {
         this.assignmentQuery = assignmentQuery;
         this.markerService = markerService;
         this.tileService = tileService == null ? new LocalTileService() : tileService;
+        this.clock = clock;
     }
 
     // 배정 구역에는 요청한 계정에 배정된 구역만 담긴다.
@@ -500,17 +514,34 @@ public class OfflinePackageRepository {
     }
 
     private TileItem tile(String styleId, int z, int x, int y) {
-        TileBlobResponse blob = tileService.getTile(styleId, z, x, y);
-        byte[] downloadableBytes = downloadableBytes(blob);
+        String itemKey = "tile:%s:%d:%d:%d".formatted(styleId, z, x, y);
+        MapFileDigest digest = mapFileDigest(itemKey, () -> tileService.getTile(styleId, z, x, y));
         return new TileItem(
-                "tile:%s:%d:%d:%d".formatted(styleId, z, x, y),
+                itemKey,
                 styleId,
                 z,
                 x,
                 y,
                 "local://tiles/%s/%d/%d/%d.pbf".formatted(INCIDENT_ALIAS, z, x, y),
-                prefixedSha256(downloadableBytes),
-                downloadableBytes.length);
+                digest.checksum(),
+                digest.bytes());
+    }
+
+    // manifest를 요청할 때마다 모든 파일을 타일 서버에서 받으면 사건 화면이 늦게 열리므로 저장한 체크섬과 크기를 사용한다.
+    private MapFileDigest mapFileDigest(String itemKey, Supplier<TileBlobResponse> file) {
+        Instant now = clock.instant();
+        MapFileDigest saved = mapFileDigests.get(itemKey);
+        if (saved != null && now.isBefore(saved.readAt().plus(MAP_FILE_DIGEST_TTL))) {
+            return saved;
+        }
+        byte[] downloadableBytes = downloadableBytes(file.get());
+        MapFileDigest digest =
+                new MapFileDigest(prefixedSha256(downloadableBytes), downloadableBytes.length, now);
+        // fixture 타일은 Backend 안에서 바로 만들어지므로 저장하지 않는다.
+        if (!(tileService instanceof LocalTileService)) {
+            mapFileDigests.put(itemKey, digest);
+        }
+        return digest;
     }
 
     private static byte[] downloadableBytes(TileBlobResponse blob) {
@@ -543,13 +574,15 @@ public class OfflinePackageRepository {
     }
 
     private MapAssetItem glyph(String range) {
-        byte[] downloadableBytes = downloadableBytes(tileService.getGlyph(GLYPH_FONT_STACK, range));
+        String itemKey = "glyph:%s:%s".formatted(GLYPH_FONT_STACK, range);
+        MapFileDigest digest =
+                mapFileDigest(itemKey, () -> tileService.getGlyph(GLYPH_FONT_STACK, range));
         return new MapAssetItem(
-                "glyph:%s:%s".formatted(GLYPH_FONT_STACK, range),
+                itemKey,
                 "GLYPH",
                 "/tiles/fonts/%s/%s.pbf".formatted(GLYPH_FONT_STACK.replace(" ", "%20"), range),
-                prefixedSha256(downloadableBytes),
-                downloadableBytes.length);
+                digest.checksum(),
+                digest.bytes());
     }
 
     private static List<BigDecimal> coordinate(Point point) {
@@ -673,6 +706,8 @@ public class OfflinePackageRepository {
     }
 
     private record TileSourceRange(String styleId, int minZ, int maxZ) {}
+
+    private record MapFileDigest(String checksum, int bytes, Instant readAt) {}
 
     private record SourceSnapshot(
             IncidentRecord incident,

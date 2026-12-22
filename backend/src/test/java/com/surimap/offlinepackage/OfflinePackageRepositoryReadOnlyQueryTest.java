@@ -31,6 +31,8 @@ import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.HexFormat;
 import java.util.Iterator;
@@ -49,6 +51,8 @@ import org.springframework.http.MediaType;
 
 @DisplayName("OfflinePackageRepository read-only query")
 class OfflinePackageRepositoryReadOnlyQueryTest {
+
+    private static final UUID INCIDENT_ID = UUID.fromString("10000000-0000-4000-8000-000000003101");
 
     @Test
     @DisplayName("source manifest tile items are computed from overall search area coverage")
@@ -120,8 +124,60 @@ class OfflinePackageRepositoryReadOnlyQueryTest {
         assertThat(hangulGlyph.checksum()).isEqualTo(prefixedSha256(expected));
     }
 
+    @Test
+    @DisplayName("한 시간 안에 manifest를 다시 요청하면 타일과 글꼴을 타일 서버에서 다시 받지 않는다")
+    void manifest_requestedAgainWithinOneHour_reusesTileAndGlyphChecksums() {
+        // given: manifest를 한 번 요청했다.
+        Clock clock = Mockito.mock(Clock.class);
+        when(clock.instant()).thenReturn(Instant.EPOCH);
+        GzipFixtureTileService tileService = new GzipFixtureTileService();
+        OfflinePackageRepository repository = repositoryForOverallSearchArea(tileService, clock);
+        OfflinePackageManifestResponse first = repository.manifest(INCIDENT_ID.toString(), null);
+        assertThat(tileService.requests).isEqualTo(96);
+
+        // when: 59분 뒤에 다시 요청한다.
+        when(clock.instant()).thenReturn(Instant.EPOCH.plus(Duration.ofMinutes(59)));
+        OfflinePackageManifestResponse second = repository.manifest(INCIDENT_ID.toString(), null);
+
+        // then: 타일 서버에 요청하지 않고 같은 항목이 담긴다.
+        assertThat(tileService.requests).isEqualTo(96);
+        assertThat(second.tileItems()).isEqualTo(first.tileItems());
+        assertThat(second.mapAssetItems()).isEqualTo(first.mapAssetItems());
+    }
+
+    @Test
+    @DisplayName("한 시간이 지나면 타일 서버에서 다시 받은 타일의 체크섬이 manifest에 담긴다")
+    void manifest_requestedAfterOneHour_containsChecksumOfReplacedTiles() {
+        // given: manifest를 한 번 요청한 뒤 타일 서버의 타일이 바뀌었다.
+        Clock clock = Mockito.mock(Clock.class);
+        when(clock.instant()).thenReturn(Instant.EPOCH);
+        GzipFixtureTileService tileService = new GzipFixtureTileService();
+        OfflinePackageRepository repository = repositoryForOverallSearchArea(tileService, clock);
+        repository.manifest(INCIDENT_ID.toString(), null);
+        tileService.suffix = ":replaced";
+
+        // when: 한 시간 뒤에 다시 요청한다.
+        when(clock.instant()).thenReturn(Instant.EPOCH.plus(Duration.ofHours(1)));
+        OfflinePackageManifestResponse manifest = repository.manifest(INCIDENT_ID.toString(), null);
+
+        // then: 바뀐 타일의 체크섬이 담긴다.
+        assertThat(manifest.tileItems())
+                .filteredOn(tile -> "tile:osm-local:8:218:101".equals(tile.itemKey()))
+                .extracting(OfflinePackageManifestResponse.TileItem::checksum)
+                .containsExactly(
+                        prefixedSha256(
+                                "downloaded:osm-local:8:218:101:replaced"
+                                        .getBytes(StandardCharsets.UTF_8)));
+    }
+
     private static OfflinePackageManifestResponse sourceManifestForOverallSearchArea() {
-        UUID incidentId = UUID.fromString("10000000-0000-4000-8000-000000003101");
+        return repositoryForOverallSearchArea(new GzipFixtureTileService(), Clock.systemUTC())
+                .manifest(INCIDENT_ID.toString(), null);
+    }
+
+    private static OfflinePackageRepository repositoryForOverallSearchArea(
+            TileService tileService, Clock clock) {
+        UUID incidentId = INCIDENT_ID;
         UUID opId = UUID.fromString("88888888-0000-4000-8000-000000003101");
         UUID overallAreaId = UUID.fromString("bbbbbbbb-0000-4000-8000-000000003101");
         OfflinePackageMapper mapper = Mockito.mock(OfflinePackageMapper.class);
@@ -138,7 +194,8 @@ class OfflinePackageRepositoryReadOnlyQueryTest {
                         provider(searchAreaQuery),
                         provider(assignmentQuery),
                         provider(markerService),
-                        provider(new GzipFixtureTileService()));
+                        provider(tileService),
+                        clock);
         IncidentRecord incident =
                 IncidentRecord.open(
                         incidentId,
@@ -192,7 +249,7 @@ class OfflinePackageRepositoryReadOnlyQueryTest {
                                 .markers(List.of())
                                 .build());
 
-        return repository.manifest(incidentId.toString(), null);
+        return repository;
     }
 
     @Test
@@ -219,7 +276,8 @@ class OfflinePackageRepositoryReadOnlyQueryTest {
                         provider(searchAreaQuery),
                         provider(assignmentQuery),
                         provider(markerService),
-                        provider(new GzipFixtureTileService()));
+                        provider(new GzipFixtureTileService()),
+                        Clock.systemUTC());
         IncidentRecord incident =
                 IncidentRecord.open(
                         incidentId,
@@ -396,6 +454,9 @@ class OfflinePackageRepositoryReadOnlyQueryTest {
 
     private static final class GzipFixtureTileService implements TileService {
 
+        private int requests;
+        private String suffix = "";
+
         @Override
         public TileStyleResponse getStyle(String styleId) {
             throw new UnsupportedOperationException("style is not used by this test");
@@ -403,14 +464,17 @@ class OfflinePackageRepositoryReadOnlyQueryTest {
 
         @Override
         public TileBlobResponse getTile(String style, int z, int x, int y) {
+            requests += 1;
+            String payload = new String(tilePayload(style, z, x, y), StandardCharsets.UTF_8);
             return new TileBlobResponse(
                     MediaType.valueOf("application/x-protobuf"),
-                    gzip(tilePayload(style, z, x, y)),
+                    gzip((payload + suffix).getBytes(StandardCharsets.UTF_8)),
                     "gzip");
         }
 
         @Override
         public TileBlobResponse getGlyph(String fontStack, String range) {
+            requests += 1;
             return new TileBlobResponse(
                     MediaType.valueOf("application/x-protobuf"),
                     gzip(glyphPayload(fontStack, range)),

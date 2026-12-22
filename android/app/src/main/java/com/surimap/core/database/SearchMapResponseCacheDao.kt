@@ -34,6 +34,18 @@ interface SearchMapResponseCacheDao {
 
     @Query(
         """
+        SELECT op_id FROM search_map_response_cache
+        WHERE incident_id = :incidentId
+          AND account_id = :accountId
+          AND source = :source
+        ORDER BY op_id = :opId DESC, updated_at DESC
+        LIMIT 1
+        """
+    )
+    suspend fun findOpIdPreferring(opId: String, incidentId: String, accountId: String, source: String): String?
+
+    @Query(
+        """
         DELETE FROM search_map_response_cache
         WHERE incident_id = :incidentId
           AND op_id = :opId

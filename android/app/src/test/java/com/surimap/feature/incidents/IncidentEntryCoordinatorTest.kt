@@ -8,7 +8,9 @@ import com.surimap.feature.incidents.data.IncidentEntryResult
 import com.surimap.feature.incidents.data.ResolvedIncidentContext
 import com.surimap.ui.navigation.IncidentContext
 import java.io.IOException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Test
@@ -112,6 +114,50 @@ class IncidentEntryCoordinatorTest {
             )
 
         assertEquals(IncidentEntryResult.OperationalPeriodChanged(next), result)
+        assertFalse(opened)
+    }
+
+    @Test
+    fun contextIsResolvedWhileManifestIsStillLoading() = runBlocking {
+        val resolveStarted = CompletableDeferred<Unit>()
+        val coordinator =
+            IncidentEntryCoordinator(
+                readyManifestVersion = { 3 },
+                manifest = {
+                    resolveStarted.await()
+                    manifest(3)
+                },
+                resolveContext = {
+                    resolveStarted.complete(Unit)
+                    ResolvedIncidentContext(CONTEXT, ActiveDutyShift.None)
+                }
+            )
+
+        val result = withTimeoutOrNull(1_000L) { coordinator.enter(CONTEXT) {} }
+
+        assertEquals(IncidentEntryResult.Entered(CONTEXT), result)
+    }
+
+    @Test
+    fun screensStayClosedUntilNewerServerVersionIsChecked() = runBlocking {
+        val contextResolved = CompletableDeferred<Unit>()
+        var opened = false
+        val coordinator =
+            IncidentEntryCoordinator(
+                readyManifestVersion = { 3 },
+                manifest = {
+                    contextResolved.await()
+                    manifest(4)
+                },
+                resolveContext = {
+                    contextResolved.complete(Unit)
+                    ResolvedIncidentContext(CONTEXT, ActiveDutyShift.None, operationalPeriodChanged = true)
+                }
+            )
+
+        val result = withTimeoutOrNull(1_000L) { coordinator.enter(CONTEXT) { opened = true } }
+
+        assertEquals(IncidentEntryResult.TilesRequired, result)
         assertFalse(opened)
     }
 

@@ -212,6 +212,45 @@ class SearchMapStateLoaderRoomTest {
     }
 
     @Test
+    fun nextOperationalPeriodDrawsCachedOverallSearchAreaWithoutFetchingAgain() = runBlocking {
+        val revisions = mapOf("overall_search_area" to "overall-revision-1")
+        mapLoader(revisions = revisions, overallSearchArea = okResponse(OVERALL_AREA_BODY)).load(sessionContext())
+        val nextPeriod = sessionContext().copy(currentOpId = "op-next")
+
+        val cached = mapLoader().cached(nextPeriod)
+        val loaded = mapLoader(revisions = revisions, overallSearchArea = notFoundResponse()).load(nextPeriod)
+
+        listOf(cached, loaded).forEach { state ->
+            assertEquals("overall-001", state!!.layers.single { it.kind == SearchLayerKind.Overall }.overlayId)
+        }
+    }
+
+    @Test
+    fun nextOperationalPeriodReplacesCachedOverallSearchAreaChangedOnServer() = runBlocking {
+        cache().upsertIfChanged(sessionContext(), "overall_search_area", OVERALL_AREA_BODY, "overall-revision-1")
+        val nextPeriod = sessionContext().copy(currentOpId = "op-next")
+        val changedArea = OVERALL_AREA_BODY.replace("overall-001", "overall-002")
+
+        val state =
+            mapLoader(
+                revisions = mapOf("overall_search_area" to "overall-revision-2"),
+                overallSearchArea = okResponse(changedArea)
+            ).load(nextPeriod)
+
+        assertEquals("overall-002", state.layers.single { it.kind == SearchLayerKind.Overall }.overlayId)
+        assertEquals(changedArea, cache().read(nextPeriod, "overall_search_area"))
+    }
+
+    @Test
+    fun nextOperationalPeriodDoesNotReuseOtherCachedResponses() = runBlocking {
+        cache().upsertIfChanged(sessionContext(), "op_search_areas", TEAM_AREAS_BODY, "areas-revision-1")
+        val nextPeriod = sessionContext().copy(currentOpId = "op-next")
+
+        assertEquals(null, cache().read(nextPeriod, "op_search_areas"))
+        assertEquals(emptyMap<String, String>(), cache().revisions(nextPeriod))
+    }
+
+    @Test
     fun oversizedCacheRowIsDeletedAndMapIsDrawnFromServer() = runBlocking {
         insertOversizedRow(source = "overall_search_area", sourceRevision = "overall-revision-1")
         val loader =
