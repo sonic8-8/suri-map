@@ -21,14 +21,18 @@ class OfflinePackageRepository(
     private val apiClient: SuriMapApiClient = SuriMapApiClient(),
     private val accessTokenProvider: AccessTokenProvider = NoAccessTokenProvider
 ) {
-    suspend fun manifest(query: OfflinePackageManifestQuery): SuriMapApiResponse = apiClient.execute(
-        SuriMapApiRequest(
-            method = "GET",
-            path = manifestPath(query),
-            accessToken = accessTokenProvider.accessToken(),
-            policePhoneId = query.policePhoneId
+    suspend fun manifest(query: OfflinePackageManifestQuery): SuriMapApiResponse =
+        manifest(query, accessTokenProvider.accessToken())
+
+    suspend fun manifest(query: OfflinePackageManifestQuery, accessToken: String?): SuriMapApiResponse =
+        apiClient.execute(
+            SuriMapApiRequest(
+                method = "GET",
+                path = manifestPath(query),
+                accessToken = accessToken,
+                policePhoneId = query.policePhoneId
+            )
         )
-    )
 
     private fun manifestPath(query: OfflinePackageManifestQuery): String {
         val queryPairs = listOfNotNull(

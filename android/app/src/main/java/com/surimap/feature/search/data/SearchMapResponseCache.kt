@@ -158,6 +158,7 @@ class RoomSearchMapResponseCache(
 }
 
 internal const val CACHE_SOURCE_SEARCH_PATHS = "search_paths"
+internal const val CACHE_SOURCE_OVERALL_SEARCH_AREA = "overall_search_area"
 
 private data class SearchMapCacheKey(val incidentId: String, val opId: String, val accountId: String)
 
