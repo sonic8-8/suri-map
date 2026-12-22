@@ -9,6 +9,7 @@ import com.surimap.core.marker.MarkerRepository
 import com.surimap.core.marker.PhotoAttachCommand
 import com.surimap.core.marker.PhotoUploadUrlCommand
 import com.surimap.core.marker.UpdateMarkerCommand
+import com.surimap.core.sync.OutboxSequence
 import com.surimap.core.sync.OutboxStatus
 import com.surimap.core.sync.SyncClient
 import java.time.Instant
@@ -71,7 +72,7 @@ class MarkerLocalRecorder(
     private val now: () -> Instant = { Instant.now() },
     private val clockOffsetMs: () -> Long? = { 0L },
     private val clockSyncedAt: () -> Instant? = { now() },
-    private val sequenceSource: () -> Long = { System.currentTimeMillis() },
+    private val sequenceSource: () -> Long = OutboxSequence::next,
     private val idFactory: (String) -> String = { _ -> UUID.randomUUID().toString() }
 ) {
     private val repository = MarkerRepository(syncClient = syncClient)

@@ -3,6 +3,7 @@ package com.surimap.feature.search.data
 import com.surimap.core.location.GpsLocationFix
 import com.surimap.core.searcharea.CreateSearchAreaBoundaryAlertCommand
 import com.surimap.core.searcharea.SearchAreaBoundaryAlertRepository
+import com.surimap.core.sync.OutboxSequence
 import com.surimap.core.sync.SyncClient
 import com.surimap.feature.search.domain.AssignedSearchAreaBoundary
 import java.time.Instant
@@ -13,7 +14,7 @@ class SearchAreaBoundaryAlertLocalRecorder(
     private val now: () -> Instant = { Instant.now() },
     private val clockOffsetMs: () -> Long? = { 0L },
     private val clockSyncedAt: () -> Instant? = { now() },
-    private val sequenceSource: () -> Long = { System.currentTimeMillis() },
+    private val sequenceSource: () -> Long = OutboxSequence::next,
     private val idFactory: (String) -> String = { _ -> UUID.randomUUID().toString() }
 ) {
     private val repository = SearchAreaBoundaryAlertRepository(syncClient = syncClient)

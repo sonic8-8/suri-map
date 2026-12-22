@@ -2,6 +2,8 @@ package com.surimap.incident.service;
 
 import com.surimap.common.auth.Role;
 import com.surimap.common.auth.SuriMapAuthentication;
+import com.surimap.domain.path.SearchPathMapper;
+import com.surimap.dutyshift.DutyShiftMapper;
 import com.surimap.incident.domain.IncidentImportIdempotencyRecord;
 import com.surimap.incident.domain.IncidentRecord;
 import com.surimap.incident.domain.IncidentStatus;
@@ -30,16 +32,22 @@ public class IncidentCloseService {
     private static final String WRITE_DISABLED_REASON = "incident_closed";
 
     private final IncidentMapper incidentMapper;
+    private final SearchPathMapper searchPathMapper;
+    private final DutyShiftMapper dutyShiftMapper;
     private final IncidentLifecycleGuard incidentLifecycleGuard;
     private final IncidentEventPublisher incidentEventPublisher;
     private final Clock clock;
 
     public IncidentCloseService(
             IncidentMapper incidentMapper,
+            SearchPathMapper searchPathMapper,
+            DutyShiftMapper dutyShiftMapper,
             IncidentLifecycleGuard incidentLifecycleGuard,
             IncidentEventPublisher incidentEventPublisher,
             Clock clock) {
         this.incidentMapper = incidentMapper;
+        this.searchPathMapper = searchPathMapper;
+        this.dutyShiftMapper = dutyShiftMapper;
         this.incidentLifecycleGuard = incidentLifecycleGuard;
         this.incidentEventPublisher = incidentEventPublisher;
         this.clock = clock;
@@ -113,6 +121,8 @@ public class IncidentCloseService {
             incidentLifecycleGuard.requireOpen(incidentId);
             throw new IncidentApiException("write_conflict", HttpStatus.CONFLICT);
         }
+        searchPathMapper.endUnfinishedByIncident(incidentId, null, closedAt);
+        dutyShiftMapper.endActiveByIncident(incidentId, closedByAccountId, closedAt);
         // SC-12 purge order: S1-1은 active DB의 실종자 PII와 photo pointer를 close 트랜잭션에서 즉시 제거한다.
         incidentMapper.deleteMissingPersonByIncidentId(incidentId);
 

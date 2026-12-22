@@ -39,6 +39,11 @@ class SearchMapUiStateTest {
     }
 
     @Test
+    fun markerCannotBeCreatedWhenNotOnDuty() {
+        assertFalse(SearchMapUiState.active().copy(onDuty = false).canCreateMarker)
+    }
+
+    @Test
     fun opRequiredBlocksAllMapWritesAndShowsRetryCopy() {
         val opRequired = SearchMapUiState.opRequired().copy(bottomPanelExpanded = true)
 

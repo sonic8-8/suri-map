@@ -63,6 +63,7 @@ enum class IdempotencyReplayDecision {
 
 class InMemoryIdempotencyReplayGate {
     private val bodyHashByKey = linkedMapOf<String, String>()
+    private val ackedKeys = mutableSetOf<String>()
 
     fun reserve(idempotencyKey: String, bodyHash: String): IdempotencyReplayDecision {
         val knownHash = bodyHashByKey[idempotencyKey]
@@ -70,10 +71,14 @@ class InMemoryIdempotencyReplayGate {
             bodyHashByKey[idempotencyKey] = bodyHash
             return IdempotencyReplayDecision.ACCEPTED
         }
-        return if (knownHash == bodyHash) {
-            IdempotencyReplayDecision.REPLAYED
-        } else {
-            IdempotencyReplayDecision.MISMATCH
+        return when {
+            knownHash != bodyHash -> IdempotencyReplayDecision.MISMATCH
+            idempotencyKey in ackedKeys -> IdempotencyReplayDecision.REPLAYED
+            else -> IdempotencyReplayDecision.ACCEPTED
         }
+    }
+
+    fun markAcked(idempotencyKey: String) {
+        ackedKeys += idempotencyKey
     }
 }

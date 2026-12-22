@@ -166,6 +166,23 @@
           AND sp.status &lt;&gt; 'ENDED'
     </update>
 
+    <!-- 계정을 넘기지 않으면 사건에 있는 모든 계정의 끝나지 않은 수색 경로를 끝낸다. -->
+    <update id="endUnfinishedByIncident">
+        UPDATE search_path sp
+        SET status = 'ENDED',
+            ended_at = #{endedAt},
+            version = sp.version + 1,
+            updated_at = #{endedAt}
+        FROM duty_shift ds
+        JOIN operational_period op ON op.id = ds.operational_period_id
+        WHERE ds.id = sp.duty_shift_id
+          AND op.incident_id = #{incidentId,typeHandler=com.surimap.config.mybatis.UuidTypeHandler}
+          <if test="accountId != null">
+          AND sp.account_id = #{accountId,typeHandler=com.surimap.config.mybatis.UuidTypeHandler}
+          </if>
+          AND sp.status &lt;&gt; 'ENDED'
+    </update>
+
     <insert id="insertLifecycleEvent" parameterType="com.surimap.domain.path.SearchPathLifecycleEvent">
         INSERT INTO search_path_lifecycle_event (
             id,

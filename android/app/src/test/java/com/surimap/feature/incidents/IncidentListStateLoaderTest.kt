@@ -331,7 +331,7 @@ class IncidentListStateLoaderTest {
     }
 
     @Test
-    fun appStartsDutyOnIncidentEntryNotWhenIncidentIsSelected() {
+    fun appStartsDutyOnSearchStartNotOnIncidentEntry() {
         val source = java.io.File("src/main/java/com/surimap/ui/SuriMapApp.kt").readText()
         val entry = source.substringAfter("IncidentEntryCoordinator(\n").substringBefore("@Composable")
         val incidentList =
@@ -339,9 +339,12 @@ class IncidentListStateLoaderTest {
                 .substringAfter("private fun IncidentListRoute(")
                 .substringBefore("private fun ManagedPolicePhoneConfig.toPolicePhoneContext(")
 
-        assertTrue(
-            entry.contains("dutyShiftRecorder.start(incidentContext.toDutyShiftWriteContext(policePhoneContext))")
-        )
+        val searchMap =
+            source.substringAfter("private fun SearchMapRoute(").substringBefore("private fun MarkerDetailModal(")
+
+        assertFalse(entry.contains("dutyShiftRecorder"))
+        assertFalse(entry.contains("startSearch"))
+        assertTrue(searchMap.contains("searchDuty.startSearch(incidentContext.toDutyShiftWriteContext("))
         assertTrue(incidentList.contains("onOpenOfflinePackage"))
         assertTrue(incidentList.contains("private suspend fun activateIncident("))
         assertFalse(incidentList.contains("DutyShiftLocalRecorder"))

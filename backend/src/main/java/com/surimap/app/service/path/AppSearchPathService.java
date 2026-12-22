@@ -187,6 +187,10 @@ public class AppSearchPathService {
                         .findForRecord(path.getOpId(), accountId)
                         .orElseThrow(
                                 () -> new SearchPathGuardException("police_phone_not_assigned"));
+        if (!dutyShift.isEnded()
+                && dutyShiftMapper.hasActiveInOtherOpenIncident(path.getIncidentId(), accountId)) {
+            throw new SearchPathGuardException("write_conflict");
+        }
         SearchPath persistedPath =
                 path.toBuilder()
                         .dutyShiftId(dutyShift.getId())

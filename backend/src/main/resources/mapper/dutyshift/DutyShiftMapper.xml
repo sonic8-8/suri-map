@@ -103,6 +103,21 @@
         LIMIT 1
     </select>
 
+    <!-- 한 계정은 한 번에 한 사건만 수색한다. 종료된 사건에 남은 근무는 다른 사건의 수색을 막지 않는다. -->
+    <select id="hasActiveInOtherOpenIncident" resultType="boolean">
+        SELECT EXISTS (
+            SELECT 1
+            FROM duty_shift ds
+            JOIN operational_period op ON op.id = ds.operational_period_id
+            JOIN incident i ON i.id = op.incident_id
+            JOIN incident_assignment ia ON ia.id = ds.incident_assignment_id
+            WHERE ia.account_id = #{accountId,typeHandler=com.surimap.config.mybatis.UuidTypeHandler}
+              AND op.incident_id &lt;&gt; #{incidentId,typeHandler=com.surimap.config.mybatis.UuidTypeHandler}
+              AND ds.status = 'ACTIVE'
+              AND i.status = 'OPEN'
+        )
+    </select>
+
     <update id="end">
         UPDATE duty_shift
         SET status = 'ENDED',
@@ -111,6 +126,22 @@
             version = #{version},
             updated_at = #{endedAt}
         WHERE id = #{id,typeHandler=com.surimap.config.mybatis.UuidTypeHandler}
+          AND status = 'ACTIVE'
+    </update>
+
+    <!-- 112 연동으로 종료된 사건에는 종료한 계정이 없어 ended_by_account_id가 비어 있을 수 있다. -->
+    <update id="endActiveByIncident">
+        UPDATE duty_shift
+        SET status = 'ENDED',
+            ended_by_account_id = #{endedByAccountId,jdbcType=OTHER,typeHandler=com.surimap.config.mybatis.UuidTypeHandler},
+            ended_at = #{endedAt},
+            version = version + 1,
+            updated_at = #{endedAt}
+        WHERE operational_period_id IN (
+                SELECT id
+                FROM operational_period
+                WHERE incident_id = #{incidentId,typeHandler=com.surimap.config.mybatis.UuidTypeHandler}
+              )
           AND status = 'ACTIVE'
     </update>
 

@@ -324,6 +324,16 @@ class HandoverUiStateTest {
     }
 
     @Test
+    fun handoverMemoCanBeSavedOnlyOnDuty() {
+        val onDuty = HandoverMemoUiState.default().copy(memoText = "북측 확인")
+        val readOnly = onDuty.copy(onDuty = false)
+
+        assertTrue(onDuty.canSave)
+        assertFalse(readOnly.canSave)
+        assertTrue(readOnly.visibleText().any { it.contains("수색 시작") })
+    }
+
+    @Test
     fun handoverMemoTargetsIncludeAllS8ContextsAndNoAiAction() {
         val state = HandoverMemoUiState.default(offline = true)
 
@@ -377,7 +387,7 @@ class HandoverUiStateTest {
         assertFalse(source.contains("sampleHandoverMemoState()"))
         assertTrue(source.contains("DutyHandoverStateLoader"))
         assertTrue(source.contains("DutyShiftLocalRecorder"))
-        assertTrue(source.contains("dutyShiftRecorder.end"))
+        assertTrue(source.contains("searchDuty.endDuty"))
         assertTrue(source.contains("HandoverMemoLocalRecorder"))
         assertTrue(source.contains("clockOffsetMs = clockSyncState::clockOffsetMs"))
         assertTrue(source.contains("clockSyncedAt = clockSyncState::clockSyncedAt"))
@@ -469,7 +479,7 @@ class HandoverUiStateTest {
         val source = File("src/main/java/com/surimap/ui/SuriMapApp.kt").readText()
 
         val routeIndex = source.indexOf("private fun HandoverSummaryRoute")
-        val endIndex = source.indexOf("dutyShiftRecorder.end", routeIndex)
+        val endIndex = source.indexOf("searchDuty.endDuty", routeIndex)
         val clockSyncIndex =
             source.indexOf(
                 "clockSyncState.syncClockForIncident(sessionContext.incidentId, policePhoneContext)",

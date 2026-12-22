@@ -8,6 +8,7 @@ import com.surimap.testing.opIdFixture
 import com.surimap.testing.operationIdFixture
 import com.surimap.testing.policePhoneIdFixture
 import java.time.Instant
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -449,6 +450,74 @@ class RoomLocalSyncServicesTest {
         val sentDutyEnd = database.outboxDao().findByIdempotencyKey(dutyEnd.idempotencyKey)!!
         assertEquals(OutboxStatus.ACKED.name, sentDutyEnd.idempotencyStatus)
         assertEquals(1, sender.sendCountByKey(dutyEnd.idempotencyKey))
+    }
+
+    @Test
+    fun searchPathStartWaitsUntilDutyShiftStartIsSaved() = runBlocking {
+        val opId = opIdFixture("precinct-001")
+        val dutyStart = sampleOperation(
+            operationId = operationIdFixture("duty-start-001"),
+            idempotencyKey = "idem-duty-start-001",
+            bodyHash = "sha256:duty-start"
+        ).copy(
+            dependencyGroup = DependencyGroup.DUTY_SHIFT,
+            sequence = 601L,
+            endpoint = "/api/duty-shifts",
+            payload = """{"opId":"$opId"}""",
+            opId = opId,
+            entityType = "duty_shift"
+        )
+        val pathStart = sampleOperation(
+            operationId = operationIdFixture("path-after-duty-start-001"),
+            idempotencyKey = "idem-path-after-duty-start-001",
+            bodyHash = "sha256:path-after-duty-start"
+        ).copy(sequence = 602L, endpoint = "/api/search-paths", opId = opId)
+        syncClient.enqueue(dutyStart)
+        syncClient.enqueue(pathStart)
+        sender.decisionByKey[dutyStart.idempotencyKey] = SendResult.RETRYABLE_FAILURE
+
+        // 근무 시작을 저장하지 못했으면 같은 전송에서도, 재시도를 기다리는 다음 전송에서도 수색 경로 시작은 전송되지 않는다.
+        replay.flushPending(policePhoneId = dutyStart.policePhoneId, incidentId = dutyStart.incidentId)
+        replay.flushPending(policePhoneId = dutyStart.policePhoneId, incidentId = dutyStart.incidentId)
+
+        assertEquals(1, sender.sendCountByKey(dutyStart.idempotencyKey))
+        assertEquals(0, sender.sendCountByKey(pathStart.idempotencyKey))
+
+        sender.decisionByKey.remove(dutyStart.idempotencyKey)
+        val waiting = database.outboxDao().findByIdempotencyKey(dutyStart.idempotencyKey)!!
+        database.outboxDao().upsert(waiting.copy(nextAttemptAt = 0L))
+        replay.flushPending(policePhoneId = dutyStart.policePhoneId, incidentId = dutyStart.incidentId)
+
+        assertEquals(2, sender.sendCountByKey(dutyStart.idempotencyKey))
+        assertEquals(1, sender.sendCountByKey(pathStart.idempotencyKey))
+    }
+
+    @Test
+    fun requestWhoseSendWasInterruptedIsSentAgain() = runBlocking {
+        val operation = sampleOperation(
+            operationId = operationIdFixture("interrupted-001"),
+            idempotencyKey = "idem-interrupted-001",
+            bodyHash = "sha256:interrupted"
+        )
+        var sendCount = 0
+        val interruptedReplay =
+            RoomOutboxReplay(
+                database.outboxDao(),
+                OutboxSender {
+                    sendCount += 1
+                    if (sendCount == 1) throw CancellationException("screen disappeared")
+                    SendResult.ACKED
+                }
+            )
+        syncClient.enqueue(operation)
+        val waiting = database.outboxDao().findByIdempotencyKey(operation.idempotencyKey)!!
+
+        runCatching { interruptedReplay.flushPending(operation.policePhoneId, operation.incidentId) }
+        // 전송 중에 멈춘 요청은 시간이 지나면 다시 전송 대상이 된다.
+        database.outboxDao().upsert(waiting)
+        interruptedReplay.flushPending(operation.policePhoneId, operation.incidentId)
+
+        assertEquals(2, sendCount)
     }
 
     @Test

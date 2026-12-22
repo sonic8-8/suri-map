@@ -73,6 +73,7 @@ data class DutyHandoverUiState(
     val selectedTab: DutyHandoverTab = DutyHandoverTab.Replay,
     val selectedOriginalRecordKey: String? = null,
     val canEndDutyShift: Boolean = false,
+    val canWriteMemo: Boolean = true,
     val endingDutyShift: Boolean = false,
     val canRequestSummaryGeneration: Boolean = false
 ) {
@@ -577,7 +578,8 @@ fun DutyHandoverScreen(
                     text = if (mode == DutyHandoverScreenMode.HandoverFinalize) "인계 메모 작성" else "메모 작성",
                     onClick = onWriteMemo,
                     modifier = Modifier.weight(1f),
-                    variant = PoliButtonVariant.Secondary
+                    variant = PoliButtonVariant.Secondary,
+                    enabled = state.canWriteMemo
                 )
                 PoliButton(text = "수색 화면", onClick = onOpenSearch, modifier = Modifier.weight(1.25f))
             }

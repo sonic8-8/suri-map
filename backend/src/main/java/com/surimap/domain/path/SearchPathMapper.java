@@ -36,6 +36,11 @@ public interface SearchPathMapper {
     void endUnfinishedByOperationalPeriod(
             @Param("opId") UUID opId, @Param("endedAt") Instant endedAt);
 
+    void endUnfinishedByIncident(
+            @Param("incidentId") UUID incidentId,
+            @Param("accountId") UUID accountId,
+            @Param("endedAt") Instant endedAt);
+
     Optional<SearchPath> findPathById(@Param("id") UUID id);
 
     Optional<SearchPath> findPathMetadataForUpdate(@Param("id") UUID id);

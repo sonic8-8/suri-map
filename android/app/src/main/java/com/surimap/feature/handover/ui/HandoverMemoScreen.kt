@@ -38,6 +38,8 @@ enum class HandoverMemoTarget(val label: String) {
     Marker("마커")
 }
 
+private const val NOT_ON_DUTY_MESSAGE = "근무 중이 아닙니다. 지도에서 수색 시작을 누르면 메모를 작성할 수 있습니다."
+
 data class HandoverMemoUiState(
     val title: String,
     val subtitle: String,
@@ -48,11 +50,12 @@ data class HandoverMemoUiState(
     val offline: Boolean,
     val saving: Boolean = false,
     val incidentClosed: Boolean = false,
+    val onDuty: Boolean = true,
     val maxLength: Int = 500
 ) {
     val targetOptions: List<HandoverMemoTarget> = HandoverMemoTarget.entries.toList()
     val countLabel: String = "${memoText.length.coerceAtMost(maxLength)} / $maxLength"
-    val canSave: Boolean = memoText.isNotBlank() && !saving && !incidentClosed
+    val canSave: Boolean = memoText.isNotBlank() && !saving && !incidentClosed && onDuty
     val outboxStatusLabel: String = if (offline) "미전송" else "저장 준비"
 
     fun visibleText(): List<String> = buildList {
@@ -67,6 +70,8 @@ data class HandoverMemoUiState(
         add("메모 저장")
         if (incidentClosed) {
             add("사건 종료 상태에서는 저장할 수 없습니다.")
+        } else if (!onDuty) {
+            add(NOT_ON_DUTY_MESSAGE)
         }
     }
 
@@ -146,7 +151,7 @@ fun HandoverMemoScreen(
                     modifier = Modifier.fillMaxWidth(),
                     minLines = 4,
                     maxLines = 8,
-                    enabled = !state.incidentClosed,
+                    enabled = !state.incidentClosed && state.onDuty,
                     label = { Text(text = "메모") }
                 )
                 Text(text = state.countLabel, style = MaterialTheme.typography.labelMedium, color = PoliFgMuted)
@@ -162,6 +167,8 @@ fun HandoverMemoScreen(
 
             if (state.incidentClosed) {
                 PoliBanner(text = "사건 종료 상태에서는 저장할 수 없습니다.", variant = PoliBannerVariant.Bad)
+            } else if (!state.onDuty) {
+                PoliBanner(text = NOT_ON_DUTY_MESSAGE, variant = PoliBannerVariant.Warn)
             }
         }
 

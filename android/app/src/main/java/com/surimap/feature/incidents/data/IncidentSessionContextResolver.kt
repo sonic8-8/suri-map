@@ -71,10 +71,6 @@ class IncidentSessionContextResolver(
             } else {
                 currentContext
             }
-        if (!opContext.currentDutyShiftId.isNullOrBlank()) {
-            return ResolvedIncidentContext(opContext, ActiveDutyShift.Found)
-        }
-
         val dutyShifts = loadActiveDutyShifts(
             incidentId = currentContext.incidentId,
             opId = currentOpId,
@@ -82,7 +78,7 @@ class IncidentSessionContextResolver(
             accountId = accountId
         ) ?: return ResolvedIncidentContext(opContext, ActiveDutyShift.Unknown)
         val dutyShiftId = activeDutyShiftId(dutyShifts)
-            ?: return ResolvedIncidentContext(opContext, ActiveDutyShift.None)
+            ?: return ResolvedIncidentContext(opContext.copy(currentDutyShiftId = null), ActiveDutyShift.None)
         return ResolvedIncidentContext(
             opContext.copy(currentDutyShiftId = dutyShiftId),
             ActiveDutyShift.Found
