@@ -155,3 +155,19 @@
   - 원본에 더할 것 제안(docs/problem-solving-records/47-search-path-cache-oom.md 문제 배경): 482행 캐시가 2026-12-02 개발 서버 무등산 사건 1차 수색 데이터와 같을 가능성이 크다는 단서 추가
   - 원본에 더할 것 제안(docs/problem-solving-records/47-search-path-cache-oom.md 미확인 범위와 남은 위험, docs/features/offline-sync.md): 에뮬레이터 미실행 범위를 수색 경로 482개 조건으로 좁히기
 - 다음에 볼 것: 없음
+
+## [2026-12-23] ingest | docs/problem-solving-records/45-search-map-first-draw-delay.md
+- 고친 페이지: brain/wiki/domains/오프라인-패키지(타일 확인에 드는 시간과 수색 차수 전환에서 생략하지 않은 이유, 통신이 될 때의 첫 표시 단축과 #75 단독 효과 미확인 한계, 새 목표 기능 정의 문서 링크, 코드 노드 1개 추가)
+- 새 페이지:
+  - brain/wiki/lessons/수색-지도-첫-표시의-요청-대기(순차 HTTP 대기, 사건 전체 구역 조기 반영과 #111 순차 실행, API와 지도 연결 풀 분리, 2026-12-23 LCP 기준 목표 전환과 #114 통합, #110 뒤 근무 목록 조회 미확인)
+  - brain/wiki/lessons/측정-환경-지연-가려내기(측정값이 튈 때 이름 조회 같은 측정 환경부터 확인하고 제외한 값도 이유와 함께 남기는 교훈)
+- 원본에 더한 것:
+  - docs/features/offline-package.md(사건에 들어가기 전에 타일을 모두 받는다): 사건 진입 첫 표시 목표(사건 카드를 누른 순간부터 LCP 기준) 추가
+  - docs/features/handover.md(새 수색 차수를 열 때): 수색 차수 전환 첫 표시 목표(전환이 앱에 반영된 때부터 LCP 기준)와 #114 현재 차이 추가
+  - docs/features/offline-package.md(통신이 끊겨도 수색 지도를 그린다): 첫 화면이 사건 전체 구역보다 넓으면 가장자리 지도 타일은 네트워크로 받는다는 예외 추가
+  - docs/problem-solving-records/45-search-map-first-draw-delay.md(변경 대상에서 제외한 범위와 유지한 동작): `load`가 겹치는 문제를 #111에서 한 번에 하나만 실행되도록 고쳤다는 내용 추가
+  - docs/problem-solving-records/45-search-map-first-draw-delay.md(남은 위험과 후속 Issue): 56.4초가 2026-12-20 중간 측정값이라는 출처 추가
+- 남긴 일:
+  - #114 제목과 본문 수정(사건 진입 합침, 새 목표 반영, 게시는 사용자 승인 뒤)
+  - 조사 문서 docs/inbox/search-map-first-display-target-research.md의 ingest
+- 다음에 볼 것: docs/inbox/search-map-first-display-target-research.md
