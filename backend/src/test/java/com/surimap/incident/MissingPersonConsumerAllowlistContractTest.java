@@ -4,11 +4,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.surimap.api.controller.incident.response.IncidentDetailMissingPersonResponse;
 import com.surimap.board.BoardAssembler;
 import com.surimap.board.BoardAssemblyRequest;
 import com.surimap.board.BoardDTO;
 import com.surimap.board.BoardSourceRow;
-import com.surimap.incident.controller.response.IncidentDetailMissingPersonResponse;
 import com.surimap.incident.domain.MissingPersonConsumerView;
 import com.surimap.incident.domain.MissingPersonRecord;
 import com.surimap.incident.repository.IncidentMapper;
@@ -28,7 +28,7 @@ import org.junit.jupiter.api.Test;
 class MissingPersonConsumerAllowlistContractTest {
 
     private static final String DETAIL_MISSING_PERSON_RESPONSE =
-            "com.surimap.incident.controller.response.IncidentDetailMissingPersonResponse";
+            "com.surimap.api.controller.incident.response.IncidentDetailMissingPersonResponse";
     private static final String MISSING_PERSON_CONSUMER_VIEW =
             "com.surimap.incident.domain.MissingPersonConsumerView";
 
@@ -180,15 +180,14 @@ class MissingPersonConsumerAllowlistContractTest {
     }
 
     private static MissingPersonRecord activeMissingPersonRecord() {
-        MissingPersonRecord record = new MissingPersonRecord();
-        record.setIncidentId(UUID.fromString("22222222-2222-2222-2222-222222220001"));
-        record.setDisplayName("가상 실종자 001");
-        record.setPhotoObjectKey(null);
-        record.setAppearanceText("회색 점퍼와 검정 모자");
-        record.setLastSeenLocationText("서울 종로구 사직로 161");
-        record.setLastSeenAt(Instant.parse("2026-04-27T23:20:00Z"));
-        record.setImportedAt(Instant.parse("2026-04-28T00:00:00Z"));
-        return record;
+        return MissingPersonRecord.builder()
+                .incidentId(UUID.fromString("22222222-2222-2222-2222-222222220001"))
+                .displayName("가상 실종자 001")
+                .appearanceText("회색 점퍼와 검정 모자")
+                .lastSeenLocationText("서울 종로구 사직로 161")
+                .lastSeenAt(Instant.parse("2026-04-27T23:20:00Z"))
+                .importedAt(Instant.parse("2026-04-28T00:00:00Z"))
+                .build();
     }
 
     private static BoardSourceRow terminalIncidentRowWithMissingPersonFields() {

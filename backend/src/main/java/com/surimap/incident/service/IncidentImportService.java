@@ -10,7 +10,7 @@ import com.surimap.external.ExternalMissingPerson;
 import com.surimap.external.ExternalSeedMarker;
 import com.surimap.incident.domain.IncidentImportIdempotencyRecord;
 import com.surimap.incident.domain.IncidentRecord;
-import com.surimap.incident.domain.IncidentStatus;
+import com.surimap.incident.domain.MissingPersonRecord;
 import com.surimap.incident.event.IncidentCreatedEvent;
 import com.surimap.incident.event.IncidentEventPublisherPort;
 import com.surimap.incident.exception.IncidentApiException;
@@ -53,7 +53,6 @@ public class IncidentImportService {
             UUID.fromString("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaa0001");
     private static final String IMPORT_REQUEST_PATH = "/api/incidents/import";
     private static final String IMPORT_REQUEST_METHOD = "POST";
-    private static final long INITIAL_VERSION = 1L;
 
     private final IncidentImportAuthorizer authorizer;
     private final ExternalIncidentAdapter externalIncidentAdapter;
@@ -96,50 +95,41 @@ public class IncidentImportService {
         if (existing.isPresent()) {
             // 이미 terminal인 112 원천 사건은 import replay로 되살리지 않는다.
             incidentLifecycleGuard.requireOpen(existing.get().getId());
-            reserveIdempotency(command, now);
+            var idempotencyRecord = reserveIdempotency(command, now);
             IncidentImportResult result = toResult(existing.get());
-            completeIdempotency(command, result, now);
+            completeIdempotency(idempotencyRecord, result, now);
             return result;
         }
 
-        reserveIdempotency(command, now);
+        var idempotencyRecord = reserveIdempotency(command, now);
         ExternalIncident externalIncident =
                 fetchExternalIncident(command.sourceIncidentId().toString());
         UUID sourceIncidentId = sourceIncidentId(command, externalIncident);
         UUID incidentId = incidentIdFor(sourceIncidentId);
 
-        incidentMapper.insertIncident(
-                incidentId,
-                sourceIncidentId,
-                externalIncident.title(),
-                IncidentStatus.OPEN.name(),
-                toInstant(externalIncident.openedAt()),
-                INITIAL_VERSION,
-                now);
+        IncidentRecord incident =
+                IncidentRecord.open(
+                        incidentId,
+                        sourceIncidentId,
+                        externalIncident.title(),
+                        toInstant(externalIncident.openedAt()));
+        incidentMapper.insertIncident(incident, now);
         insertMissingPerson(incidentId, externalIncident.missingPerson(), now);
         insertAssignments(incidentId, assignmentsOf(externalIncident), now);
 
         createOp1(incidentId);
         createReferenceMarkers(incidentId, externalIncident.seedMarkers());
 
-        List<String> assignmentAccountIds =
-                incidentMapper.findActiveAssignmentAccountIds(incidentId);
+        IncidentImportResult result = toResult(incident);
         incidentEventPublisher.publishIncidentCreated(
                 new IncidentCreatedEvent(
                         incidentId,
-                        IncidentStatus.OPEN.name(),
-                        INITIAL_VERSION,
+                        result.status(),
+                        result.version(),
                         sourceIncidentId,
-                        assignmentAccountIds));
+                        result.assignmentAccountIds()));
 
-        IncidentImportResult result =
-                new IncidentImportResult(
-                        incidentId,
-                        incidentId,
-                        IncidentStatus.OPEN.name(),
-                        INITIAL_VERSION,
-                        assignmentAccountIds);
-        completeIdempotency(command, result, now);
+        completeIdempotency(idempotencyRecord, result, now);
         return result;
     }
 
@@ -159,7 +149,8 @@ public class IncidentImportService {
                 incidentMapper.findActiveAssignmentAccountIds(incident.getId()));
     }
 
-    private void reserveIdempotency(IncidentImportCommand command, Instant now) {
+    private IncidentImportIdempotencyRecord reserveIdempotency(
+            IncidentImportCommand command, Instant now) {
         String requestBodyHash = requestBodyHash(command.sourceIncidentId());
         var existing =
                 incidentMapper.findImportIdempotencyRecord(
@@ -167,17 +158,18 @@ public class IncidentImportService {
         if (existing.isPresent()) {
             // 같은 key로 다른 body를 보내면 외부 112 조회나 DB write 전에 차단한다.
             requireSameRequestBody(existing.get(), requestBodyHash);
-            return;
+            return existing.get();
         }
 
-        incidentMapper.insertImportIdempotencyRecord(
-                idempotencyRecordId(command.idempotencyKey()),
-                command.idempotencyKey(),
-                requestBodyHash,
-                IMPORT_REQUEST_PATH,
-                IMPORT_REQUEST_METHOD,
-                "RESERVED",
-                now);
+        IncidentImportIdempotencyRecord reserved =
+                IncidentImportIdempotencyRecord.reserve(
+                        idempotencyRecordId(command.idempotencyKey()),
+                        command.idempotencyKey(),
+                        requestBodyHash,
+                        IMPORT_REQUEST_PATH,
+                        IMPORT_REQUEST_METHOD);
+        incidentMapper.insertImportIdempotencyRecord(reserved, now);
+        return reserved;
     }
 
     private void requireSameRequestBody(
@@ -189,17 +181,12 @@ public class IncidentImportService {
     }
 
     private void completeIdempotency(
-            IncidentImportCommand command, IncidentImportResult result, Instant now) {
+            IncidentImportIdempotencyRecord idempotencyRecord,
+            IncidentImportResult result,
+            Instant now) {
+        idempotencyRecord.complete(result.id(), result.status(), result.version());
         incidentMapper.completeImportIdempotencyRecord(
-                command.idempotencyKey(),
-                IMPORT_REQUEST_PATH,
-                IMPORT_REQUEST_METHOD,
-                201,
-                responseBodyJson(result),
-                result.id(),
-                result.status(),
-                result.version(),
-                now);
+                idempotencyRecord, 201, responseBodyJson(result), now);
     }
 
     private String requestBodyHash(UUID sourceIncidentId) {
@@ -248,13 +235,15 @@ public class IncidentImportService {
             return;
         }
         incidentMapper.insertMissingPerson(
-                incidentId,
-                missingPerson.displayName(),
-                missingPerson.photoObjectKey(),
-                missingPerson.appearanceText(),
-                missingPerson.lastSeenLocationText(),
-                toInstant(missingPerson.lastSeenAt()),
-                importedAt);
+                MissingPersonRecord.builder()
+                        .incidentId(incidentId)
+                        .displayName(missingPerson.displayName())
+                        .photoObjectKey(missingPerson.photoObjectKey())
+                        .appearanceText(missingPerson.appearanceText())
+                        .lastSeenLocationText(missingPerson.lastSeenLocationText())
+                        .lastSeenAt(toInstant(missingPerson.lastSeenAt()))
+                        .importedAt(importedAt)
+                        .build());
     }
 
     private void insertAssignments(

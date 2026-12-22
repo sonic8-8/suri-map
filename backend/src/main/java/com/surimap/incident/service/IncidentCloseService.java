@@ -72,29 +72,22 @@ public class IncidentCloseService {
             return replay;
         }
 
-        incidentMapper.insertImportIdempotencyRecord(
-                idempotencyRecordId(requestPath, command.idempotencyKey()),
-                command.idempotencyKey(),
-                requestBodyHash,
-                requestPath,
-                CLOSE_REQUEST_METHOD,
-                "RESERVED",
-                now);
+        IncidentImportIdempotencyRecord idempotencyRecord =
+                IncidentImportIdempotencyRecord.reserve(
+                        idempotencyRecordId(requestPath, command.idempotencyKey()),
+                        command.idempotencyKey(),
+                        requestBodyHash,
+                        requestPath,
+                        CLOSE_REQUEST_METHOD);
+        incidentMapper.insertImportIdempotencyRecord(idempotencyRecord, now);
 
         IncidentCloseResult result =
                 closeOpenIncident(
                         command.incidentId(), closedByAccountId(command.authentication()), now);
 
+        idempotencyRecord.complete(result.id(), result.status(), result.version());
         incidentMapper.completeImportIdempotencyRecord(
-                command.idempotencyKey(),
-                requestPath,
-                CLOSE_REQUEST_METHOD,
-                200,
-                responseBodyJson(result),
-                result.id(),
-                result.status(),
-                result.version(),
-                now);
+                idempotencyRecord, 200, responseBodyJson(result), now);
         return result;
     }
 
@@ -156,7 +149,7 @@ public class IncidentCloseService {
         }
 
         requireSameRequestBody(existing.get(), requestBodyHash);
-        if (!"COMPLETED".equals(existing.get().getIdempotencyStatus())) {
+        if (!existing.get().isCompleted()) {
             throw new IncidentApiException("write_conflict", HttpStatus.CONFLICT);
         }
 

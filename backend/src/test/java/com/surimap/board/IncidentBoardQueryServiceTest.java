@@ -7,6 +7,7 @@ import com.surimap.global.sse.ServerSentEventConnectionRegistry;
 import com.surimap.global.sse.ServerSentEventJobService;
 import com.surimap.global.sse.ServerSentEventJobWorker;
 import com.surimap.global.sse.ServerSentEventTestSupport;
+import com.surimap.incident.domain.IncidentRecord;
 import com.surimap.incident.repository.IncidentMapper;
 import com.surimap.maparea.support.PostGisIntegrationTestSupport;
 import com.surimap.operationalperiod.InitialOperationalPeriodCreationService;
@@ -32,12 +33,11 @@ class IncidentBoardQueryServiceTest extends PostGisIntegrationTestSupport {
     void prepare_test_incident() {
         incidentId = UUID.randomUUID();
         incidentMapper.insertIncident(
-                incidentId,
-                UUID.randomUUID(),
-                "board SSE sequence test",
-                "OPEN",
-                ServerSentEventTestSupport.CREATED_AT,
-                1L,
+                IncidentRecord.open(
+                        incidentId,
+                        UUID.randomUUID(),
+                        "board SSE sequence test",
+                        ServerSentEventTestSupport.CREATED_AT),
                 ServerSentEventTestSupport.CREATED_AT);
     }
 

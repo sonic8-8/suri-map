@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 
 import com.surimap.global.event.EventPublishRequest;
+import com.surimap.incident.domain.IncidentRecord;
 import com.surimap.incident.repository.IncidentMapper;
 import com.surimap.maparea.support.PostGisIntegrationTestSupport;
 import java.time.Duration;
@@ -41,7 +42,15 @@ class ServerSentEventJobServiceTest extends PostGisIntegrationTestSupport {
         incidentId = UUID.randomUUID();
         Instant now = Instant.parse("2026-09-26T00:00:00Z");
         incidentMapper.insertIncident(
-                incidentId, UUID.randomUUID(), "SSE worker test", "OPEN", now, 7L, now);
+                IncidentRecord.builder()
+                        .id(incidentId)
+                        .sourceIncidentId(UUID.randomUUID())
+                        .title("SSE worker test")
+                        .status("OPEN")
+                        .openedAt(now)
+                        .version(7L)
+                        .build(),
+                now);
     }
 
     @AfterEach

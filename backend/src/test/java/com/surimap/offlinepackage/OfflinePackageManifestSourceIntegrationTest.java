@@ -204,20 +204,24 @@ class OfflinePackageManifestSourceIntegrationTest {
     }
 
     private void givenSourceRows() {
-        IncidentRecord incident = new IncidentRecord();
-        incident.setId(INCIDENT_ID);
-        incident.setSourceIncidentId(SOURCE_INCIDENT_ID);
-        incident.setStatus("OPEN");
-        incident.setVersion(8L);
+        IncidentRecord incident =
+                IncidentRecord.builder()
+                        .id(INCIDENT_ID)
+                        .sourceIncidentId(SOURCE_INCIDENT_ID)
+                        .status("OPEN")
+                        .version(8L)
+                        .build();
         when(incidentMapper.findByIncidentId(INCIDENT_ID)).thenReturn(Optional.of(incident));
 
-        MissingPersonRecord missingPerson = new MissingPersonRecord();
-        missingPerson.setIncidentId(INCIDENT_ID);
-        missingPerson.setDisplayName("동적 실종자");
-        missingPerson.setPhotoObjectKey("photo/dynamic.jpg");
-        missingPerson.setAppearanceText("검은 모자");
-        missingPerson.setLastSeenLocationText("동쪽 등산로");
-        missingPerson.setLastSeenAt(NOW);
+        MissingPersonRecord missingPerson =
+                MissingPersonRecord.builder()
+                        .incidentId(INCIDENT_ID)
+                        .displayName("동적 실종자")
+                        .photoObjectKey("photo/dynamic.jpg")
+                        .appearanceText("검은 모자")
+                        .lastSeenLocationText("동쪽 등산로")
+                        .lastSeenAt(NOW)
+                        .build();
         when(incidentMapper.findMissingPersonByIncidentId(INCIDENT_ID))
                 .thenReturn(Optional.of(missingPerson));
 
