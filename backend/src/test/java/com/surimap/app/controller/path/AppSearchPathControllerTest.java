@@ -1,6 +1,7 @@
 package com.surimap.app.controller.path;
 
 import static org.hamcrest.Matchers.is;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -12,14 +13,19 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.surimap.app.service.path.AppSearchPathService;
 import com.surimap.app.service.path.request.SearchPathStartServiceRequest;
+import com.surimap.app.service.path.response.SearchPathPointsAppendServiceResponse;
+import com.surimap.app.service.path.response.SearchPathSegmentServiceResponse;
 import com.surimap.app.service.path.response.SearchPathStartServiceResponse;
 import com.surimap.app.service.path.response.SearchPathStatusUpdateServiceResponse;
 import com.surimap.common.auth.Channel;
 import com.surimap.config.GuardConfig;
+import com.surimap.domain.path.MovementType;
+import com.surimap.domain.path.MovementTypeSource;
 import com.surimap.domain.path.SearchPathStatus;
 import com.surimap.domain.path.exception.SearchPathGuardException;
 import com.surimap.support.auth.GuardPortTestStubs;
 import com.surimap.support.auth.WithMockAccount;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -282,6 +288,148 @@ class AppSearchPathControllerTest {
                     """))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.error", is("op_required")));
+    }
+
+    @Test
+    @WithMockAccount(
+            accountId = "30000000-0000-0000-0000-000000000001",
+            policePhoneId = "50000000-0000-0000-0000-000000000001")
+    @DisplayName("POST /api/search-paths/batch returns 200 with append response")
+    void appendBatchContract() throws Exception {
+        UUID pathId = UUID.fromString("81000000-0000-0000-0000-000000000001");
+        UUID dutyShiftId = UUID.fromString("60000000-0000-0000-0000-000000000001");
+        UUID opId = UUID.fromString("70000000-0000-0000-0000-000000000001");
+        UUID policePhoneId = UUID.fromString("50000000-0000-0000-0000-000000000001");
+        UUID accountId = UUID.fromString("30000000-0000-0000-0000-000000000001");
+        when(appSearchPathService.appendPoints(any()))
+                .thenReturn(
+                        SearchPathPointsAppendServiceResponse.builder()
+                                .id(pathId)
+                                .dutyShiftId(dutyShiftId)
+                                .opId(opId)
+                                .accountId(accountId)
+                                .acceptedPointCount(2)
+                                .excludedPointCount(0)
+                                .excludedPoints(List.of())
+                                .segments(
+                                        List.of(
+                                                SearchPathSegmentServiceResponse.builder()
+                                                        .id("71000000-0000-0000-0000-000000000001")
+                                                        .movementType(MovementType.VEHICLE)
+                                                        .movementTypeSource(MovementTypeSource.AUTO)
+                                                        .startIndex(0)
+                                                        .endIndex(1)
+                                                        .startPointId("p1")
+                                                        .endPointId("p2")
+                                                        .build()))
+                                .version(2L)
+                                .status(SearchPathStatus.RECORDING)
+                                .build());
+
+        mockMvc.perform(
+                        post("/api/search-paths/batch")
+                                .header("X-PolicePhone-Id", policePhoneId)
+                                .header("Idempotency-Key", "idem-path-batch-contract")
+                                .contentType("application/json")
+                                .content(
+                                        """
+                    {
+                      "incidentId":"10000000-0000-0000-0000-000000000001",
+                      "opId":"70000000-0000-0000-0000-000000000001",
+                      "pathId":"81000000-0000-0000-0000-000000000001",
+                      "points":[
+                        {"pointId":"p1","lon":126.913000,"lat":35.162000,"speedMps":3.0,"horizontalAccuracyM":5,"clientTs":"2026-04-28T09:00:00+09:00","locationProvider":"gps","elapsedRealtimeNanos":12000000000},
+                        {"pointId":"p2","lon":126.914000,"lat":35.163000,"speedMps":3.1,"horizontalAccuracyM":5,"clientTs":"2026-04-28T09:00:05+09:00","locationProvider":"network","elapsedRealtimeNanos":17000000000}
+                      ]
+                    }
+                    """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id", is(pathId.toString())))
+                .andExpect(jsonPath("$.dutyShiftId", is(dutyShiftId.toString())))
+                .andExpect(jsonPath("$.opId", is(opId.toString())))
+                .andExpect(jsonPath("$.policePhoneId").doesNotExist())
+                .andExpect(jsonPath("$.accountId", is(accountId.toString())))
+                .andExpect(jsonPath("$.acceptedPointCount", is(2)))
+                .andExpect(jsonPath("$.geometry").doesNotExist())
+                .andExpect(jsonPath("$.version", is(2)))
+                .andExpect(jsonPath("$.status", is("RECORDING")));
+
+        verify(appSearchPathService)
+                .appendPoints(
+                        argThat(
+                                request ->
+                                        pathId.equals(request.getPathId())
+                                                && opId.equals(request.getOpId())
+                                                && accountId.equals(request.getAccountId())
+                                                && "idem-path-batch-contract"
+                                                        .equals(request.getIdempotencyKey())
+                                                && request.getPoints().size() == 2
+                                                && "gps"
+                                                        .equals(
+                                                                request.getPoints()
+                                                                        .get(0)
+                                                                        .getLocationProvider())
+                                                && Long.valueOf(12_000_000_000L)
+                                                        .equals(
+                                                                request.getPoints()
+                                                                        .get(0)
+                                                                        .getElapsedRealtimeNanos())));
+    }
+
+    @Test
+    @WithMockAccount(accountId = "30000000-0000-0000-0000-000000000099", channel = Channel.WEB)
+    @DisplayName("WEB POST /api/search-paths/batch는 channel_not_allowed로 거부한다")
+    void appendBatchWebChannelRejected() throws Exception {
+        UUID policePhoneId = UUID.fromString("50000000-0000-0000-0000-000000000001");
+
+        mockMvc.perform(
+                        post("/api/search-paths/batch")
+                                .header("X-PolicePhone-Id", policePhoneId)
+                                .header("Idempotency-Key", "idem-web-path-batch-contract")
+                                .contentType("application/json")
+                                .content(
+                                        """
+                    {
+                      "incidentId":"10000000-0000-0000-0000-000000000001",
+                      "opId":"70000000-0000-0000-0000-000000000001",
+                      "pathId":"81000000-0000-0000-0000-000000000001",
+                      "points":[
+                        {"pointId":"p1","lon":126.913000,"lat":35.162000,"speedMps":3.0,"horizontalAccuracyM":5,"clientTs":"2026-04-28T09:00:00+09:00"},
+                        {"pointId":"p2","lon":126.914000,"lat":35.163000,"speedMps":3.1,"horizontalAccuracyM":5,"clientTs":"2026-04-28T09:00:05+09:00"}
+                      ]
+                    }
+                    """))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error", is("channel_not_allowed")));
+
+        verifyNoInteractions(appSearchPathService);
+    }
+
+    @Test
+    @WithMockAccount(
+            accountId = "30000000-0000-0000-0000-000000000001",
+            policePhoneId = "50000000-0000-0000-0000-000000000001")
+    @DisplayName("POST /api/search-paths/batch missing Idempotency-Key returns write_conflict")
+    void appendBatchRequiresIdempotencyKey() throws Exception {
+        UUID policePhoneId = UUID.fromString("50000000-0000-0000-0000-000000000001");
+
+        mockMvc.perform(
+                        post("/api/search-paths/batch")
+                                .header("X-PolicePhone-Id", policePhoneId)
+                                .contentType("application/json")
+                                .content(
+                                        """
+                    {
+                      "incidentId":"10000000-0000-0000-0000-000000000001",
+                      "opId":"70000000-0000-0000-0000-000000000001",
+                      "pathId":"81000000-0000-0000-0000-000000000001",
+                      "points":[
+                        {"pointId":"p1","lon":126.913000,"lat":35.162000,"speedMps":3.0,"horizontalAccuracyM":5,"clientTs":"2026-04-28T09:00:00+09:00"}
+                      ]
+                    }
+                    """))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error", is("write_conflict")));
     }
 
     private static SearchPathStartServiceResponse startResponse(

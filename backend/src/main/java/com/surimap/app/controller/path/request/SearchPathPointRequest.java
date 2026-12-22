@@ -1,6 +1,6 @@
-package com.surimap.api.controller.path.request;
+package com.surimap.app.controller.path.request;
 
-import com.surimap.api.service.path.request.SearchPathPointServiceRequest;
+import com.surimap.app.service.path.request.SearchPathPointServiceRequest;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import lombok.Builder;

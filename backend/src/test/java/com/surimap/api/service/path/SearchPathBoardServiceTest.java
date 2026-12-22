@@ -8,10 +8,11 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.surimap.api.controller.path.response.SearchPathSegmentsQueryResponse;
 import com.surimap.api.service.path.request.SearchPathPageServiceRequest;
 import com.surimap.api.service.path.request.SearchPathPageServiceRequest.PathProgress;
-import com.surimap.api.service.path.request.SearchPathPointServiceRequest;
-import com.surimap.api.service.path.request.SearchPathPointsAppendServiceRequest;
 import com.surimap.api.service.path.response.SearchPathPageServiceResponse;
-import com.surimap.api.service.path.response.SearchPathPointsAppendServiceResponse;
+import com.surimap.app.service.path.AppSearchPathService;
+import com.surimap.app.service.path.request.SearchPathPointServiceRequest;
+import com.surimap.app.service.path.request.SearchPathPointsAppendServiceRequest;
+import com.surimap.app.service.path.response.SearchPathPointsAppendServiceResponse;
 import com.surimap.common.auth.*;
 import com.surimap.global.error.BusinessException;
 import com.surimap.global.error.ErrorCode;
@@ -66,7 +67,7 @@ class SearchPathBoardServiceTest extends PostGisIntegrationTestSupport {
     private static final UUID ACCOUNT = UUID.fromString("62000000-0000-0000-0000-000000002621");
     private static final UUID PATH = UUID.fromString("ffffffff-ffff-ffff-ffff-ffffffffffff");
     @Autowired private SearchPathBoardService service;
-    @Autowired private SearchPathService searchPathService;
+    @Autowired private AppSearchPathService appSearchPathService;
     @Autowired private SnapshotPause snapshotPause;
     @Autowired private StatementCounter statementCounter;
     @Autowired private FetchSizeRecorder fetchSizeRecorder;
@@ -1022,10 +1023,10 @@ class SearchPathBoardServiceTest extends PostGisIntegrationTestSupport {
     void changes_after_extension_return_whole_extended_segment() {
         // given: 도보 묶음 하나로 만든 구간과 그때의 경로 버전이다.
         SearchPathPointsAppendServiceResponse first =
-                searchPathService.appendPoints(footBatch("board-extend-first", 0));
+                appSearchPathService.appendPoints(footBatch("board-extend-first", 0));
 
         // when: 같은 이동 유형의 묶음을 이어 붙인 뒤 첫 업로드의 경로 버전 이후 변경분을 조회한다.
-        searchPathService.appendPoints(footBatch("board-extend-second", 6));
+        appSearchPathService.appendPoints(footBatch("board-extend-second", 6));
         SearchPathPageServiceResponse changes =
                 service.getSearchPathChanges(
                         request(List.of(OP)).toBuilder()

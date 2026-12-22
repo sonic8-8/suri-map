@@ -20,12 +20,12 @@
 
 | 확인 지점 | 현재 연결 |
 |---|---|
-| [SearchPathController](../../backend/src/main/java/com/surimap/api/controller/path/SearchPathController.java) → [SearchPathService](../../backend/src/main/java/com/surimap/api/service/path/SearchPathService.java) | 경로 조회·세그먼트 수정뿐 아니라 **APP 전용 좌표 묶음 추가**도 여기에 있다. `api` 아래의 모든 기능이 웹 전용이라는 옛 설명은 부정확하다. |
-| [AppSearchPathController](../../backend/src/main/java/com/surimap/app/controller/path/AppSearchPathController.java) → [AppSearchPathService](../../backend/src/main/java/com/surimap/app/service/path/AppSearchPathService.java) | APP 전용 경로 시작·상태 변경을 처리한다. |
+| [SearchPathController](../../backend/src/main/java/com/surimap/api/controller/path/SearchPathController.java) → [SearchPathService](../../backend/src/main/java/com/surimap/api/service/path/SearchPathService.java) | 수색 경로 조회만 여기에 있다. 구간 수정 API는 #104에서 제거됐다. 이전에 함께 있던 APP 전용 좌표 묶음 추가 입구, HTTP DTO, Service 코드는 `app`으로 옮겨졌다(2026-12-23 #95, 로컬 Backend 테스트로 확인). |
+| [AppSearchPathController](../../backend/src/main/java/com/surimap/app/controller/path/AppSearchPathController.java) → [AppSearchPathService](../../backend/src/main/java/com/surimap/app/service/path/AppSearchPathService.java) | APP 전용 수색 경로 시작, 상태 변경, 좌표 묶음 추가 요청이 여기서 처리된다(2026-12-23 #95, 로컬 Backend 테스트로 확인). |
 | APP 요청의 업무폰·계정 | Controller가 업무폰과 인증 정보의 일치를 확인하고 계정 ID를 Service Request에 넣는다. 옛 문서와 달리 업무폰 ID 자체를 함께 전달하지 않는다. |
 | [IdempotentResponseCache](../../backend/src/main/java/com/surimap/sync/idempotency/IdempotentResponseCache.java) | Service Request를 JSON으로 직렬화한 뒤 SHA-256 해시를 만든다. DTO의 기본 `toString()`을 쓰지 않는다. |
 | [SearchPathMapper](../../backend/src/main/java/com/surimap/domain/path/SearchPathMapper.java) | 경로·좌표·구간·제외 좌표·생명주기 이벤트를 저장·조회한다. GPS 저장과 조회 시 도형 조립은 [후속 최적화](../features/search-path.md#좌표-저장과-도형-조립)에 해당한다. |
-| [SearchPathEventPublisher](../../backend/src/main/java/com/surimap/global/event/SearchPathEventPublisher.java) | 두 Service가 사용하는 이벤트 발행 객체다. 옛 유지 목록의 `PathEventPublisher`·`PathServiceConfig`는 현재 존재하지 않는다. |
+| [SearchPathEventPublisher](../../backend/src/main/java/com/surimap/domain/path/SearchPathEventPublisher.java) | 운영 코드 중 `AppSearchPathService`에서만 호출되는 이벤트 발행 객체다. `global/event`에서 `domain/path`로 옮겨졌다(2026-12-23 #95, 로컬 Backend 테스트로 확인). 옛 유지 목록의 `PathEventPublisher`와 `PathServiceConfig`는 현재 존재하지 않는다. |
 
 패키지 이동이나 공개 계약 변경은 이 차이를 근거로 자동 수행하지 않고, 해당 기능을 정리할 때 범위와 소비자를 함께 확인한다.
 

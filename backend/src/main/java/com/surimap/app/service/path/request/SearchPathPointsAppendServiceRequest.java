@@ -1,4 +1,4 @@
-package com.surimap.api.service.path.request;
+package com.surimap.app.service.path.request;
 
 import java.util.List;
 import java.util.UUID;

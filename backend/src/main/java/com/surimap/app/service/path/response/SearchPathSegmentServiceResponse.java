@@ -1,4 +1,4 @@
-package com.surimap.api.service.path.response;
+package com.surimap.app.service.path.response;
 
 import com.surimap.domain.path.MovementType;
 import com.surimap.domain.path.MovementTypeSource;

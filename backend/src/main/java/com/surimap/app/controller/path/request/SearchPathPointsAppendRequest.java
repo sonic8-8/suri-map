@@ -1,6 +1,6 @@
-package com.surimap.api.controller.path.request;
+package com.surimap.app.controller.path.request;
 
-import com.surimap.api.service.path.request.SearchPathPointsAppendServiceRequest;
+import com.surimap.app.service.path.request.SearchPathPointsAppendServiceRequest;
 import java.util.List;
 import java.util.UUID;
 import lombok.Builder;

@@ -1,7 +1,9 @@
 package com.surimap.app.controller.path;
 
+import com.surimap.app.controller.path.request.SearchPathPointsAppendRequest;
 import com.surimap.app.controller.path.request.SearchPathStartRequest;
 import com.surimap.app.controller.path.request.SearchPathStatusUpdateRequest;
+import com.surimap.app.controller.path.response.SearchPathPointsAppendResponse;
 import com.surimap.app.controller.path.response.SearchPathStartResponse;
 import com.surimap.app.controller.path.response.SearchPathStatusUpdateResponse;
 import com.surimap.app.service.path.AppSearchPathService;
@@ -58,6 +60,18 @@ public class AppSearchPathController {
                 appSearchPathService.updateStatus(
                         request.toServiceRequest(searchPathId, accountId, idempotencyKey));
         return ResponseEntity.ok(SearchPathStatusUpdateResponse.from(response));
+    }
+
+    @PostMapping("/batch")
+    @RequireChannel(Channel.APP)
+    public ResponseEntity<SearchPathPointsAppendResponse> appendPoints(
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+            @RequestBody SearchPathPointsAppendRequest request) {
+        requireIdempotencyKey(idempotencyKey);
+        return ResponseEntity.ok(
+                SearchPathPointsAppendResponse.from(
+                        appSearchPathService.appendPoints(
+                                request.toServiceRequest(currentAppAccountId(), idempotencyKey))));
     }
 
     private void requireIdempotencyKey(String idempotencyKey) {

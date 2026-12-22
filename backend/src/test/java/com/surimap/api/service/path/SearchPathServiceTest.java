@@ -4,18 +4,18 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 
-import com.surimap.api.service.path.request.SearchPathPointServiceRequest;
-import com.surimap.api.service.path.request.SearchPathPointsAppendServiceRequest;
 import com.surimap.api.service.path.request.SearchPathQueryServiceRequest;
-import com.surimap.api.service.path.response.SearchPathPointsAppendServiceResponse;
 import com.surimap.api.service.path.response.SearchPathQueryRowServiceResponse;
 import com.surimap.api.service.path.response.SearchPathQuerySegmentServiceResponse;
 import com.surimap.api.service.path.response.SearchPathQueryServiceResponse;
-import com.surimap.api.service.path.response.SearchPathSegmentServiceResponse;
 import com.surimap.app.service.path.AppSearchPathService;
 import com.surimap.app.service.path.request.SearchPathLifecycleAction;
+import com.surimap.app.service.path.request.SearchPathPointServiceRequest;
+import com.surimap.app.service.path.request.SearchPathPointsAppendServiceRequest;
 import com.surimap.app.service.path.request.SearchPathStartServiceRequest;
 import com.surimap.app.service.path.request.SearchPathStatusUpdateServiceRequest;
+import com.surimap.app.service.path.response.SearchPathPointsAppendServiceResponse;
+import com.surimap.app.service.path.response.SearchPathSegmentServiceResponse;
 import com.surimap.domain.path.MovementType;
 import com.surimap.domain.path.SearchPathApiException;
 import com.surimap.domain.path.SearchPathSegment;
@@ -91,7 +91,7 @@ class SearchPathServiceTest extends PostGisIntegrationTestSupport {
     @DisplayName("좌표 추가가 롤백되면 순번과 변경 버전도 함께 되돌린다")
     void rolled_back_append_preserves_segment_progress() {
         // given: 기존 두 구간이 경로 버전 2에서 저장되어 있다.
-        searchPathService.appendPoints(batchRequest("progress-before-rollback"));
+        appSearchPathService.appendPoints(batchRequest("progress-before-rollback"));
 
         // when: 좌표를 추가한 뒤 바깥 트랜잭션의 실패로 전체 작업을 되돌린다.
         assertThatThrownBy(
@@ -99,7 +99,7 @@ class SearchPathServiceTest extends PostGisIntegrationTestSupport {
                                 new TransactionTemplate(transactionManager)
                                         .executeWithoutResult(
                                                 status -> {
-                                                    searchPathService.appendPoints(
+                                                    appSearchPathService.appendPoints(
                                                             nextVehicleBatchRequest());
                                                     throw new IllegalStateException("rollback");
                                                 }))
@@ -141,7 +141,7 @@ class SearchPathServiceTest extends PostGisIntegrationTestSupport {
                                         "2026-04-28T09:00:00+09:00")));
 
         // when: 묶음을 저장한 후 다시 조회한다.
-        searchPathService.appendPoints(request);
+        appSearchPathService.appendPoints(request);
         List<SearchPathSegment> segments =
                 searchPathService.findByQuery(INCIDENT_ID, OP_ID, ACCOUNT_ID).get(0).getSegments();
 
@@ -161,11 +161,11 @@ class SearchPathServiceTest extends PostGisIntegrationTestSupport {
     @DisplayName("좌표를 추가하면 새 구간에만 해당 경로 버전을 기록하고 재전송해도 유지한다")
     void append_records_path_version_only_on_new_segments_and_preserves_it_on_replay() {
         // given: 버전 2에서 생성한 두 구간이 있는 경로다.
-        searchPathService.appendPoints(batchRequest("idem-path-progress-first"));
+        appSearchPathService.appendPoints(batchRequest("idem-path-progress-first"));
 
         // when: 다음 묶음을 추가한 뒤 같은 요청을 재전송한다.
-        searchPathService.appendPoints(nextVehicleBatchRequest());
-        searchPathService.appendPoints(nextVehicleBatchRequest());
+        appSearchPathService.appendPoints(nextVehicleBatchRequest());
+        appSearchPathService.appendPoints(nextVehicleBatchRequest());
 
         // then: 기존 구간의 추적값은 2이고 새 구간만 3이며 재전송으로 증가하지 않는다.
         assertThat(
@@ -184,7 +184,7 @@ class SearchPathServiceTest extends PostGisIntegrationTestSupport {
     void query_during_append_keeps_version_and_path_details_consistent(
             boolean queryAll, boolean existingTransaction) throws Exception {
         // given: 실제 서비스로 저장한 경로의 버전, 좌표, 구간을 기준값으로 보관한다.
-        searchPathService.appendPoints(batchRequest("idem-path-snapshot-first"));
+        appSearchPathService.appendPoints(batchRequest("idem-path-snapshot-first"));
         Supplier<Object> query = queryAll ? () -> searchPathService.findAll() : this::queryPaths;
         Object before = query.get();
         TransactionTemplate read = new TransactionTemplate(transactionManager);
@@ -205,7 +205,7 @@ class SearchPathServiceTest extends PostGisIntegrationTestSupport {
                             });
             assertThat(queryPause.listRead.await(15, TimeUnit.SECONDS)).as("목록 조회 완료").isTrue();
             SearchPathPointsAppendServiceResponse appended =
-                    searchPathService.appendPoints(nextVehicleBatchRequest());
+                    appSearchPathService.appendPoints(nextVehicleBatchRequest());
             assertThat(appended.getAcceptedPointCount()).isEqualTo(3);
             queryPause.writeCommitted.countDown();
             observed = pending.get(15, TimeUnit.SECONDS);
@@ -271,7 +271,7 @@ class SearchPathServiceTest extends PostGisIntegrationTestSupport {
     @DisplayName("batch append stages PATH_APPENDED EventPublisher job")
     void batch_append_stages_event_dispatch_job() {
         SearchPathPointsAppendServiceResponse appended =
-                searchPathService.appendPoints(batchRequest("idem-path-event-append"));
+                appSearchPathService.appendPoints(batchRequest("idem-path-event-append"));
 
         Map<String, Object> eventRow =
                 jdbcTemplate.queryForMap(
@@ -310,10 +310,10 @@ class SearchPathServiceTest extends PostGisIntegrationTestSupport {
     @DisplayName("같은 좌표 묶음을 재전송해도 GPS 좌표를 중복 저장하지 않는다")
     void batch_append_idempotency_replay_does_not_append_twice() {
         SearchPathPointsAppendServiceResponse first =
-                searchPathService.appendPoints(batchRequest("idem-path-batch-db-replay"));
+                appSearchPathService.appendPoints(batchRequest("idem-path-batch-db-replay"));
 
         SearchPathPointsAppendServiceResponse replayed =
-                searchPathService.appendPoints(batchRequest("idem-path-batch-db-replay"));
+                appSearchPathService.appendPoints(batchRequest("idem-path-batch-db-replay"));
 
         assertThat(replayed).usingRecursiveComparison().isEqualTo(first);
         assertThat(
@@ -330,11 +330,11 @@ class SearchPathServiceTest extends PostGisIntegrationTestSupport {
     @DisplayName("같은 멱등성 키로 변경된 요청이 오면 기존 좌표와 버전을 유지한다")
     void batch_append_rejects_same_idempotency_key_with_changed_request() {
         String idempotencyKey = "idem-path-batch-mismatch";
-        searchPathService.appendPoints(batchRequest(idempotencyKey));
+        appSearchPathService.appendPoints(batchRequest(idempotencyKey));
         SearchPathPointsAppendServiceRequest changed =
                 batchRequest(idempotencyKey).toBuilder().clockOffsetMs(1L).build();
 
-        assertThatThrownBy(() -> searchPathService.appendPoints(changed))
+        assertThatThrownBy(() -> appSearchPathService.appendPoints(changed))
                 .isInstanceOf(IdempotencyMismatchException.class);
 
         Map<String, Object> pathRow =
@@ -356,7 +356,7 @@ class SearchPathServiceTest extends PostGisIntegrationTestSupport {
     @DisplayName("좌표 묶음을 추가하면 경로 도형 대신 GPS 좌표와 새 구간을 저장한다")
     void batch_append_persists_path_and_segments() {
         SearchPathPointsAppendServiceResponse response =
-                searchPathService.appendPoints(batchRequest("idem-path-persist"));
+                appSearchPathService.appendPoints(batchRequest("idem-path-persist"));
 
         Map<String, Object> pathRow =
                 jdbcTemplate.queryForMap(
@@ -412,7 +412,7 @@ class SearchPathServiceTest extends PostGisIntegrationTestSupport {
     @DisplayName("single-point UNKNOWN segment persists as LineString and keeps query indexes")
     void single_point_segment_persists_and_reconstructs_indexes() {
         SearchPathPointsAppendServiceResponse response =
-                searchPathService.appendPoints(singlePointSegmentRequest());
+                appSearchPathService.appendPoints(singlePointSegmentRequest());
 
         assertThat(response.getSegments())
                 .extracting(SearchPathSegmentServiceResponse::getMovementType)
@@ -447,7 +447,7 @@ class SearchPathServiceTest extends PostGisIntegrationTestSupport {
     @DisplayName("low-quality excluded point remains in query after DB reload")
     void excluded_point_persists_and_reloads_for_query() {
         SearchPathPointsAppendServiceResponse response =
-                searchPathService.appendPoints(lowQualityPointRequest());
+                appSearchPathService.appendPoints(lowQualityPointRequest());
 
         assertThat(response.getAcceptedPointCount()).isEqualTo(2);
         assertThat(response.getExcludedPointCount()).isEqualTo(1);
@@ -504,7 +504,7 @@ class SearchPathServiceTest extends PostGisIntegrationTestSupport {
                 batchRequest("idem-path-gps-measurement-reload");
         SearchPathPointServiceRequest original = request.getPoints().get(0);
 
-        searchPathService.appendPoints(request);
+        appSearchPathService.appendPoints(request);
 
         var reloaded =
                 searchPathService
@@ -555,7 +555,7 @@ class SearchPathServiceTest extends PostGisIntegrationTestSupport {
 
         assertThatThrownBy(
                         () ->
-                                searchPathService.appendPoints(
+                                appSearchPathService.appendPoints(
                                         batchRequest("idem-path-legacy-append")))
                 .isInstanceOfSatisfying(
                         SearchPathApiException.class,
@@ -575,10 +575,10 @@ class SearchPathServiceTest extends PostGisIntegrationTestSupport {
     @DisplayName("두 번째 좌표 묶음을 추가하면 응답에는 새 구간만, 경로 조회에는 누적 구간을 반환한다")
     void append_after_reload_returns_only_new_segments() {
         SearchPathPointsAppendServiceResponse first =
-                searchPathService.appendPoints(batchRequest("idem-path-first-batch"));
+                appSearchPathService.appendPoints(batchRequest("idem-path-first-batch"));
 
         SearchPathPointsAppendServiceResponse second =
-                searchPathService.appendPoints(nextVehicleBatchRequest());
+                appSearchPathService.appendPoints(nextVehicleBatchRequest());
 
         assertThat(first.getSegments())
                 .extracting(SearchPathSegmentServiceResponse::getMovementType)
@@ -600,7 +600,7 @@ class SearchPathServiceTest extends PostGisIntegrationTestSupport {
     @Test
     @DisplayName("새 좌표 묶음을 추가하면 기존 구간의 수정 시각은 유지된다")
     void append_keeps_existing_segment_rows_unchanged() {
-        searchPathService.appendPoints(batchRequest("idem-path-existing-segments"));
+        appSearchPathService.appendPoints(batchRequest("idem-path-existing-segments"));
         jdbcTemplate.update(
                 """
         UPDATE search_path_segment
@@ -609,7 +609,7 @@ class SearchPathServiceTest extends PostGisIntegrationTestSupport {
         """,
                 PATH_ID.toString());
 
-        searchPathService.appendPoints(nextVehicleBatchRequest());
+        appSearchPathService.appendPoints(nextVehicleBatchRequest());
 
         Integer unchangedSegmentCount =
                 jdbcTemplate.queryForObject(
@@ -627,7 +627,7 @@ class SearchPathServiceTest extends PostGisIntegrationTestSupport {
     @Test
     @DisplayName("새 좌표 묶음을 추가하면 기존 제외 좌표의 수정 시각은 유지된다")
     void append_keeps_existing_excluded_point_rows_unchanged() {
-        searchPathService.appendPoints(lowQualityPointRequest());
+        appSearchPathService.appendPoints(lowQualityPointRequest());
         jdbcTemplate.update(
                 """
         UPDATE search_path_excluded_point
@@ -637,7 +637,7 @@ class SearchPathServiceTest extends PostGisIntegrationTestSupport {
                 PATH_ID.toString());
 
         SearchPathPointsAppendServiceResponse response =
-                searchPathService.appendPoints(nextVehicleBatchRequest());
+                appSearchPathService.appendPoints(nextVehicleBatchRequest());
 
         Instant updatedAt =
                 jdbcTemplate.queryForObject(
@@ -656,12 +656,12 @@ class SearchPathServiceTest extends PostGisIntegrationTestSupport {
     @DisplayName("근무가 종료된 계정이 좌표 묶음을 추가하면 police_phone_not_assigned로 거부하고 경로를 유지한다")
     void append_rejects_inactive_account_duty_shift() {
         SearchPathPointsAppendServiceResponse first =
-                searchPathService.appendPoints(batchRequest("idem-path-active-duty-shift"));
+                appSearchPathService.appendPoints(batchRequest("idem-path-active-duty-shift"));
         jdbcTemplate.update(
                 "UPDATE duty_shift SET status = 'ENDED' WHERE id = ?::uuid",
                 DUTY_SHIFT_ID.toString());
 
-        assertThatThrownBy(() -> searchPathService.appendPoints(nextVehicleBatchRequest()))
+        assertThatThrownBy(() -> appSearchPathService.appendPoints(nextVehicleBatchRequest()))
                 .isInstanceOfSatisfying(
                         SearchPathApiException.class,
                         exception ->
@@ -683,7 +683,7 @@ class SearchPathServiceTest extends PostGisIntegrationTestSupport {
     @DisplayName("요청 OP와 경로 OP가 다르면 op_mismatch로 거부하고 경로를 유지한다")
     void append_rejects_path_from_another_operational_period() {
         SearchPathPointsAppendServiceResponse first =
-                searchPathService.appendPoints(batchRequest("idem-path-current-op"));
+                appSearchPathService.appendPoints(batchRequest("idem-path-current-op"));
         jdbcTemplate.update(
                 """
         INSERT INTO operational_period (
@@ -719,7 +719,7 @@ class SearchPathServiceTest extends PostGisIntegrationTestSupport {
                 PATH_ID.toString());
 
         try {
-            assertThatThrownBy(() -> searchPathService.appendPoints(nextVehicleBatchRequest()))
+            assertThatThrownBy(() -> appSearchPathService.appendPoints(nextVehicleBatchRequest()))
                     .isInstanceOfSatisfying(
                             SearchPathApiException.class,
                             exception ->
@@ -751,12 +751,12 @@ class SearchPathServiceTest extends PostGisIntegrationTestSupport {
     void same_movement_type_batch_extends_last_segment_and_keeps_its_id() {
         // given: 도보 구간 하나를 만든 첫 업로드다.
         SearchPathPointsAppendServiceResponse first =
-                searchPathService.appendPoints(trackBatch("extend-first", 0, 6, FOOT_SPEED));
+                appSearchPathService.appendPoints(trackBatch("extend-first", 0, 6, FOOT_SPEED));
         SavedSegment before = savedSegments().get(0);
 
         // when: 같은 이동 유형의 다음 묶음을 다른 멱등성 키로 올린다.
         SearchPathPointsAppendServiceResponse second =
-                searchPathService.appendPoints(trackBatch("extend-second", 6, 6, FOOT_SPEED));
+                appSearchPathService.appendPoints(trackBatch("extend-second", 6, 6, FOOT_SPEED));
 
         // then: 구간은 하나로 남고 12개 좌표 범위로 늘어나며 두 버전이 오른다.
         assertThat(savedSegments())
@@ -791,10 +791,10 @@ class SearchPathServiceTest extends PostGisIntegrationTestSupport {
     @DisplayName("이동 유형이 바뀐 묶음은 마지막 구간을 늘리지 않고 새 구간을 만든다")
     void changed_movement_type_batch_creates_new_segment() {
         // given: 도보 구간 하나가 있다.
-        searchPathService.appendPoints(trackBatch("type-foot", 0, 6, FOOT_SPEED));
+        appSearchPathService.appendPoints(trackBatch("type-foot", 0, 6, FOOT_SPEED));
 
         // when: 차량 속도의 묶음을 올린다.
-        searchPathService.appendPoints(trackBatch("type-vehicle", 6, 6, VEHICLE_SPEED));
+        appSearchPathService.appendPoints(trackBatch("type-vehicle", 6, 6, VEHICLE_SPEED));
 
         // then: 기존 도보 구간은 그대로이고 차량 구간이 새로 생긴다.
         List<SavedSegment> segments = savedSegments();
@@ -814,7 +814,7 @@ class SearchPathServiceTest extends PostGisIntegrationTestSupport {
     @DisplayName("좌표 120개 묶음은 구간 하나가 되고, 늘리면 120개를 넘는 다음 묶음은 새 구간을 만든다")
     void batch_exceeding_120_points_after_extension_creates_new_segment() {
         // given: 구간이 없는 경로에 도보 좌표 120개 묶음을 올린다.
-        searchPathService.appendPoints(trackBatch("cap-full", 0, 120, FOOT_SPEED));
+        appSearchPathService.appendPoints(trackBatch("cap-full", 0, 120, FOOT_SPEED));
         assertThat(savedSegments())
                 .singleElement()
                 .satisfies(
@@ -824,7 +824,7 @@ class SearchPathServiceTest extends PostGisIntegrationTestSupport {
                         });
 
         // when: 같은 이동 유형의 묶음을 더 올린다.
-        searchPathService.appendPoints(trackBatch("cap-next", 120, 6, FOOT_SPEED));
+        appSearchPathService.appendPoints(trackBatch("cap-next", 120, 6, FOOT_SPEED));
 
         // then: 120개 구간은 그대로이고 새 구간이 생긴다.
         List<SavedSegment> segments = savedSegments();
@@ -839,10 +839,11 @@ class SearchPathServiceTest extends PostGisIntegrationTestSupport {
     @DisplayName("일부 좌표가 제외된 묶음은 통과한 좌표 수로 상한과 순번을 계산하고 통과한 좌표만 구간 도형에 넣는다")
     void partially_excluded_batch_extends_segment_with_accepted_points_only() {
         // given: 115개 중 1개가 제외되어 통과 좌표가 114개인 도보 구간이다.
-        searchPathService.appendPoints(trackBatch("partial-first", 0, 115, FOOT_SPEED, 3));
+        appSearchPathService.appendPoints(trackBatch("partial-first", 0, 115, FOOT_SPEED, 3));
 
         // when: 8개 중 2개가 제외되는 묶음을 올린다. 통과 좌표만 세면 120개다.
-        searchPathService.appendPoints(trackBatch("partial-second", 115, 8, FOOT_SPEED, 116, 120));
+        appSearchPathService.appendPoints(
+                trackBatch("partial-second", 115, 8, FOOT_SPEED, 116, 120));
 
         // then: 통과 좌표 120개가 순서대로 구간 하나에 들어가고, 원본 GPS와 제외 좌표 행이 남는다.
         assertThat(savedSegments())
@@ -863,7 +864,7 @@ class SearchPathServiceTest extends PostGisIntegrationTestSupport {
     void manual_last_segment_is_kept_and_new_segment_is_created() {
         // given: 기존 데이터처럼 출처가 MANUAL인 도보 구간이 마지막 구간이다.
         SearchPathPointsAppendServiceResponse first =
-                searchPathService.appendPoints(trackBatch("manual-first", 0, 6, FOOT_SPEED));
+                appSearchPathService.appendPoints(trackBatch("manual-first", 0, 6, FOOT_SPEED));
         jdbcTemplate.update(
                 """
         UPDATE search_path_segment
@@ -878,7 +879,7 @@ class SearchPathServiceTest extends PostGisIntegrationTestSupport {
         SavedSegment corrected = savedSegments().get(0);
 
         // when: 같은 이동 유형의 묶음을 올린다.
-        searchPathService.appendPoints(trackBatch("manual-next", 6, 6, FOOT_SPEED));
+        appSearchPathService.appendPoints(trackBatch("manual-next", 6, 6, FOOT_SPEED));
 
         // then: 보정한 구간은 그대로이고 자동 분류 구간이 새로 생긴다.
         List<SavedSegment> segments = savedSegments();
@@ -894,10 +895,10 @@ class SearchPathServiceTest extends PostGisIntegrationTestSupport {
     @DisplayName("UNKNOWN 구간끼리 이어 붙여 좌표가 3개 이상이 되어도 이동 유형은 UNKNOWN으로 남는다")
     void unknown_segments_stay_unknown_after_extension() {
         // given: 도보 속도지만 연속 2개뿐이라 UNKNOWN으로 분류된 구간이다.
-        searchPathService.appendPoints(trackBatch("unknown-first", 0, 2, FOOT_SPEED));
+        appSearchPathService.appendPoints(trackBatch("unknown-first", 0, 2, FOOT_SPEED));
 
         // when: 같은 방식으로 UNKNOWN이 되는 묶음을 올린다.
-        searchPathService.appendPoints(trackBatch("unknown-second", 2, 2, FOOT_SPEED));
+        appSearchPathService.appendPoints(trackBatch("unknown-second", 2, 2, FOOT_SPEED));
 
         // then: 구간에 도보 속도 좌표가 4개 들어 있어도 이동 유형은 다시 분류되지 않는다.
         assertThat(savedSegments())
@@ -914,13 +915,14 @@ class SearchPathServiceTest extends PostGisIntegrationTestSupport {
     @DisplayName("유효 좌표가 없는 묶음은 구간과 원본 GPS를 바꾸지 않고 제외 좌표와 경로 버전만 저장한다")
     void batch_without_accepted_points_keeps_segments_and_gps_rows() {
         // given: 도보 구간 하나가 있다.
-        searchPathService.appendPoints(trackBatch("empty-first", 0, 6, FOOT_SPEED));
+        appSearchPathService.appendPoints(trackBatch("empty-first", 0, 6, FOOT_SPEED));
         List<SavedSegment> before = savedSegments();
         long versionBefore = pathVersion();
 
         // when: 좌표가 모두 제외되는 묶음을 올린다.
         SearchPathPointsAppendServiceResponse response =
-                searchPathService.appendPoints(trackBatch("empty-second", 6, 2, FOOT_SPEED, 6, 7));
+                appSearchPathService.appendPoints(
+                        trackBatch("empty-second", 6, 2, FOOT_SPEED, 6, 7));
 
         // then: 구간과 원본 GPS는 그대로이고 제외 좌표와 경로 버전만 바뀐다.
         assertThat(response.getSegments()).isEmpty();
@@ -934,7 +936,7 @@ class SearchPathServiceTest extends PostGisIntegrationTestSupport {
     @DisplayName("유효 좌표가 1개뿐인 묶음은 구간이 없으면 UNKNOWN 구간을 만들고, 다음에는 그 UNKNOWN 구간에 이어 붙는다")
     void single_accepted_point_creates_then_extends_unknown_segment() {
         // given/when: 구간이 없는 경로에 2개 중 1개만 통과하는 묶음을 올린다.
-        searchPathService.appendPoints(trackBatch("single-first", 0, 2, FOOT_SPEED, 1));
+        appSearchPathService.appendPoints(trackBatch("single-first", 0, 2, FOOT_SPEED, 1));
 
         // then: 좌표 하나짜리 UNKNOWN 구간이 생긴다.
         SavedSegment created = savedSegments().get(0);
@@ -944,7 +946,7 @@ class SearchPathServiceTest extends PostGisIntegrationTestSupport {
         assertThat(created.source()).isEqualTo("AUTO");
 
         // when: 다시 1개만 통과하는 묶음을 올린다.
-        searchPathService.appendPoints(trackBatch("single-second", 2, 2, FOOT_SPEED, 3));
+        appSearchPathService.appendPoints(trackBatch("single-second", 2, 2, FOOT_SPEED, 3));
 
         // then: 좌표 하나짜리 구간에 이어 붙어, 구간에 원본 좌표 2개가 순서대로 들어간다.
         assertThat(savedSegments())
@@ -973,13 +975,13 @@ class SearchPathServiceTest extends PostGisIntegrationTestSupport {
                         .clockOffsetMs(0)
                         .idempotencyKey("resume-start")
                         .build());
-        searchPathService.appendPoints(trackBatch("resume-first", 0, 6, FOOT_SPEED));
+        appSearchPathService.appendPoints(trackBatch("resume-first", 0, 6, FOOT_SPEED));
         appSearchPathService.updateStatus(statusRequest(SearchPathLifecycleAction.PAUSE, 10));
 
         // when/then: 일시정지 중에 올린 좌표는 거절된다.
         assertThatThrownBy(
                         () ->
-                                searchPathService.appendPoints(
+                                appSearchPathService.appendPoints(
                                         trackBatch("resume-paused", 6, 6, FOOT_SPEED)))
                 .isInstanceOfSatisfying(
                         SearchPathApiException.class,
@@ -988,7 +990,7 @@ class SearchPathServiceTest extends PostGisIntegrationTestSupport {
 
         // when: 재개한 뒤 같은 이동 유형의 묶음을 올린다.
         appSearchPathService.updateStatus(statusRequest(SearchPathLifecycleAction.RESUME, 20));
-        searchPathService.appendPoints(trackBatch("resume-after", 6, 6, FOOT_SPEED));
+        appSearchPathService.appendPoints(trackBatch("resume-after", 6, 6, FOOT_SPEED));
 
         // then: 일시정지 전 구간에 이어 붙는다.
         assertThat(savedSegments())
@@ -1003,7 +1005,7 @@ class SearchPathServiceTest extends PostGisIntegrationTestSupport {
         appSearchPathService.updateStatus(statusRequest(SearchPathLifecycleAction.END, 30));
         assertThatThrownBy(
                         () ->
-                                searchPathService.appendPoints(
+                                appSearchPathService.appendPoints(
                                         trackBatch("resume-ended", 12, 6, FOOT_SPEED)))
                 .isInstanceOfSatisfying(
                         SearchPathApiException.class,
@@ -1016,15 +1018,15 @@ class SearchPathServiceTest extends PostGisIntegrationTestSupport {
     @DisplayName("이어 붙인 묶음을 같은 멱등성 키로 다시 보내면 구간, 제외 좌표, 경로 버전을 다시 바꾸지 않는다")
     void replayed_extension_does_not_extend_segment_again() {
         // given: 제외 좌표가 하나 있는 묶음으로 도보 구간을 늘렸다.
-        searchPathService.appendPoints(trackBatch("replay-first", 0, 6, FOOT_SPEED));
+        appSearchPathService.appendPoints(trackBatch("replay-first", 0, 6, FOOT_SPEED));
         SearchPathPointsAppendServiceRequest second =
                 trackBatch("replay-second", 6, 7, FOOT_SPEED, 9);
-        SearchPathPointsAppendServiceResponse appended = searchPathService.appendPoints(second);
+        SearchPathPointsAppendServiceResponse appended = appSearchPathService.appendPoints(second);
         List<SavedSegment> afterFirstSend = savedSegments();
         long versionAfterFirstSend = pathVersion();
 
         // when: 같은 멱등성 키로 같은 묶음을 다시 보낸다.
-        SearchPathPointsAppendServiceResponse replayed = searchPathService.appendPoints(second);
+        SearchPathPointsAppendServiceResponse replayed = appSearchPathService.appendPoints(second);
 
         // then: 처음과 같은 응답을 받고 저장 상태는 바뀌지 않는다.
         assertThat(replayed).usingRecursiveComparison().isEqualTo(appended);
@@ -1043,16 +1045,16 @@ class SearchPathServiceTest extends PostGisIntegrationTestSupport {
     void concurrent_appends_extend_last_segment_without_losing_points_or_versions()
             throws Exception {
         // given: 도보 구간 하나가 경로 버전 2에서 저장됐다.
-        searchPathService.appendPoints(trackBatch("race-first", 0, 6, FOOT_SPEED));
+        appSearchPathService.appendPoints(trackBatch("race-first", 0, 6, FOOT_SPEED));
 
         // when: 앞 묶음의 트랜잭션이 커밋되기 전에 다음 묶음 저장을 시작한다.
         SearchPathPointsAppendServiceResponse waited =
                 commitFirstWriteWhileSecondWaits(
                         () ->
-                                searchPathService.appendPoints(
+                                appSearchPathService.appendPoints(
                                         trackBatch("race-second", 6, 6, FOOT_SPEED)),
                         () ->
-                                searchPathService.appendPoints(
+                                appSearchPathService.appendPoints(
                                         trackBatch("race-third", 12, 6, FOOT_SPEED)));
 
         // then: 두 묶음 모두 같은 구간에 이어 붙고 버전이 한 번씩 오른다.
