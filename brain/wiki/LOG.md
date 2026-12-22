@@ -187,3 +187,12 @@
 - 다음에 볼 것:
   - brain/wiki/check.py의 검사 규칙이 바뀌었으므로 다음 lint는 전체 범위로 진행한다.
   - 다음에는 대기 중인 docs/inbox/search-map-first-display-target-research.md를 위키에 반영(ingest)한다.
+
+## [2026-12-23] ingest | docs/research/search-map-first-display-target-research.md
+- 고친 페이지: brain/wiki/domains/오프라인-패키지(수색 지도 첫 표시 목표를 Google LCP 기준으로 둔 이유, 사건 진입 측정 시작 시각, 각 10회 측정의 75번째 백분위수 판정 방법 추가)
+- 원본을 고친 것:
+  - docs/features/offline-package.md(사건에 들어가기 전에 타일을 모두 받는다): 사건 진입 첫 표시 목표의 판정 방법을 각 10회 측정의 75번째 백분위수(빠른 순서로 8번째 값)로 변경
+  - docs/features/handover.md(새 수색 차수를 열 때): 수색 차수 전환 첫 표시 목표의 판정 방법을 각 10회 측정의 75번째 백분위수(빠른 순서로 8번째 값)로 변경
+  - docs/research/search-map-first-display-target-research.md(사용자 결정): 판정 방법을 각 10회 측정의 75번째 백분위수(빠른 순서로 8번째 값)로 변경(2026-12-23 위키 반영 중 결정)
+- 남긴 일: #114 본문의 판정 방법 수정(게시는 사용자 승인 뒤)
+- 다음에 볼 것: 없음
