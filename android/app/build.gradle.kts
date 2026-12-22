@@ -92,6 +92,7 @@ val debugAppName = providers
     .gradleProperty("suriMapDebugAppName")
     .orElse("Suri-Map")
     .get()
+val searchMapPathCacheMemoryTestClass = "com/surimap/feature/search/SearchMapPathCacheMemoryTest.class"
 val hasGoogleServicesJson = layout.projectDirectory.file("google-services.json").asFile.exists()
 
 if (hasGoogleServicesJson) {
@@ -228,9 +229,22 @@ android {
     testOptions {
         unitTests {
             isIncludeAndroidResources = true
+            all { it.exclude(searchMapPathCacheMemoryTestClass) }
         }
     }
 }
+
+// 수색 경로 캐시의 OOM이 재현된 앱 힙 한도(192MiB)로 이 테스트만 따로 실행한다.
+val searchMapPathCacheMemoryTest = tasks.register<Test>("searchMapPathCacheMemoryTest") {
+    group = "verification"
+    description = "Runs SearchMapPathCacheMemoryTest with a 192 MiB heap."
+    val unitTest = tasks.named<Test>("testDebugUnitTest").get()
+    testClassesDirs = unitTest.testClassesDirs
+    classpath = unitTest.classpath
+    include(searchMapPathCacheMemoryTestClass)
+    maxHeapSize = "192m"
+}
+tasks.matching { it.name == "test" }.configureEach { dependsOn(searchMapPathCacheMemoryTest) }
 
 dependencies {
     implementation(libs.androidx.activity.compose)

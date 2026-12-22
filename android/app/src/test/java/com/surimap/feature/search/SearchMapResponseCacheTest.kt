@@ -99,8 +99,20 @@ class SearchMapResponseCacheTest {
             sourceRevision = "paths-rev-1"
         )
 
-        assertEquals("""{"paths":[]}""", cache.read(CONTEXT, "search_paths"))
+        assertEquals(emptyList<String>(), readPathBodies())
         assertEquals("paths-rev-1", cache.revisions(CONTEXT)["search_paths"])
+    }
+
+    @Test
+    fun searchPathListIsFoundAmongOtherResponseFields() = runBlocking {
+        cache.upsertIfChanged(
+            CONTEXT,
+            source = "search_paths",
+            body = """ { "meta" : {"paths":[1,"]}"]}, "paths" : [ {"id":"p1","status":"a,]}\"b"} ] , "total" : 1 } """,
+            sourceRevision = "paths-rev-1"
+        )
+
+        assertEquals(listOf("p1" to "a,]}\"b"), cachedPaths())
     }
 
     @Test
@@ -108,11 +120,12 @@ class SearchMapResponseCacheTest {
         listOf(
             """{"paths":[null]}""",
             """{"paths":[{"status":"ENDED"}]}""",
+            """{"paths":[{"id":"p1"},{"id":"p2"}""",
             """{"paths":[{"id":"p1"},{"id":"p1"}]}"""
         ).forEach { body ->
             cache.upsertIfChanged(CONTEXT, source = "search_paths", body = body, sourceRevision = "paths-rev-1")
 
-            assertNull(cache.read(CONTEXT, "search_paths"))
+            assertNull(readPathBodies())
             assertNull(cache.revisions(CONTEXT)["search_paths"])
         }
     }
@@ -166,7 +179,7 @@ class SearchMapResponseCacheTest {
         val otherAccount = CONTEXT.copy(accountId = "account-b")
 
         assertNull(cache.read(otherAccount, "initial_markers"))
-        assertEquals("""{"paths":[]}""", cache.read(otherAccount, "search_paths"))
+        assertEquals(emptyList<String>(), readPathBodies(otherAccount))
         assertEquals(mapOf("search_paths" to "paths-rev-1"), cache.revisions(otherAccount))
     }
 
@@ -211,11 +224,11 @@ class SearchMapResponseCacheTest {
         pathDao.upsert(pathRow(pathId = "p2", position = 1, body = oversizedBody()))
         pathDao.upsertRevision(SearchMapPathCacheRevisionEntity(INCIDENT_ID, OP_ID, "paths-rev-1"))
 
-        assertNull(cache.read(CONTEXT, "search_paths"))
+        assertNull(readPathBodies())
 
         assertEquals(listOf("p1"), storedPathIds())
         assertNull(cache.revisions(CONTEXT)["search_paths"])
-        assertNull(cache.read(CONTEXT, "search_paths"))
+        assertNull(readPathBodies())
     }
 
     private suspend fun findRow(source: String): SearchMapResponseCacheEntity? =
@@ -229,11 +242,12 @@ class SearchMapResponseCacheTest {
     private suspend fun storedPathIds(): List<String> =
         database.searchMapPathCacheDao().findVersions(INCIDENT_ID, OP_ID).map { version -> version.pathId }
 
-    private suspend fun cachedPaths(): List<Pair<String, String>> {
-        val paths = JSONObject(cache.read(CONTEXT, "search_paths")!!).getJSONArray("paths")
-        return List(paths.length()) { index ->
-            paths.getJSONObject(index).let { path -> path.getString("id") to path.getString("status") }
-        }
+    private suspend fun cachedPaths(): List<Pair<String, String>> =
+        readPathBodies()!!.map(::JSONObject).map { path -> path.getString("id") to path.getString("status") }
+
+    private suspend fun readPathBodies(context: SearchMapSessionContext = CONTEXT): List<String>? {
+        val bodies = mutableListOf<String>()
+        return if (cache.readPaths(context) { body -> bodies += body }) bodies else null
     }
 
     private suspend fun insertOversizedRow() {

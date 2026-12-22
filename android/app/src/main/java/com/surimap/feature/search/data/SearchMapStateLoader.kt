@@ -21,7 +21,12 @@ import com.surimap.feature.search.ui.SearchMapViewportBounds
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
+import org.json.JSONException
 import org.json.JSONObject
 
 data class SearchMapSessionContext(
@@ -69,16 +74,37 @@ class SearchMapStateLoader(
     private val recordingStateStore: RoomSearchRecordingStateStore? = null,
     private val nowMs: () -> Long = { System.currentTimeMillis() }
 ) {
+    private val loadMutex = Mutex()
+
+    // 화면에 그린 지도 상태와 같은 층을 가리킨다. 그래서 revision이 같으면 메모리를 더 쓰지 않고 다시 쓸 수 있다.
+    @Volatile
+    private var convertedSearchPaths: ConvertedSearchPaths? = null
+
+    // 여러 곳에서 동시에 불러도 한 번에 하나만 실행된다. 기다린 요청도 실행되므로 그사이 바뀐 상태가 빠지지 않는다.
     // 사건 전체 구역은 나머지 요청을 기다리지 않고 화면에 먼저 그릴 수 있도록 onOverallLoaded로 넘긴다.
     suspend fun load(
         context: SearchMapSessionContext,
         onOverallLoaded: (SearchMapUiState) -> Unit = {}
-    ): SearchMapUiState {
+    ): SearchMapUiState = loadMutex.withLock {
         val areaColorRegistry = WebAreaColorRegistry(context.incidentId)
-        val initialState = cached(context, areaColorRegistry) ?: fallback(context)
-        val revisionSnapshot = revisionSnapshot(context)
-        val overallState = withOverallSearchArea(context, initialState, revisionSnapshot, areaColorRegistry)
+        val (overallState, revisionSnapshot) =
+            withContext(Dispatchers.Default) {
+                val initialState = cached(context, areaColorRegistry) ?: fallback(context)
+                val revisionSnapshot = revisionSnapshot(context)
+                withOverallSearchArea(context, initialState, revisionSnapshot, areaColorRegistry) to revisionSnapshot
+            }
         onOverallLoaded(overallState)
+        withContext(Dispatchers.Default) {
+            loadAfterOverall(context, overallState, revisionSnapshot, areaColorRegistry)
+        }
+    }
+
+    private suspend fun loadAfterOverall(
+        context: SearchMapSessionContext,
+        overallState: SearchMapUiState,
+        revisionSnapshot: MapRevisionSnapshot,
+        areaColorRegistry: WebAreaColorRegistry
+    ): SearchMapUiState {
         val areaState = withOpSearchAreas(context, overallState, revisionSnapshot, areaColorRegistry)
         val mapState = withSearchPaths(context, areaState, revisionSnapshot)
         val liveMarkerResult = withLiveMarkers(context, mapState, revisionSnapshot)
@@ -101,8 +127,9 @@ class SearchMapStateLoader(
         return detailState(context, response.body, markerState)
     }
 
-    suspend fun cached(context: SearchMapSessionContext): SearchMapUiState? =
+    suspend fun cached(context: SearchMapSessionContext): SearchMapUiState? = withContext(Dispatchers.Default) {
         cached(context, WebAreaColorRegistry(context.incidentId))
+    }
 
     private suspend fun cached(
         context: SearchMapSessionContext,
@@ -119,9 +146,10 @@ class SearchMapStateLoader(
             cacheHit = true
             state = withOpSearchAreasBody(state, body, areaColorRegistry)
         }
-        cache.read(context, CACHE_SOURCE_SEARCH_PATHS)?.let { body ->
+        val searchPathRevision = cache.revisions(context)[CACHE_SOURCE_SEARCH_PATHS]
+        cachedSearchPaths(context, state, searchPathRevision)?.let { searchPaths ->
             cacheHit = true
-            state = withSearchPathsBody(context, state, body, saveRecordingState = false)
+            state = withSearchPathLayers(context, state, searchPaths, saveRecordingState = false)
         }
         val liveMarkerBody = cache.read(context, CACHE_SOURCE_LIVE_MARKERS)
         if (liveMarkerBody != null) {
@@ -287,9 +315,12 @@ class SearchMapStateLoader(
     ): SearchMapUiState {
         val incidentId = context.incidentId?.takeIf(String::isNotBlank) ?: return state
         val opId = context.currentOpId?.takeIf(String::isNotBlank) ?: return state
-        context.accountId?.takeIf(String::isNotBlank) ?: return state
-        currentCachedBody(context, CACHE_SOURCE_SEARCH_PATHS, revisionSnapshot)?.let { cachedBody ->
-            return withSearchPathsBody(context, state, cachedBody, saveRecordingState = true)
+        val accountId = context.accountId?.takeIf(String::isNotBlank) ?: return state
+        val revision = revisionSnapshot.remote?.get(CACHE_SOURCE_SEARCH_PATHS)
+        if (revision != null && revisionSnapshot.local[CACHE_SOURCE_SEARCH_PATHS] == revision) {
+            cachedSearchPaths(context, state, revision)?.let { searchPaths ->
+                return withSearchPathLayers(context, state, searchPaths, saveRecordingState = true)
+            }
         }
         val response =
             runCatching {
@@ -309,38 +340,63 @@ class SearchMapStateLoader(
             return state
         }
         cacheResponse(context, CACHE_SOURCE_SEARCH_PATHS, response.body, revisionSnapshot)
-        return withSearchPathsBody(context, state, response.body, saveRecordingState = true)
+        val source = SearchPathSource(incidentId, opId, accountId, revision, state.routeAreaColorCandidates())
+        val builder = SearchPathLayerBuilder(accountId, source.areaColorCandidates)
+        val searchPaths =
+            builder.takeIf { forEachSearchPath(response.body, builder::add) }?.build() ?: return state
+        convertedSearchPaths = ConvertedSearchPaths(source, searchPaths)
+        return withSearchPathLayers(context, state, searchPaths, saveRecordingState = true)
     }
 
-    private suspend fun withSearchPathsBody(
+    // 결과가 null이면 캐시에 수색 경로가 없거나 하나라도 읽지 못한 것이다.
+    private suspend fun cachedSearchPaths(
         context: SearchMapSessionContext,
         state: SearchMapUiState,
-        body: String,
+        revision: String?
+    ): SearchPathLayers? {
+        val cache = responseCache ?: return null
+        val accountId = context.accountId?.takeIf(String::isNotBlank) ?: return null
+        val areaColorCandidates = state.routeAreaColorCandidates()
+        val source =
+            SearchPathSource(context.incidentId, context.currentOpId, accountId, revision, areaColorCandidates)
+        convertedSearchPaths
+            ?.takeIf { converted -> revision != null && converted.source == source }
+            ?.let { converted -> return converted.searchPaths }
+        val builder = SearchPathLayerBuilder(accountId, areaColorCandidates)
+        val complete =
+            cache.readPaths(context) { body ->
+                builder.add(
+                    try {
+                        JSONObject(body)
+                    } catch (_: JSONException) {
+                        null
+                    }
+                )
+            }
+        return builder.takeIf { complete }?.build()
+            ?.also { searchPaths -> convertedSearchPaths = ConvertedSearchPaths(source, searchPaths) }
+    }
+
+    private suspend fun withSearchPathLayers(
+        context: SearchMapSessionContext,
+        state: SearchMapUiState,
+        searchPaths: SearchPathLayers,
         saveRecordingState: Boolean
     ): SearchMapUiState {
-        val accountId = context.accountId?.takeIf(String::isNotBlank) ?: return state
-        val pathLayerResult = searchPathLayers(
-            body = body,
-            currentAccountId = accountId,
-            areaColorCandidates = state.routeAreaColorCandidates()
-        )
-        if (!pathLayerResult.validResponse) {
-            return state
-        }
         val nextState =
             state.copy(
                 movementSummary =
-                if (pathLayerResult.layers.isEmpty()) {
+                if (searchPaths.layers.isEmpty()) {
                     state.movementSummary
                 } else {
-                    "경로 ${pathLayerResult.pathCount}개 표시"
+                    "경로 ${searchPaths.pathCount}개 표시"
                 },
-                layers = state.layers.withoutSearchPathLayers() + pathLayerResult.layers,
-                lifecycleStatus = pathLayerResult.activeLifecycleStatus ?: state.lifecycleStatus,
-                activeSearchPathId = pathLayerResult.activePathId,
-                activeSearchPathStartedAtEpochMs = pathLayerResult.activeStartedAtEpochMs
+                layers = state.layers.withoutSearchPathLayers() + searchPaths.layers,
+                lifecycleStatus = searchPaths.activeLifecycleStatus ?: state.lifecycleStatus,
+                activeSearchPathId = searchPaths.activePathId,
+                activeSearchPathStartedAtEpochMs = searchPaths.activeStartedAtEpochMs
             )
-        return nextState.withViewportFromLayers(pathLayerResult.layers).also { loadedState ->
+        return nextState.withViewportFromLayers(searchPaths.layers).also { loadedState ->
             if (saveRecordingState) {
                 recordingStateStore?.saveServerState(context, loadedState)
             }
@@ -830,100 +886,93 @@ class SearchMapStateLoader(
             ?.label
             ?.takeIf(String::isNotBlank)
 
-    private fun searchPathLayers(
-        body: String,
-        currentAccountId: String,
-        areaColorCandidates: List<RouteAreaColorCandidate>
-    ): SearchPathLayerResult {
-        val root = runCatching { JSONObject(body) }.getOrNull() ?: return SearchPathLayerResult()
-        val paths = root.optJSONArray("paths") ?: root.optJSONArray("items") ?: return SearchPathLayerResult()
-        var activePathId: String? = null
-        var activeStartedAtEpochMs: Long? = null
-        var activeLifecycleStatus: SearchLifecycleStatus? = null
-        var pathCount = 0
-        var validResponse = true
-        val layers = buildList {
-            repeat(paths.length()) { index ->
-                val path = paths.optJSONObject(index)
-                if (path == null) {
-                    validResponse = false
-                    return@repeat
-                }
-                val status = path.optString("status").uppercase()
-                val active = status in setOf("ACTIVE", "RECORDING", "PAUSED")
-                val pathAccountId = path.optString("accountId").takeIf(String::isNotBlank)
-                val belongsToCurrentActor = pathAccountId.equals(currentAccountId, ignoreCase = true)
-                val activeForCurrentActor = active && belongsToCurrentActor
-                if (activeForCurrentActor) {
-                    activePathId = path.optString("id").takeIf(String::isNotBlank) ?: activePathId
-                    activeStartedAtEpochMs = path.instantMillis("startedAt") ?: activeStartedAtEpochMs
-                    activeLifecycleStatus =
-                        if (status == "PAUSED") {
-                            SearchLifecycleStatus.Paused
-                        } else {
-                            SearchLifecycleStatus.Active
-                        }
-                }
-                val geometry = path.optJSONObject("geometry") ?: return@repeat
-                if (!geometry.optString("type").equals("LineString", ignoreCase = true)) {
-                    return@repeat
-                }
-                val pathId = path.optString("id").ifBlank { "search-path-$index" }
-                val routeColor = path.routeCoreColor(pathId, geometry, areaColorCandidates)
-                val routeVisualStyle = searchPathVisualStyle(routeColor, activeForCurrentActor)
-                pathCount += 1
-                add(
+    // 수색 경로를 하나씩 받아 지도 층으로 바꾼다. 해석한 JSON은 다음 수색 경로를 받을 때 남아 있지 않다.
+    private inner class SearchPathLayerBuilder(
+        private val currentAccountId: String,
+        private val areaColorCandidates: List<RouteAreaColorCandidate>
+    ) {
+        private val layers = mutableListOf<SearchMapLayerUiState>()
+        private var valid = true
+        private var receivedCount = 0
+        private var pathCount = 0
+        private var activePathId: String? = null
+        private var activeStartedAtEpochMs: Long? = null
+        private var activeLifecycleStatus: SearchLifecycleStatus? = null
+
+        fun add(path: JSONObject?) {
+            val index = receivedCount++
+            if (path == null) {
+                valid = false
+                return
+            }
+            val status = path.optString("status").uppercase()
+            val active = status in setOf("ACTIVE", "RECORDING", "PAUSED")
+            val pathAccountId = path.optString("accountId").takeIf(String::isNotBlank)
+            val belongsToCurrentActor = pathAccountId.equals(currentAccountId, ignoreCase = true)
+            val activeForCurrentActor = active && belongsToCurrentActor
+            if (activeForCurrentActor) {
+                activePathId = path.optString("id").takeIf(String::isNotBlank) ?: activePathId
+                activeStartedAtEpochMs = path.instantMillis("startedAt") ?: activeStartedAtEpochMs
+                activeLifecycleStatus =
+                    if (status == "PAUSED") {
+                        SearchLifecycleStatus.Paused
+                    } else {
+                        SearchLifecycleStatus.Active
+                    }
+            }
+            val geometry = path.optJSONObject("geometry") ?: return
+            if (!geometry.optString("type").equals("LineString", ignoreCase = true)) {
+                return
+            }
+            val pathId = path.optString("id").ifBlank { "search-path-$index" }
+            val routeColor = path.routeCoreColor(pathId, geometry, areaColorCandidates)
+            val routeVisualStyle = searchPathVisualStyle(routeColor, activeForCurrentActor)
+            pathCount += 1
+            layers +=
+                SearchMapLayerUiState(
+                    label =
+                    when {
+                        activeForCurrentActor -> "현재 경로"
+                        active -> "다른 대원 경로"
+                        else -> "기존 경로"
+                    },
+                    kind = SearchLayerKind.Path,
+                    highlighted = activeForCurrentActor,
+                    overlayId = pathId,
+                    geoJson = geometry.toString(),
+                    visualStyle = routeVisualStyle
+                )
+            geometry.latestLineStringPoint()?.let { latestPoint ->
+                layers +=
                     SearchMapLayerUiState(
                         label =
                         when {
-                            activeForCurrentActor -> "현재 경로"
-                            active -> "다른 대원 경로"
-                            else -> "기존 경로"
+                            activeForCurrentActor -> "현재 위치"
+                            active -> "다른 대원 위치"
+                            else -> "기존 위치"
                         },
-                        kind = SearchLayerKind.Path,
+                        kind = SearchLayerKind.CurrentLocation,
                         highlighted = activeForCurrentActor,
-                        overlayId = pathId,
-                        geoJson = geometry.toString(),
-                        visualStyle = routeVisualStyle
+                        overlayId = "$pathId-latest-location",
+                        geoJson = latestPoint.toString(),
+                        visualStyle = currentLocationVisualStyle(routeColor, activeForCurrentActor)
                     )
-                )
-                geometry.latestLineStringPoint()?.let { latestPoint ->
-                    add(
-                        SearchMapLayerUiState(
-                            label =
-                            when {
-                                activeForCurrentActor -> "현재 위치"
-                                active -> "다른 대원 위치"
-                                else -> "기존 위치"
-                            },
-                            kind = SearchLayerKind.CurrentLocation,
-                            highlighted = activeForCurrentActor,
-                            overlayId = "$pathId-latest-location",
-                            geoJson = latestPoint.toString(),
-                            visualStyle = currentLocationVisualStyle(routeColor, activeForCurrentActor)
-                        )
-                    )
-                }
             }
         }
-        return SearchPathLayerResult(
-            validResponse = validResponse,
-            layers = layers,
-            pathCount = pathCount,
-            activePathId = activePathId,
-            activeStartedAtEpochMs = activeStartedAtEpochMs,
-            activeLifecycleStatus = activeLifecycleStatus
-        )
-    }
 
-    private data class SearchPathLayerResult(
-        val validResponse: Boolean = false,
-        val layers: List<SearchMapLayerUiState> = emptyList(),
-        val pathCount: Int = 0,
-        val activePathId: String? = null,
-        val activeStartedAtEpochMs: Long? = null,
-        val activeLifecycleStatus: SearchLifecycleStatus? = null
-    )
+        // 해석하지 못한 수색 경로가 하나라도 있으면 결과는 null이다.
+        fun build(): SearchPathLayers? = if (valid) {
+            SearchPathLayers(
+                layers = layers,
+                pathCount = pathCount,
+                activePathId = activePathId,
+                activeStartedAtEpochMs = activeStartedAtEpochMs,
+                activeLifecycleStatus = activeLifecycleStatus
+            )
+        } else {
+            null
+        }
+    }
 
     private fun searchAreaVisualStyle(
         areaId: String,
@@ -1317,13 +1366,19 @@ class SearchMapStateLoader(
         if (viewportBounds != null) {
             return this
         }
-        val points = mutableListOf<Pair<Double, Double>>()
+        // 모든 층의 좌표를 한꺼번에 들고 있지 않도록 층마다 남서쪽 끝과 북동쪽 끝만 남긴다.
+        val corners = mutableListOf<Pair<Double, Double>>()
         candidateLayers.forEach { layer ->
             val geoJson = layer.geoJson?.takeIf(String::isNotBlank) ?: return@forEach
             val geometry = runCatching { JSONObject(geoJson) }.getOrNull() ?: return@forEach
+            val points = mutableListOf<Pair<Double, Double>>()
             geometry.optJSONArray("coordinates")?.collectPositions(points)
+            if (points.isNotEmpty()) {
+                corners += points.minOf { it.first } to points.minOf { it.second }
+                corners += points.maxOf { it.first } to points.maxOf { it.second }
+            }
         }
-        return points.toViewportBounds()?.let { bounds -> copy(viewportBounds = bounds) } ?: this
+        return corners.toViewportBounds()?.let { bounds -> copy(viewportBounds = bounds) } ?: this
     }
 
     private fun List<Pair<Double, Double>>.toViewportBounds(): SearchMapViewportBounds? {
@@ -1580,6 +1635,25 @@ private val SearchLayerKind.routeAreaPriority: Int
             SearchLayerKind.Marker,
             SearchLayerKind.CurrentLocation -> 0
         }
+
+private data class SearchPathLayers(
+    val layers: List<SearchMapLayerUiState>,
+    val pathCount: Int,
+    val activePathId: String?,
+    val activeStartedAtEpochMs: Long?,
+    val activeLifecycleStatus: SearchLifecycleStatus?
+)
+
+// 이 값이 모두 같으면 수색 경로 층도 같다. 수색 구역 색이 바뀌면 수색 경로 색도 바뀌므로 수색 구역 색도 비교한다.
+private data class SearchPathSource(
+    val incidentId: String?,
+    val opId: String?,
+    val accountId: String,
+    val revision: String?,
+    val areaColorCandidates: List<RouteAreaColorCandidate>
+)
+
+private class ConvertedSearchPaths(val source: SearchPathSource, val searchPaths: SearchPathLayers)
 
 private data class LiveMarkerLoadResult(val state: SearchMapUiState, val loaded: Boolean)
 

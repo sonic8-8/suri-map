@@ -1,6 +1,8 @@
 package com.surimap.feature.search
 
 import androidx.room.Room
+import com.surimap.core.database.SearchMapPathCacheEntity
+import com.surimap.core.database.SearchMapPathCacheRevisionEntity
 import com.surimap.core.database.SearchMapResponseCacheEntity
 import com.surimap.core.database.SearchRecordingStateEntity
 import com.surimap.core.database.SuriMapDatabase
@@ -10,6 +12,7 @@ import com.surimap.core.sync.LocalWriteOperation
 import com.surimap.core.sync.RoomSyncClient
 import com.surimap.feature.search.data.RoomSearchMapResponseCache
 import com.surimap.feature.search.data.RoomSearchRecordingStateStore
+import com.surimap.feature.search.data.SearchMapResponseCache
 import com.surimap.feature.search.data.SearchMapSessionContext
 import com.surimap.feature.search.data.SearchMapStateLoader
 import com.surimap.feature.search.ui.SearchLayerKind
@@ -19,6 +22,9 @@ import com.surimap.testing.opIdFixture
 import com.surimap.testing.pathIdFixture
 import com.surimap.testing.policePhoneIdFixture
 import java.time.Instant
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.After
@@ -307,6 +313,113 @@ class SearchMapStateLoaderRoomTest {
     }
 
     @Test
+    fun unreadablePathRowMakesAllSearchPathsFetchedFromServer() = runBlocking {
+        val pathDao = database.searchMapPathCacheDao()
+        val padding = "x".repeat(LARGER_THAN_CURSOR_WINDOW)
+        pathDao.upsert(SearchMapPathCacheEntity(INCIDENT_ID, OP_ID, "path-a", 0, "a", lineStringPath("path-a")))
+        pathDao.upsert(SearchMapPathCacheEntity(INCIDENT_ID, OP_ID, "path-b", 1, "b", """{"padding":"$padding"}"""))
+        pathDao.upsertRevision(SearchMapPathCacheRevisionEntity(INCIDENT_ID, OP_ID, "paths-revision-1"))
+        val offline = mapLoader().load(sessionContext())
+        assertEquals(emptyList<String>(), offline.pathIds())
+
+        pathDao.upsert(SearchMapPathCacheEntity(INCIDENT_ID, OP_ID, "path-b", 1, "b", """{"padding":"$padding"}"""))
+        pathDao.upsertRevision(SearchMapPathCacheRevisionEntity(INCIDENT_ID, OP_ID, "paths-revision-1"))
+        val online =
+            mapLoader(
+                revisions = mapOf("search_paths" to "paths-revision-1"),
+                searchPaths = okResponse("""{"paths":[${lineStringPath("path-a")},${lineStringPath("path-b")}]}""")
+            ).load(sessionContext())
+        assertEquals(listOf("path-a", "path-b"), online.pathIds())
+    }
+
+    @Test
+    fun sameRevisionSearchPathsAreReadFromCacheOnlyOnce() = runBlocking {
+        cache().upsertIfChanged(
+            sessionContext(),
+            "search_paths",
+            """{"paths":[${lineStringPath("path-a")}]}""",
+            "paths-revision-1"
+        )
+        val cache = PathReadCountingCache(cache())
+        val loader =
+            mapLoader(
+                revisions = mapOf("search_paths" to "paths-revision-1"),
+                responseCache = cache
+            )
+
+        val first = loader.load(sessionContext())
+        assertEquals(1, cache.pathReads)
+        val second = loader.load(sessionContext())
+
+        assertEquals(1, cache.pathReads)
+        assertEquals(listOf("path-a"), first.pathIds())
+        assertEquals(first.layers, second.layers)
+    }
+
+    @Test
+    fun reusedSearchPathsFollowAreaColorAndPathStatusChanges() = runBlocking {
+        val revisions = mutableMapOf("op_search_areas" to "areas-1", "search_paths" to "paths-1")
+        var areas = TEAM_AREAS_BODY.replace(""""name":"A팀"""", """"name":"A팀","colorToken":"AREA_GREEN_01"""")
+        var paths = """{"paths":[${lineStringPath("path-a", status = "RECORDING")}]}"""
+        val loader =
+            SearchMapStateLoader(
+                incidentDetail = { notFoundResponse() },
+                overallSearchArea = { notFoundResponse() },
+                opSearchAreas = { _, _ -> okResponse(areas) },
+                searchPaths = { okResponse(paths) },
+                mapRevisions = { revisionsResponse(revisions) },
+                initialMarkers = { _, _ -> notFoundResponse() },
+                responseCache = cache()
+            )
+        val pathColor = { state: SearchMapUiState ->
+            state.layers.single { it.kind == SearchLayerKind.Path }.visualStyle?.lineColor
+        }
+        assertEquals("#22c55e", pathColor(loader.load(sessionContext())))
+
+        areas = areas.replace("AREA_GREEN_01", "AREA_ROSE_01")
+        revisions["op_search_areas"] = "areas-2"
+        val recolored = loader.load(sessionContext())
+        assertEquals("#e11d48", pathColor(recolored))
+        assertEquals("path-a", recolored.activeSearchPathId)
+
+        paths = """{"paths":[${lineStringPath("path-a", status = "ENDED")}]}"""
+        revisions["search_paths"] = "paths-2"
+        val ended = loader.load(sessionContext())
+        assertEquals("#e11d48", pathColor(ended))
+        assertEquals(null, ended.activeSearchPathId)
+    }
+
+    @Test
+    fun simultaneousLoadsRunOneAtATime() = runBlocking {
+        var running = 0
+        var maxRunning = 0
+        var loads = 0
+        val loader =
+            SearchMapStateLoader(
+                incidentDetail = {
+                    running -= 1
+                    notFoundResponse()
+                },
+                overallSearchArea = { notFoundResponse() },
+                opSearchAreas = { _, _ -> notFoundResponse() },
+                searchPaths = { notFoundResponse() },
+                mapRevisions = {
+                    loads += 1
+                    running += 1
+                    maxRunning = maxOf(maxRunning, running)
+                    delay(50)
+                    notFoundResponse()
+                },
+                initialMarkers = { _, _ -> notFoundResponse() }
+            )
+
+        List(2) { launch { loader.load(sessionContext()) } }.joinAll()
+
+        assertEquals(2, loads)
+        assertEquals(1, maxRunning)
+    }
+
+    @Test
     fun initialMarkerCacheKeepsOnlyAssignedAreasAndInitialMarkers() = runBlocking {
         val loader = mapLoader(initialMarkers = { okResponse(manifestBody(assignedAreaId = "area-a")) })
 
@@ -406,6 +519,29 @@ class SearchMapStateLoaderRoomTest {
 
     private fun cache() = RoomSearchMapResponseCache(database)
 
+    private class PathReadCountingCache(private val delegate: SearchMapResponseCache) :
+        SearchMapResponseCache by delegate {
+        var pathReads = 0
+
+        override suspend fun readPaths(context: SearchMapSessionContext, onPath: (String) -> Unit): Boolean {
+            pathReads += 1
+            return delegate.readPaths(context, onPath)
+        }
+    }
+
+    private fun SearchMapUiState.pathIds(): List<String?> =
+        layers.filter { it.kind == SearchLayerKind.Path }.map { it.overlayId }
+
+    private fun lineStringPath(id: String, status: String = "ENDED"): String =
+        """{"id":"$id","accountId":"$ACCOUNT_ID","status":"$status",""" +
+            """"geometry":{"type":"LineString","coordinates":[[126.912,37.512],[126.918,37.518]]}}"""
+
+    private fun revisionsResponse(revisions: Map<String, String>): SuriMapApiResponse = okResponse(
+        revisions.entries.joinToString(",", """{"sources":[""", "]}") { (source, revision) ->
+            """{"source":"$source","revision":"$revision"}"""
+        }
+    )
+
     private suspend fun insertOversizedRow(source: String, sourceRevision: String) {
         database.searchMapResponseCacheDao().upsert(
             SearchMapResponseCacheEntity(
@@ -426,21 +562,16 @@ class SearchMapStateLoaderRoomTest {
         overallSearchArea: SuriMapApiResponse = notFoundResponse(),
         opSearchAreas: SuriMapApiResponse = notFoundResponse(),
         searchPaths: SuriMapApiResponse = notFoundResponse(),
-        initialMarkers: () -> SuriMapApiResponse = ::notFoundResponse
+        initialMarkers: () -> SuriMapApiResponse = ::notFoundResponse,
+        responseCache: SearchMapResponseCache = cache()
     ): SearchMapStateLoader = SearchMapStateLoader(
         incidentDetail = { notFoundResponse() },
         overallSearchArea = { overallSearchArea },
         opSearchAreas = { _, _ -> opSearchAreas },
         searchPaths = { searchPaths },
-        mapRevisions = {
-            okResponse(
-                revisions.entries.joinToString(",", """{"sources":[""", "]}") { (source, revision) ->
-                    """{"source":"$source","revision":"$revision"}"""
-                }
-            )
-        },
+        mapRevisions = { revisionsResponse(revisions) },
         initialMarkers = { _, _ -> initialMarkers() },
-        responseCache = cache()
+        responseCache = responseCache
     )
 
     private fun okResponse(body: String): SuriMapApiResponse =
