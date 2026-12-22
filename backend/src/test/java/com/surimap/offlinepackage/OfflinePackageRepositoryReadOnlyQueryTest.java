@@ -139,11 +139,12 @@ class OfflinePackageRepositoryReadOnlyQueryTest {
                         provider(assignmentQuery),
                         provider(markerService),
                         provider(new GzipFixtureTileService()));
-        IncidentRecord incident = new IncidentRecord();
-        incident.setId(incidentId);
-        incident.setSourceIncidentId(UUID.fromString("00000000-0000-4000-8000-000000003101"));
-        incident.setStatus("OPEN");
-        incident.setVersion(1L);
+        IncidentRecord incident =
+                IncidentRecord.open(
+                        incidentId,
+                        UUID.fromString("00000000-0000-4000-8000-000000003101"),
+                        null,
+                        null);
         GeoJsonPolygon overallSearchArea =
                 polygon(
                         "126.904000",
@@ -219,11 +220,12 @@ class OfflinePackageRepositoryReadOnlyQueryTest {
                         provider(assignmentQuery),
                         provider(markerService),
                         provider(new GzipFixtureTileService()));
-        IncidentRecord incident = new IncidentRecord();
-        incident.setId(incidentId);
-        incident.setSourceIncidentId(UUID.fromString("00000000-0000-4000-8000-000000003201"));
-        incident.setStatus("OPEN");
-        incident.setVersion(1L);
+        IncidentRecord incident =
+                IncidentRecord.open(
+                        incidentId,
+                        UUID.fromString("00000000-0000-4000-8000-000000003201"),
+                        null,
+                        null);
         GeoJsonPolygon geometry =
                 polygon(
                         "126.904000",

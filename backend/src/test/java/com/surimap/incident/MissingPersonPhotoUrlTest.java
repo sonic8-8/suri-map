@@ -2,7 +2,7 @@ package com.surimap.incident;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.surimap.incident.controller.response.MissingPersonPhotoUrl;
+import com.surimap.api.controller.incident.response.MissingPersonPhotoUrl;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 

@@ -1,11 +1,11 @@
-package com.surimap.incident.controller;
+package com.surimap.api.controller.incident;
 
+import com.surimap.api.controller.incident.request.CloseIncidentRequest;
+import com.surimap.api.controller.incident.response.CloseIncidentResponse;
 import com.surimap.common.auth.Channel;
 import com.surimap.common.auth.RequireChannel;
 import com.surimap.common.auth.RequireIncidentAccess;
 import com.surimap.common.auth.RequireRole;
-import com.surimap.incident.controller.request.CloseIncidentRequest;
-import com.surimap.incident.controller.response.CloseIncidentResponse;
 import com.surimap.incident.service.IncidentCloseCommand;
 import com.surimap.incident.service.IncidentCloseService;
 import jakarta.validation.Valid;

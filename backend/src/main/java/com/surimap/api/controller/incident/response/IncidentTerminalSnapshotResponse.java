@@ -1,4 +1,4 @@
-package com.surimap.incident.controller.response;
+package com.surimap.api.controller.incident.response;
 
 import com.surimap.incident.service.IncidentActiveReadResults.TerminalSnapshot;
 import com.surimap.incident.service.IncidentCloseResult;

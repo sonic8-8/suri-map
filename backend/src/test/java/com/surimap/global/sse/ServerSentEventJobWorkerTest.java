@@ -7,6 +7,7 @@ import static org.awaitility.Awaitility.await;
 import com.surimap.api.service.sse.ServerSentEventHistoryService;
 import com.surimap.global.event.EventPublishRequest;
 import com.surimap.global.event.EventPublisher;
+import com.surimap.incident.domain.IncidentRecord;
 import com.surimap.incident.repository.IncidentMapper;
 import com.surimap.maparea.support.PostGisIntegrationTestSupport;
 import java.io.IOException;
@@ -58,7 +59,7 @@ class ServerSentEventJobWorkerTest extends PostGisIntegrationTestSupport {
         incidentId = UUID.randomUUID();
         Instant now = ServerSentEventTestSupport.CREATED_AT;
         incidentMapper.insertIncident(
-                incidentId, UUID.randomUUID(), "SSE worker test", "OPEN", now, 1L, now);
+                IncidentRecord.open(incidentId, UUID.randomUUID(), "SSE worker test", now), now);
     }
 
     @AfterEach

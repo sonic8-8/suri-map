@@ -1,9 +1,17 @@
 package com.surimap.incident.domain;
 
 import java.util.UUID;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
 
 /** mock-112 webhook idempotency row. */
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Mock112WebhookEventRecord {
+
+    private static final String RESERVED = "RESERVED";
+    private static final String COMPLETED = "COMPLETED";
 
     private String eventId;
     private String eventType;
@@ -15,75 +23,28 @@ public class Mock112WebhookEventRecord {
     private Long incidentVersion;
     private String responseBodyJson;
 
-    public String getEventId() {
-        return eventId;
+    /** 이벤트를 처리하기 전에 이벤트 ID를 예약한다. */
+    public static Mock112WebhookEventRecord reserve(
+            String eventId, String eventType, UUID sourceIncidentId, String requestBodyHash) {
+        Mock112WebhookEventRecord record = new Mock112WebhookEventRecord();
+        record.eventId = eventId;
+        record.eventType = eventType;
+        record.sourceIncidentId = sourceIncidentId;
+        record.requestBodyHash = requestBodyHash;
+        record.webhookStatus = RESERVED;
+        return record;
     }
 
-    public void setEventId(String eventId) {
-        this.eventId = eventId;
-    }
-
-    public String getEventType() {
-        return eventType;
-    }
-
-    public void setEventType(String eventType) {
-        this.eventType = eventType;
-    }
-
-    public UUID getSourceIncidentId() {
-        return sourceIncidentId;
-    }
-
-    public void setSourceIncidentId(UUID sourceIncidentId) {
-        this.sourceIncidentId = sourceIncidentId;
-    }
-
-    public String getRequestBodyHash() {
-        return requestBodyHash;
-    }
-
-    public void setRequestBodyHash(String requestBodyHash) {
-        this.requestBodyHash = requestBodyHash;
-    }
-
-    public String getWebhookStatus() {
-        return webhookStatus;
-    }
-
-    public void setWebhookStatus(String webhookStatus) {
-        this.webhookStatus = webhookStatus;
-    }
-
-    public UUID getIncidentId() {
-        return incidentId;
-    }
-
-    public void setIncidentId(UUID incidentId) {
+    public void complete(
+            UUID incidentId, String incidentStatus, long incidentVersion, String responseBodyJson) {
+        this.webhookStatus = COMPLETED;
         this.incidentId = incidentId;
-    }
-
-    public String getIncidentStatus() {
-        return incidentStatus;
-    }
-
-    public void setIncidentStatus(String incidentStatus) {
         this.incidentStatus = incidentStatus;
-    }
-
-    public Long getIncidentVersion() {
-        return incidentVersion;
-    }
-
-    public void setIncidentVersion(Long incidentVersion) {
         this.incidentVersion = incidentVersion;
-    }
-
-    public String getResponseBodyJson() {
-        return responseBodyJson;
-    }
-
-    public void setResponseBodyJson(String responseBodyJson) {
         this.responseBodyJson = responseBodyJson;
+    }
+
+    public boolean isCompleted() {
+        return COMPLETED.equals(webhookStatus);
     }
 }

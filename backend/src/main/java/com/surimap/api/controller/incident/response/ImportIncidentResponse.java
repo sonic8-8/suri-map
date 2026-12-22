@@ -1,4 +1,4 @@
-package com.surimap.incident.controller.response;
+package com.surimap.api.controller.incident.response;
 
 import java.util.List;
 import java.util.UUID;

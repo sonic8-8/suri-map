@@ -1,16 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 
 import { ActionButton, StatusBadge, SuriMapLogo } from '../../../../shared';
-import { ApiError, createIdempotencyKey } from '../../../../shared/api/client';
-import { readSlotRows, readString } from '../../../../shared/model/boardSlotRows';
-import { useIncidentBoardQuery, type IncidentBoardResponse } from '../../../board/api/incidentBoardApi';
-import { useCloseIncidentMutation, type CloseIncidentResponse } from '../../../incident/api/incidentCommandApi';
-import { useIncidentDetailQuery, type IncidentDetailResponse } from '../../../incident/api/incidentReadApi';
-import {
-  useOperationalPeriodListQuery,
-  type OperationalPeriodListResponse,
-} from '../../../operationalPeriod/api/operationalPeriodApi';
-import { formatFieldStaffCount } from '../../model/fieldStaffCount';
+import { useIncidentClose } from '../hooks/useIncidentClose';
 import styles from './IncidentClosePage.module.css';
 
 type IncidentClosePageProps = {
@@ -19,51 +10,17 @@ type IncidentClosePageProps = {
   onOpenLogin: () => void;
 };
 
-type IncidentLifecycleStatus = '진행중' | '인계대기' | '종료';
-
-type MarkerSummary = {
-  total: number;
-  clue: number;
-  found: number;
-  field: number;
-  support: number;
-  note: number;
-};
-
 export function IncidentClosePage({ incidentId, onBackToIncidents, onOpenLogin }: IncidentClosePageProps) {
-  const detailQuery = useIncidentDetailQuery(incidentId);
-  const operationalPeriodQuery = useOperationalPeriodListQuery(incidentId);
-  const boardQuery = useIncidentBoardQuery({
-    incidentId,
-    includeSlots: ['marker', 'connection_status', 'op_toggle', 'op_history'],
-  });
-  const closeIncidentMutation = useCloseIncidentMutation();
-
+  const { viewModel, isLoading, isError, isClosing, closeErrorMessage, clearCloseError, closeIncident } =
+    useIncidentClose(incidentId);
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
   const [confirmText, setConfirmText] = useState('');
-  const [closeResponse, setCloseResponse] = useState<CloseIncidentResponse | null>(null);
-  const [closeErrorMessage, setCloseErrorMessage] = useState('');
-
-  const detail = detailQuery.data ?? null;
-  const activeDetail = detail?.status === 'OPEN' ? detail : null;
-  const terminalDetail = closeResponse ?? (detail?.status === 'CLOSED' ? detail : null);
-  const isClosed = Boolean(terminalDetail);
-  const incidentStatusLabel: IncidentLifecycleStatus = isClosed ? '종료' : '진행중';
-  const expectedConfirmText = createConfirmText(activeDetail, incidentId);
-  const canConfirmClose = confirmText.trim() === expectedConfirmText;
-  const board = boardQuery.data ?? null;
-  const markerSummary = useMemo(() => createMarkerSummary(board), [board]);
-  const markerSummaryText = formatMarkerSummary(markerSummary);
-  const fieldStaffCountLabel = formatFieldStaffCount(board, isClosed);
-  const currentOperationalPeriodLabel = formatCurrentOperationalPeriod(operationalPeriodQuery.data);
-  const openedAtLabel = activeDetail ? formatNullableDate(activeDetail.openedAt) : '-';
-  const missingPerson = activeDetail?.missingPerson ?? null;
-  const incidentTitle = activeDetail?.title ?? (terminalDetail ? '종료 사건' : '사건 종료 확인');
-  const timestampLabel = board?.serverTs ? formatKstDateTime(new Date(board.serverTs)) : formatKstDateTime(new Date());
+  const isClosed = viewModel.status === 'closed';
+  const canConfirmClose = confirmText.trim() === viewModel.expectedConfirmText && !isClosing;
 
   const openConfirm = () => {
     setConfirmText('');
-    setCloseErrorMessage('');
+    clearCloseError();
     setIsConfirmOpen(true);
   };
 
@@ -71,27 +28,9 @@ export function IncidentClosePage({ incidentId, onBackToIncidents, onOpenLogin }
     setIsConfirmOpen(false);
   };
 
-  const closeIncident = async () => {
-    if (!activeDetail || !canConfirmClose || closeIncidentMutation.isPending) {
-      return;
-    }
-
-    setCloseErrorMessage('');
-
-    try {
-      const response = await closeIncidentMutation.mutateAsync({
-        incidentId,
-        request: {
-          closeReason: 'WEB_FINAL_COMMAND',
-          confirmPersonalDataRemoval: true,
-        },
-        idempotencyKey: createIdempotencyKey('incident-close'),
-      });
-      setCloseResponse(response);
-      setIsConfirmOpen(false);
-    } catch (error) {
-      setCloseErrorMessage(getCloseErrorMessage(error));
-    }
+  const confirmClose = async () => {
+    if (!canConfirmClose) return;
+    if (await closeIncident()) closeConfirm();
   };
 
   return (
@@ -110,7 +49,7 @@ export function IncidentClosePage({ incidentId, onBackToIncidents, onOpenLogin }
               운영 채널 <b>WEB</b>
             </span>
             <span className={styles.metaDivider} aria-hidden="true" />
-            <span>{timestampLabel}</span>
+            <span>{viewModel.timestampLabel}</span>
             <span className={styles.metaDivider} aria-hidden="true" />
             <button type="button" className={styles.logoutButton} onClick={onOpenLogin}>
               로그아웃
@@ -122,22 +61,22 @@ export function IncidentClosePage({ incidentId, onBackToIncidents, onOpenLogin }
           <div className={styles.contextMain}>
             <div className={styles.contextTitle}>
               <strong>{isClosed ? '종료 사건 요약' : '사건 종료 확인'}</strong>
-              <span>{incidentTitle}</span>
+              <span>{viewModel.incidentTitle}</span>
             </div>
           </div>
           <span className={styles.contextDivider} aria-hidden="true" />
           <div className={styles.contextMetrics}>
             <div>
               <span>현재 OP</span>
-              <strong>{currentOperationalPeriodLabel}</strong>
+              <strong>{viewModel.currentOperationalPeriodLabel}</strong>
             </div>
             <div>
               <span>현장 인원</span>
-              <strong>{fieldStaffCountLabel}</strong>
+              <strong>{viewModel.fieldStaffCountLabel}</strong>
             </div>
             <div>
               <span>마커</span>
-              <strong>{formatCount(markerSummary?.total ?? null, '개')}</strong>
+              <strong>{viewModel.markerCountLabel}</strong>
             </div>
           </div>
           <div className={styles.contextActions}>
@@ -148,11 +87,11 @@ export function IncidentClosePage({ incidentId, onBackToIncidents, onOpenLogin }
 
       <section className={styles.content} aria-label="사건 종료 본문">
         <div className={styles.contentInner}>
-          {detailQuery.isLoading ? (
+          {isLoading ? (
             <section className={styles.statePanel} role="status" aria-live="polite">
               사건 정보를 불러오는 중입니다.
             </section>
-          ) : detailQuery.isError ? (
+          ) : isError ? (
             <section className={styles.statePanel} role="alert">
               <strong>사건 정보를 불러오지 못했습니다.</strong>
               <span>새로고침 후 다시 시도하거나 사건 목록으로 돌아가세요.</span>
@@ -163,15 +102,15 @@ export function IncidentClosePage({ incidentId, onBackToIncidents, onOpenLogin }
               <div className={styles.panelHeader}>
                 <div>
                   <p className={styles.eyebrow}>비식별 종료 요약</p>
-                  <h1>{incidentTitle}</h1>
+                  <h1>{viewModel.incidentTitle}</h1>
                 </div>
-                <StatusBadge status={incidentStatusLabel} tone="closed" size="lg" />
+                <StatusBadge status={viewModel.statusLabel} tone="closed" size="lg" />
               </div>
 
               <dl className={styles.summaryGrid}>
                 <div>
                   <dt>종료 시각</dt>
-                  <dd>{formatNullableDate(readClosedAt(terminalDetail))}</dd>
+                  <dd>{viewModel.closedAtLabel}</dd>
                 </div>
                 <div>
                   <dt>종료 처리</dt>
@@ -179,7 +118,7 @@ export function IncidentClosePage({ incidentId, onBackToIncidents, onOpenLogin }
                 </div>
                 <div>
                   <dt>OP 이력</dt>
-                  <dd>{formatCount(operationalPeriodQuery.data?.items.length ?? null, '차')}</dd>
+                  <dd>{viewModel.operationalPeriodCountLabel}</dd>
                 </div>
                 <div>
                   <dt>근무</dt>
@@ -187,11 +126,11 @@ export function IncidentClosePage({ incidentId, onBackToIncidents, onOpenLogin }
                 </div>
                 <div>
                   <dt>현장 인원</dt>
-                  <dd>{fieldStaffCountLabel}</dd>
+                  <dd>{viewModel.fieldStaffCountLabel}</dd>
                 </div>
                 <div>
                   <dt>마커 메타</dt>
-                  <dd>{formatCount(markerSummary?.total ?? null, '개')}</dd>
+                  <dd>{viewModel.markerCountLabel}</dd>
                 </div>
               </dl>
 
@@ -200,44 +139,44 @@ export function IncidentClosePage({ incidentId, onBackToIncidents, onOpenLogin }
                 실시간 스트림은 종료 사건 요약 화면에서 다시 노출하지 않습니다.
               </div>
             </section>
-          ) : activeDetail ? (
+          ) : viewModel.status === 'active' ? (
             <section className={styles.closePanel} aria-label="사건 종료 확인">
               <div className={styles.panelHeader}>
                 <div>
                   <p className={styles.eyebrow}>최종 명령</p>
                   <h1>사건 종료 전 최종 확인</h1>
                 </div>
-                <StatusBadge status={incidentStatusLabel} tone="active" size="lg" />
+                <StatusBadge status={viewModel.statusLabel} tone="active" size="lg" />
               </div>
 
               <dl className={styles.summaryGrid}>
                 <div>
                   <dt>사건명</dt>
-                  <dd>{activeDetail.title}</dd>
+                  <dd>{viewModel.incidentTitle}</dd>
                 </div>
                 <div>
                   <dt>실종자</dt>
-                  <dd>{missingPerson?.displayName?.trim() || '-'}</dd>
+                  <dd>{viewModel.missingPersonLabel}</dd>
                 </div>
                 <div>
                   <dt>최종 목격 위치</dt>
-                  <dd>{missingPerson?.lastSeenLocationText?.trim() || '-'}</dd>
+                  <dd>{viewModel.lastSeenLocationLabel}</dd>
                 </div>
                 <div>
                   <dt>접수 시각</dt>
-                  <dd>{openedAtLabel}</dd>
+                  <dd>{viewModel.openedAtLabel}</dd>
                 </div>
                 <div>
                   <dt>현재 OP</dt>
-                  <dd>{currentOperationalPeriodLabel}</dd>
+                  <dd>{viewModel.currentOperationalPeriodLabel}</dd>
                 </div>
                 <div>
                   <dt>현장 인원</dt>
-                  <dd>{fieldStaffCountLabel}</dd>
+                  <dd>{viewModel.fieldStaffCountLabel}</dd>
                 </div>
                 <div className={styles.wideSummaryItem}>
                   <dt>마커</dt>
-                  <dd>{markerSummaryText}</dd>
+                  <dd>{viewModel.markerSummaryLabel}</dd>
                 </div>
               </dl>
 
@@ -264,7 +203,7 @@ export function IncidentClosePage({ incidentId, onBackToIncidents, onOpenLogin }
         </div>
       </section>
 
-      {isConfirmOpen && activeDetail ? (
+      {isConfirmOpen && viewModel.status === 'active' ? (
         <div className={styles.modalOverlay} role="presentation">
           <section
             className={styles.modal}
@@ -274,9 +213,9 @@ export function IncidentClosePage({ incidentId, onBackToIncidents, onOpenLogin }
           >
             <h2 id="incident-close-modal-title">사건 종료 확인</h2>
             <p>
-              <b>{activeDetail.title}</b>을 종료합니다.
+              <b>{viewModel.incidentTitle}</b>을 종료합니다.
               <br />
-              계속하려면 확인 문구 <b>{expectedConfirmText}</b>을 입력하세요.
+              계속하려면 확인 문구 <b>{viewModel.expectedConfirmText}</b>을 입력하세요.
             </p>
             <label className={styles.confirmLabel}>
               확인 입력
@@ -284,17 +223,17 @@ export function IncidentClosePage({ incidentId, onBackToIncidents, onOpenLogin }
                 type="text"
                 value={confirmText}
                 onChange={(event) => setConfirmText(event.target.value)}
-                placeholder={expectedConfirmText}
+                placeholder={viewModel.expectedConfirmText}
                 autoFocus
               />
             </label>
             <div className={styles.modalActions}>
               <ActionButton label="취소" variant="secondary" onClick={closeConfirm} />
               <ActionButton
-                label={closeIncidentMutation.isPending ? '종료 처리 중' : '종료 확정'}
+                label={isClosing ? '종료 처리 중' : '종료 확정'}
                 variant="danger"
-                onClick={closeIncident}
-                disabled={!canConfirmClose || closeIncidentMutation.isPending}
+                onClick={confirmClose}
+                disabled={!canConfirmClose}
               />
             </div>
           </section>
@@ -302,124 +241,4 @@ export function IncidentClosePage({ incidentId, onBackToIncidents, onOpenLogin }
       ) : null}
     </main>
   );
-}
-
-function createConfirmText(detail: Extract<IncidentDetailResponse, { status: 'OPEN' }> | null, incidentId: string) {
-  return detail?.missingPerson?.displayName?.trim() || detail?.title?.trim() || incidentId;
-}
-
-function formatCurrentOperationalPeriod(response: OperationalPeriodListResponse | undefined) {
-  const periods = response?.items ?? [];
-  if (periods.length === 0) return '-';
-
-  const current =
-    periods.find((period) => period.id === response?.currentOpId) ??
-    periods.find((period) => period.status === 'ACTIVE') ??
-    [...periods].sort((left, right) => right.sequenceNumber - left.sequenceNumber)[0];
-
-  if (!current) return '-';
-  return `OP ${current.sequenceNumber}차 - ${formatOperationalPeriodReason(current.reason)}`;
-}
-
-function formatOperationalPeriodReason(reason: string) {
-  if (reason === 'INITIAL') return '초기 수색';
-  if (reason === 'RE_SEARCH') return '재수색';
-  if (reason === 'AREA_CHANGED') return '구역 변경';
-  if (reason === 'OTHER') return '기타';
-  return '수색';
-}
-
-function createMarkerSummary(board: IncidentBoardResponse | null): MarkerSummary | null {
-  if (!board) return null;
-
-  const rows = readSlotRows(board, 'marker');
-  if (rows.length === 0) {
-    return { total: 0, clue: 0, found: 0, field: 0, support: 0, note: 0 };
-  }
-
-  const summary: MarkerSummary = { total: rows.length, clue: 0, found: 0, field: 0, support: 0, note: 0 };
-  rows.forEach((row) => {
-    const markerType = readString(row, 'markerType') ?? readString(row, 'marker_type') ?? readString(row, 'type');
-    switch (markerType) {
-      case 'CLUE':
-        summary.clue += 1;
-        break;
-      case 'PERSON_FOUND':
-        summary.found += 1;
-        break;
-      case 'FIELD_CONDITION':
-        summary.field += 1;
-        break;
-      case 'SUPPORT_REQUEST':
-        summary.support += 1;
-        break;
-      case 'NOTE':
-        summary.note += 1;
-        break;
-      default:
-        summary.note += 1;
-        break;
-    }
-  });
-  return summary;
-}
-
-function formatMarkerSummary(summary: MarkerSummary | null) {
-  if (!summary) return '-';
-  return `${summary.total}개 (단서 ${summary.clue}, 발견 ${summary.found}, 지형 ${summary.field}, 지원 ${summary.support}, 메모 ${summary.note})`;
-}
-
-function readClosedAt(detail: CloseIncidentResponse | Extract<IncidentDetailResponse, { status: 'CLOSED' }> | null) {
-  if (!detail) return null;
-  return detail.closedAt ?? detail.terminalSnapshot.closedAt;
-}
-
-function formatCount(value: number | null, unit: string) {
-  return typeof value === 'number' ? `${value}${unit}` : '-';
-}
-
-function formatNullableDate(value: string | null | undefined) {
-  return value ? formatKstDateTime(new Date(value)) : '-';
-}
-
-function formatKstDateTime(date: Date) {
-  if (Number.isNaN(date.getTime())) return '-';
-
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Seoul',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-    hourCycle: 'h23',
-  })
-    .formatToParts(date)
-    .reduce<Record<string, string>>((dateParts, part) => {
-      dateParts[part.type] = part.value;
-      return dateParts;
-    }, {});
-
-  return `${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}`;
-}
-
-function getCloseErrorMessage(error: unknown) {
-  if (error instanceof ApiError) {
-    if (error.code === 'write_conflict') {
-      return '사건 종료 상태가 변경되었습니다. 새로고침 후 다시 시도하세요.';
-    }
-
-    if (error.code === 'role_denied') {
-      return '사건 종료 권한이 없습니다.';
-    }
-
-    if (error.code === 'incident_closed') {
-      return '이미 종료된 사건입니다.';
-    }
-
-    return `사건 종료 처리에 실패했습니다. (${error.code})`;
-  }
-
-  return '사건 종료 처리에 실패했습니다.';
 }

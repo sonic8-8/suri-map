@@ -1,7 +1,7 @@
-package com.surimap.incident.controller;
+package com.surimap.api.controller.incident;
 
-import com.surimap.incident.controller.request.ImportIncidentRequest;
-import com.surimap.incident.controller.response.ImportIncidentResponse;
+import com.surimap.api.controller.incident.request.ImportIncidentRequest;
+import com.surimap.api.controller.incident.response.ImportIncidentResponse;
 import com.surimap.incident.service.IncidentImportCommand;
 import com.surimap.incident.service.IncidentImportService;
 import jakarta.validation.Valid;

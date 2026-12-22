@@ -1,21 +1,20 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import { SuriMapLogo } from '../../../../shared';
 
 import {
-  incidentReadApi,
-  type ActiveIncidentDetailResponse,
-  type IncidentAssignmentSummary,
-  type IncidentDetailResponse,
-  type IncidentListItem,
+  incidentQueryKeys,
+  useIncidentDetailQueries,
+  useIncidentListQuery,
 } from '../../../incident/api/incidentReadApi';
 import type { LoginAccount } from '../../../login/presentation/types/login';
 import { ActionButton, StatusBadge, type StatusBadgeTone } from '../../../../shared';
-import { ApiError } from '../../../../shared/api/client';
 import { recordBoardOpenClicked } from '../../../board/model/boardMeasurement';
 import { openAssignedIncidentEventStream } from '../../../../shared/api/eventStream';
-import type { IncidentCard, IncidentStatus } from '../../domain/entities/Incident';
+import type { IncidentStatus } from '../../domain/entities/Incident';
+import { createIncidentCard, formatKstDateTime } from '../../model/incidentCardModel';
 import styles from './IncidentListPage.module.css';
 
 const INCIDENT_LIST_PAGE_SIZE = 12;
@@ -24,11 +23,6 @@ type IncidentListPageProps = {
   onOpenSituationBoard: (incidentId: string, activeOpId: string | null) => void;
   onOpenLogin: () => void;
   currentUserAccount: LoginAccount;
-};
-
-type IncidentCardSource = {
-  item: IncidentListItem;
-  detail: IncidentDetailResponse | null;
 };
 
 type TruncatedTooltipTextProps = {
@@ -119,171 +113,32 @@ function getStatusTone(status: IncidentStatus): StatusBadgeTone {
   return status === '진행 중' ? 'active' : 'closed';
 }
 
-function getIncidentStatus(status: string): IncidentStatus {
-  return status === 'CLOSED' ? '종료됨' : '진행 중';
-}
-
-function getListErrorMessage(error: unknown) {
-  if (error instanceof ApiError) {
-    if (error.code === 'channel_not_allowed') {
-      return '웹 채널에서 사건 목록을 조회할 수 없습니다.';
-    }
-
-    return `사건 목록을 불러오지 못했습니다. (${error.code})`;
-  }
-
-  return '사건 목록을 불러오지 못했습니다.';
-}
-
-function formatKstDateTime(date: Date) {
-  if (Number.isNaN(date.getTime())) return '-';
-
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Seoul',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  })
-    .formatToParts(date)
-    .reduce<Record<string, string>>((dateParts, part) => {
-      dateParts[part.type] = part.value;
-      return dateParts;
-    }, {});
-
-  return `${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}`;
-}
-
-async function loadIncidentCards(): Promise<{ cards: IncidentCard[]; items: IncidentListItem[] }> {
-  const response = await incidentReadApi.list();
-  const sources = await Promise.all(
-    response.items.map(async (item): Promise<IncidentCardSource> => {
-      try {
-        return { item, detail: await incidentReadApi.detail(item.incidentId) };
-      } catch {
-        return { item, detail: null };
-      }
-    }),
-  );
-
-  return {
-    cards: sources.map(createIncidentCard),
-    items: response.items,
-  };
-}
-
-function createIncidentCard({ item, detail }: IncidentCardSource): IncidentCard {
-  if (isActiveIncidentDetail(detail)) {
-    return createActiveIncidentCard(item, detail);
-  }
-
-  const status = getIncidentStatus(item.status);
-  return {
-    id: item.incidentId,
-    title: item.title,
-    status,
-    lastSeenLocationLabel: '-',
-    lastSeenAtLabel: '-',
-    timeKind: item.closedAt ? '종료 시각' : '접수 시각',
-    timeLabel: item.closedAt ? formatKstDateTime(new Date(item.closedAt)) : '-',
-    currentPhase: `v${item.version}`,
-    assignedOrganization: '-',
-    assignedTeam: '-',
-    activeOpId: item.activeOpId ?? null,
-  };
-}
-
-function createActiveIncidentCard(item: IncidentListItem, detail: ActiveIncidentDetailResponse): IncidentCard {
-  const missingPerson = detail.missingPerson;
-  const assignmentSummary = summarizeAssignments(detail.assignments);
-  const displayName = missingPerson?.displayName?.trim() || null;
-  const lastSeenLocation = missingPerson?.lastSeenLocationText?.trim() || null;
-  const lastSeenAt = missingPerson?.lastSeenAt ? formatKstDateTime(new Date(missingPerson.lastSeenAt)) : null;
-
-  return {
-    id: item.incidentId,
-    title: detail.title || item.title,
-    status: getIncidentStatus(detail.status),
-    lastSeenLocationLabel: lastSeenLocation ?? '-',
-    lastSeenAtLabel: lastSeenAt ?? '-',
-    timeKind: '접수 시각',
-    timeLabel: detail.openedAt ? formatKstDateTime(new Date(detail.openedAt)) : '-',
-    currentPhase: displayName ? `실종자 ${displayName}` : `v${detail.version}`,
-    assignedOrganization: assignmentSummary.organization,
-    assignedTeam: assignmentSummary.team,
-    activeOpId: item.activeOpId ?? null,
-  };
-}
-
-function summarizeAssignments(assignments: readonly IncidentAssignmentSummary[]) {
-  if (assignments.length === 0) {
-    return {
-      organization: '배정 없음',
-      team: '배정 없음',
-    };
-  }
-
-  const displayNames = assignments
-    .map((assignment) => assignment.accountDisplayName?.trim())
-    .filter((value): value is string => Boolean(value));
-  const roleCounts = countBy(assignments.map((assignment) => formatIncidentRole(assignment.incidentRole)));
-  const organizationCounts = countBy(
-    assignments.map((assignment) => formatOrganizationType(assignment.organizationType)),
-  );
-
-  return {
-    organization: formatCountSummary(organizationCounts),
-    team:
-      displayNames.length > 0 ? formatNameSummary(displayNames, assignments.length) : formatCountSummary(roleCounts),
-  };
-}
-
-function countBy(values: readonly string[]) {
-  return values.reduce<Record<string, number>>((counts, value) => {
-    counts[value] = (counts[value] ?? 0) + 1;
-    return counts;
-  }, {});
-}
-
-function formatCountSummary(counts: Record<string, number>) {
-  return Object.entries(counts)
-    .map(([label, count]) => `${label} ${count}`)
-    .join(', ');
-}
-
-function formatNameSummary(displayNames: readonly string[], totalCount: number) {
-  const [firstName] = displayNames;
-  if (!firstName) return `${totalCount}명 배정`;
-  const extraCount = totalCount - 1;
-  return extraCount > 0 ? `${firstName} 외 ${extraCount}명` : firstName;
-}
-
-function formatIncidentRole(role: string) {
-  if (role === 'MEMBER') return '대원';
-  if (role === 'FIELD_COMMANDER') return '현장지휘';
-  if (role === 'INCIDENT_COMMANDER') return '사건지휘';
-  return role || '역할미상';
-}
-
-function formatOrganizationType(type: string | null) {
-  if (type === 'MISSING_TEAM') return '실종팀';
-  if (type === 'SUPPORT_UNIT') return '지원부서';
-  if (type === 'POLICE_SUBSTATION') return '파출소';
-  return type || '조직미상';
-}
-
-function isActiveIncidentDetail(detail: IncidentDetailResponse | null): detail is ActiveIncidentDetailResponse {
-  return detail?.status === 'OPEN' && 'assignments' in detail;
-}
-
 export function IncidentListPage({ onOpenSituationBoard, onOpenLogin, currentUserAccount }: IncidentListPageProps) {
   const [pageNumber, setPageNumber] = useState(1);
   const [now, setNow] = useState(() => new Date());
-  const [incidents, setIncidents] = useState<IncidentCard[]>([]);
-  const [listErrorMessage, setListErrorMessage] = useState('');
-  const [isLoadingIncidents, setIsLoadingIncidents] = useState(false);
+  const [hasLoadedIncidents, setHasLoadedIncidents] = useState(false);
+  const [hasEventStreamError, setHasEventStreamError] = useState(false);
+  const queryClient = useQueryClient();
+  const listQuery = useIncidentListQuery();
+  const incidentItems = listQuery.data?.items ?? [];
+  const detailQueries = useIncidentDetailQueries(incidentItems.map((item) => item.incidentId));
+
+  const isEveryQueryFetched = listQuery.isFetched && detailQueries.every((query) => query.isFetched);
+  if (listQuery.data && isEveryQueryFetched && !hasLoadedIncidents) {
+    setHasLoadedIncidents(true);
+  }
+  const isLoadingIncidents = !isEveryQueryFetched && !hasLoadedIncidents;
+  const hasListError = hasEventStreamError || listQuery.isError || (listQuery.isFetched && !listQuery.data);
+  // 첫 조회에서는 상세가 모두 올 때까지 기다린다. 그 뒤에 추가된 사건은 상세가 온 다음 카드로 보여 준다.
+  const incidents = isLoadingIncidents
+    ? []
+    : incidentItems.flatMap((item, index) => {
+        const detailQuery = detailQueries[index];
+        if (!detailQuery.isFetched) return [];
+        return [createIncidentCard(item, detailQuery.isError ? null : (detailQuery.data ?? null))];
+      });
+  // 목록에 사건이 있어도 상세가 하나도 오지 않았으면 카드가 없다. 이때를 사건 없음과 구분한다.
+  const isWaitingForFirstCard = isLoadingIncidents || (incidents.length === 0 && !isEveryQueryFetched);
 
   const totalPages = Math.max(1, Math.ceil(incidents.length / INCIDENT_LIST_PAGE_SIZE));
   const activePage = Math.min(pageNumber, totalPages);
@@ -291,7 +146,7 @@ export function IncidentListPage({ onOpenSituationBoard, onOpenLogin, currentUse
   const visibleIncidents = incidents.slice(pageStartIndex, pageStartIndex + INCIDENT_LIST_PAGE_SIZE);
   const pageStartNumber = incidents.length === 0 ? 0 : pageStartIndex + 1;
   const pageEndNumber = Math.min(pageStartIndex + INCIDENT_LIST_PAGE_SIZE, incidents.length);
-  const isIncidentCountPlaceholder = isLoadingIncidents || (Boolean(listErrorMessage) && incidents.length === 0);
+  const isIncidentCountPlaceholder = isWaitingForFirstCard || (hasListError && incidents.length === 0);
   const activeIncidentCountLabel = isIncidentCountPlaceholder
     ? '-건'
     : `${incidents.filter((incident) => incident.status === '진행 중').length}건`;
@@ -300,36 +155,12 @@ export function IncidentListPage({ onOpenSituationBoard, onOpenLogin, currentUse
     ? '-건 표시'
     : `${incidents.length === 0 ? '0' : `${pageStartNumber}-${pageEndNumber}`}건 표시`;
 
-  useEffect(() => {
-    let ignore = false;
-
-    const loadAssignedIncidents = async () => {
-      setIsLoadingIncidents(true);
-      setListErrorMessage('');
-
-      try {
-        const result = await loadIncidentCards();
-
-        if (!ignore) {
-          setIncidents(result.cards);
-        }
-      } catch (error) {
-        if (!ignore) {
-          setListErrorMessage(getListErrorMessage(error));
-        }
-      } finally {
-        if (!ignore) {
-          setIsLoadingIncidents(false);
-        }
-      }
-    };
-
-    void loadAssignedIncidents();
-
-    return () => {
-      ignore = true;
-    };
-  }, [currentUserAccount.id]);
+  const refreshIncidents = async () => {
+    await queryClient.invalidateQueries({ queryKey: incidentQueryKeys.all });
+    if (queryClient.getQueryState(incidentQueryKeys.list())?.status === 'success') {
+      setHasEventStreamError(false);
+    }
+  };
 
   useEffect(() => {
     const abortController = new AbortController();
@@ -343,12 +174,12 @@ export function IncidentListPage({ onOpenSituationBoard, onOpenLogin, currentUse
           message.event === 'INCIDENT_CREATED' ||
           message.event === 'INCIDENT_ASSIGNMENT_CHANGED'
         ) {
-          void reloadAssignedIncidents();
+          void refreshIncidents();
         }
       },
-    }).catch((error) => {
+    }).catch(() => {
       if (!abortController.signal.aborted) {
-        setListErrorMessage(getListErrorMessage(error));
+        setHasEventStreamError(true);
       }
     });
 
@@ -369,12 +200,15 @@ export function IncidentListPage({ onOpenSituationBoard, onOpenLogin, currentUse
   const currentUserLabel = currentUserAccount.name;
   const currentTimeLabel = formatKstDateTime(now);
 
-  const reloadAssignedIncidents = async () => {
-    const result = await loadIncidentCards();
-    setIncidents(result.cards);
-    setListErrorMessage('');
-    return result.items;
-  };
+  const listErrorBlock = (
+    <div className={styles.emptyStateErrorBlock}>
+      <strong className={styles.emptyStateErrorTitle}>사건 목록을 불러오지 못했습니다.</strong>
+      <span className={styles.emptyStateErrorDescription}>네트워크 확인 후 재시도해주세요.</span>
+      <div className={styles.emptyStateActions}>
+        <ActionButton label="새로고침" onClick={() => void refreshIncidents()} disabled={isLoadingIncidents} />
+      </div>
+    </div>
+  );
 
   return (
     <main className={styles.page}>
@@ -419,11 +253,7 @@ export function IncidentListPage({ onOpenSituationBoard, onOpenLogin, currentUse
             </div>
           </div>
           <div className={styles.listContextActions}>
-            <ActionButton
-              label="새로고침"
-              onClick={() => void reloadAssignedIncidents()}
-              disabled={isLoadingIncidents}
-            />
+            <ActionButton label="새로고침" onClick={() => void refreshIncidents()} disabled={isLoadingIncidents} />
           </div>
         </section>
       </header>
@@ -432,19 +262,9 @@ export function IncidentListPage({ onOpenSituationBoard, onOpenLogin, currentUse
         <div className={styles.contentInner}>
           {visibleIncidents.length === 0 ? (
             <div className={styles.emptyState}>
-              {listErrorMessage ? (
-                <div className={styles.emptyStateErrorBlock}>
-                  <strong className={styles.emptyStateErrorTitle}>사건 목록을 불러오지 못했습니다.</strong>
-                  <span className={styles.emptyStateErrorDescription}>네트워크 확인 후 재시도해주세요.</span>
-                  <div className={styles.emptyStateActions}>
-                    <ActionButton
-                      label="새로고침"
-                      onClick={() => void reloadAssignedIncidents()}
-                      disabled={isLoadingIncidents}
-                    />
-                  </div>
-                </div>
-              ) : isLoadingIncidents ? (
+              {hasListError ? (
+                listErrorBlock
+              ) : isWaitingForFirstCard ? (
                 <div
                   role="status"
                   aria-live="polite"
@@ -462,6 +282,11 @@ export function IncidentListPage({ onOpenSituationBoard, onOpenLogin, currentUse
             </div>
           ) : (
             <div className={styles.cardGrid}>
+              {listQuery.isError ? (
+                <div className={styles.listErrorNotice} role="alert">
+                  {listErrorBlock}
+                </div>
+              ) : null}
               {visibleIncidents.map((incident) => (
                 <article
                   key={incident.id}
@@ -474,15 +299,7 @@ export function IncidentListPage({ onOpenSituationBoard, onOpenLogin, currentUse
                       </h2>
                       <span className={styles.importedBadge}>배정 사건</span>
                     </div>
-                    <div
-                      style={{
-                        display: 'flex',
-                        flexDirection: 'column',
-                        alignItems: 'flex-end',
-                        gap: '12px',
-                        minWidth: 0,
-                      }}
-                    >
+                    <div className={styles.cardActions}>
                       <StatusBadge
                         status={incident.status}
                         tone={getStatusTone(incident.status)}

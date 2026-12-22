@@ -34,42 +34,17 @@ public interface IncidentMapper {
             @Param("requestMethod") String requestMethod);
 
     void insertImportIdempotencyRecord(
-            @Param("id") UUID id,
-            @Param("idempotencyKey") String idempotencyKey,
-            @Param("requestBodyHash") String requestBodyHash,
-            @Param("requestPath") String requestPath,
-            @Param("requestMethod") String requestMethod,
-            @Param("idempotencyStatus") String idempotencyStatus,
-            @Param("now") Instant now);
+            @Param("record") IncidentImportIdempotencyRecord record, @Param("now") Instant now);
 
     void completeImportIdempotencyRecord(
-            @Param("idempotencyKey") String idempotencyKey,
-            @Param("requestPath") String requestPath,
-            @Param("requestMethod") String requestMethod,
+            @Param("record") IncidentImportIdempotencyRecord record,
             @Param("responseStatusCode") int responseStatusCode,
             @Param("responseBodyJson") String responseBodyJson,
-            @Param("resultEntityId") UUID resultEntityId,
-            @Param("resultEntityStatus") String resultEntityStatus,
-            @Param("resultEntityVersion") long resultEntityVersion,
             @Param("now") Instant now);
 
-    void insertIncident(
-            @Param("id") UUID id,
-            @Param("sourceIncidentId") UUID sourceIncidentId,
-            @Param("title") String title,
-            @Param("status") String status,
-            @Param("openedAt") Instant openedAt,
-            @Param("version") long version,
-            @Param("now") Instant now);
+    void insertIncident(@Param("incident") IncidentRecord incident, @Param("now") Instant now);
 
-    void insertMissingPerson(
-            @Param("incidentId") UUID incidentId,
-            @Param("displayName") String displayName,
-            @Param("photoObjectKey") String photoObjectKey,
-            @Param("appearanceText") String appearanceText,
-            @Param("lastSeenLocationText") String lastSeenLocationText,
-            @Param("lastSeenAt") Instant lastSeenAt,
-            @Param("importedAt") Instant importedAt);
+    void insertMissingPerson(@Param("missingPerson") MissingPersonRecord missingPerson);
 
     void insertIncidentAssignment(
             @Param("id") UUID id,

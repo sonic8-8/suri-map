@@ -2,12 +2,20 @@ package com.surimap.incident.domain;
 
 import java.time.Instant;
 import java.util.UUID;
+import lombok.AccessLevel;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
 
 /**
  * incident 테이블 row의 도메인 표현. mock-112 {@code sourceIncidentId}·내부 UUID·상태·버전을 보관하며 MyBatis mapper가
  * 읽고 쓴다.
  */
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class IncidentRecord {
+
+    private static final long INITIAL_VERSION = 1L;
 
     private UUID id;
     private UUID sourceIncidentId;
@@ -18,67 +26,36 @@ public class IncidentRecord {
     private UUID closedByAccountId;
     private long version;
 
-    public UUID getId() {
-        return id;
-    }
-
-    public void setId(UUID id) {
+    @Builder
+    private IncidentRecord(
+            UUID id,
+            UUID sourceIncidentId,
+            String title,
+            String status,
+            Instant openedAt,
+            Instant closedAt,
+            UUID closedByAccountId,
+            long version) {
         this.id = id;
-    }
-
-    public UUID getSourceIncidentId() {
-        return sourceIncidentId;
-    }
-
-    public void setSourceIncidentId(UUID sourceIncidentId) {
         this.sourceIncidentId = sourceIncidentId;
-    }
-
-    public String getTitle() {
-        return title;
-    }
-
-    public void setTitle(String title) {
         this.title = title;
-    }
-
-    public String getStatus() {
-        return status;
-    }
-
-    public void setStatus(String status) {
         this.status = status;
-    }
-
-    public Instant getOpenedAt() {
-        return openedAt;
-    }
-
-    public void setOpenedAt(Instant openedAt) {
         this.openedAt = openedAt;
-    }
-
-    public Instant getClosedAt() {
-        return closedAt;
-    }
-
-    public void setClosedAt(Instant closedAt) {
         this.closedAt = closedAt;
-    }
-
-    public UUID getClosedByAccountId() {
-        return closedByAccountId;
-    }
-
-    public void setClosedByAccountId(UUID closedByAccountId) {
         this.closedByAccountId = closedByAccountId;
-    }
-
-    public long getVersion() {
-        return version;
-    }
-
-    public void setVersion(long version) {
         this.version = version;
+    }
+
+    /** 112에서 가져온 사건을 진행 중 상태로 만든다. */
+    public static IncidentRecord open(
+            UUID id, UUID sourceIncidentId, String title, Instant openedAt) {
+        return builder()
+                .id(id)
+                .sourceIncidentId(sourceIncidentId)
+                .title(title)
+                .status(IncidentStatus.OPEN.name())
+                .openedAt(openedAt)
+                .version(INITIAL_VERSION)
+                .build();
     }
 }

@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.surimap.global.event.EventPublishRequest;
 import com.surimap.global.sse.ServerSentEventJob;
 import com.surimap.global.sse.ServerSentEventJobMapper;
+import com.surimap.incident.domain.IncidentRecord;
 import com.surimap.incident.repository.IncidentMapper;
 import com.surimap.maparea.support.PostGisIntegrationTestSupport;
 import java.time.Instant;
@@ -35,12 +36,14 @@ class SseSequenceMigrationTest extends PostGisIntegrationTestSupport {
         UUID pathId = UUID.randomUUID();
         Instant occurredAt = Instant.parse("2026-09-26T00:00:00Z");
         incidentMapper.insertIncident(
-                incidentId,
-                UUID.randomUUID(),
-                "Existing incident",
-                "OPEN",
-                occurredAt,
-                7L,
+                IncidentRecord.builder()
+                        .id(incidentId)
+                        .sourceIncidentId(UUID.randomUUID())
+                        .title("Existing incident")
+                        .status("OPEN")
+                        .openedAt(occurredAt)
+                        .version(7L)
+                        .build(),
                 occurredAt);
         insertSourceData(incidentId, markerId, pathId);
         List<String> statuses = List.of("COMPLETED", "PENDING", "FAILED", "DISPATCHING");

@@ -1,12 +1,12 @@
-package com.surimap.incident.controller;
+package com.surimap.api.controller.incident;
 
+import com.surimap.api.controller.incident.response.IncidentDetailResponse;
+import com.surimap.api.controller.incident.response.IncidentListResponse;
+import com.surimap.api.controller.incident.response.MissingPersonPhotoUrl;
 import com.surimap.common.auth.Channel;
 import com.surimap.common.auth.RequireChannel;
 import com.surimap.common.auth.RequireIncidentAccess;
 import com.surimap.common.auth.SuriMapAuthentication;
-import com.surimap.incident.controller.response.IncidentDetailResponse;
-import com.surimap.incident.controller.response.IncidentListResponse;
-import com.surimap.incident.controller.response.MissingPersonPhotoUrl;
 import com.surimap.incident.service.IncidentReadQueryService;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;

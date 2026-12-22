@@ -377,6 +377,15 @@
   min-width: 0;
 }
 
+/* 카드 우상단의 상태 배지와 상황판 이동 버튼을 세로로 배치한다. */
+.cardActions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 12px;
+  min-width: 0;
+}
+
 /* 카드 우상단 상태 배지를 모서리 쪽으로 살짝 붙인다. */
 .cardStatusBadge {
   margin: 0;
@@ -622,6 +631,21 @@
   justify-items: center;
   gap: 12px;
   transform: translateY(-10px);
+}
+
+/* 카드가 있을 때 목록 조회 실패를 카드 위에 한 줄 전체 너비로 알린다. */
+.listErrorNotice {
+  grid-column: 1 / -1;
+  padding: 20px;
+  border: 1px solid var(--color-border-default);
+  border-radius: 8px;
+  color: var(--color-fg-primary);
+  background: var(--color-bg-surface);
+  text-align: center;
+}
+
+.listErrorNotice .emptyStateErrorBlock {
+  transform: none;
 }
 
 /* 빈 상태 패널의 강조 문구다. */

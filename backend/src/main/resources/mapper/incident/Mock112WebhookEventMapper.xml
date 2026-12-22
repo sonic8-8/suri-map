@@ -44,11 +44,11 @@
             updated_at
         )
         VALUES (
-            #{eventId},
-            #{eventType},
-            #{sourceIncidentId,typeHandler=com.surimap.config.mybatis.UuidTypeHandler},
-            #{requestBodyHash},
-            'RESERVED',
+            #{event.eventId},
+            #{event.eventType},
+            #{event.sourceIncidentId,typeHandler=com.surimap.config.mybatis.UuidTypeHandler},
+            #{event.requestBodyHash},
+            #{event.webhookStatus},
             #{now},
             #{now}
         )
@@ -57,12 +57,12 @@
     <update id="complete">
         UPDATE mock112_webhook_event
         SET
-            webhook_status = 'COMPLETED',
-            incident_id = #{incidentId,typeHandler=com.surimap.config.mybatis.UuidTypeHandler},
-            incident_status = #{incidentStatus},
-            incident_version = #{incidentVersion},
-            response_body_json = #{responseBodyJson},
+            webhook_status = #{event.webhookStatus},
+            incident_id = #{event.incidentId,typeHandler=com.surimap.config.mybatis.UuidTypeHandler},
+            incident_status = #{event.incidentStatus},
+            incident_version = #{event.incidentVersion},
+            response_body_json = #{event.responseBodyJson},
             updated_at = #{now}
-        WHERE event_id = #{eventId}
+        WHERE event_id = #{event.eventId}
     </update>
 </mapper>

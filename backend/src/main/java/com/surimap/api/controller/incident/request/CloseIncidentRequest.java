@@ -1,4 +1,4 @@
-package com.surimap.incident.controller.request;
+package com.surimap.api.controller.incident.request;
 
 import jakarta.validation.constraints.NotBlank;
 

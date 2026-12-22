@@ -110,12 +110,12 @@
             updated_at
         )
         VALUES (
-            #{id, typeHandler=com.surimap.config.mybatis.UuidTypeHandler},
-            #{idempotencyKey},
-            #{requestBodyHash},
-            #{requestPath},
-            #{requestMethod},
-            #{idempotencyStatus},
+            #{record.id, typeHandler=com.surimap.config.mybatis.UuidTypeHandler},
+            #{record.idempotencyKey},
+            #{record.requestBodyHash},
+            #{record.requestPath},
+            #{record.requestMethod},
+            #{record.idempotencyStatus},
             #{now},
             #{now}
         )
@@ -124,19 +124,19 @@
     <update id="completeImportIdempotencyRecord">
         UPDATE idempotency_record
         SET
-            idempotency_status = 'COMPLETED',
-            incident_id = #{resultEntityId, typeHandler=com.surimap.config.mybatis.UuidTypeHandler},
+            idempotency_status = #{record.idempotencyStatus},
+            incident_id = #{record.resultEntityId, typeHandler=com.surimap.config.mybatis.UuidTypeHandler},
             response_status_code = #{responseStatusCode},
             response_body_json = #{responseBodyJson},
             response_body_format_version = 1,
             result_entity_type = 'incident',
-            result_entity_id = #{resultEntityId, typeHandler=com.surimap.config.mybatis.UuidTypeHandler},
-            result_entity_status = #{resultEntityStatus},
-            result_entity_version = #{resultEntityVersion},
+            result_entity_id = #{record.resultEntityId, typeHandler=com.surimap.config.mybatis.UuidTypeHandler},
+            result_entity_status = #{record.resultEntityStatus},
+            result_entity_version = #{record.resultEntityVersion},
             updated_at = #{now}
-        WHERE idempotency_key = #{idempotencyKey}
-          AND request_path = #{requestPath}
-          AND request_method = #{requestMethod}
+        WHERE idempotency_key = #{record.idempotencyKey}
+          AND request_path = #{record.requestPath}
+          AND request_method = #{record.requestMethod}
     </update>
 
     <insert id="insertIncident">
@@ -153,14 +153,14 @@
             updated_at
         )
         VALUES (
-            #{id, typeHandler=com.surimap.config.mybatis.UuidTypeHandler},
-            CAST(#{sourceIncidentId} AS UUID),
-            #{title},
-            #{status},
-            #{openedAt},
+            #{incident.id, typeHandler=com.surimap.config.mybatis.UuidTypeHandler},
+            CAST(#{incident.sourceIncidentId} AS UUID),
+            #{incident.title},
+            #{incident.status},
+            #{incident.openedAt},
             NULL,
             NULL,
-            #{version},
+            #{incident.version},
             #{now},
             #{now}
         )
@@ -177,13 +177,13 @@
             imported_at
         )
         VALUES (
-            #{incidentId, typeHandler=com.surimap.config.mybatis.UuidTypeHandler},
-            #{displayName},
-            #{photoObjectKey},
-            #{appearanceText},
-            #{lastSeenLocationText},
-            #{lastSeenAt},
-            #{importedAt}
+            #{missingPerson.incidentId, typeHandler=com.surimap.config.mybatis.UuidTypeHandler},
+            #{missingPerson.displayName},
+            #{missingPerson.photoObjectKey},
+            #{missingPerson.appearanceText},
+            #{missingPerson.lastSeenLocationText},
+            #{missingPerson.lastSeenAt},
+            #{missingPerson.importedAt}
         )
     </insert>
 
