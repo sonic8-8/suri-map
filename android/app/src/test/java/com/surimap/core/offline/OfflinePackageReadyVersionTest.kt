@@ -5,6 +5,7 @@ import com.surimap.core.database.SuriMapDatabase
 import com.surimap.core.map.OfflineTileCache
 import com.surimap.core.network.SuriMapApiClient
 import com.surimap.testing.StubCallFactory
+import com.surimap.testing.fakeAccessToken
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.runBlocking
@@ -120,6 +121,17 @@ class OfflinePackageReadyVersionTest {
         assertNull(installation()?.readyManifestVersion)
     }
 
+    // CursorWindow보다 큰 응답은 저장한 뒤 다시 읽을 수 없어 지워진다.
+    @Test
+    fun unsavedOverallSearchAreaKeepsPreviousReadyVersion() = runBlocking {
+        install(manifest(version = 1)) { TILE_BYTES }
+
+        val result = install(manifest(version = 2, areaId = "x".repeat(3 * 1024 * 1024))) { TILE_BYTES }
+
+        assertEquals(OfflinePackageInstallResult.Retry, result)
+        assertEquals(1, installation()?.readyManifestVersion)
+    }
+
     @Test
     fun downloadedStyleAndGlyphAreReadFromTileCache() = runBlocking {
         install(manifest(version = 1)) { TILE_BYTES }
@@ -177,7 +189,8 @@ class OfflinePackageReadyVersionTest {
             apiClient = SuriMapApiClient(baseUrl = "https://suri-map.internal", callFactory = callFactory)
         ),
         fetchBytes = { item -> if (item.itemType == "TILE") fetchBytes(item) else assetBytes(item) },
-        offlineTileCache = tileCache
+        offlineTileCache = tileCache,
+        accessTokenProvider = { fakeAccessToken("account-a", 0L) }
     ).install(OfflinePackageWorkerInstallRequest(incidentId = INCIDENT_ID, policePhoneId = POLICE_PHONE_ID))
 
     private suspend fun installation() = database.offlinePackageInstallationDao().find(INCIDENT_ID, POLICE_PHONE_ID)
@@ -185,7 +198,12 @@ class OfflinePackageReadyVersionTest {
     private fun validAssetBytes(item: OfflinePackageDownloadItem): ByteArray =
         if (item.itemType == "STYLE") STYLE_BYTES else GLYPH_BYTES
 
-    private fun manifest(version: Int, tileColumns: List<Int> = listOf(27935), withStyle: Boolean = true): String {
+    private fun manifest(
+        version: Int,
+        tileColumns: List<Int> = listOf(27935),
+        withStyle: Boolean = true,
+        areaId: String = "overall-001"
+    ): String {
         val tiles =
             tileColumns.joinToString(",") { x ->
                 """{"styleId":"osm-local","z":15,"x":$x,"y":12960,"checksum":"$TILE_HASH","bytes":10}"""
@@ -199,6 +217,11 @@ class OfflinePackageReadyVersionTest {
             {
               "manifestId": "manifest-$version",
               "manifestVersion": $version,
+              "operationalPeriods": [{"opId": "op-active", "status": "ACTIVE"}],
+              "overallSearchArea": {
+                "areaId": "$areaId",
+                "polygon": [[126.97, 35.12], [127.01, 35.12], [127.01, 35.15], [126.97, 35.12]]
+              },
               "tileItems": [$tiles],
               "mapAssetItems": [$mapAssets],
               "packageItems": [
