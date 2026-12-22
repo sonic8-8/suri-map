@@ -19,8 +19,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class Mock112WebhookService {
 
-    private static final String COMPLETED = "COMPLETED";
-
     private final Mock112WebhookEventMapper webhookEventMapper;
     private final IncidentImportService incidentImportService;
     private final IncidentAssignmentImportService assignmentImportService;
@@ -56,12 +54,13 @@ public class Mock112WebhookService {
         }
 
         Instant now = clock.instant();
-        webhookEventMapper.insertReserved(
-                command.eventId(),
-                eventType.name(),
-                command.sourceIncidentId(),
-                command.requestBodyHash(),
-                now);
+        Mock112WebhookEventRecord event =
+                Mock112WebhookEventRecord.reserve(
+                        command.eventId(),
+                        eventType.name(),
+                        command.sourceIncidentId(),
+                        command.requestBodyHash());
+        webhookEventMapper.insertReserved(event, now);
 
         Mock112WebhookResult result =
                 switch (eventType) {
@@ -69,13 +68,9 @@ public class Mock112WebhookService {
                     case INCIDENT_ASSIGNMENT_CHANGED -> importAssignmentChanges(command);
                     case INCIDENT_CLOSED -> closeIncident(command);
                 };
-        webhookEventMapper.complete(
-                command.eventId(),
-                result.incidentId(),
-                result.status(),
-                result.version(),
-                responseBodyJson(result),
-                now);
+        event.complete(
+                result.incidentId(), result.status(), result.version(), responseBodyJson(result));
+        webhookEventMapper.complete(event, now);
         return result;
     }
 
@@ -149,7 +144,7 @@ public class Mock112WebhookService {
         if (!Objects.equals(existing.getRequestBodyHash(), requestBodyHash)) {
             throw new IncidentApiException("idempotency_mismatch", HttpStatus.CONFLICT);
         }
-        if (!COMPLETED.equals(existing.getWebhookStatus()) || existing.getIncidentId() == null) {
+        if (!existing.isCompleted() || existing.getIncidentId() == null) {
             throw new IncidentApiException("write_conflict", HttpStatus.CONFLICT);
         }
         return new Mock112WebhookResult(

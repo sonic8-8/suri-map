@@ -12,23 +12,22 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 
+import { useIncidentDetailQuery } from '../../api/incidentReadApi';
 import {
-  useIncidentDetailQuery,
-  type IncidentAssignmentSummary,
-  type IncidentDetailResponse,
-  type IncidentMissingPersonSummary,
-} from '../../api/incidentReadApi';
-import {
-  useOperationalPeriodListQuery,
-  type OperationalPeriodListResponse,
-} from '../../../operationalPeriod/api/operationalPeriodApi';
+  createIncidentContext,
+  createIncidentDetailViewModel,
+  createPageTitle,
+  formatKstDateTime,
+  formatSearchRound,
+  type AssignmentRowViewModel,
+  type DetailRowViewModel,
+  type IncidentStatusTone,
+  type IncidentSummaryViewModel,
+  type MissingPersonViewModel,
+} from '../../model/incidentDetailViewModel';
+import { useOperationalPeriodListQuery } from '../../../operationalPeriod/api/operationalPeriodApi';
 import type { LoginAccount } from '../../../login/presentation/types/login';
-import {
-  formatIncidentContextEyebrow,
-  SuriMapPageHeader,
-  type MarkerNotification,
-  type SuriMapPageHeaderIncidentContext,
-} from '../../../../shared/ui';
+import { SuriMapPageHeader, type MarkerNotification } from '../../../../shared/ui';
 import { useBrowserBackToIncidentList } from '../../../../shared/hooks/useBrowserBackToIncidentList';
 import styles from './IncidentDetailPage.module.css';
 
@@ -71,7 +70,8 @@ export function IncidentDetailPage({
   const operationalPeriodQuery = useOperationalPeriodListQuery(incidentId);
   const detail = detailQuery.data ?? null;
   const currentAccountLabel = currentUserAccount.name;
-  const timestampLabel = formatKstDateTime(new Date());
+  const now = new Date();
+  const timestampLabel = formatKstDateTime(now);
   const incidentContext = useMemo(() => createIncidentContext(detail), [detail]);
   const isClosed = detail?.status === 'CLOSED';
   const searchRoundLabel = formatSearchRound(
@@ -80,6 +80,7 @@ export function IncidentDetailPage({
     operationalPeriodQuery.isError,
   );
   const canOpenIncidentClose = detail?.status === 'OPEN';
+  const viewModel = detail ? createIncidentDetailViewModel({ detail, searchRoundLabel, now }) : null;
 
   const handleCloseIncident = () => {
     if (!canOpenIncidentClose) return;
@@ -155,41 +156,22 @@ export function IncidentDetailPage({
               </button>
             </div>
           </div>
-        ) : detail ? (
+        ) : viewModel ? (
           <div className={styles.contentGrid}>
             <section className={styles.panel} aria-label="사건 정보">
               <SectionTitle icon="▤" title="사건 정보" description="사건 진행 상태와 주요 시각입니다." />
-              <dl className={styles.definitionList}>
-                <DetailRow
-                  label="진행 상태"
-                  value={detail.status === 'CLOSED' ? '종료' : '진행 중'}
-                  tone={detail.status === 'CLOSED' ? 'closed' : 'active'}
-                />
-                <DetailRow label="수색 차수" value={searchRoundLabel} />
-                {'openedAt' in detail ? (
-                  <DetailRow label="접수 시각" value={formatNullableDate(detail.openedAt)} />
-                ) : null}
-                {'closedAt' in detail ? (
-                  <DetailRow label="종료 시각" value={formatNullableDate(detail.closedAt)} />
-                ) : null}
-                {'title' in detail ? <DetailRow label="사건명" value={detail.title} /> : null}
-                {'writeDisabledReason' in detail ? (
-                  <DetailRow label="수정 제한" value={formatWriteDisabledReason(detail.writeDisabledReason)} />
-                ) : null}
-                {'assignments' in detail ? (
-                  <DetailRow label="참여 계정" value={`${detail.assignments.length}개`} />
-                ) : null}
-              </dl>
-              <AdditionalNotice title="특이 사항" value={readAdditionalNotice(detail)} />
+              <DetailRows rows={viewModel.infoRows} />
+              <AdditionalNotice title="특이 사항" value={viewModel.additionalNotice} />
             </section>
 
-            {'missingPerson' in detail ? <MissingPersonPanel detail={detail} /> : <TerminalPanel detail={detail} />}
+            {viewModel.missingPerson ? <MissingPersonPanel missingPerson={viewModel.missingPerson} /> : null}
+            {viewModel.terminalRows ? <TerminalPanel rows={viewModel.terminalRows} /> : null}
 
-            {'assignments' in detail ? (
-              <AssignmentPanel incidentId={detail.incidentId} assignments={detail.assignments} />
+            {viewModel.assignments ? (
+              <AssignmentPanel incidentId={viewModel.incidentId} assignments={viewModel.assignments} />
             ) : null}
 
-            <IncidentSummaryPanel detail={detail} nowLabel={timestampLabel} />
+            <IncidentSummaryPanel summary={viewModel.summary} />
           </div>
         ) : null}
       </div>
@@ -197,7 +179,7 @@ export function IncidentDetailPage({
   );
 }
 
-function HeroMetric({ label, value, tone }: { label: string; value: string; tone?: 'active' | 'closed' }) {
+function HeroMetric({ label, value, tone }: { label: string; value: string; tone?: IncidentStatusTone }) {
   return (
     <div className={styles.heroMetric}>
       <span className={styles.heroMetricLabel}>
@@ -215,20 +197,16 @@ function HeroMetric({ label, value, tone }: { label: string; value: string; tone
   );
 }
 
-function MissingPersonPanel({ detail }: { detail: Extract<IncidentDetailResponse, { status: 'OPEN' }> }) {
-  const missingPerson = detail.missingPerson;
+function MissingPersonPanel({ missingPerson }: { missingPerson: MissingPersonViewModel }) {
+  const { person, additionalNotice } = missingPerson;
 
   return (
     <section className={`${styles.panel} ${styles.missingPanel}`} aria-label="실종자 정보">
       <SectionTitle icon="♙" title="실종자 정보" description="현장 확인에 필요한 실종자 요약입니다." />
-      {missingPerson ? (
+      {person ? (
         <div className={styles.missingPersonLayout}>
-          {missingPerson.photoUrl ? (
-            <img
-              className={styles.missingPersonPhoto}
-              src={missingPerson.photoUrl}
-              alt={`${missingPerson.displayName} 사진`}
-            />
+          {person.photoUrl ? (
+            <img className={styles.missingPersonPhoto} src={person.photoUrl} alt={`${person.displayName} 사진`} />
           ) : (
             <div className={styles.photoStub} aria-label="실종자 사진 미리보기 없음">
               <span className={styles.photoIcon}>
@@ -237,43 +215,26 @@ function MissingPersonPanel({ detail }: { detail: Extract<IncidentDetailResponse
               <span className={styles.photoFallbackLabel}>사진 없음</span>
             </div>
           )}
-          <dl className={styles.definitionList}>
-            <DetailRow label="이름" value={missingPerson.displayName} />
-            <DetailRow label="사진" value={formatPhotoStatus(missingPerson)} />
-            <DetailRow label="최종 목격 시각" value={formatNullableDate(missingPerson.lastSeenAt)} />
-            <DetailRow label="최종 목격 장소" value={missingPerson.lastSeenLocationText} />
-            <DetailRow label="인상착의" value={missingPerson.appearanceText} />
-          </dl>
+          <DetailRows rows={person.rows} />
         </div>
       ) : (
         <div className={styles.emptyState}>실종자 요약 정보가 없습니다.</div>
       )}
-      <AdditionalNotice title="특이 사항" value={readAdditionalNotice(missingPerson)} />
+      <AdditionalNotice title="특이 사항" value={additionalNotice} />
     </section>
   );
 }
 
-function TerminalPanel({ detail }: { detail: Extract<IncidentDetailResponse, { status: 'CLOSED' }> }) {
+function TerminalPanel({ rows }: { rows: DetailRowViewModel[] }) {
   return (
     <section className={`${styles.panel} ${styles.missingPanel}`} aria-label="종료 정보">
       <SectionTitle icon="▧" title="종료 정보" description="종료된 사건의 열람 상태입니다." />
-      <dl className={styles.definitionList}>
-        <DetailRow label="진행 상태" value="종료" tone="closed" />
-        <DetailRow label="기록 상태" value={formatTerminalRecordStatus(detail.terminalSnapshot.status)} />
-        <DetailRow label="종료 시각" value={formatNullableDate(detail.terminalSnapshot.closedAt)} />
-        <DetailRow label="수정 제한" value={formatWriteDisabledReason(detail.terminalSnapshot.writeDisabledReason)} />
-      </dl>
+      <DetailRows rows={rows} />
     </section>
   );
 }
 
-function AssignmentPanel({
-  incidentId,
-  assignments,
-}: {
-  incidentId: string;
-  assignments: IncidentAssignmentSummary[];
-}) {
+function AssignmentPanel({ incidentId, assignments }: { incidentId: string; assignments: AssignmentRowViewModel[] }) {
   const [assignmentPage, setAssignmentPage] = useState(1);
   const totalPages = Math.max(1, Math.ceil(assignments.length / ASSIGNMENT_PAGE_SIZE));
   const currentPage = Math.min(assignmentPage, totalPages);
@@ -299,14 +260,14 @@ function AssignmentPanel({
               <span>배정 시각</span>
             </div>
             {visibleAssignments.map((assignment) => (
-              <article key={`${assignment.accountId}-${assignment.incidentRole}`} className={styles.assignmentRow}>
-                <strong>{formatAssignmentDisplayName(assignment)}</strong>
+              <article key={assignment.key} className={styles.assignmentRow}>
+                <strong>{assignment.displayName}</strong>
                 <span>
-                  <Badge>{formatIncidentRole(assignment.incidentRole)}</Badge>
+                  <Badge>{assignment.roleLabel}</Badge>
                 </span>
-                <span>{formatAccountType(assignment.accountType)}</span>
-                <span>{formatOrganizationType(assignment.organizationType)}</span>
-                <span>{formatNullableDate(assignment.assignedAt)}</span>
+                <span>{assignment.accountTypeLabel}</span>
+                <span>{assignment.organizationLabel}</span>
+                <span>{assignment.assignedAtLabel}</span>
               </article>
             ))}
           </div>
@@ -380,46 +341,26 @@ function AssignmentPanel({
   );
 }
 
-function IncidentSummaryPanel({ detail, nowLabel }: { detail: IncidentDetailResponse; nowLabel: string }) {
-  const openedAt = 'openedAt' in detail ? detail.openedAt : null;
-  const missingPerson = 'missingPerson' in detail ? detail.missingPerson : null;
-  const assignments = 'assignments' in detail ? detail.assignments : [];
-  const lastSeenAt = missingPerson?.lastSeenAt ?? null;
-
+function IncidentSummaryPanel({ summary }: { summary: IncidentSummaryViewModel }) {
   return (
     <section className={`${styles.panel} ${styles.summaryPanel}`} aria-label="사건 요약">
       <SectionTitle icon="▥" title="사건 요약" description="주요 정보와 현황을 한눈에 확인합니다." />
       <div className={styles.summaryMetrics}>
-        <SummaryMetric
-          icon="▣"
-          label="접수 시각"
-          value={formatDateOnly(openedAt)}
-          subValue={formatTimeOnly(openedAt)}
-        />
+        <SummaryMetric icon="▣" label="접수 시각" value={summary.openedDateLabel} subValue={summary.openedTimeLabel} />
         <SummaryMetric
           icon="◷"
           label="최종 목격 시각"
-          value={formatDateOnly(lastSeenAt)}
-          subValue={formatTimeOnly(lastSeenAt)}
+          value={summary.lastSeenDateLabel}
+          subValue={summary.lastSeenTimeLabel}
         />
-        <SummaryMetric
-          icon="⌛"
-          label="경과 시간"
-          value={formatElapsedSince(openedAt)}
-          subValue={`기준: ${nowLabel}`}
-        />
+        <SummaryMetric icon="⌛" label="경과 시간" value={summary.elapsedLabel} subValue={summary.elapsedBaseLabel} />
         <SummaryMetric
           icon="♚"
           label="참여 계정"
-          value={`${assignments.length}개`}
-          subValue={formatAssignmentRoleSummary(assignments)}
+          value={summary.assignmentCountLabel}
+          subValue={summary.assignmentRoleSummary}
         />
-        <SummaryMetric
-          icon="▤"
-          label="정보 버전"
-          value={formatIncidentContextEyebrow(detail.version)}
-          subValue="최신 정보"
-        />
+        <SummaryMetric icon="▤" label="정보 버전" value={summary.versionLabel} subValue="최신 정보" />
       </div>
     </section>
   );
@@ -513,28 +454,6 @@ function getSectionIcon(icon: string, title: string): LucideIcon {
   return FileText;
 }
 
-function readAdditionalNotice(source: unknown) {
-  if (!source || typeof source !== 'object') return null;
-  const record = source as Record<string, unknown>;
-  const keys = [
-    'additionalNotice',
-    'additionalNote',
-    'additionalNotes',
-    'additionalInformation',
-    'additionalMessage',
-    'notice',
-    'memo',
-    'remark',
-  ];
-
-  for (const key of keys) {
-    const value = record[key];
-    if (typeof value === 'string' && value.trim()) return value.trim();
-  }
-
-  return null;
-}
-
 function getSummaryMetricIcon(icon: string, label: string): LucideIcon {
   switch (icon) {
     case '\u25f7':
@@ -568,15 +487,17 @@ function getSummaryMetricIcon(icon: string, label: string): LucideIcon {
   return CalendarClock;
 }
 
-function DetailRow({
-  label,
-  value,
-  tone,
-}: {
-  label: string;
-  value: string | null | undefined;
-  tone?: 'active' | 'closed';
-}) {
+function DetailRows({ rows }: { rows: DetailRowViewModel[] }) {
+  return (
+    <dl className={styles.definitionList}>
+      {rows.map((row) => (
+        <DetailRow key={row.label} {...row} />
+      ))}
+    </dl>
+  );
+}
+
+function DetailRow({ label, value, tone }: DetailRowViewModel) {
   const displayValue = value?.trim() || '-';
   return (
     <div>
@@ -586,7 +507,7 @@ function DetailRow({
   );
 }
 
-function Badge({ children, tone = 'neutral' }: { children: string; tone?: 'active' | 'closed' | 'neutral' }) {
+function Badge({ children, tone = 'neutral' }: { children: string; tone?: IncidentStatusTone | 'neutral' }) {
   return (
     <span
       className={`${styles.badge} ${tone === 'active' ? styles.badgeActive : tone === 'closed' ? styles.badgeClosed : ''}`}
@@ -594,185 +515,4 @@ function Badge({ children, tone = 'neutral' }: { children: string; tone?: 'activ
       {children}
     </span>
   );
-}
-
-function createIncidentContext(detail: IncidentDetailResponse | null): SuriMapPageHeaderIncidentContext {
-  if (detail?.status === 'CLOSED') {
-    return {
-      avatarLabel: '종료',
-      eyebrow: formatIncidentContextEyebrow(detail.version),
-      title: '종료된 실종 사건',
-      metrics: [
-        { label: '종료 시각', value: formatNullableDate(detail.closedAt) },
-        { label: '수정 제한', value: formatWriteDisabledReason(detail.writeDisabledReason) },
-        { label: '기록 상태', value: formatTerminalRecordStatus(detail.terminalSnapshot.status) },
-      ],
-      statusLabel: '종료',
-      statusTone: 'terminal',
-    };
-  }
-
-  const missingPerson = detail?.missingPerson ?? null;
-  const displayName = missingPerson?.displayName?.trim() || null;
-
-  return {
-    avatarLabel: displayName ? displayName.slice(0, 4) : '사건',
-    eyebrow: formatIncidentContextEyebrow(detail?.version),
-    title: detail?.title || (displayName ? `${displayName} 실종 사건` : '실종 사건'),
-    metrics: [
-      { label: '실종자', value: displayName ?? '-' },
-      {
-        label: '최종 목격',
-        value: createLastSeenLabel(missingPerson?.lastSeenAt, missingPerson?.lastSeenLocationText),
-      },
-      { label: '참여 계정', value: detail ? `${detail.assignments.length}개` : '-' },
-    ],
-    statusLabel: '진행 중',
-    statusTone: 'active',
-  };
-}
-
-function createPageTitle(detail: IncidentDetailResponse | null) {
-  if (!detail) return '사건 정보를 불러오는 중';
-  if (detail.status === 'CLOSED') return '종료된 실종 사건';
-  return detail.title || `${detail.missingPerson?.displayName ?? '실종자'} 실종 사건`;
-}
-
-function formatSearchRound(response: OperationalPeriodListResponse | undefined, isLoading: boolean, isError: boolean) {
-  if (isLoading) return '확인 중';
-  if (isError) return '확인 실패';
-
-  const periods = response?.items ?? [];
-  if (periods.length === 0) return '미지정';
-
-  const currentPeriod =
-    periods.find((period) => period.id === response?.currentOpId) ??
-    periods.find((period) => period.status === 'ACTIVE') ??
-    [...periods].sort((left, right) => right.sequenceNumber - left.sequenceNumber)[0];
-
-  return currentPeriod ? `${currentPeriod.sequenceNumber}차` : '미지정';
-}
-
-function createLastSeenLabel(lastSeenAt: string | undefined, lastSeenLocationText: string | undefined) {
-  const timeLabel = lastSeenAt ? formatKstDateTime(new Date(lastSeenAt)) : null;
-  const locationLabel = lastSeenLocationText?.trim() || null;
-
-  if (timeLabel && locationLabel) return `${timeLabel} / ${locationLabel}`;
-  return timeLabel ?? locationLabel ?? '-';
-}
-
-function formatNullableDate(value: string | null | undefined) {
-  return value ? formatKstDateTime(new Date(value)) : '-';
-}
-
-function formatDateOnly(value: string | null | undefined) {
-  if (!value) return '-';
-  const formatted = formatKstDateTime(new Date(value));
-  return formatted === '-' ? '-' : formatted.slice(0, 10);
-}
-
-function formatTimeOnly(value: string | null | undefined) {
-  if (!value) return '-';
-  const formatted = formatKstDateTime(new Date(value));
-  return formatted === '-' ? '-' : formatted.slice(11);
-}
-
-function formatElapsedSince(value: string | null | undefined) {
-  if (!value) return '-';
-  const startedAt = new Date(value).getTime();
-  if (Number.isNaN(startedAt)) return '-';
-  const diffMs = Math.max(0, Date.now() - startedAt);
-  const totalMinutes = Math.floor(diffMs / 60000);
-  const days = Math.floor(totalMinutes / 1440);
-  const hours = Math.floor((totalMinutes % 1440) / 60);
-  const minutes = totalMinutes % 60;
-  if (days > 0) return `${days}일 ${hours}시간`;
-  if (hours > 0) return `${hours}시간 ${minutes}분`;
-  return `${minutes}분`;
-}
-
-function formatAssignmentRoleSummary(assignments: IncidentAssignmentSummary[]) {
-  const field = assignments.filter((assignment) => assignment.incidentRole === 'FIELD_COMMANDER').length;
-  const support = assignments.filter((assignment) => assignment.incidentRole === 'MEMBER').length;
-  const commander = assignments.filter((assignment) => assignment.incidentRole === 'INCIDENT_COMMANDER').length;
-  const values = [
-    commander > 0 ? `지휘 ${commander}` : null,
-    field > 0 ? `현장 ${field}` : null,
-    support > 0 ? `지원 ${support}` : null,
-  ].filter(Boolean);
-  return values.join(' · ') || '역할 확인 필요';
-}
-
-function formatKstDateTime(date: Date) {
-  if (Number.isNaN(date.getTime())) return '-';
-
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Seoul',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-    hourCycle: 'h23',
-  })
-    .formatToParts(date)
-    .reduce<Record<string, string>>((dateParts, part) => {
-      dateParts[part.type] = part.value;
-      return dateParts;
-    }, {});
-
-  return `${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}`;
-}
-
-function formatPhotoStatus(missingPerson: IncidentMissingPersonSummary) {
-  if (missingPerson.photoUrl || missingPerson.photoObjectKey) return '등록됨';
-  return '없음';
-}
-
-function formatAssignmentDisplayName(assignment: IncidentAssignmentSummary) {
-  const displayName = assignment.accountDisplayName?.trim();
-  if (displayName) return displayName;
-
-  const values = [
-    formatOrganizationType(assignment.organizationType),
-    formatAccountType(assignment.accountType),
-    formatIncidentRole(assignment.incidentRole),
-  ].filter((value) => value !== '-');
-
-  return values.join(' ') || '참여 계정';
-}
-
-function formatAccountType(value: string | null) {
-  if (value === 'TEAM') return '팀';
-  if (value === 'PATROL_CAR') return '순찰차';
-  if (value === 'COMMAND') return '지휘';
-  return value ? '기타 계정' : '-';
-}
-
-function formatOrganizationType(value: string | null) {
-  if (value === 'MISSING_TEAM') return '실종팀';
-  if (value === 'SUPPORT_UNIT') return '지원부대';
-  if (value === 'POLICE_SUBSTATION') return '파출소';
-  return value ? '기타 조직' : '-';
-}
-
-function formatIncidentRole(value: string) {
-  if (value === 'MEMBER') return '수색 대원';
-  if (value === 'FIELD_COMMANDER') return '현장 지휘';
-  if (value === 'INCIDENT_COMMANDER') return '사건 지휘';
-  return value ? '참여 계정' : '-';
-}
-
-function formatTerminalRecordStatus(value: string) {
-  if (value === 'CLOSED') return '종료 기록 보존';
-  if (value === 'PURGED') return '데이터 삭제 완료';
-  return value ? '기록 확인됨' : '-';
-}
-
-function formatWriteDisabledReason(value: string) {
-  if (value === 'incident_closed') return '사건 종료 후 수정 불가';
-  if (value === 'purged') return '데이터 삭제 완료';
-  if (value === 'none') return '제한 없음';
-  return value ? '수정 제한' : '-';
 }

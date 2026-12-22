@@ -24,6 +24,7 @@ import com.surimap.global.sse.ServerSentEventMessage;
 import com.surimap.global.sse.ServerSentEventRefetchRequiredException;
 import com.surimap.global.sse.ServerSentEventStream;
 import com.surimap.global.sse.ServerSentEventTestSupport;
+import com.surimap.incident.domain.IncidentRecord;
 import com.surimap.incident.repository.IncidentMapper;
 import com.surimap.maparea.support.PostGisIntegrationTestSupport;
 import com.surimap.retention.purge.PurgeRunMapper;
@@ -77,12 +78,11 @@ class ServerSentEventHistoryServiceTest extends PostGisIntegrationTestSupport {
     void prepare_test_incident() {
         incidentId = UUID.randomUUID();
         incidentMapper.insertIncident(
-                incidentId,
-                UUID.randomUUID(),
-                "SSE DB replay test",
-                "OPEN",
-                ServerSentEventTestSupport.CREATED_AT,
-                1L,
+                IncidentRecord.open(
+                        incidentId,
+                        UUID.randomUUID(),
+                        "SSE DB replay test",
+                        ServerSentEventTestSupport.CREATED_AT),
                 ServerSentEventTestSupport.CREATED_AT);
     }
 

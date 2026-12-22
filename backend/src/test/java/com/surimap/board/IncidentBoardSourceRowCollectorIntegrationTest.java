@@ -49,7 +49,6 @@ import com.surimap.operationalperiod.query.OperationalPeriodRow;
 import com.surimap.retention.purge.IncidentDataPurgeRun;
 import com.surimap.retention.purge.IncidentDataPurgeStatus;
 import com.surimap.retention.purge.IncidentDataPurgeStore;
-import com.surimap.retention.purge.LocalPurgeState;
 import com.surimap.retention.purge.PurgeEnvironmentPolicy;
 import com.surimap.summary.SearchHistorySummaryMapper;
 import com.surimap.summary.SearchHistorySummaryRow;
@@ -406,26 +405,28 @@ class IncidentBoardSourceRowCollectorIntegrationTest {
     void collects_sanitized_incident_terminal_row_from_closed_incident_and_purge_source() {
         IncidentMapper incidentMapper = mock(IncidentMapper.class);
         IncidentDataPurgeStore purgeStore = mock(IncidentDataPurgeStore.class);
-        IncidentRecord incident = new IncidentRecord();
-        incident.setId(INCIDENT_ID);
-        incident.setStatus("CLOSED");
-        incident.setClosedAt(STARTED_AT);
-        incident.setVersion(12L);
+        IncidentRecord incident =
+                IncidentRecord.builder()
+                        .id(INCIDENT_ID)
+                        .status("CLOSED")
+                        .closedAt(STARTED_AT)
+                        .version(12L)
+                        .build();
         when(incidentMapper.findByIncidentId(INCIDENT_ID)).thenReturn(Optional.of(incident));
         when(purgeStore.findByIncidentId(INCIDENT_ID))
                 .thenReturn(
                         Optional.of(
-                                new IncidentDataPurgeRun(
-                                        PURGE_RUN_ID,
-                                        INCIDENT_ID,
-                                        IncidentDataPurgeStatus.COMPLETED,
-                                        STARTED_AT,
-                                        STARTED_AT.plusSeconds(60),
-                                        STARTED_AT.plusSeconds(30),
-                                        null,
-                                        13L,
-                                        PurgeEnvironmentPolicy.PRODUCTION_IMMEDIATE,
-                                        LocalPurgeState.LOCAL_PURGED)));
+                                IncidentDataPurgeRun.builder()
+                                        .purgeRunId(PURGE_RUN_ID)
+                                        .incidentId(INCIDENT_ID)
+                                        .status(IncidentDataPurgeStatus.COMPLETED)
+                                        .closedAt(STARTED_AT)
+                                        .purgeDeadlineTs(STARTED_AT.plusSeconds(60))
+                                        .completedAt(STARTED_AT.plusSeconds(30))
+                                        .version(13L)
+                                        .environmentPolicy(
+                                                PurgeEnvironmentPolicy.PRODUCTION_IMMEDIATE)
+                                        .build()));
 
         DefaultIncidentBoardSourceRowCollector collector =
                 new DefaultIncidentBoardSourceRowCollector(

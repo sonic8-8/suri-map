@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.surimap.global.event.EventPublishRequest;
+import com.surimap.incident.domain.IncidentRecord;
 import com.surimap.incident.repository.IncidentMapper;
 import com.surimap.maparea.support.PostGisIntegrationTestSupport;
 import java.time.Instant;
@@ -357,7 +358,7 @@ class ServerSentEventJobMapperTest extends PostGisIntegrationTestSupport {
         UUID incidentId = UUID.randomUUID();
         Instant now = Instant.parse("2026-09-26T00:00:00Z");
         incidentMapper.insertIncident(
-                incidentId, UUID.randomUUID(), "SSE sequence test", "OPEN", now, 1L, now);
+                IncidentRecord.open(incidentId, UUID.randomUUID(), "SSE sequence test", now), now);
         return incidentId;
     }
 

@@ -28,7 +28,7 @@ created: 2026-12-10
 updated: 2026-12-10
 checked: {old}
 ---
-마커 페이지. [[docs/late]] [[docs/prd#3. Goals]] [[docs/prd#없는 절]] [[brain/wiki/없는-페이지]] `[[예시]]`
+마커 페이지. [[docs/late]] [[docs/prd#3. Goals]] [[docs/prd#없는 절]] [[brain/wiki/없는-페이지]] `[[예시]]` `a` 뒤 [[brain/wiki/숨은-페이지]] `b`
 
 ## 설계 결정
 
@@ -58,11 +58,11 @@ git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'late')
 (r / 'brain/wiki/LOG.md').write_text('## [2026-12-10] ingest | docs/prd.md\n## 틀린 제목\n')
 p = subprocess.run([sys.executable, '-I', str(CHECK), str(r)], capture_output=True, text=True)
 out = p.stdout
-for want in ('없는 절 brain/wiki/domains/마커.md: [[docs/prd#없는 절]]', '깨진 링크 brain/wiki/domains/마커.md: [[brain/wiki/없는-페이지]]',
+for want in ('없는 절 brain/wiki/domains/마커.md: [[docs/prd#없는 절]]', '깨진 링크 brain/wiki/domains/마커.md: [[brain/wiki/없는-페이지]]', '깨진 링크 brain/wiki/domains/마커.md: [[brain/wiki/숨은-페이지]]',
              'type이 폴더와 다름', '지도에 없는 코드 ID brain/wiki/domains/마커.md: be/Gone.java#Gone.x',
              '모르는 관계 brain/wiki/domains/마커.md: 관련', '메서드까지 쓰지 않은 코드 ID brain/wiki/domains/마커.md: be/A.java#A ', '관계 형식 brain/wiki/domains/마커.md: - [관련::',
              'LOG 제목 형식: ## 틀린 제목', '원본이 바뀜', '-옛 줄', '+새 줄', '열린 질문 brain/wiki/domains/마커.md: - 왜 계정인가',
-             'inbox 대기 0일 docs/inbox/new.md', 'Error 9, Warning 1, Info 2, 대조 1', 'checked 커밋이 없음 brain/wiki/domains/옛.md: 0000000',
+             'inbox 대기 0일 docs/inbox/new.md', 'Error 10, Warning 1, Info 2, 대조 1', 'checked 커밋이 없음 brain/wiki/domains/옛.md: 0000000',
              '[대조] brain/wiki/domains/마커.md "왜 마커인가"\n    docs/prd.md:2-3 (3. Goals)\n    docs/inbox/new.md (절 없음: 규칙의 낱말로 grep)\n    페이지 코드 be/A.java#A.save'):
     assert want in out, (want, out)
 for wrong in ('docs/late.md (', 'A.save]', '[[예시]]', '3. Goals]]\n', '충족'):

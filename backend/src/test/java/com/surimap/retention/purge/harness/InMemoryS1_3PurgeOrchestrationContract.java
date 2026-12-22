@@ -35,12 +35,12 @@ public final class InMemoryS1_3PurgeOrchestrationContract implements PurgeOrches
                         fixture.incidentId(), fixture.closedAt(), fixture.environmentPolicy());
 
         IncidentDataPurgeRun completed =
-                coordinator.purgeIncident(run.incidentId(), run.purgeRunId());
+                coordinator.purgeIncident(run.getIncidentId(), run.getPurgeRunId());
 
         int count = eventHub.findByType(IncidentPurgedPublishRequest.TYPE).size();
 
         return new PurgeOrchestrationHarnessFixtures.PurgeEvidence(
-                completed.incidentId(), completed.purgeRunId(), completed.status(), count);
+                completed.getIncidentId(), completed.getPurgeRunId(), completed.getStatus(), count);
     }
 
     @Override

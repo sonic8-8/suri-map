@@ -11,10 +11,10 @@ public record RetentionPurgeStatusSnapshot(
 
     static RetentionPurgeStatusSnapshot from(IncidentDataPurgeRun run) {
         return new RetentionPurgeStatusSnapshot(
-                run.incidentId(),
-                run.purgeRunId(),
-                run.status(),
-                run.version(),
-                run.localPurgeState());
+                run.getIncidentId(),
+                run.getPurgeRunId(),
+                run.getStatus(),
+                run.getVersion(),
+                run.getLocalPurgeState());
     }
 }

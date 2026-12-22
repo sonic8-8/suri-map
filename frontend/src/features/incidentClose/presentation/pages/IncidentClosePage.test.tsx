@@ -1,6 +1,7 @@
-import { render } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
+import { ApiError } from '../../../../shared/api/client';
 import { useIncidentBoardQuery } from '../../../board/api/incidentBoardApi';
 import { useCloseIncidentMutation } from '../../../incident/api/incidentCommandApi';
 import {
@@ -72,7 +73,63 @@ describe('IncidentClosePage', () => {
     expect(pageText).toContain('실종자 개인정보, 현장 인원 위치, 경로 좌표, 실시간');
     expect(pageText).not.toContain('폴리폰');
   });
+
+  test('확인 문구를 정확히 입력해야 종료를 확정할 수 있고, 성공하면 종료 사건 요약으로 바뀐다', async () => {
+    // given: 진행 중 사건의 종료 확인 창을 열었다.
+    const mutateAsync = vi.fn().mockResolvedValue(closedIncidentDetail());
+    mockCloseMutation(mutateAsync);
+    mockDetail(activeIncidentDetail());
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: '사건 종료' }));
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: '다른 문구' } });
+    expect(screen.getByRole('button', { name: '종료 확정' })).toBeDisabled();
+
+    // when: 확인 문구를 입력하고 종료를 확정한다.
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: '하천변 야간 실종자 수색' } });
+    fireEvent.click(screen.getByRole('button', { name: '종료 확정' }));
+
+    // then: 종료 명령을 한 번 보내고, 확인 창을 닫은 뒤 종료 시각을 보여 준다.
+    expect(await screen.findByText('비식별 종료 요약')).toBeInTheDocument();
+    expect(screen.getByText('2026-11-25 19:30')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(mutateAsync).toHaveBeenCalledTimes(1);
+    expect(mutateAsync).toHaveBeenCalledWith({
+      incidentId: INCIDENT_ID,
+      request: { closeReason: 'WEB_FINAL_COMMAND', confirmPersonalDataRemoval: true },
+      idempotencyKey: expect.any(String),
+    });
+  });
+
+  test('종료 명령이 실패하면 확인 창을 유지한 채 오류가 나오고, 확인 창을 다시 열면 오류와 입력이 지워진다', async () => {
+    // given: 서버에서 종료 명령이 거절된다.
+    mockCloseMutation(vi.fn().mockRejectedValue(new ApiError(403, 'role_denied')));
+    mockDetail(activeIncidentDetail());
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: '사건 종료' }));
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: '하천변 야간 실종자 수색' } });
+
+    // when: 종료를 확정한다.
+    fireEvent.click(screen.getByRole('button', { name: '종료 확정' }));
+
+    // then: 오류가 나오고 확인 창은 남는다.
+    expect(await screen.findByText('사건 종료 권한이 없습니다.')).toBeInTheDocument();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+
+    // when: 확인 창을 다시 연다.
+    fireEvent.click(screen.getByRole('button', { name: '사건 종료' }));
+
+    // then: 오류와 입력이 지워진다.
+    expect(screen.queryByText('사건 종료 권한이 없습니다.')).not.toBeInTheDocument();
+    expect(screen.getByRole('textbox')).toHaveValue('');
+  });
 });
+
+function mockCloseMutation(mutateAsync: ReturnType<typeof vi.fn>) {
+  vi.mocked(useCloseIncidentMutation).mockReturnValue({
+    mutateAsync,
+    isPending: false,
+  } as unknown as ReturnType<typeof useCloseIncidentMutation>);
+}
 
 function renderPage() {
   render(<IncidentClosePage incidentId={INCIDENT_ID} onBackToIncidents={vi.fn()} onOpenLogin={vi.fn()} />);

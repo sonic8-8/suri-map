@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { queryOptions, useQueries, useQuery } from '@tanstack/react-query';
 import { apiClient, type ApiClient } from '../../../shared/api';
 
 export interface IncidentListResponse {
@@ -91,17 +91,31 @@ export function getIncidentDetail(incidentId: string) {
   return incidentReadApi.detail(incidentId);
 }
 
+function incidentDetailQueryOptions(incidentId: string) {
+  return queryOptions({
+    queryKey: incidentQueryKeys.detail(incidentId),
+    queryFn: () => incidentReadApi.detail(incidentId),
+  });
+}
+
+// 목록 화면을 떠나 있는 동안에는 사건 이벤트를 받지 못하므로, 목록과 상세 모두 화면을 열 때마다 다시 조회한다.
 export function useIncidentListQuery(status?: string) {
   return useQuery({
     queryKey: incidentQueryKeys.list(status),
     queryFn: () => incidentReadApi.list(status),
+    refetchOnMount: 'always',
+  });
+}
+
+export function useIncidentDetailQueries(incidentIds: readonly string[]) {
+  return useQueries({
+    queries: incidentIds.map((incidentId) => ({
+      ...incidentDetailQueryOptions(incidentId),
+      refetchOnMount: 'always' as const,
+    })),
   });
 }
 
 export function useIncidentDetailQuery(incidentId: string | null | undefined) {
-  return useQuery({
-    queryKey: incidentQueryKeys.detail(incidentId ?? ''),
-    queryFn: () => incidentReadApi.detail(incidentId ?? ''),
-    enabled: Boolean(incidentId),
-  });
+  return useQuery({ ...incidentDetailQueryOptions(incidentId ?? ''), enabled: Boolean(incidentId) });
 }
