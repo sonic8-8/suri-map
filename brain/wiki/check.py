@@ -22,7 +22,7 @@ def git(*a):
 
 
 def nocode(t):  # example links and relations inside code are not checked; [코드:: `ID`] keeps its plain id
-    return re.sub(r'`[^`\n]*(?:\[\[|::)[^`\n]*`', '', re.sub(r'```.*?```', '', t, flags=re.S))
+    return re.sub(r'`[^`\n]*`', lambda m: '' if '[[' in m[0] or '::' in m[0] else m[0], re.sub(r'```.*?```', '', t, flags=re.S))
 
 
 def headings(f):
