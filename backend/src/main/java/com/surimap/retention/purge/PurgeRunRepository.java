@@ -19,41 +19,25 @@ public class PurgeRunRepository implements IncidentDataPurgeStore {
     @Override
     public IncidentDataPurgeRun createIfAbsent(
             UUID incidentId, Instant closedAt, PurgeEnvironmentPolicy environmentPolicy) {
-        Instant now = Instant.now();
-        Instant purgeDueAt = environmentPolicy.purgeDueAt(closedAt);
         UUID purgeRunId =
                 UUID.nameUUIDFromBytes(
                         ("incident_data_purge:" + incidentId).getBytes(StandardCharsets.UTF_8));
         mapper.insertIfAbsent(
-                purgeRunId,
-                incidentId,
-                IncidentDataPurgeStatus.PENDING,
-                closedAt,
-                purgeDueAt,
-                environmentPolicy,
-                now);
+                IncidentDataPurgeRun.pending(purgeRunId, incidentId, closedAt, environmentPolicy),
+                Instant.now());
         return mapper.findByIncidentId(incidentId)
-                .map(PurgeRunRecord::toRun)
                 .orElseThrow(() -> new IllegalStateException("incident_data_purge를 찾을 수 없습니다"));
     }
 
     @Override
     public Optional<IncidentDataPurgeRun> findByIncidentId(UUID incidentId) {
-        return mapper.findByIncidentId(incidentId).map(PurgeRunRecord::toRun);
+        return mapper.findByIncidentId(incidentId);
     }
 
     @Override
     public IncidentDataPurgeRun save(IncidentDataPurgeRun run) {
-        mapper.transition(
-                run.purgeRunId(),
-                run.status(),
-                run.lastErrorCode(),
-                run.completedAt(),
-                run.environmentPolicy(),
-                run.version(),
-                Instant.now());
-        return mapper.findByIncidentId(run.incidentId())
-                .map(PurgeRunRecord::toRun)
+        mapper.transition(run, Instant.now());
+        return mapper.findByIncidentId(run.getIncidentId())
                 .orElseThrow(() -> new IllegalStateException("incident_data_purge를 찾을 수 없습니다"));
     }
 

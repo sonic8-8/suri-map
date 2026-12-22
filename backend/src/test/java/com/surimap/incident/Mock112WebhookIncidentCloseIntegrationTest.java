@@ -14,7 +14,7 @@ import com.surimap.domain.path.SearchPathMapper;
 import com.surimap.dutyshift.DutyShiftMapper;
 import com.surimap.external.ExternalIncidentAdapter;
 import com.surimap.incident.event.IncidentClosedEvent;
-import com.surimap.incident.event.IncidentEventPublisher;
+import com.surimap.incident.event.IncidentEventPublisherPort;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -65,7 +65,7 @@ class Mock112WebhookIncidentCloseIntegrationTest {
 
     @MockitoBean private ExternalIncidentAdapter externalIncidentAdapter;
 
-    @MockitoBean private IncidentEventPublisher incidentEventPublisher;
+    @MockitoBean private IncidentEventPublisherPort incidentEventPublisher;
 
     // 이 테스트의 H2에는 근무와 수색 경로 테이블이 없다. 함께 끝나는지는 AppSearchPathWriteConflictApiTest에서 검증한다.
     @MockitoBean private SearchPathMapper searchPathMapper;

@@ -17,7 +17,7 @@ import com.surimap.common.auth.Role;
 import com.surimap.external.ExternalAssignment;
 import com.surimap.external.mock112.AssignmentPollingHandler;
 import com.surimap.incident.event.IncidentAssignmentChangedEvent;
-import com.surimap.incident.event.IncidentEventPublisher;
+import com.surimap.incident.event.IncidentEventPublisherPort;
 import com.surimap.support.auth.WithMockAccount;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
@@ -92,7 +92,7 @@ class IncidentHandoverSupportAssignmentContractTest {
 
     @Autowired private ApplicationContext applicationContext;
 
-    @MockitoBean private IncidentEventPublisher incidentEventPublisher;
+    @MockitoBean private IncidentEventPublisherPort incidentEventPublisher;
 
     @BeforeEach
     void resetPollingState() {

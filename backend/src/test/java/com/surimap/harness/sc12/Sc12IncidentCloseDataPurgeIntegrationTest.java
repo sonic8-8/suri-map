@@ -203,23 +203,23 @@ class Sc12IncidentCloseDataPurgeIntegrationTest extends PostGisIntegrationTestSu
                                 payloadLong(closedEvent, "version"),
                                 Instant.parse(payloadString(closedEvent, "closedAt")),
                                 payloadString(closedEvent, "writeDisabledReason")));
-        assertThat(purgeRun.status()).isEqualTo(IncidentDataPurgeStatus.PENDING);
-        assertThat(purgeRun.localPurgeState()).isEqualTo(LocalPurgeState.PURGE_PENDING);
+        assertThat(purgeRun.getStatus()).isEqualTo(IncidentDataPurgeStatus.PENDING);
+        assertThat(purgeRun.getLocalPurgeState()).isEqualTo(LocalPurgeState.PURGE_PENDING);
         assertThat(singleString("SELECT status FROM incident_data_purge WHERE incident_id = ?"))
                 .isEqualTo("PENDING");
 
         IncidentDataPurgeRun completed =
-                purgeCoordinator.purgeIncident(INCIDENT_ID, purgeRun.purgeRunId());
-        assertThat(completed.status()).isEqualTo(IncidentDataPurgeStatus.COMPLETED);
-        assertThat(completed.localPurgeState()).isEqualTo(LocalPurgeState.LOCAL_PURGED);
+                purgeCoordinator.purgeIncident(INCIDENT_ID, purgeRun.getPurgeRunId());
+        assertThat(completed.getStatus()).isEqualTo(IncidentDataPurgeStatus.COMPLETED);
+        assertThat(completed.getLocalPurgeState()).isEqualTo(LocalPurgeState.LOCAL_PURGED);
         assertThat(packageManifestHashes()).containsOnly("0".repeat(64));
 
         OutboxRow purgedEvent = singleOutboxRow("INCIDENT_PURGED");
         assertThat(purgedEvent.payload())
                 .containsEntry("id", INCIDENT_ID.toString())
                 .containsEntry("status", "PURGED")
-                .containsEntry("version", Long.valueOf(completed.version()).intValue())
-                .containsEntry("purgeRunId", completed.purgeRunId().toString());
+                .containsEntry("version", Long.valueOf(completed.getVersion()).intValue())
+                .containsEntry("purgeRunId", completed.getPurgeRunId().toString());
         assertThat(purgedEvent.payload()).containsKey("purgedAt");
         assertNoPii(purgedEvent.payload());
 
@@ -235,7 +235,7 @@ class Sc12IncidentCloseDataPurgeIntegrationTest extends PostGisIntegrationTestSu
 
         // 5. 종료 상황판 증거는 오래된 개인정보나 새로고침/재시도 안내 없이 수렴해야 한다.
         BoardDTO board = assembleTerminalBoard(completed, purgedEvent, purgedSse);
-        assertThat(board.boardResponseVersion()).isGreaterThanOrEqualTo(completed.version());
+        assertThat(board.boardResponseVersion()).isGreaterThanOrEqualTo(completed.getVersion());
         assertThat(board.slotRow("incident_terminal", TERMINAL_SOURCE_RESPONSE_ID).payload())
                 .containsEntry("incidentId", INCIDENT_ID.toString())
                 .containsEntry("terminalStatus", "PURGED")
@@ -415,7 +415,7 @@ class Sc12IncidentCloseDataPurgeIntegrationTest extends PostGisIntegrationTestSu
                 TERMINAL_SOURCE_RESPONSE_ID,
                 TERMINAL_BOARD_ROW_ID,
                 "PURGED",
-                completed.version(),
+                completed.getVersion(),
                 Long.parseLong(purgedSse.getId()),
                 purgedEvent.eventId().toString(),
                 "hash-sc12-terminal-purged",

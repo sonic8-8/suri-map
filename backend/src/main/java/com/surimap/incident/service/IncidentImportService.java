@@ -12,7 +12,7 @@ import com.surimap.incident.domain.IncidentImportIdempotencyRecord;
 import com.surimap.incident.domain.IncidentRecord;
 import com.surimap.incident.domain.IncidentStatus;
 import com.surimap.incident.event.IncidentCreatedEvent;
-import com.surimap.incident.event.IncidentEventPublisher;
+import com.surimap.incident.event.IncidentEventPublisherPort;
 import com.surimap.incident.exception.IncidentApiException;
 import com.surimap.incident.exception.IncidentImportDependencyException;
 import com.surimap.incident.lifecycle.IncidentLifecycleGuard;
@@ -59,7 +59,7 @@ public class IncidentImportService {
     private final ExternalIncidentAdapter externalIncidentAdapter;
     private final InitialOperationalPeriodCreator initialOperationalPeriodCreator;
     private final ReferenceMarkerSeed referenceMarkerSeed;
-    private final IncidentEventPublisher incidentEventPublisher;
+    private final IncidentEventPublisherPort incidentEventPublisher;
     private final IncidentLifecycleGuard incidentLifecycleGuard;
     private final IncidentMapper incidentMapper;
     private final Clock clock;
@@ -69,7 +69,7 @@ public class IncidentImportService {
             ExternalIncidentAdapter externalIncidentAdapter,
             InitialOperationalPeriodCreator initialOperationalPeriodCreator,
             ReferenceMarkerSeed referenceMarkerSeed,
-            IncidentEventPublisher incidentEventPublisher,
+            IncidentEventPublisherPort incidentEventPublisher,
             IncidentLifecycleGuard incidentLifecycleGuard,
             IncidentMapper incidentMapper,
             Clock clock) {

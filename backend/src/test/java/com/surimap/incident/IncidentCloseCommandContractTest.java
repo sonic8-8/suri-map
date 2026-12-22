@@ -21,7 +21,7 @@ import com.surimap.dutyshift.DutyShiftMapper;
 import com.surimap.external.ExternalAssignment;
 import com.surimap.external.mock112.AssignmentPollingHandler;
 import com.surimap.incident.event.IncidentClosedEvent;
-import com.surimap.incident.event.IncidentEventPublisher;
+import com.surimap.incident.event.IncidentEventPublisherPort;
 import com.surimap.incident.lifecycle.IncidentLifecycleGuardException;
 import com.surimap.support.auth.WithMockAccount;
 import java.time.Clock;
@@ -79,7 +79,7 @@ class IncidentCloseCommandContractTest {
 
     @Autowired private AssignmentPollingHandler assignmentPollingHandler;
 
-    @MockitoBean private IncidentEventPublisher incidentEventPublisher;
+    @MockitoBean private IncidentEventPublisherPort incidentEventPublisher;
 
     // 이 테스트의 H2에는 근무와 수색 경로 테이블이 없다. 함께 끝나는지는 AppSearchPathWriteConflictApiTest에서 검증한다.
     @MockitoBean private SearchPathMapper searchPathMapper;
