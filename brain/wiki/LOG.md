@@ -171,3 +171,19 @@
   - #114 제목과 본문 수정(사건 진입 합침, 새 목표 반영, 게시는 사용자 승인 뒤)
   - 조사 문서 docs/inbox/search-map-first-display-target-research.md의 ingest
 - 다음에 볼 것: docs/inbox/search-map-first-display-target-research.md
+
+## [2026-12-23] lint | 2026-12-22 lint 이후, 기록 45, 46, 47 ingest와 handover.md 목표 추가
+- 고친 페이지:
+  - 수색 지도 첫 표시의 요청 대기 페이지에 수색 경로로 가는 사례 관계 줄 1건을 추가했다.
+  - docs/features/handover.md에는 수색 차수 전환의 수색 지도 첫 표시 목표와 현재 차이 두 줄만 더해졌다. 어긋나는 페이지가 없어 원본 변경 경고가 난 8쪽의 checked 기준 커밋을 올렸다.
+- 고친 도구: brain/wiki/check.py의 nocode 정규식을 수정해 인라인 코드 뒤의 위키 링크와 `[코드::]` 표시가 지워지던 결함을 고쳤다.
+- 방법:
+  - 2026-12-22 lint 이후 영향 범위인 13쪽을 점검했다.
+  - 기계 점검(brain/wiki/check.py)에서 Error 0을 확인했다.
+  - 의미 점검에서 어긋남은 0건이었다. 규칙과 원본의 대조 항목도 모두 같았다.
+- 남긴 일:
+  - 열린 질문 6건(사건, 수색 경로, 수색 이력 요약, 오프라인 패키지 각 1건, 채널 2건)은 그대로 두었다.
+  - 수색 지도 첫 표시의 요청 대기 페이지에 적힌 5초 목표 출처의 에이전트 가설은 그대로 유지했다. 목표를 이미 바꿨으므로 현재 판정에 영향이 없다.
+- 다음에 볼 것:
+  - brain/wiki/check.py의 검사 규칙이 바뀌었으므로 다음 lint는 전체 범위로 진행한다.
+  - 다음에는 대기 중인 docs/inbox/search-map-first-display-target-research.md를 위키에 반영(ingest)한다.
