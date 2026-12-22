@@ -9,10 +9,17 @@ import com.surimap.core.database.SuriMapDatabase
 import java.security.MessageDigest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.json.JSONException
 import org.json.JSONObject
+import org.json.JSONTokener
 
 interface SearchMapResponseCache {
+    // 수색 경로는 이 함수 대신 readPaths로 읽는다.
     suspend fun read(context: SearchMapSessionContext, source: String): String?
+
+    // 수색 경로 본문은 서버 응답 순서대로 하나씩 onPath로 넘어간다.
+    // 결과가 false면 읽지 못한 수색 경로가 있거나 캐시가 없는 것이다. 이때는 이미 넘어온 본문도 쓰지 않는다.
+    suspend fun readPaths(context: SearchMapSessionContext, onPath: (String) -> Unit): Boolean
 
     suspend fun revisions(context: SearchMapSessionContext): Map<String, String>
 
@@ -33,7 +40,27 @@ class RoomSearchMapResponseCache(
 
     override suspend fun read(context: SearchMapSessionContext, source: String): String? {
         val key = context.cacheKeyOrNull() ?: return null
-        return if (source == CACHE_SOURCE_SEARCH_PATHS) readPaths(key) else readResponse(key, source)
+        return readResponse(key, source)
+    }
+
+    // 지도 상태로 바꾸는 동안 현장 기록 저장이 기다리지 않도록 전체를 한 트랜잭션으로 묶지 않았다.
+    override suspend fun readPaths(context: SearchMapSessionContext, onPath: (String) -> Unit): Boolean {
+        val key = context.cacheKeyOrNull() ?: return false
+        if (pathDao.findRevision(key.incidentId, key.opId) == null) {
+            return false
+        }
+        val versions = pathDao.findVersions(key.incidentId, key.opId)
+        var complete = true
+        versions.forEach { version ->
+            val body = readPathBody(key, version.pathId)
+            if (body == null) {
+                complete = false
+            } else if (complete) {
+                onPath(body)
+            }
+        }
+        // 읽는 동안 새 응답이 저장됐으면 두 응답의 수색 경로가 섞였을 수 있다.
+        return complete && pathDao.findVersions(key.incidentId, key.opId) == versions
     }
 
     override suspend fun revisions(context: SearchMapSessionContext): Map<String, String> {
@@ -93,25 +120,15 @@ class RoomSearchMapResponseCache(
         }
     }
 
-    private suspend fun readPaths(key: SearchMapCacheKey): String? = database.withTransaction {
-        if (pathDao.findRevision(key.incidentId, key.opId) == null) {
-            return@withTransaction null
-        }
-        val bodies =
-            pathDao.findVersions(key.incidentId, key.opId).map { version ->
-                try {
-                    pathDao.findBody(key.incidentId, key.opId, version.pathId)
-                } catch (_: SQLiteBlobTooBigException) {
-                    pathDao.delete(key.incidentId, key.opId, version.pathId)
-                    null
-                }
-            }
-        if (bodies.any { body -> body == null }) {
-            // 경로가 빠진 채로 그려지지 않도록 그 수색 차수의 수색 경로 캐시 전체가 없는 것으로 처리되게 했다.
+    private suspend fun readPathBody(key: SearchMapCacheKey, pathId: String): String? = try {
+        pathDao.findBody(key.incidentId, key.opId, pathId)
+    } catch (_: SQLiteBlobTooBigException) {
+        // 수색 경로가 빠진 채로 그려지지 않도록 그 수색 차수의 수색 경로 캐시 전체가 없는 것으로 처리되게 했다.
+        database.withTransaction {
+            pathDao.delete(key.incidentId, key.opId, pathId)
             pathDao.deleteRevision(key.incidentId, key.opId)
-            return@withTransaction null
         }
-        bodies.joinToString(separator = ",", prefix = """{"paths":[""", postfix = "]}")
+        null
     }
 
     private suspend fun upsertPaths(key: SearchMapCacheKey, body: String, sourceRevision: String) {
@@ -137,28 +154,72 @@ class RoomSearchMapResponseCache(
 
     // 경로마다 한 행으로 나눌 수 없는 응답이면 결과는 null이다.
     private fun pathRowsOrNull(key: SearchMapCacheKey, body: String): List<SearchMapPathCacheEntity>? {
-        val root = runCatching { JSONObject(body) }.getOrNull() ?: return null
-        val paths = root.optJSONArray("paths") ?: root.optJSONArray("items") ?: return null
-        val rows =
-            List(paths.length()) { index ->
-                val path = paths.optJSONObject(index) ?: return null
-                val pathId = path.optString("id").takeIf(String::isNotBlank) ?: return null
+        val rows = mutableListOf<SearchMapPathCacheEntity>()
+        var valid = true
+        val parsed =
+            forEachSearchPath(body) { path ->
+                val pathId = path?.optString("id")?.takeIf(String::isNotBlank)
+                if (path == null || pathId == null) {
+                    valid = false
+                    return@forEachSearchPath
+                }
                 val pathBody = path.toString()
-                SearchMapPathCacheEntity(
-                    incidentId = key.incidentId,
-                    opId = key.opId,
-                    pathId = pathId,
-                    position = index,
-                    bodyHash = pathBody.sha256(),
-                    bodyJson = pathBody
-                )
+                rows +=
+                    SearchMapPathCacheEntity(
+                        incidentId = key.incidentId,
+                        opId = key.opId,
+                        pathId = pathId,
+                        position = rows.size,
+                        bodyHash = pathBody.sha256(),
+                        bodyJson = pathBody
+                    )
             }
-        return rows.takeIf { rows.distinctBy { row -> row.pathId }.size == rows.size }
+        return rows.takeIf { parsed && valid && rows.distinctBy { row -> row.pathId }.size == rows.size }
     }
 }
 
 internal const val CACHE_SOURCE_SEARCH_PATHS = "search_paths"
 internal const val CACHE_SOURCE_OVERALL_SEARCH_AREA = "overall_search_area"
+
+// 응답 전체를 한 번에 JSONObject로 만들면 OOM이 날 수 있다. 그래서 수색 경로를 하나씩 해석하게 했다.
+// 결과가 false면 JSON이 잘못됐거나 수색 경로 목록이 없는 응답이다. 이때는 이미 넘어온 수색 경로도 쓰지 않는다.
+internal fun forEachSearchPath(body: String, onPath: (JSONObject?) -> Unit): Boolean = try {
+    val tokener = JSONTokener(body)
+    var found = false
+    tokener.forEachElement(open = '{', close = '}') {
+        val name = tokener.nextValue()
+        tokener.expect(':')
+        val isArray = tokener.nextClean() == '['
+        tokener.back()
+        if (!found && isArray && (name == "paths" || name == "items")) {
+            found = true
+            tokener.forEachElement(open = '[', close = ']') { onPath(tokener.nextValue() as? JSONObject) }
+        } else {
+            tokener.nextValue()
+        }
+    }
+    found
+} catch (_: JSONException) {
+    false
+}
+
+private fun JSONTokener.forEachElement(open: Char, close: Char, readElement: () -> Unit) {
+    expect(open)
+    if (nextClean() == close) return
+    back()
+    while (true) {
+        readElement()
+        when (nextClean()) {
+            ',' -> Unit
+            close -> return
+            else -> throw syntaxError("Expected ',' or '$close'")
+        }
+    }
+}
+
+private fun JSONTokener.expect(expected: Char) {
+    if (nextClean() != expected) throw syntaxError("Expected '$expected'")
+}
 
 private data class SearchMapCacheKey(val incidentId: String, val opId: String, val accountId: String)
 

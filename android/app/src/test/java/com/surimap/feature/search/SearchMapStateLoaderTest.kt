@@ -24,6 +24,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -1636,6 +1637,12 @@ class SearchMapStateLoaderTest {
         private val sourceRevisions = initialRevisions.toMutableMap()
 
         override suspend fun read(context: SearchMapSessionContext, source: String): String? = responses[source]
+
+        override suspend fun readPaths(context: SearchMapSessionContext, onPath: (String) -> Unit): Boolean {
+            val paths = JSONObject(responses["search_paths"] ?: return false).getJSONArray("paths")
+            repeat(paths.length()) { index -> onPath(paths.getJSONObject(index).toString()) }
+            return true
+        }
 
         override suspend fun revisions(context: SearchMapSessionContext): Map<String, String> = sourceRevisions.toMap()
 
