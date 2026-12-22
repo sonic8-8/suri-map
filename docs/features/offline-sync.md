@@ -70,7 +70,8 @@
 ## 재전송 순서와 부분 실패
 
 - **기존 요구**: 마커 생성이 실패하면 그 마커에 의존하는 사진만 대기하고, 관련 없는 경로·패키지 요청은 계속 처리한다. 선행 요청 확인과 요청 순번을 함께 사용한다.
-- **현재 차이**: [OutboxDao](../../android/app/src/main/java/com/surimap/core/database/OutboxDao.kt)는 사건과 업무폰별로 후보를 `sequence` 순서로 정렬한다. `parentOperationId`는 저장하지만 일반적인 선행 요청 ACK 검사에는 사용하지 않는다. [RoomOutboxReplay](../../android/app/src/main/java/com/surimap/core/sync/RoomLocalSyncServices.kt)의 별도 대기 검사는 근무 종료 요청에 한정된다. 순번 정렬만으로 모든 의존 관계가 보장되지는 않는다.
+- **현재 차이**: [OutboxDao](../../android/app/src/main/java/com/surimap/core/database/OutboxDao.kt)는 사건과 업무폰별로 후보를 `sequence` 순서로 정렬한다. `parentOperationId`는 저장하지만 일반적인 선행 요청 ACK 검사에는 사용하지 않는다. [RoomOutboxReplay](../../android/app/src/main/java/com/surimap/core/sync/RoomLocalSyncServices.kt)의 별도 대기 검사는 두 가지다. 근무 종료 요청은 앞선 기록의 처리가 끝날 때까지 대기한다. 앞선 근무 시작이나 종료의 처리가 끝나지 않았으면 같은 사건과 수색 차수에서 그 계정으로 뒤에 남긴 기록도 대기한다. 다른 계정의 기록은 계속 전송된다(2026-12-22 #110, Android JVM 테스트로 확인). 순번 정렬만으로 모든 의존 관계가 보장되지는 않는다.
+- **같은 요청의 재전송 (2026-12-22 #110, Android JVM 테스트로 확인)**: 첫 전송이 실패하거나 중간에 끊긴 요청은 같은 `Idempotency-Key`로 다시 전송된다. 이전에는 앱에서 같은 전송 객체로 재전송할 때 서버로 전송되지 않은 채 `ACKED`로 처리될 수 있었다. 작업자는 서버의 ACK를 받은 요청만 이미 처리된 요청으로 보도록 고쳤다.
 
 ## 중복 요청과 응답 복구
 
