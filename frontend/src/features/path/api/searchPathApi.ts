@@ -1,6 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import { apiClient, type ApiClient, type ApiQuery } from '../../../shared/api';
 
+export type SearchPathStatus = 'RECORDING' | 'PAUSED' | 'ENDED';
+export type MovementType = 'VEHICLE' | 'FOOT' | 'UNKNOWN';
+
 export interface SearchPathListQuery {
   incidentId: string;
   opId?: string;
@@ -10,7 +13,7 @@ export interface SearchPathListQuery {
   sinceVersion?: number;
   limit?: number;
   sort?: string;
-  movementType?: string;
+  movementType?: MovementType;
 }
 
 export interface SearchPathListResponse {
@@ -22,7 +25,7 @@ export interface SearchPathItem {
   incidentId: string;
   opId: string;
   accountId: string;
-  status: string;
+  status: SearchPathStatus;
   version: number;
 }
 

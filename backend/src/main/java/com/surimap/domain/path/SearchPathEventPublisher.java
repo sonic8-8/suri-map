@@ -1,9 +1,8 @@
-package com.surimap.global.event;
+package com.surimap.domain.path;
 
-import com.surimap.domain.path.SearchPath;
-import com.surimap.domain.path.SearchPathApiException;
-import com.surimap.domain.path.SearchPathEventType;
 import com.surimap.domain.path.exception.SearchPathGuardException;
+import com.surimap.global.event.EventPublishRequest;
+import com.surimap.global.event.EventPublisher;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.LinkedHashMap;

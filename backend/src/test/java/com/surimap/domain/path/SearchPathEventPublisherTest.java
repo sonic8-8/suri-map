@@ -1,9 +1,8 @@
-package com.surimap.global.event;
+package com.surimap.domain.path;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.surimap.domain.path.SearchPath;
-import com.surimap.domain.path.SearchPathEventType;
+import com.surimap.global.event.CapturingEventPublisher;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

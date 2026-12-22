@@ -1,14 +1,9 @@
 package com.surimap.api.controller.path;
 
-import com.surimap.api.controller.path.request.SearchPathPointsAppendRequest;
-import com.surimap.api.controller.path.response.SearchPathPointsAppendResponse;
 import com.surimap.api.controller.path.response.SearchPathQueryResponse;
 import com.surimap.api.service.path.SearchPathService;
 import com.surimap.api.service.path.request.SearchPathQueryServiceRequest;
-import com.surimap.common.auth.Channel;
-import com.surimap.common.auth.RequireChannel;
 import com.surimap.common.auth.SuriMapAuthentication;
-import com.surimap.domain.path.SearchPathApiException;
 import com.surimap.global.error.BusinessException;
 import com.surimap.global.error.ErrorCode;
 import com.surimap.retention.purge.RecordLocationAccess;
@@ -16,9 +11,6 @@ import java.util.UUID;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -29,18 +21,6 @@ public class SearchPathController {
 
     public SearchPathController(SearchPathService searchPathService) {
         this.searchPathService = searchPathService;
-    }
-
-    @PostMapping("/api/search-paths/batch")
-    @RequireChannel(Channel.APP)
-    public ResponseEntity<SearchPathPointsAppendResponse> appendPoints(
-            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
-            @RequestBody SearchPathPointsAppendRequest request) {
-        requireIdempotencyKey(idempotencyKey);
-        return ResponseEntity.ok(
-                SearchPathPointsAppendResponse.from(
-                        searchPathService.appendPoints(
-                                request.toServiceRequest(currentAppAccountId(), idempotencyKey))));
     }
 
     @GetMapping("/api/search-paths")
@@ -66,22 +46,5 @@ public class SearchPathController {
             return authentication;
         }
         throw new BusinessException(ErrorCode.CHANNEL_NOT_ALLOWED);
-    }
-
-    private void requireIdempotencyKey(String idempotencyKey) {
-        if (idempotencyKey == null || idempotencyKey.isBlank()) {
-            throw new SearchPathApiException("write_conflict");
-        }
-    }
-
-    private UUID currentAppAccountId() {
-        var current = SecurityContextHolder.getContext().getAuthentication();
-        if (current instanceof SuriMapAuthentication authentication) {
-            if (authentication.getChannel() == Channel.WEB) {
-                throw new SearchPathApiException("channel_not_allowed");
-            }
-            return UUID.fromString(authentication.getAccountId());
-        }
-        throw new SearchPathApiException("channel_not_allowed");
     }
 }

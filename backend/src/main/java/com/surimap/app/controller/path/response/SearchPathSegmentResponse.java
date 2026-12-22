@@ -1,6 +1,6 @@
-package com.surimap.api.controller.path.response;
+package com.surimap.app.controller.path.response;
 
-import com.surimap.api.service.path.response.SearchPathSegmentServiceResponse;
+import com.surimap.app.service.path.response.SearchPathSegmentServiceResponse;
 import com.surimap.domain.path.MovementType;
 import com.surimap.domain.path.MovementTypeSource;
 import java.time.OffsetDateTime;

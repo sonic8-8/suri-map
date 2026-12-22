@@ -1,4 +1,4 @@
-package com.surimap.api.service.path.request;
+package com.surimap.app.service.path.request;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;

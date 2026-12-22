@@ -1,4 +1,4 @@
-package com.surimap.api.service.path.response;
+package com.surimap.app.service.path.response;
 
 import com.surimap.domain.path.SearchPathStatus;
 import java.util.List;

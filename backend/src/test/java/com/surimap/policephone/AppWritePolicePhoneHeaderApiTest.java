@@ -435,7 +435,7 @@ class AppWritePolicePhoneHeaderApiTest extends PostGisIntegrationTestSupport {
                 Arguments.of("마커 생성 전 사진 업로드 URL", photoUploadUrl(), 403, "team_not_assigned"),
                 Arguments.of("사진 첨부", photoAttach(), 403, "team_not_assigned"),
                 Arguments.of("수색 경로 시작", searchPathStart(), 403, "police_phone_not_assigned"),
-                Arguments.of("수색 경로 상태 변경", searchPathEnd(), 409, "write_conflict"),
+                Arguments.of("수색 경로 상태 변경", searchPathEnd(), 403, "police_phone_not_assigned"),
                 Arguments.of("좌표 묶음 저장", searchPathBatch(), 409, "police_phone_not_assigned"),
                 Arguments.of("근무 시작", dutyShiftStart(), 403, "team_not_assigned"),
                 Arguments.of("근무 종료", dutyShiftEnd(), 403, "team_not_assigned"),

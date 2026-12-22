@@ -251,6 +251,38 @@ class StoredWriteResponseApiTest extends PostGisIntegrationTestSupport {
         assertThat(records()).isEqualTo(recordsAfterRevoke);
     }
 
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("searchPathWrites")
+    @DisplayName("재전송으로 저장된 응답을 받은 계정이라도 사건 배정이 회수되면 수색 경로 쓰기의 저장된 응답을 받지 못한다")
+    void search_path_stored_response_is_rejected_after_assignment_revoked(
+            Write write, int rejectedStatus) throws Exception {
+        // given: A가 같은 요청을 다시 보내 저장된 응답을 받은 뒤 A의 사건 배정이 회수됐다.
+        prepare(write);
+        MockHttpServletResponse first = perform(write, write.firstAccount());
+        assertThat(first.getStatus()).as(first.getContentAsString()).isBetween(200, 299);
+        assertStoredResponse(perform(write, write.firstAccount()), first);
+        jdbcTemplate.update(
+                "UPDATE incident_assignment SET revoked_at = NOW() WHERE account_id::text = ?",
+                write.firstAccount());
+        List<String> recordsAfterRevoke = records();
+
+        // when
+        MockHttpServletResponse again = perform(write, write.firstAccount());
+
+        // then
+        assertThat(again.getContentAsString())
+                .isEqualTo("{\"error\":\"police_phone_not_assigned\"}");
+        assertThat(again.getStatus()).isEqualTo(rejectedStatus);
+        assertThat(records()).isEqualTo(recordsAfterRevoke);
+    }
+
+    static Stream<Arguments> searchPathWrites() {
+        return Stream.of(
+                Arguments.of(searchPathStart(), 403),
+                Arguments.of(searchPathStatusUpdate(), 403),
+                Arguments.of(searchPathPointsAppend(), 409));
+    }
+
     static Stream<Arguments> appWritesAndLaterChanges() {
         return appWrites()
                 .flatMap(
@@ -309,32 +341,9 @@ class StoredWriteResponseApiTest extends PostGisIntegrationTestSupport {
                         """
             {"contentType": "image/jpeg", "sizeBytes": 1024, "width": 640, "height": 480}
             """),
-                app(
-                        "수색 경로 시작",
-                        () -> post("/api/search-paths"),
-                        """
-            {"searchPathId": "%s", "incidentId": "%s", "opId": "%s",
-             "clientTs": "2026-12-02T00:10:00Z", "clockOffsetMs": 0}
-            """
-                                .formatted(UUID.randomUUID(), INCIDENT_ID, OP_ID),
-                        "UPDATE search_path SET status = 'ENDED', ended_at = NOW()"),
-                app(
-                        "수색 경로 상태 변경",
-                        () -> patch("/api/search-paths/{id}", SEARCH_PATH_ID),
-                        "{\"action\": \"PAUSE\", \"clientTs\": \"2026-12-02T00:20:00Z\", \"clockOffsetMs\": 0}"),
-                app(
-                        "좌표 묶음 저장",
-                        () -> post("/api/search-paths/batch"),
-                        """
-            {"incidentId": "%s", "opId": "%s", "pathId": "%s", "clockOffsetMs": 0, "points": [
-              {"pointId": "p1", "lon": 126.9130, "lat": 35.1630, "speedMps": 1.2,
-               "horizontalAccuracyM": 5, "clientTs": "2026-12-02T09:10:00+09:00",
-               "locationProvider": "gps", "elapsedRealtimeNanos": 1000000000},
-              {"pointId": "p2", "lon": 126.9131, "lat": 35.1630, "speedMps": 1.2,
-               "horizontalAccuracyM": 5, "clientTs": "2026-12-02T09:10:08+09:00",
-               "locationProvider": "gps", "elapsedRealtimeNanos": 9000000000}]}
-            """
-                                .formatted(INCIDENT_ID, OP_ID, SEARCH_PATH_ID)),
+                searchPathStart(),
+                searchPathStatusUpdate(),
+                searchPathPointsAppend(),
                 dutyShiftStart(),
                 dutyShiftEnd(),
                 handoverMemoCreate());
@@ -496,6 +505,41 @@ class StoredWriteResponseApiTest extends PostGisIntegrationTestSupport {
             MockHttpServletResponse actual, MockHttpServletResponse stored) throws Exception {
         assertThat(actual.getContentAsString()).isEqualTo(stored.getContentAsString());
         assertThat(actual.getStatus()).isEqualTo(stored.getStatus());
+    }
+
+    private static Write searchPathStart() {
+        return app(
+                "수색 경로 시작",
+                () -> post("/api/search-paths"),
+                """
+        {"searchPathId": "%s", "incidentId": "%s", "opId": "%s",
+         "clientTs": "2026-12-02T00:10:00Z", "clockOffsetMs": 0}
+        """
+                        .formatted(UUID.randomUUID(), INCIDENT_ID, OP_ID),
+                "UPDATE search_path SET status = 'ENDED', ended_at = NOW()");
+    }
+
+    private static Write searchPathStatusUpdate() {
+        return app(
+                "수색 경로 상태 변경",
+                () -> patch("/api/search-paths/{id}", SEARCH_PATH_ID),
+                "{\"action\": \"PAUSE\", \"clientTs\": \"2026-12-02T00:20:00Z\", \"clockOffsetMs\": 0}");
+    }
+
+    private static Write searchPathPointsAppend() {
+        return app(
+                "좌표 묶음 저장",
+                () -> post("/api/search-paths/batch"),
+                """
+        {"incidentId": "%s", "opId": "%s", "pathId": "%s", "clockOffsetMs": 0, "points": [
+          {"pointId": "p1", "lon": 126.9130, "lat": 35.1630, "speedMps": 1.2,
+           "horizontalAccuracyM": 5, "clientTs": "2026-12-02T09:10:00+09:00",
+           "locationProvider": "gps", "elapsedRealtimeNanos": 1000000000},
+          {"pointId": "p2", "lon": 126.9131, "lat": 35.1630, "speedMps": 1.2,
+           "horizontalAccuracyM": 5, "clientTs": "2026-12-02T09:10:08+09:00",
+           "locationProvider": "gps", "elapsedRealtimeNanos": 9000000000}]}
+        """
+                        .formatted(INCIDENT_ID, OP_ID, SEARCH_PATH_ID));
     }
 
     private static Write dutyShiftStart() {

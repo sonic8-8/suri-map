@@ -43,7 +43,7 @@
 | `search_path_segment` | 차량·도보·미확인 구간과 자동 분류·수동 보정의 출처. 업무폰 종류가 아니라 이동 기록을 나눈 결과다. |
 | `search_path_lifecycle_event` | 시작·일시정지·재개·종료 이력. 경로 공백이 사용자의 일시정지 때문인지 구분하기 위한 기록이다. |
 
-[좌표 추가·조회 코드](../../backend/src/main/java/com/surimap/api/service/path/SearchPathService.java)와 [Mapper](../../backend/src/main/resources/mapper/path/SearchPathMapper.xml)는 새 좌표·구간·제외 좌표를 추가하고, 전체 경로는 조회 시 좌표 순서로 조립한다. 누적 LineString을 매번 다시 저장하지 않기 위한 구조다. `client_ts`는 측정 시각이며 순서 번호가 아니다. `elapsed_realtime_nanos`는 단말의 경과시간 값으로, 재부팅을 넘어 비교할 수 있다고 가정하지 않는다.
+새 좌표, 구간, 제외 좌표는 [AppSearchPathService](../../backend/src/main/java/com/surimap/app/service/path/AppSearchPathService.java)와 [Mapper](../../backend/src/main/resources/mapper/path/SearchPathMapper.xml)를 통해 저장된다(2026-12-23 #95, 로컬 Backend 테스트로 확인). 전체 수색 경로는 [SearchPathService](../../backend/src/main/java/com/surimap/api/service/path/SearchPathService.java)에서 조회할 때 좌표 순서로 조립된다. 누적 LineString을 매번 다시 저장하지 않기 위한 구조다. `client_ts`는 측정 시각이며 순서 번호가 아니다. `elapsed_realtime_nanos`는 단말의 경과시간 값으로, 재부팅을 넘어 비교할 수 있다고 가정하지 않는다.
 
 `search_path.geometry`는 GPS 원본이 없는 옛 경로의 조회 대체값으로 남아 있다. 저장되지 않은 측정값을 만들어 채우지 않으며, 원본 좌표 없이 도형만 있는 경로에는 새 좌표 추가를 거부한다. 기록 중·일시정지 경로를 하나로 제한하는 현재 [고유 인덱스](../../backend/src/main/resources/db/migration/V20260711_002__enforce_single_active_search_path_per_account.sql)는 **사건별이 아니라 계정 전체**에 적용된다.
 

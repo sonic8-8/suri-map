@@ -5,23 +5,24 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 
 import com.surimap.api.service.path.SearchPathService;
-import com.surimap.api.service.path.request.SearchPathPointServiceRequest;
-import com.surimap.api.service.path.request.SearchPathPointsAppendServiceRequest;
 import com.surimap.api.service.path.request.SearchPathQueryServiceRequest;
 import com.surimap.api.service.path.response.SearchPathQueryRowServiceResponse;
 import com.surimap.app.service.path.request.SearchPathLifecycleAction;
+import com.surimap.app.service.path.request.SearchPathPointServiceRequest;
+import com.surimap.app.service.path.request.SearchPathPointsAppendServiceRequest;
 import com.surimap.app.service.path.request.SearchPathStartServiceRequest;
 import com.surimap.app.service.path.request.SearchPathStatusUpdateServiceRequest;
 import com.surimap.app.service.path.response.SearchPathStartServiceResponse;
 import com.surimap.app.service.path.response.SearchPathStatusUpdateServiceResponse;
 import com.surimap.domain.path.SearchPath;
 import com.surimap.domain.path.SearchPathApiException;
+import com.surimap.domain.path.SearchPathEventPublisher;
 import com.surimap.domain.path.SearchPathMapper;
 import com.surimap.domain.path.SearchPathStatus;
 import com.surimap.domain.path.exception.SearchPathGuardException;
 import com.surimap.domain.path.fixture.SearchPathFixtures;
+import com.surimap.domain.path.validation.GpsPointValidator;
 import com.surimap.dutyshift.DutyShiftMapper;
-import com.surimap.global.event.SearchPathEventPublisher;
 import com.surimap.incident.lifecycle.IncidentLifecycleGuard;
 import com.surimap.maparea.fixture.BoundaryAreaFixtures;
 import com.surimap.maparea.support.PostGisIntegrationTestSupport;
@@ -74,6 +75,7 @@ class AppSearchPathServiceTest extends PostGisIntegrationTestSupport {
     @Autowired private DutyShiftMapper dutyShiftMapper;
     @Autowired private IdempotentResponseCache idempotentResponseCache;
     @Autowired private IncidentLifecycleGuard incidentLifecycleGuard;
+    @Autowired private GpsPointValidator gpsPointValidator;
     @Autowired private SearchPathService searchPathService;
     @Autowired private PlatformTransactionManager transactionManager;
 
@@ -97,7 +99,7 @@ class AppSearchPathServiceTest extends PostGisIntegrationTestSupport {
                         () -> {
                             for (int batchIndex = 0; batchIndex < batchCount; batchIndex++) {
                                 assertThat(
-                                                searchPathService
+                                                appSearchPathService
                                                         .appendPoints(batchRequest(batchIndex * 2))
                                                         .getAcceptedPointCount())
                                         .isEqualTo(2);
@@ -228,7 +230,7 @@ class AppSearchPathServiceTest extends PostGisIntegrationTestSupport {
                                                                 action,
                                                                 STARTED_AT.plusSeconds(10),
                                                                 "status-first")),
-                                        () -> searchPathService.appendPoints(batchRequest(0))))
+                                        () -> appSearchPathService.appendPoints(batchRequest(0))))
                 .isInstanceOf(ExecutionException.class)
                 .cause()
                 .isInstanceOfSatisfying(
@@ -282,11 +284,11 @@ class AppSearchPathServiceTest extends PostGisIntegrationTestSupport {
     @Test
     @DisplayName("현재 수색 차수가 없으면 수색 경로 시작을 거부한다")
     void start_without_current_operational_period_rejects_request() {
-        // given: 현재 수색 차수가 없는 사건이다.
-        SearchPathStartServiceRequest request =
-                startRequest("idem-path-start-op-required").toBuilder()
-                        .incidentId(UUID.randomUUID())
-                        .build();
+        // given: 계정이 배정된 사건의 수색 차수가 끝나 현재 수색 차수가 없다.
+        jdbcTemplate.update(
+                "UPDATE operational_period SET status = 'ENDED', ended_at = NOW() WHERE id = ?",
+                OP_ID);
+        SearchPathStartServiceRequest request = startRequest("idem-path-start-op-required");
 
         // when/then: 현재 차수가 없으므로 시작을 거부한다.
         assertThatThrownBy(() -> appSearchPathService.start(request))
@@ -313,6 +315,31 @@ class AppSearchPathServiceTest extends PostGisIntegrationTestSupport {
                         exception ->
                                 assertThat(((SearchPathGuardException) exception).errorCode())
                                         .isEqualTo("op_mismatch"));
+    }
+
+    @Test
+    @DisplayName("사건 배정이 회수된 계정은 자기 수색 경로의 상태를 바꾸지 못한다")
+    void update_status_after_assignment_revoked_rejects_request() {
+        // given: 수색 경로를 시작한 뒤 사건 배정이 회수됐다.
+        appSearchPathService.start(startRequest("start-before-revoke"));
+        jdbcTemplate.update(
+                "UPDATE incident_assignment SET revoked_at = NOW() WHERE account_id = ?",
+                ACCOUNT_ID);
+
+        // when/then: 처음 보낸 종료 요청이 거절되고 수색 경로는 기록 중으로 남는다.
+        assertThatThrownBy(
+                        () ->
+                                appSearchPathService.updateStatus(
+                                        statusRequest(
+                                                SearchPathLifecycleAction.END,
+                                                STARTED_AT.plusSeconds(10),
+                                                "end-after-revoke")))
+                .isInstanceOfSatisfying(
+                        SearchPathGuardException.class,
+                        exception ->
+                                assertThat(exception.errorCode())
+                                        .isEqualTo("police_phone_not_assigned"));
+        assertThat(queryPath().getStatus()).isEqualTo(SearchPathStatus.RECORDING);
     }
 
     @Test
@@ -553,7 +580,8 @@ class AppSearchPathServiceTest extends PostGisIntegrationTestSupport {
                 searchPathMapper,
                 dutyShiftMapper,
                 idempotentResponseCache,
-                incidentLifecycleGuard);
+                incidentLifecycleGuard,
+                gpsPointValidator);
     }
 
     private int rowCount(String tableName) {

@@ -1,19 +1,33 @@
 package com.surimap.app.service.path;
 
 import com.surimap.app.service.path.request.SearchPathLifecycleAction;
+import com.surimap.app.service.path.request.SearchPathPointServiceRequest;
+import com.surimap.app.service.path.request.SearchPathPointsAppendServiceRequest;
 import com.surimap.app.service.path.request.SearchPathStartServiceRequest;
 import com.surimap.app.service.path.request.SearchPathStatusUpdateServiceRequest;
+import com.surimap.app.service.path.response.SearchPathExcludedPointServiceResponse;
+import com.surimap.app.service.path.response.SearchPathPointsAppendServiceResponse;
+import com.surimap.app.service.path.response.SearchPathSegmentServiceResponse;
 import com.surimap.app.service.path.response.SearchPathStartServiceResponse;
 import com.surimap.app.service.path.response.SearchPathStatusUpdateServiceResponse;
+import com.surimap.domain.path.GpsPoint;
+import com.surimap.domain.path.MovementType;
+import com.surimap.domain.path.MovementTypeSource;
 import com.surimap.domain.path.SearchPath;
+import com.surimap.domain.path.SearchPathApiException;
+import com.surimap.domain.path.SearchPathEventPublisher;
 import com.surimap.domain.path.SearchPathEventType;
+import com.surimap.domain.path.SearchPathExcludedPoint;
 import com.surimap.domain.path.SearchPathLifecycleEvent;
 import com.surimap.domain.path.SearchPathMapper;
+import com.surimap.domain.path.SearchPathSegment;
 import com.surimap.domain.path.SearchPathStatus;
 import com.surimap.domain.path.exception.SearchPathGuardException;
+import com.surimap.domain.path.validation.GpsPointValidationResult;
+import com.surimap.domain.path.validation.GpsPointValidationResult.GpsPointExclusionReason;
+import com.surimap.domain.path.validation.GpsPointValidator;
 import com.surimap.dutyshift.DutyShift;
 import com.surimap.dutyshift.DutyShiftMapper;
-import com.surimap.global.event.SearchPathEventPublisher;
 import com.surimap.incident.lifecycle.IncidentLifecycleGuard;
 import com.surimap.operationalperiod.query.CurrentOpResult;
 import com.surimap.operationalperiod.query.OperationalPeriodQuery;
@@ -21,12 +35,29 @@ import com.surimap.sync.idempotency.IdempotentResponseCache;
 import com.surimap.sync.idempotency.IdempotentResponseCache.ResponseMetadata;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
+import java.util.function.Function;
+import org.locationtech.jts.geom.Coordinate;
+import org.locationtech.jts.geom.Geometry;
+import org.locationtech.jts.geom.GeometryFactory;
+import org.locationtech.jts.geom.LineString;
+import org.locationtech.jts.geom.PrecisionModel;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class AppSearchPathService {
+
+    private static final double VEHICLE_MIN_SPEED = 5.0;
+    private static final double FOOT_MIN_SPEED = 0.5;
+    private static final double FOOT_MAX_SPEED = 2.5;
+    private static final int SRID = 4326;
+    private static final GeometryFactory GEOMETRY_FACTORY =
+            new GeometryFactory(new PrecisionModel(PrecisionModel.FLOATING), SRID);
 
     private final OperationalPeriodQuery opQuery;
     private final SearchPathEventPublisher eventPublisher;
@@ -34,6 +65,7 @@ public class AppSearchPathService {
     private final DutyShiftMapper dutyShiftMapper;
     private final IdempotentResponseCache idempotentResponseCache;
     private final IncidentLifecycleGuard incidentLifecycleGuard;
+    private final GpsPointValidator gpsPointValidator;
 
     public AppSearchPathService(
             OperationalPeriodQuery opQuery,
@@ -41,18 +73,22 @@ public class AppSearchPathService {
             SearchPathMapper searchPathMapper,
             DutyShiftMapper dutyShiftMapper,
             IdempotentResponseCache idempotentResponseCache,
-            IncidentLifecycleGuard incidentLifecycleGuard) {
+            IncidentLifecycleGuard incidentLifecycleGuard,
+            GpsPointValidator gpsPointValidator) {
         this.opQuery = opQuery;
         this.eventPublisher = eventPublisher;
         this.searchPathMapper = searchPathMapper;
         this.dutyShiftMapper = dutyShiftMapper;
         this.idempotentResponseCache = idempotentResponseCache;
         this.incidentLifecycleGuard = incidentLifecycleGuard;
+        this.gpsPointValidator = gpsPointValidator;
     }
 
     @Transactional
     public SearchPathStartServiceResponse start(SearchPathStartServiceRequest request) {
         requireIdempotencyKey(request.getIdempotencyKey());
+        requireIncidentAssignment(
+                request.getIncidentId(), request.getAccountId(), SearchPathGuardException::new);
         return idempotentResponseCache.replayOrRun(
                 "POST /api/search-paths",
                 request.getIdempotencyKey(),
@@ -68,6 +104,12 @@ public class AppSearchPathService {
     public SearchPathStatusUpdateServiceResponse updateStatus(
             SearchPathStatusUpdateServiceRequest request) {
         requireIdempotencyKey(request.getIdempotencyKey());
+        SearchPath current =
+                searchPathMapper
+                        .findPathMetadataForUpdate(request.getSearchPathId())
+                        .orElseThrow(() -> new SearchPathGuardException("write_conflict"));
+        requireIncidentAssignment(
+                current.getIncidentId(), request.getAccountId(), SearchPathGuardException::new);
         return idempotentResponseCache.replayOrRun(
                 "PATCH /api/search-paths/" + request.getSearchPathId(),
                 request.getIdempotencyKey(),
@@ -75,13 +117,41 @@ public class AppSearchPathService {
                 request,
                 200,
                 SearchPathStatusUpdateServiceResponse.class,
-                () -> SearchPathStatusUpdateServiceResponse.from(patchLoadedPath(request)),
+                () -> SearchPathStatusUpdateServiceResponse.from(patchLoadedPath(current, request)),
                 this::metadataForStatusUpdate);
+    }
+
+    @Transactional
+    public SearchPathPointsAppendServiceResponse appendPoints(
+            SearchPathPointsAppendServiceRequest request) {
+        requireIdempotencyKey(request.getIdempotencyKey());
+        requireIncidentAssignment(
+                request.getIncidentId(), request.getAccountId(), SearchPathApiException::new);
+        return idempotentResponseCache.replayOrRun(
+                "POST /api/search-paths/batch",
+                request.getIdempotencyKey(),
+                request.getAccountId(),
+                request,
+                200,
+                SearchPathPointsAppendServiceResponse.class,
+                () -> appendPointsOnce(request),
+                this::metadataForPointsAppend);
     }
 
     private void requireIdempotencyKey(String idempotencyKey) {
         if (idempotencyKey == null || idempotencyKey.isBlank()) {
             throw new SearchPathGuardException("write_conflict");
+        }
+    }
+
+    // 저장된 응답을 돌려주기 전에도 회수되지 않은 사건 배정이 있는지 확인한다.
+    private void requireIncidentAssignment(
+            UUID incidentId, UUID accountId, Function<String, RuntimeException> rejection) {
+        if (accountId == null) {
+            throw rejection.apply("channel_not_allowed");
+        }
+        if (dutyShiftMapper.findActiveAssignmentId(incidentId, accountId).isEmpty()) {
+            throw rejection.apply("police_phone_not_assigned");
         }
     }
 
@@ -97,10 +167,6 @@ public class AppSearchPathService {
             throw new SearchPathGuardException("op_mismatch");
         }
         incidentLifecycleGuard.requireOpen(request.getIncidentId());
-        UUID accountId = request.getAccountId();
-        if (accountId == null) {
-            throw new SearchPathGuardException("channel_not_allowed");
-        }
 
         SearchPath path =
                 persistStartedPath(
@@ -111,7 +177,7 @@ public class AppSearchPathService {
                                                 : request.getSearchPathId())
                                 .incidentId(request.getIncidentId())
                                 .opId(request.getOpId())
-                                .accountId(accountId)
+                                .accountId(request.getAccountId())
                                 .startedAt(request.getStartedAt())
                                 .build());
         publish(path, SearchPathEventType.SEARCH_PATH_STARTED);
@@ -127,14 +193,8 @@ public class AppSearchPathService {
                 response.getVersion());
     }
 
-    private SearchPath patchLoadedPath(SearchPathStatusUpdateServiceRequest request) {
-        if (request.getAccountId() == null) {
-            throw new SearchPathGuardException("channel_not_allowed");
-        }
-        SearchPath current =
-                searchPathMapper
-                        .findPathMetadataForUpdate(request.getSearchPathId())
-                        .orElseThrow(() -> new SearchPathGuardException("write_conflict"));
+    private SearchPath patchLoadedPath(
+            SearchPath current, SearchPathStatusUpdateServiceRequest request) {
         if (current.getAccountId() != null
                 && !current.getAccountId().equals(request.getAccountId())) {
             throw new SearchPathGuardException("write_conflict");
@@ -179,9 +239,6 @@ public class AppSearchPathService {
 
     private SearchPath persistStartedPath(SearchPath path) {
         UUID accountId = path.getAccountId();
-        if (accountId == null) {
-            throw new SearchPathGuardException("channel_not_allowed");
-        }
         DutyShift dutyShift =
                 dutyShiftMapper
                         .findForRecord(path.getOpId(), accountId)
@@ -309,5 +366,369 @@ public class AppSearchPathService {
     private UUID lifecycleEventId(UUID pathId, String eventType, long version) {
         String seed = "search-path-lifecycle:%s:%s:%d".formatted(pathId, eventType, version);
         return UUID.nameUUIDFromBytes(seed.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private SearchPathPointsAppendServiceResponse appendPointsOnce(
+            SearchPathPointsAppendServiceRequest request) {
+        UUID accountId = request.getAccountId();
+        GpsPointValidationResult validationResult =
+                gpsPointValidator.validate(
+                        toValidatorPoints(request.getPoints()),
+                        request.getPoints().get(0).getClientTs().plusSeconds(20));
+
+        List<GpsPoint> acceptedPoints = validationResult.getAcceptedPoints();
+        List<SearchPathExcludedPoint> excludedPoints =
+                toExcludedPoints(validationResult.getExcludedPoints());
+        DutyShift dutyShift =
+                requireRecordDutyShift(request.getIncidentId(), request.getOpId(), accountId);
+
+        SearchPath path =
+                searchPathMapper
+                        .findPathMetadataForUpdate(request.getPathId())
+                        .orElseGet(
+                                () ->
+                                        createPath(
+                                                SearchPath.builder()
+                                                        .id(request.getPathId())
+                                                        .incidentId(request.getIncidentId())
+                                                        .opId(request.getOpId())
+                                                        .accountId(accountId)
+                                                        .build(),
+                                                dutyShift));
+        if (!Objects.equals(request.getOpId(), path.getOpId())) {
+            throw new SearchPathApiException("op_mismatch");
+        }
+        if (path.getAccountId() != null && !accountId.equals(path.getAccountId())) {
+            throw new SearchPathApiException("write_conflict");
+        }
+        // 이전 수색 차수의 수색 경로는 끝났어도 늦게 도착한 GPS를 저장한다. 수색 경로는 끝난 상태로 남는다.
+        if (!dutyShift.isEnded() && path.getStatus() != SearchPathStatus.RECORDING) {
+            throw new SearchPathApiException("write_conflict");
+        }
+        int pointOffset = searchPathMapper.findNextGpsPointOrder(path.getId());
+        Geometry storedGeometry =
+                pointOffset == 0
+                        ? searchPathMapper
+                                .findPathById(path.getId())
+                                .map(SearchPath::getGeometry)
+                                .orElse(null)
+                        : null;
+        if (pointOffset == 0 && storedGeometry != null && !storedGeometry.isEmpty()) {
+            throw new SearchPathApiException("write_conflict");
+        }
+
+        List<SearchPathSegment> newSegments = autoSegments(acceptedPoints, pointOffset);
+        SearchPathSegment lastSegment =
+                newSegments.isEmpty()
+                        ? null
+                        : searchPathMapper.findLastSegment(path.getId()).orElse(null);
+
+        long expectedVersion = path.getVersion();
+        path.bumpVersion();
+        Instant now = Instant.now();
+        if (searchPathMapper.updatePathVersion(
+                        path.getId(), expectedVersion, path.getVersion(), now)
+                == 0) {
+            throw new SearchPathApiException("write_conflict");
+        }
+        path = path.toBuilder().updatedAt(now).build();
+        List<SearchPathSegment> persistedNewSegments =
+                saveSegments(
+                        path.getId(),
+                        acceptedPoints,
+                        pointOffset,
+                        newSegments,
+                        lastSegment,
+                        path.getVersion(),
+                        now);
+        insertExcludedPoints(path.getId(), excludedPoints, now);
+        if (!acceptedPoints.isEmpty()) {
+            searchPathMapper.insertGpsPoints(path.getId(), pointOffset, acceptedPoints, now);
+        }
+
+        eventPublisher.publishPathAppended(path);
+
+        return SearchPathPointsAppendServiceResponse.builder()
+                .id(path.getId())
+                .dutyShiftId(path.getDutyShiftId())
+                .opId(path.getOpId())
+                .accountId(path.getAccountId())
+                .acceptedPointCount(validationResult.getAcceptedPoints().size())
+                .excludedPointCount(validationResult.getExcludedPoints().size())
+                .excludedPoints(
+                        excludedPoints.stream()
+                                .map(SearchPathExcludedPointServiceResponse::from)
+                                .toList())
+                .segments(
+                        persistedNewSegments.stream()
+                                .map(SearchPathSegmentServiceResponse::from)
+                                .toList())
+                .version(path.getVersion())
+                .status(path.getStatus())
+                .build();
+    }
+
+    private List<GpsPoint> toValidatorPoints(List<SearchPathPointServiceRequest> points) {
+        return points.stream()
+                .map(
+                        p ->
+                                GpsPoint.builder()
+                                        .pointId(p.getPointId())
+                                        .clientTs(p.getClientTs())
+                                        .lon(p.getLon())
+                                        .lat(p.getLat())
+                                        .speedMps(p.getSpeedMps())
+                                        .horizontalAccuracyM(p.getHorizontalAccuracyM())
+                                        .locationProvider(p.getLocationProvider())
+                                        .elapsedRealtimeNanos(p.getElapsedRealtimeNanos())
+                                        .build())
+                .toList();
+    }
+
+    private List<SearchPathExcludedPoint> toExcludedPoints(
+            List<com.surimap.domain.path.validation.GpsPointValidationResult.ExcludedPoint>
+                    points) {
+        return points.stream()
+                .map(
+                        p ->
+                                SearchPathExcludedPoint.builder()
+                                        .pointId(p.getPoint().getPointId())
+                                        .reason(qualityReason(p.getReason()))
+                                        .clientTs(p.getPoint().getClientTs())
+                                        .lon(p.getPoint().getLon())
+                                        .lat(p.getPoint().getLat())
+                                        .speedMps(p.getPoint().getSpeedMps())
+                                        .horizontalAccuracyM(p.getPoint().getHorizontalAccuracyM())
+                                        .locationProvider(p.getPoint().getLocationProvider())
+                                        .elapsedRealtimeNanos(
+                                                p.getPoint().getElapsedRealtimeNanos())
+                                        .build())
+                .toList();
+    }
+
+    private String qualityReason(GpsPointExclusionReason reason) {
+        return switch (reason) {
+            case LOW_ACCURACY -> "low_accuracy";
+            case CLOCK_SKEW -> "clock_skew";
+            case INVALID_SPEED -> "invalid_speed";
+            case DISTANCE_JUMP -> "distance_jump";
+            case OUT_OF_ORDER -> "out_of_order";
+        };
+    }
+
+    private DutyShift requireRecordDutyShift(UUID incidentId, UUID opId, UUID accountId) {
+        dutyShiftMapper.lockIncidentForRecord(opId);
+        incidentLifecycleGuard.requireOpen(incidentId);
+        return dutyShiftMapper
+                .findForRecord(opId, accountId)
+                .orElseThrow(() -> new SearchPathApiException("police_phone_not_assigned"));
+    }
+
+    private SearchPath createPath(SearchPath path, DutyShift dutyShift) {
+        if (!dutyShift.isEnded()
+                && dutyShiftMapper.hasActiveInOtherOpenIncident(
+                        path.getIncidentId(), path.getAccountId())) {
+            throw new SearchPathApiException("write_conflict");
+        }
+        Instant now = Instant.now();
+        Instant startedAt = startedAt(path, now);
+        SearchPath persistedPath =
+                path.toBuilder()
+                        .dutyShiftId(dutyShift.getId())
+                        .startedAt(startedAt)
+                        .createdAt(path.getCreatedAt() == null ? startedAt : path.getCreatedAt())
+                        .updatedAt(now)
+                        .build();
+        if (dutyShift.isEnded()) {
+            persistedPath = persistedPath.endWithEndedDutyShift(dutyShift.getEndedAt());
+        }
+
+        if (searchPathMapper.insertPath(persistedPath) == 0) {
+            throw new SearchPathApiException("write_conflict");
+        }
+        return persistedPath;
+    }
+
+    private Instant startedAt(SearchPath path, Instant fallback) {
+        return path.getPoints().stream()
+                .map(GpsPoint::getClientTs)
+                .findFirst()
+                .map(AppSearchPathService::instant)
+                .orElse(path.getStartedAt() == null ? fallback : path.getStartedAt());
+    }
+
+    private static Instant instant(OffsetDateTime value) {
+        return value == null ? null : value.toInstant();
+    }
+
+    private List<SearchPathSegment> autoSegments(List<GpsPoint> points, int pointOffset) {
+        List<SearchPathSegment> segments = new ArrayList<>();
+        if (points.isEmpty()) {
+            return segments;
+        }
+        List<MovementType> perPoint = new ArrayList<>();
+        for (GpsPoint point : points) {
+            perPoint.add(classify(point));
+        }
+
+        int runStart = 0;
+        while (runStart < perPoint.size()) {
+            MovementType runType = perPoint.get(runStart);
+            int runEnd = runStart;
+            while (runEnd + 1 < perPoint.size() && perPoint.get(runEnd + 1) == runType) {
+                runEnd++;
+            }
+            if ((runType == MovementType.VEHICLE || runType == MovementType.FOOT)
+                    && (runEnd - runStart + 1) < 3) {
+                for (int i = runStart; i <= runEnd; i++) {
+                    perPoint.set(i, MovementType.UNKNOWN);
+                }
+            }
+            runStart = runEnd + 1;
+        }
+
+        int start = 0;
+        MovementType current = perPoint.get(0);
+        for (int i = 1; i < perPoint.size(); i++) {
+            MovementType next = perPoint.get(i);
+            if (next != current) {
+                segments.add(segment(points, start, i - 1, current, pointOffset));
+                start = i;
+                current = next;
+            }
+        }
+        segments.add(segment(points, start, perPoint.size() - 1, current, pointOffset));
+        return segments;
+    }
+
+    private MovementType classify(GpsPoint point) {
+        double speed = point.getSpeedMps().doubleValue();
+        if (speed >= VEHICLE_MIN_SPEED) {
+            return MovementType.VEHICLE;
+        }
+        if (speed >= FOOT_MIN_SPEED && speed <= FOOT_MAX_SPEED) {
+            return MovementType.FOOT;
+        }
+        return MovementType.UNKNOWN;
+    }
+
+    private SearchPathSegment segment(
+            List<GpsPoint> points, int start, int end, MovementType type, int pointOffset) {
+        return SearchPathSegment.builder()
+                .movementType(type)
+                .movementTypeSource(MovementTypeSource.AUTO)
+                .startIndex(pointOffset + start)
+                .endIndex(pointOffset + end)
+                .startPointId(points.get(start).getPointId())
+                .endPointId(points.get(end).getPointId())
+                .build();
+    }
+
+    private List<SearchPathSegment> saveSegments(
+            UUID pathId,
+            List<GpsPoint> points,
+            int pointOffset,
+            List<SearchPathSegment> segments,
+            SearchPathSegment lastSegment,
+            long pathVersion,
+            Instant now) {
+        List<SearchPathSegment> persistedSegments = new ArrayList<>();
+        for (SearchPathSegment segment : segments) {
+            int startIndex = segment.getStartIndex() - pointOffset;
+            int endIndex = segment.getEndIndex() - pointOffset;
+            UUID segmentId = uuidSegmentId(pathId, segment);
+            SearchPathSegment persistedSegment =
+                    segment.toBuilder()
+                            .id(segmentId)
+                            .searchPathId(pathId)
+                            .lastChangedPathVersion(pathVersion)
+                            .geometry(lineString(points.subList(startIndex, endIndex + 1)))
+                            .startedAt(instant(points.get(startIndex).getClientTs()))
+                            .endedAt(instant(points.get(endIndex).getClientTs()))
+                            .createdAt(
+                                    segment.getCreatedAt() == null ? now : segment.getCreatedAt())
+                            .updatedAt(now)
+                            .build();
+            persistedSegments.add(persistedSegment);
+        }
+        List<SearchPathSegment> savedSegments = new ArrayList<>();
+        if (lastSegment != null
+                && !persistedSegments.isEmpty()
+                && lastSegment.canExtendWith(persistedSegments.get(0))) {
+            long expectedSegmentVersion = lastSegment.getVersion();
+            lastSegment.extendWith(persistedSegments.remove(0), pathVersion, now);
+            if (searchPathMapper.updateSegmentExtension(lastSegment, expectedSegmentVersion) == 0) {
+                throw new SearchPathApiException("write_conflict");
+            }
+            savedSegments.add(lastSegment);
+        }
+        if (!persistedSegments.isEmpty()) {
+            searchPathMapper.insertSegments(persistedSegments);
+        }
+        savedSegments.addAll(persistedSegments);
+        return List.copyOf(savedSegments);
+    }
+
+    private UUID uuidSegmentId(UUID pathId, SearchPathSegment segment) {
+        if (segment.getId() != null) {
+            return segment.getId();
+        }
+        String seed =
+                "search-path-segment:%s:%d:%d"
+                        .formatted(pathId, segment.getStartIndex(), segment.getEndIndex());
+        return UUID.nameUUIDFromBytes(seed.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private LineString lineString(List<GpsPoint> points) {
+        List<GpsPoint> sourcePoints =
+                points.size() == 1 ? List.of(points.get(0), points.get(0)) : points;
+        Coordinate[] coordinates =
+                sourcePoints.stream()
+                        .map(
+                                point ->
+                                        new Coordinate(
+                                                point.getLon().doubleValue(),
+                                                point.getLat().doubleValue()))
+                        .toArray(Coordinate[]::new);
+        LineString lineString = GEOMETRY_FACTORY.createLineString(coordinates);
+        lineString.setSRID(SRID);
+        return lineString;
+    }
+
+    private void insertExcludedPoints(
+            UUID pathId, List<SearchPathExcludedPoint> excludedPoints, Instant now) {
+        List<SearchPathExcludedPoint> persistedPoints = new ArrayList<>();
+        for (SearchPathExcludedPoint point : excludedPoints) {
+            SearchPathExcludedPoint persistedPoint =
+                    point.toBuilder()
+                            .id(
+                                    point.getId() == null
+                                            ? excludedPointId(pathId, point)
+                                            : point.getId())
+                            .searchPathId(pathId)
+                            .createdAt(point.getCreatedAt() == null ? now : point.getCreatedAt())
+                            .updatedAt(now)
+                            .build();
+            persistedPoints.add(persistedPoint);
+        }
+        if (!persistedPoints.isEmpty()) {
+            searchPathMapper.insertExcludedPoints(persistedPoints);
+        }
+    }
+
+    private UUID excludedPointId(UUID pathId, SearchPathExcludedPoint point) {
+        String seed =
+                "search-path-excluded-point:%s:%s:%s"
+                        .formatted(pathId, point.getPointId(), point.getClientTs());
+        return UUID.nameUUIDFromBytes(seed.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private ResponseMetadata metadataForPointsAppend(
+            SearchPathPointsAppendServiceResponse response) {
+        return new ResponseMetadata(
+                response.getId().toString(),
+                response.getStatus().name(),
+                response.getVersion(),
+                response.getVersion());
     }
 }

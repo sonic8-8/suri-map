@@ -1,6 +1,6 @@
-package com.surimap.api.controller.path.response;
+package com.surimap.app.controller.path.response;
 
-import com.surimap.api.service.path.response.SearchPathPointsAppendServiceResponse;
+import com.surimap.app.service.path.response.SearchPathPointsAppendServiceResponse;
 import com.surimap.domain.path.SearchPathStatus;
 import java.util.List;
 import java.util.UUID;
