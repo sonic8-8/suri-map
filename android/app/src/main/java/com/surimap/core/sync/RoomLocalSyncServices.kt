@@ -283,7 +283,8 @@ class RoomOutboxReplay(
         var finalFailureCount = 0
         var waitingForAccessTokenCount = 0
         val senders = mutableMapOf<String?, AuthorOutboxSender>()
-        // 근무 종료 요청을 앞선 기록 때문에 보내지 못하면 그 작성 계정의 뒤 기록도 보내지 않는다. 다른 작성 계정의 기록은 계속 전송된다.
+        // 근무 종료 요청이 앞선 기록을 기다리거나 기록이 앞선 근무 요청을 기다리면 그 작성 계정의 뒤 기록도 보내지 않는다.
+        // 다른 작성 계정의 기록은 계속 전송된다.
         val blockedAuthors = mutableSetOf<String?>()
         for (row in candidates) {
             if (row.authorAccountId in blockedAuthors) {
@@ -298,7 +299,7 @@ class RoomOutboxReplay(
                         continue
                     }
                 }
-            if (isDutyShiftEndBlocked(row)) {
+            if (isWaitingForDutyShift(row) || isDutyShiftEndBlocked(row)) {
                 blockedAuthors += row.authorAccountId
                 continue
             }
@@ -349,6 +350,7 @@ class RoomOutboxReplay(
                 IdempotencyReplayDecision.ACCEPTED -> {
                     when (sender.send(sending)) {
                         SendResult.ACKED -> {
+                            idempotencyReplayGate.markAcked(sending.idempotencyKey)
                             persistAck(sending, nowMillis())
                             ackedCount += 1
                         }
@@ -419,6 +421,17 @@ class RoomOutboxReplay(
             finalFailureCount = finalFailureCount,
             waitingForAccessTokenCount = waitingForAccessTokenCount
         )
+    }
+
+    private suspend fun isWaitingForDutyShift(row: OutboxEntity): Boolean {
+        val blockerCount = outboxDao.countUnresolvedLowerSequenceDutyShiftRows(
+            incidentId = row.incidentId ?: return false,
+            policePhoneId = row.policePhoneId,
+            opId = row.opId,
+            authorAccountId = row.authorAccountId,
+            sequence = row.sequence
+        )
+        return blockerCount > 0
     }
 
     private suspend fun isDutyShiftEndBlocked(row: OutboxEntity): Boolean {

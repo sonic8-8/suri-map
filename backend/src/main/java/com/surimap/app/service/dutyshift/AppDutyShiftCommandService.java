@@ -5,6 +5,7 @@ import com.surimap.api.controller.dutyshift.response.DutyShiftResponse;
 import com.surimap.api.service.handover.HandoverApiException;
 import com.surimap.app.controller.dutyshift.request.EndDutyShiftRequest;
 import com.surimap.app.controller.dutyshift.request.StartDutyShiftRequest;
+import com.surimap.domain.path.SearchPathMapper;
 import com.surimap.dutyshift.DutyShift;
 import com.surimap.dutyshift.DutyShiftMapper;
 import com.surimap.incident.lifecycle.IncidentLifecycleGuard;
@@ -35,6 +36,7 @@ public class AppDutyShiftCommandService {
     private static final String END = "END";
 
     private final DutyShiftMapper dutyShiftMapper;
+    private final SearchPathMapper searchPathMapper;
     private final OperationalPeriodMapper operationalPeriodMapper;
     private final IncidentLifecycleGuard incidentLifecycleGuard;
     private final SearchHistorySummaryGenerationJob searchHistorySummaryGenerationJob;
@@ -43,11 +45,13 @@ public class AppDutyShiftCommandService {
 
     public AppDutyShiftCommandService(
             DutyShiftMapper dutyShiftMapper,
+            SearchPathMapper searchPathMapper,
             OperationalPeriodMapper operationalPeriodMapper,
             IncidentLifecycleGuard incidentLifecycleGuard,
             SearchHistorySummaryGenerationJob searchHistorySummaryGenerationJob,
             ObjectProvider<IdempotentResponseCache> idempotentResponseCacheProvider) {
         this.dutyShiftMapper = dutyShiftMapper;
+        this.searchPathMapper = searchPathMapper;
         this.operationalPeriodMapper = operationalPeriodMapper;
         this.incidentLifecycleGuard = incidentLifecycleGuard;
         this.searchHistorySummaryGenerationJob = searchHistorySummaryGenerationJob;
@@ -75,7 +79,12 @@ public class AppDutyShiftCommandService {
                             dutyShiftMapper
                                     .findActiveAssignmentId(request.incidentId(), actorAccountId)
                                     .orElseThrow(HandoverApiException::writeConflict);
-                    // 앱에서 진행 중인 근무를 확인하지 못해도 사건에 들어가면 근무 시작 요청이 온다.
+                    if (currentOp
+                            && dutyShiftMapper.hasActiveInOtherOpenIncident(
+                                    request.incidentId(), actorAccountId)) {
+                        throw HandoverApiException.writeConflict();
+                    }
+                    // 앱에서 진행 중인 근무를 확인하지 못한 채 수색을 시작해도 근무 시작 요청이 온다.
                     // 그래서 진행 중인 근무가 있으면 새 근무는 만들어지지 않고 그 근무가 응답에 담긴다.
                     // 이전 수색 차수의 근무는 새 수색 차수를 열 때 끝났으므로, 끝난 근무도 같은 방식으로 응답에 담긴다.
                     Optional<DutyShift> existing =
@@ -157,6 +166,8 @@ public class AppDutyShiftCommandService {
                                         .findById(dutyShiftId)
                                         .orElseThrow(HandoverApiException::writeConflict));
                     }
+                    searchPathMapper.endUnfinishedByIncident(
+                            existing.getIncidentId(), actorAccountId, endedAt);
                     DutyShift ended =
                             new DutyShift(
                                     existing.getId(),

@@ -14,6 +14,7 @@ data class SuriMapSessionSnapshot(
     val incidentId: String? = null,
     val currentOpId: String? = null,
     val currentDutyShiftId: String? = null,
+    val onDuty: Boolean = false,
     val policePhoneId: String? = null,
     val accountId: String? = null,
     val apiBaseUrl: String? = null,
@@ -63,7 +64,8 @@ data class SuriMapSessionSnapshot(
         return IncidentContext(
             incidentId = normalizedIncidentId,
             currentOpId = currentOpId?.takeIf(String::isNotBlank),
-            currentDutyShiftId = currentDutyShiftId?.takeIf(String::isNotBlank)
+            currentDutyShiftId = currentDutyShiftId?.takeIf(String::isNotBlank),
+            onDuty = onDuty
         )
     }
 
@@ -80,6 +82,7 @@ data class SuriMapSessionSnapshot(
         .put("incidentId", incidentId)
         .put("currentOpId", currentOpId)
         .put("currentDutyShiftId", currentDutyShiftId)
+        .put("onDuty", onDuty)
         .put("policePhoneId", policePhoneId)
         .put("accountId", accountId)
         .put("apiBaseUrl", apiBaseUrl)
@@ -94,6 +97,7 @@ data class SuriMapSessionSnapshot(
                     incidentId = incidentContext?.incidentId?.takeIf(String::isNotBlank),
                     currentOpId = incidentContext?.currentOpId?.takeIf(String::isNotBlank),
                     currentDutyShiftId = incidentContext?.currentDutyShiftId?.takeIf(String::isNotBlank),
+                    onDuty = incidentContext?.onDuty == true,
                     policePhoneId = policePhoneContext?.policePhoneId?.takeIf(String::isNotBlank),
                     accountId = policePhoneContext?.accountId?.takeIf(String::isNotBlank),
                     apiBaseUrl = policePhoneContext?.apiBaseUrl?.takeIf(String::isNotBlank),
@@ -109,6 +113,7 @@ data class SuriMapSessionSnapshot(
                 incidentId = json.optString("incidentId").takeIf(String::isNotBlank),
                 currentOpId = json.optString("currentOpId").takeIf(String::isNotBlank),
                 currentDutyShiftId = json.optString("currentDutyShiftId").takeIf(String::isNotBlank),
+                onDuty = json.optBoolean("onDuty"),
                 policePhoneId = json.optString("policePhoneId").takeIf(String::isNotBlank),
                 accountId = json.optString("accountId").takeIf(String::isNotBlank),
                 apiBaseUrl = json.optString("apiBaseUrl").takeIf(String::isNotBlank),
@@ -145,7 +150,7 @@ class SuriMapSessionSnapshotStore(context: Context) {
             load()?.takeIf {
                 it.incidentId == incidentId && it.currentOpId == fromOpId && it.currentOpId != opId
             } ?: return false
-        val moved = snapshot.copy(currentOpId = opId, currentDutyShiftId = null)
+        val moved = snapshot.copy(currentOpId = opId, currentDutyShiftId = null, onDuty = false)
         sharedPreferences.edit().putString(PREFS_KEY, moved.toJson()).apply()
         return true
     }

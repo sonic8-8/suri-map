@@ -130,6 +130,40 @@ class MarkerDetailStateLoaderTest {
     }
 
     @Test
+    fun ownMarkerIsReadonlyWhenNotOnDuty() = runBlocking {
+        val loader =
+            MarkerDetailStateLoader {
+                SuriMapApiResponse(
+                    statusCode = 200,
+                    body =
+                    """
+                    {
+                      "markers": [
+                        {
+                          "id": "$MARKER_ID",
+                          "accountId": "$LOGGED_IN_ACCOUNT_ID",
+                          "type": "CLUE",
+                          "status": "ACTIVE",
+                          "version": 1,
+                          "geometry": {"type": "Point", "coordinates": [126.95, 35.162]},
+                          "memo": "근무 종료 전 기록"
+                        }
+                      ]
+                    }
+                    """.trimIndent(),
+                    errorCode = null
+                )
+            }
+
+        val state = loader.load(CONTEXT.copy(onDuty = false))
+
+        assertEquals("근무 종료 전 기록", state.memo)
+        assertFalse(state.canEdit)
+        assertFalse(state.canSave)
+        assertFalse(state.canDelete)
+    }
+
+    @Test
     fun uuidAccountIdIsHiddenFromMarkerDetailLabel() = runBlocking {
         val loader =
             MarkerDetailStateLoader {
@@ -196,7 +230,8 @@ class MarkerDetailStateLoaderTest {
                 opId = OP_ID,
                 policePhoneId = policePhoneIdFixture("precinct-001"),
                 accountId = LOGGED_IN_ACCOUNT_ID,
-                markerId = MARKER_ID
+                markerId = MARKER_ID,
+                onDuty = true
             )
     }
 }

@@ -214,6 +214,7 @@ data class SearchMapUiState(
     val assignmentLabel: String,
     val syncStatus: SearchMapSyncStatus,
     val lifecycleStatus: SearchLifecycleStatus,
+    val onDuty: Boolean = true,
     val unsentCount: Int,
     val oldestPendingMinutes: Int?,
     val blockedOutboxCount: Int,
@@ -231,7 +232,7 @@ data class SearchMapUiState(
     val localWarnings: LocalWarningUiState = LocalWarningUiState.Empty
 ) {
     val canWritePath: Boolean = lifecycleStatus == SearchLifecycleStatus.Active
-    val canCreateMarker: Boolean = lifecycleStatus == SearchLifecycleStatus.Active
+    val canCreateMarker: Boolean = onDuty && lifecycleStatus == SearchLifecycleStatus.Active
     val canStopSearch: Boolean =
         lifecycleStatus == SearchLifecycleStatus.Active || lifecycleStatus == SearchLifecycleStatus.Paused
     val shouldOpenBlockedOutbox: Boolean = blockedOutboxCount > 0

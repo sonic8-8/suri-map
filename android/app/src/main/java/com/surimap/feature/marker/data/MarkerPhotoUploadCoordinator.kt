@@ -5,6 +5,7 @@ import com.surimap.core.network.NoAccessTokenProvider
 import com.surimap.core.network.SuriMapApiClient
 import com.surimap.core.network.SuriMapApiRequest
 import com.surimap.core.network.SuriMapNetworkException
+import com.surimap.core.sync.OutboxSequence
 import com.surimap.core.sync.SyncClient
 import com.surimap.core.sync.jsonNumber
 import com.surimap.core.sync.jsonObject
@@ -132,7 +133,7 @@ class MarkerPhotoUploadCoordinator(
     now: () -> Instant = { Instant.now() },
     clockOffsetMs: () -> Long? = { 0L },
     clockSyncedAt: () -> Instant? = { now() },
-    sequenceSource: () -> Long = { System.currentTimeMillis() },
+    sequenceSource: () -> Long = OutboxSequence::next,
     idFactory: (String) -> String = { _ -> UUID.randomUUID().toString() }
 ) {
     private val recorder =
@@ -273,7 +274,7 @@ class MarkerPhotoUiUploadCoordinator(
     now: () -> Instant = { Instant.now() },
     clockOffsetMs: () -> Long? = { 0L },
     clockSyncedAt: () -> Instant? = { now() },
-    sequenceSource: () -> Long = { System.currentTimeMillis() },
+    sequenceSource: () -> Long = OutboxSequence::next,
     idFactory: (String) -> String = { _ -> UUID.randomUUID().toString() }
 ) {
     private val idFactory = idFactory

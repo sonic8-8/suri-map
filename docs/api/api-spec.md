@@ -542,7 +542,7 @@ Field validation 상세 노출 여부는 아직 확정하지 않는다. 아래 �
 - Idempotency-Key: yes
 - Request: `incidentId`, `opId`, `clientTs`
 - Response: `201 {id, incidentId, opId, accountId, accountDisplayName, status, startedAt, endedAt, version}`
-- Errors: S8/S1-2 write-common errors
+- Errors: S8/S1-2 write-common errors. 종료되지 않은 다른 사건에 그 계정의 진행 중인 근무가 있으면 409 `write_conflict`로 거절된다(2026-12-22 #110).
 
 #### PATCH `/api/duty-shifts/{dutyShiftId}`
 
@@ -553,6 +553,7 @@ Field validation 상세 노출 여부는 아직 확정하지 않는다. 아래 �
 - Request: `action`, `clientTs`, optional `memo`
 - Response: `200 {id, status, version, endedAt}`
 - Errors: S8/S1-2 write-common errors
+- Note: 근무를 종료하면 그 계정으로 그 사건에 남긴 끝나지 않은 수색 경로도 서버에서 함께 끝난다(2026-12-22 #110).
 
 #### GET `/api/duty-shifts`
 

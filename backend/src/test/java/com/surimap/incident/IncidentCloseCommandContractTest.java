@@ -16,6 +16,8 @@ import com.surimap.common.auth.AccountType;
 import com.surimap.common.auth.Channel;
 import com.surimap.common.auth.OrganizationType;
 import com.surimap.common.auth.Role;
+import com.surimap.domain.path.SearchPathMapper;
+import com.surimap.dutyshift.DutyShiftMapper;
 import com.surimap.external.ExternalAssignment;
 import com.surimap.external.mock112.AssignmentPollingHandler;
 import com.surimap.incident.event.IncidentClosedEvent;
@@ -78,6 +80,10 @@ class IncidentCloseCommandContractTest {
     @Autowired private AssignmentPollingHandler assignmentPollingHandler;
 
     @MockitoBean private IncidentEventPublisher incidentEventPublisher;
+
+    // 이 테스트의 H2에는 근무와 수색 경로 테이블이 없다. 함께 끝나는지는 AppSearchPathWriteConflictApiTest에서 검증한다.
+    @MockitoBean private SearchPathMapper searchPathMapper;
+    @MockitoBean private DutyShiftMapper dutyShiftMapper;
 
     @BeforeEach
     void resetState() {

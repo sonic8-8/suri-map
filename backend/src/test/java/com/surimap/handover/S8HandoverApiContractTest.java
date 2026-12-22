@@ -27,6 +27,7 @@ import com.surimap.common.auth.AccountType;
 import com.surimap.common.auth.Channel;
 import com.surimap.common.auth.OrganizationType;
 import com.surimap.config.GuardConfig;
+import com.surimap.domain.path.SearchPathMapper;
 import com.surimap.dutyshift.DutyShift;
 import com.surimap.dutyshift.DutyShiftMapper;
 import com.surimap.global.event.EventPublisher;
@@ -99,6 +100,7 @@ class S8HandoverApiContractTest {
 
     @MockitoBean private OperationalPeriodMapper operationalPeriodMapper;
     @MockitoBean private DutyShiftMapper dutyShiftMapper;
+    @MockitoBean private SearchPathMapper searchPathMapper;
     @MockitoBean private HandoverMemoMapper handoverMemoMapper;
     @MockitoBean private SearchHistorySummaryMapper searchHistorySummaryMapper;
     @MockitoBean private SearchHistorySummaryGenerationJob searchHistorySummaryGenerationJob;

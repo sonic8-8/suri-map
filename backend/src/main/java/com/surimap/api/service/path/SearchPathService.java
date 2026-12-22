@@ -406,6 +406,11 @@ public class SearchPathService {
     }
 
     private SearchPath createPath(SearchPath path, DutyShift dutyShift) {
+        if (!dutyShift.isEnded()
+                && dutyShiftMapper.hasActiveInOtherOpenIncident(
+                        path.getIncidentId(), path.getAccountId())) {
+            throw new SearchPathApiException("write_conflict");
+        }
         Instant now = Instant.now();
         Instant startedAt = startedAt(path, now);
         SearchPath persistedPath =

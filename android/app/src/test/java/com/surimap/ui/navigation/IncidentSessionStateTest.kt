@@ -1,5 +1,6 @@
 package com.surimap.ui.navigation
 
+import com.surimap.core.operationalperiod.ActiveDuty
 import com.surimap.testing.dutyShiftIdFixture
 import com.surimap.testing.incidentIdFixture
 import com.surimap.testing.opIdFixture
@@ -229,6 +230,33 @@ class IncidentSessionStateTest {
         state.activatePolicePhoneContext(phoneContext(accountId = "account-1"))
 
         assertSame(incidentContext, state.incidentContext)
+    }
+
+    @Test
+    fun startedAndEndedDutyIsShownWithoutEnteringAgain() {
+        val state = IncidentSessionState()
+        state.enterIncident(IncidentContext(incidentId = INCIDENT_ID, currentOpId = OP_ID))
+
+        state.startDuty(ActiveDuty(INCIDENT_ID, OP_ID))
+        assertEquals(IncidentContext(INCIDENT_ID, OP_ID, onDuty = true), state.incidentContext)
+
+        state.startDuty(ActiveDuty(INCIDENT_ID, OP_ID, DUTY_SHIFT_ID))
+        assertEquals(DUTY_SHIFT_ID, state.incidentContext?.currentDutyShiftId)
+
+        state.endDuty(INCIDENT_ID, OP_ID)
+        assertEquals(IncidentContext(INCIDENT_ID, OP_ID), state.incidentContext)
+        assertTrue(state.screensOpen)
+    }
+
+    @Test
+    fun dutyOfPreviousOperationalPeriodDoesNotChangeCurrentContext() {
+        val state = IncidentSessionState()
+        val next = IncidentContext(incidentId = INCIDENT_ID, currentOpId = NEXT_OP_ID)
+        state.enterIncident(next)
+
+        state.startDuty(ActiveDuty(INCIDENT_ID, OP_ID, DUTY_SHIFT_ID))
+
+        assertEquals(next, state.incidentContext)
     }
 
     @Test

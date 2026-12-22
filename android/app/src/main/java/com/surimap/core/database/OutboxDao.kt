@@ -126,6 +126,41 @@ interface OutboxDao {
         sequence: Long
     ): Int
 
+    // 종료된 사건에서는 근무 요청의 재시도가 멈추므로 세지 않는다.
+    @Query(
+        """
+        SELECT COUNT(*) FROM android_outbox_row
+        WHERE incident_id = :incidentId
+          AND (:opId IS NULL OR op_id = :opId)
+          AND author_account_id = :authorAccountId
+          AND dependency_group = 'DUTY_SHIFT'
+          AND incident_closed_at IS NULL
+          AND idempotency_status NOT IN ('ACKED', 'FAILED_FINAL', 'PURGED')
+        """
+    )
+    suspend fun countUnresolvedDutyShiftRows(incidentId: String, opId: String?, authorAccountId: String): Int
+
+    @Query(
+        """
+        SELECT COUNT(*) FROM android_outbox_row
+        WHERE incident_id = :incidentId
+          AND police_phone_id = :policePhoneId
+          AND (:opId IS NULL OR op_id = :opId)
+          AND author_account_id IS :authorAccountId
+          AND sequence < :sequence
+          AND dependency_group = 'DUTY_SHIFT'
+          AND incident_closed_at IS NULL
+          AND idempotency_status NOT IN ('ACKED', 'FAILED_FINAL', 'PURGED')
+        """
+    )
+    suspend fun countUnresolvedLowerSequenceDutyShiftRows(
+        incidentId: String,
+        policePhoneId: String,
+        opId: String?,
+        authorAccountId: String?,
+        sequence: Long
+    ): Int
+
     // 미전송 기록은 서버 반영을 확인받지 못한 기록이다. 최종 실패한 기록도 미전송 기록에 든다.
     @Query(
         """

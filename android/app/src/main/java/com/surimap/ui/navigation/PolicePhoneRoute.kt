@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.surimap.core.network.AccessTokenProvider
+import com.surimap.core.operationalperiod.ActiveDuty
 import java.nio.charset.StandardCharsets
 import org.json.JSONObject
 
@@ -117,7 +118,9 @@ data class IncidentContext(
     val incidentId: String,
     val currentOpId: String? = null,
     val currentOpLabel: String? = null,
-    val currentDutyShiftId: String? = null
+    val currentDutyShiftId: String? = null,
+    // false이면 조회 모드다. 근무 시작 요청이 서버에 저장되기 전에는 true여도 currentDutyShiftId가 null이다.
+    val onDuty: Boolean = false
 )
 
 data class PolicePhoneContext(
@@ -258,6 +261,21 @@ class IncidentSessionState(
             resetEntry()
         }
         incidentContext = context
+    }
+
+    fun startDuty(duty: ActiveDuty) {
+        updateDuty(duty.incidentId, duty.opId) { it.copy(currentDutyShiftId = duty.dutyShiftId, onDuty = true) }
+    }
+
+    fun endDuty(incidentId: String, opId: String?) {
+        updateDuty(incidentId, opId) { it.copy(currentDutyShiftId = null, onDuty = false) }
+    }
+
+    // 근무를 저장하는 동안 다른 사건이나 새 수색 차수로 넘어갔으면 그 사건의 근무 상태를 바꾸지 않는다.
+    private fun updateDuty(incidentId: String, opId: String?, change: (IncidentContext) -> IncidentContext) {
+        incidentContext
+            ?.takeIf { it.incidentId == incidentId && it.currentOpId == opId }
+            ?.let { incidentContext = change(it) }
     }
 
     fun clearIncidentContext() {

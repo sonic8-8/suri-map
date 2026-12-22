@@ -2,6 +2,7 @@ package com.surimap.feature.incidents
 
 import com.surimap.core.network.SuriMapApiResponse
 import com.surimap.core.operationalperiod.DutyShiftQuery
+import com.surimap.feature.incidents.data.ActiveDutyShift
 import com.surimap.feature.incidents.data.IncidentSessionContextResolver
 import com.surimap.feature.incidents.ui.AssignedIncidentUiModel
 import com.surimap.feature.incidents.ui.IncidentPackageStatus
@@ -148,7 +149,8 @@ class IncidentSessionContextResolverTest {
             IncidentContext(incidentId = INCIDENT_ID, currentOpId = OP_ID, currentDutyShiftId = DUTY_SHIFT_ID)
         val resolver =
             IncidentSessionContextResolver(
-                operationalPeriods = { SuriMapApiResponse(statusCode = 503, body = null, errorCode = null) }
+                operationalPeriods = { SuriMapApiResponse(statusCode = 503, body = null, errorCode = null) },
+                dutyShifts = { SuriMapApiResponse(statusCode = 503, body = null, errorCode = null) }
             )
 
         val resolved = resolver.resolve(
@@ -159,6 +161,25 @@ class IncidentSessionContextResolverTest {
 
         assertFalse(resolved.operationalPeriodChanged)
         assertEquals(stored, resolved.context)
+    }
+
+    @Test
+    fun storedDutyShiftEndedOnServerIsRemoved() = runBlocking {
+        val resolver =
+            IncidentSessionContextResolver(
+                operationalPeriods = { SuriMapApiResponse(statusCode = 503, body = null, errorCode = null) },
+                dutyShifts = { SuriMapApiResponse(statusCode = 200, body = """{"items":[]}""", errorCode = null) }
+            )
+
+        val resolved = resolver.resolve(
+            currentContext =
+            IncidentContext(incidentId = INCIDENT_ID, currentOpId = OP_ID, currentDutyShiftId = DUTY_SHIFT_ID),
+            policePhoneId = POLICE_PHONE_ID,
+            accountId = ACCOUNT_ID
+        )
+
+        assertEquals(ActiveDutyShift.None, resolved.activeDutyShift)
+        assertNull(resolved.context.currentDutyShiftId)
     }
 
     private fun incident(currentOpId: String?): AssignedIncidentUiModel = AssignedIncidentUiModel(

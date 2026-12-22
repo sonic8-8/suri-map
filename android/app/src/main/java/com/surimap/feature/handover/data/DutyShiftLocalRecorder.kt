@@ -4,6 +4,7 @@ import com.surimap.core.operationalperiod.DutyShiftRepository
 import com.surimap.core.operationalperiod.EndDutyShiftCommand
 import com.surimap.core.operationalperiod.StartDutyShiftCommand
 import com.surimap.core.sync.EnqueueResult
+import com.surimap.core.sync.OutboxSequence
 import com.surimap.core.sync.SyncClient
 import java.time.Instant
 import java.util.UUID
@@ -27,7 +28,7 @@ class DutyShiftLocalRecorder(
     private val now: () -> Instant = { Instant.now() },
     private val clockOffsetMs: () -> Long? = { 0L },
     private val clockSyncedAt: () -> Instant? = { now() },
-    private val sequenceSource: () -> Long = { System.currentTimeMillis() },
+    private val sequenceSource: () -> Long = OutboxSequence::next,
     private val idFactory: (String) -> String = { _ -> UUID.randomUUID().toString() }
 ) {
     private val repository = DutyShiftRepository(syncClient = syncClient)

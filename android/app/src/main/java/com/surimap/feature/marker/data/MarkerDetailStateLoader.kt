@@ -16,7 +16,8 @@ data class MarkerDetailSessionContext(
     val opId: String?,
     val policePhoneId: String?,
     val accountId: String?,
-    val markerId: String?
+    val markerId: String?,
+    val onDuty: Boolean
 )
 
 class MarkerDetailStateLoader(
@@ -63,7 +64,7 @@ class MarkerDetailStateLoader(
         val markerAccountId = optString("accountId")
         val accountId = markerAccountId.ifBlank { "account-unknown" }
         // 마커를 작성한 계정으로 로그인했을 때만 수정할 수 있다. 같은 업무폰이라도 다른 계정이 작성한 마커는 읽기 전용이다.
-        val canEdit = markerAccountId.isNotBlank() && markerAccountId == context.accountId
+        val canEdit = context.onDuty && markerAccountId.isNotBlank() && markerAccountId == context.accountId
         val version = optLong("version", 0L)
         return MarkerDetailUiState(
             markerId = markerId,

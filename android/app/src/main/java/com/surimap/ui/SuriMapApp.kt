@@ -129,6 +129,7 @@ import com.surimap.core.offline.manifestVersionOrNull
 import com.surimap.core.offline.slowManifestApiClient
 import com.surimap.core.offline.toOfflinePackageInstallationStatus
 import com.surimap.core.offline.toOfflinePackageItemStatusEntity
+import com.surimap.core.operationalperiod.ActiveDutyStore
 import com.surimap.core.operationalperiod.DutyShiftQuery
 import com.surimap.core.operationalperiod.DutyShiftRepository
 import com.surimap.core.operationalperiod.HandoverMemoRepository
@@ -247,6 +248,7 @@ import com.surimap.feature.outbox.ui.BlockedOutboxUiState
 import com.surimap.feature.search.data.RoomSearchMapResponseCache
 import com.surimap.feature.search.data.RoomSearchRecordingStateStore
 import com.surimap.feature.search.data.SearchAreaBoundaryAlertLocalRecorder
+import com.surimap.feature.search.data.SearchDutyCoordinator
 import com.surimap.feature.search.data.SearchMapSessionContext
 import com.surimap.feature.search.data.SearchMapStateLoader
 import com.surimap.feature.search.data.SearchPathLocalRecorder
@@ -255,6 +257,7 @@ import com.surimap.feature.search.data.SearchPathLocationService
 import com.surimap.feature.search.data.SearchPathWriteContext
 import com.surimap.feature.search.data.SearchPathWriteResult
 import com.surimap.feature.search.data.SearchRecordingSessionState
+import com.surimap.feature.search.data.SearchStartResult
 import com.surimap.feature.search.domain.AssignedSearchAreaBoundary
 import com.surimap.feature.search.domain.SearchAreaBoundaryFix
 import com.surimap.feature.search.domain.SearchAreaBoundaryMonitor
@@ -563,6 +566,10 @@ fun SuriMapApp() {
         val moved = incidentSessionState.moveByTransitionMessage(incidentId, opId, fromOpId)
         afterOperationalPeriodMove(incidentId, opId, fromOpId, moved)
     }
+    val onDutyEnded: (String) -> Unit = { incidentId ->
+        recordingSession = recordingSession.stop(System.currentTimeMillis())
+        searchMapStateByIncident = searchMapStateByIncident - incidentId
+    }
     val activeRecordingSearchPathId = recordingSession.effectiveSearchPathId(serverActiveSearchPathId = null)
     val shouldCollectRecordingGps = recordingSession.shouldCollectGps(serverActiveSearchPathId = null)
     val searchMapViewHandle = rememberMapLibreMapViewHandle(incidentSessionState.incidentContext?.incidentId)
@@ -676,6 +683,22 @@ fun SuriMapApp() {
                     searchPathId = checkNotNull(activeRecordingSearchPathId),
                     apiBaseUrl = searchRecordingApiBaseUrl
                 )
+        }
+    }
+
+    val searchDuty = rememberSearchDutyCoordinator(incidentSessionState.policePhoneContext, clockSyncState)
+    LaunchedEffect(searchDuty, incidentSessionState.incidentContext) {
+        val incidentContext =
+            incidentSessionState.incidentContext
+                ?.takeIf { it.onDuty && it.currentDutyShiftId == null }
+                ?: return@LaunchedEffect
+        while (true) {
+            val duty = searchDuty.savedDuty(incidentContext, incidentSessionState.policePhoneContext?.accountId)
+            if (duty != null) {
+                incidentSessionState.startDuty(duty)
+                return@LaunchedEffect
+            }
+            delay(SEARCH_MAP_SERVER_REFRESH_MS)
         }
     }
 
@@ -947,6 +970,7 @@ fun SuriMapApp() {
                                 mapViewHandle = searchMapViewHandle,
                                 recordingSession = recordingSession,
                                 onRecordingSessionChanged = { recordingSession = it },
+                                searchDuty = searchDuty,
                                 searchPathRecorder = searchPathRecorder,
                                 searchPathLocationRecorder = searchPathLocationRecorder,
                                 locationUpdates = searchPathLocationUpdates,
@@ -983,6 +1007,8 @@ fun SuriMapApp() {
                                 incidentSessionState = incidentSessionState,
                                 navController = navController,
                                 clockSyncState = clockSyncState,
+                                searchDuty = searchDuty,
+                                onDutyEnded = onDutyEnded,
                                 mode = DutyHandoverScreenMode.HandoverFinalize
                             )
                         }
@@ -993,6 +1019,8 @@ fun SuriMapApp() {
                                 incidentSessionState = incidentSessionState,
                                 navController = navController,
                                 clockSyncState = clockSyncState,
+                                searchDuty = searchDuty,
+                                onDutyEnded = onDutyEnded,
                                 mode = DutyHandoverScreenMode.WorkStatus
                             )
                         }
@@ -1138,7 +1166,6 @@ private fun IncidentEntryGuard(
         val result =
             coordinator.enter(incidentContext) { enteredContext ->
                 // 확인하는 동안 사용자가 나갔으면 이 화면은 다시 RESUMED가 되지 않고 사라진다.
-                // withResumed 안에서 들어가면 들어간 직후에 취소되어 근무 시작이 빠질 수 있으므로 기다린 다음에 들어간다.
                 while (!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
                     lifecycle.withResumed {}
                 }
@@ -1171,8 +1198,8 @@ private fun rememberIncidentEntryCoordinator(
     val context = LocalContext.current.applicationContext
     // 앱을 다시 켜면 저장된 access token이 만료됐을 수 있으므로 갱신한 토큰으로 확인한다.
     val accessTokenProvider = remember(context) { EntryCheckAccessTokenProvider(context) }
-    val contextResolver = rememberIncidentSessionContextResolver(policePhoneContext, accessTokenProvider)
-    return remember(context, policePhoneContext, clockSyncState, contextResolver) {
+    val searchDuty = rememberSearchDutyCoordinator(policePhoneContext, clockSyncState)
+    return remember(context, policePhoneContext, searchDuty) {
         val database = SuriMapDatabaseProvider.database(context)
         val policePhoneId = policePhoneContext?.policePhoneId.orEmpty()
         val apiBaseUrl = policePhoneContext?.apiBaseUrl ?: BuildConfig.SURI_MAP_API_BASE_URL
@@ -1180,17 +1207,6 @@ private fun rememberIncidentEntryCoordinator(
             OfflinePackageRepository(
                 apiClient = slowManifestApiClient(apiBaseUrl),
                 accessTokenProvider = accessTokenProvider
-            )
-        val dutyShiftRecorder =
-            DutyShiftLocalRecorder(
-                syncClient =
-                SchedulingSyncClient(
-                    delegate = RoomSyncClient(database),
-                    scheduleReplay = OutboxReplayScheduler(WorkManager.getInstance(context))::schedule,
-                    apiBaseUrl = apiBaseUrl
-                ),
-                clockOffsetMs = clockSyncState::clockOffsetMs,
-                clockSyncedAt = clockSyncState::clockSyncedAt
             )
         IncidentEntryCoordinator(
             readyManifestVersion = { incidentId ->
@@ -1202,18 +1218,47 @@ private fun rememberIncidentEntryCoordinator(
                     packageRepository.manifest(OfflinePackageManifestQuery(incidentId, policePhoneId))
                 }
             },
+            resolveContext = { incidentContext -> searchDuty.resolve(incidentContext, policePhoneContext?.accountId) }
+        )
+    }
+}
+
+@Composable
+private fun rememberSearchDutyCoordinator(
+    policePhoneContext: PolicePhoneContext?,
+    clockSyncState: ClockSyncState
+): SearchDutyCoordinator {
+    val application = LocalContext.current.applicationContext as SuriMapApplication
+    val accessTokenProvider = remember(application) { EntryCheckAccessTokenProvider(application) }
+    val contextResolver = rememberIncidentSessionContextResolver(policePhoneContext, accessTokenProvider)
+    return remember(application, policePhoneContext, clockSyncState, contextResolver) {
+        val database = SuriMapDatabaseProvider.database(application)
+        SearchDutyCoordinator(
+            activeDuties = ActiveDutyStore(application),
+            outboxDao = database.outboxDao(),
+            searchRecordingStateDao = database.searchRecordingStateDao(),
+            dutyShiftRecorder =
+            DutyShiftLocalRecorder(
+                syncClient =
+                SchedulingSyncClient(
+                    delegate = RoomSyncClient(database),
+                    scheduleReplay = OutboxReplayScheduler(WorkManager.getInstance(application))::schedule,
+                    apiBaseUrl = policePhoneContext?.apiBaseUrl ?: BuildConfig.SURI_MAP_API_BASE_URL
+                ),
+                clockOffsetMs = clockSyncState::clockOffsetMs,
+                clockSyncedAt = clockSyncState::clockSyncedAt
+            ),
+            searchPathRecorder = application.searchPathRecorder,
+            stopLocationRecording = application::stopSearchPathLocationRecording,
+            // 토큰을 갱신하는 동안 화면이 멈추지 않도록 main thread 밖에서 요청한다.
             resolveContext = { incidentContext ->
                 withContext(Dispatchers.IO) {
                     contextResolver.resolve(
                         currentContext = incidentContext,
-                        policePhoneId = policePhoneId,
+                        policePhoneId = policePhoneContext?.policePhoneId,
                         accountId = policePhoneContext?.accountId
                     )
                 }
-            },
-            startDuty = { incidentContext ->
-                clockSyncState.syncClockForIncident(incidentContext.incidentId, policePhoneContext)
-                dutyShiftRecorder.start(incidentContext.toDutyShiftWriteContext(policePhoneContext))
             }
         )
     }
@@ -1987,33 +2032,16 @@ private fun HandoverSummaryRoute(
     incidentSessionState: IncidentSessionState,
     navController: NavHostController,
     clockSyncState: ClockSyncState,
+    searchDuty: SearchDutyCoordinator,
+    onDutyEnded: (String) -> Unit,
     mode: DutyHandoverScreenMode = DutyHandoverScreenMode.HandoverFinalize
 ) {
     val incidentContext = incidentSessionState.incidentContext
     val policePhoneContext = incidentSessionState.policePhoneContext
     val sessionContext = incidentContext.toHandoverSessionContext(policePhoneContext)
     val context = LocalContext.current.applicationContext
-    val database = remember(context) { SuriMapDatabaseProvider.database(context) }
-    val outboxReplayScheduler = remember(context) {
-        OutboxReplayScheduler(WorkManager.getInstance(context))
-    }
     val apiBaseUrl = policePhoneContext?.apiBaseUrl ?: BuildConfig.SURI_MAP_API_BASE_URL
     val accessTokenProvider = policePhoneContext.accessTokenProvider()
-    val syncClient =
-        remember(database, outboxReplayScheduler, apiBaseUrl, policePhoneContext?.accessToken) {
-            SchedulingSyncClient(
-                delegate = RoomSyncClient(database),
-                scheduleReplay = outboxReplayScheduler::schedule,
-                apiBaseUrl = apiBaseUrl
-            )
-        }
-    val dutyShiftRecorder = remember(syncClient, clockSyncState) {
-        DutyShiftLocalRecorder(
-            syncClient = syncClient,
-            clockOffsetMs = clockSyncState::clockOffsetMs,
-            clockSyncedAt = clockSyncState::clockSyncedAt
-        )
-    }
     val loader =
         remember(apiBaseUrl, policePhoneContext?.accessToken) {
             DutyHandoverStateLoader(
@@ -2108,6 +2136,7 @@ private fun HandoverSummaryRoute(
             canEndDutyShift =
             mode == DutyHandoverScreenMode.HandoverFinalize &&
                 !sessionContext.dutyShiftId.isNullOrBlank(),
+            canWriteMemo = incidentContext?.onDuty == true,
             endingDutyShift = endingDutyShift
         ),
         mapState = policePhoneContext.toMapLibreRuntimeMapState(),
@@ -2148,22 +2177,19 @@ private fun HandoverSummaryRoute(
                 }
                 endingDutyShift = true
                 clockSyncState.syncClockForIncident(sessionContext.incidentId, policePhoneContext)
-                when (
-                    dutyShiftRecorder.end(
-                        context = incidentContext.toDutyShiftWriteContext(policePhoneContext)
-                    )
-                ) {
-                    DutyShiftWriteResult.Blocked -> {
-                        endingDutyShift = false
-                    }
-
-                    is DutyShiftWriteResult.Enqueued -> {
-                        incidentContext?.let {
-                            incidentSessionState.activateIncidentContext(it.copy(currentDutyShiftId = null))
+                // 저장하는 동안 사용자가 화면을 떠나도 기록과 화면 상태가 어긋나지 않게 끝까지 처리한다.
+                val result =
+                    withContext(NonCancellable) {
+                        searchDuty.endDuty(incidentContext.toDutyShiftWriteContext(policePhoneContext)).also {
+                            if (it is DutyShiftWriteResult.Enqueued && incidentContext != null) {
+                                onDutyEnded(incidentContext.incidentId)
+                                incidentSessionState.endDuty(incidentContext.incidentId, incidentContext.currentOpId)
+                            }
                         }
-                        endingDutyShift = false
-                        navController.navigateToIncidentHomeRoot()
                     }
+                endingDutyShift = false
+                if (result is DutyShiftWriteResult.Enqueued) {
+                    navController.navigateToIncidentHomeRoot()
                 }
             }
         }
@@ -2201,7 +2227,8 @@ private fun HandoverMemoRoute(
         )
     }
     val coroutineScope = rememberCoroutineScope()
-    var memoState by rememberSaveable(sessionContext, saver = HandoverMemoUiStateSaver) {
+    // 근무 ID는 작성하는 도중에도 채워지므로 key에서 뺀다.
+    var memoState by rememberSaveable(sessionContext.copy(dutyShiftId = null), saver = HandoverMemoUiStateSaver) {
         mutableStateOf(HandoverMemoUiState.default().withContext(sessionContext))
     }
     var showDiscardConfirm by remember(sessionContext) { mutableStateOf(false) }
@@ -2227,7 +2254,7 @@ private fun HandoverMemoRoute(
     }
 
     HandoverMemoScreen(
-        state = memoState,
+        state = memoState.copy(onDuty = incidentContext?.onDuty == true),
         onBack = ::requestBack,
         onSelectTarget = { target ->
             memoState = memoState.copy(selectedTarget = target).withTargetContext(sessionContext)
@@ -2281,6 +2308,7 @@ private fun SearchMapRoute(
     mapViewHandle: MapLibreMapViewHandle? = null,
     recordingSession: SearchRecordingSessionState,
     onRecordingSessionChanged: (SearchRecordingSessionState) -> Unit,
+    searchDuty: SearchDutyCoordinator,
     searchPathRecorder: SearchPathLocalRecorder,
     searchPathLocationRecorder: SearchPathLocationRecorder,
     locationUpdates: AndroidLocationUpdates,
@@ -2499,6 +2527,7 @@ private fun SearchMapRoute(
     var markerSheetState by remember { mutableStateOf(MarkerCreateSheetUiState.default()) }
     var showMarkerDiscardConfirm by remember { mutableStateOf(false) }
     var showSearchLeaveConfirm by remember { mutableStateOf(false) }
+    var showOtherIncidentDuty by remember { mutableStateOf(false) }
     var createPhotoUriById by remember { mutableStateOf<Map<String, Uri>>(emptyMap()) }
     var pendingCreateCameraPhotoUri by remember { mutableStateOf<Uri?>(null) }
     var pendingCurrentLocationCenter by remember { mutableStateOf(false) }
@@ -2586,11 +2615,17 @@ private fun SearchMapRoute(
 
     suspend fun startSearch() {
         clockSyncState.syncClockForIncident(sessionContext.incidentId, policePhoneContext)
-        val result = searchPathRecorder.start(sessionContext.toSearchPathWriteContext())
-        if (result is SearchPathWriteResult.Enqueued) {
-            val now = System.currentTimeMillis()
-            onRecordingSessionChanged(recordingSession.start(result.entityId, now))
-            elapsedTickerNowMs = now
+        withContext(NonCancellable) {
+            when (val result = searchDuty.startSearch(incidentContext.toDutyShiftWriteContext(policePhoneContext))) {
+                is SearchStartResult.Started -> {
+                    val now = System.currentTimeMillis()
+                    onRecordingSessionChanged(recordingSession.start(result.searchPathId, now))
+                    incidentSessionState.startDuty(result.duty)
+                    elapsedTickerNowMs = now
+                }
+                SearchStartResult.OnDutyInOtherIncident -> showOtherIncidentDuty = true
+                SearchStartResult.Blocked -> Unit
+            }
         }
     }
 
@@ -2783,7 +2818,7 @@ private fun SearchMapRoute(
         }
     }
 
-    val serverActiveSearchPathId = searchMapState.activeSearchPathId()
+    val serverActiveSearchPathId = searchMapState.activeSearchPathId(onDuty = incidentContext?.onDuty == true)
     val serverActiveSearchPathStartedAtMs = searchMapState.activeSearchPathStartedAtEpochMs
     val displayedLifecycle = recordingSession.displayedLifecycle(
         baseLifecycleStatus = searchMapState.lifecycleStatus,
@@ -2798,6 +2833,7 @@ private fun SearchMapRoute(
     val displayedSearchMapState =
         searchMapState.copy(
             lifecycleStatus = displayedLifecycle,
+            onDuty = incidentContext?.onDuty == true,
             elapsedLabel = recordingSession.elapsedLabel(elapsedTickerNowMs),
             bottomPanelExpanded = bottomPanelExpanded,
             handoverPrompt = handoverPromptState,
@@ -3155,6 +3191,20 @@ private fun SearchMapRoute(
                     markerSheetOpen = false
                     createPhotoUriById = emptyMap()
                     pendingCreateCameraPhotoUri = null
+                }
+            )
+        }
+        if (showOtherIncidentDuty) {
+            ConfirmLeaveDialog(
+                title = "다른 사건에서 근무 중입니다",
+                body = "먼저 그 사건의 인수인계 화면에서 근무를 종료한 뒤 수색을 시작해 주세요.",
+                dismissText = "닫기",
+                confirmText = "사건 선택",
+                confirmVariant = PoliButtonVariant.Primary,
+                onDismiss = { showOtherIncidentDuty = false },
+                onConfirm = {
+                    showOtherIncidentDuty = false
+                    navController.navigateToIncidentListRoot()
                 }
             )
         }
@@ -4336,7 +4386,8 @@ private fun IncidentContext?.toMarkerDetailSessionContext(
     opId = this?.currentOpId,
     policePhoneId = policePhoneContext?.policePhoneId,
     accountId = policePhoneContext?.accountId,
-    markerId = markerId
+    markerId = markerId,
+    onDuty = this?.onDuty == true
 )
 
 private fun IncidentContext?.toHandoverSessionContext(policePhoneContext: PolicePhoneContext?): HandoverSessionContext =
@@ -4546,9 +4597,12 @@ private data class HandoverTargetContext(
     val subtitle: String
 )
 
-private fun com.surimap.feature.search.ui.SearchMapUiState.activeSearchPathId(): String? =
-    activeSearchPathId?.takeIf(String::isNotBlank)
+// 근무를 종료한 뒤에도 저장된 지도 상태에는 끝난 수색 경로가 남아 있을 수 있어 근무 중일 때만 이어받는다.
+internal fun SearchMapUiState.activeSearchPathId(onDuty: Boolean): String? {
+    if (!onDuty) return null
+    return activeSearchPathId?.takeIf(String::isNotBlank)
         ?: layers.firstOrNull { layer -> layer.kind == SearchLayerKind.Path && layer.highlighted }?.overlayId
+}
 
 private fun SearchMapUiState.markerDetailLoadingState(markerId: String): MarkerDetailUiState {
     val markerLayer =
@@ -4811,7 +4865,8 @@ private fun debugMapOnlyIncidentContext(): IncidentContext? {
     return IncidentContext(
         incidentId = incidentId,
         currentOpId = BuildConfig.SURI_MAP_DEBUG_MAP_ONLY_OP_ID.takeIf(String::isNotBlank),
-        currentDutyShiftId = BuildConfig.SURI_MAP_DEBUG_MAP_ONLY_DUTY_SHIFT_ID.takeIf(String::isNotBlank)
+        currentDutyShiftId = BuildConfig.SURI_MAP_DEBUG_MAP_ONLY_DUTY_SHIFT_ID.takeIf(String::isNotBlank),
+        onDuty = true
     )
 }
 

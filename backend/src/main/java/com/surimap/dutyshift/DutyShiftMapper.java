@@ -27,11 +27,19 @@ public interface DutyShiftMapper {
 
     Optional<DutyShift> findForRecord(@Param("opId") UUID opId, @Param("accountId") UUID accountId);
 
+    boolean hasActiveInOtherOpenIncident(
+            @Param("incidentId") UUID incidentId, @Param("accountId") UUID accountId);
+
     int end(
             @Param("id") UUID id,
             @Param("endedByAccountId") UUID endedByAccountId,
             @Param("endedAt") Instant endedAt,
             @Param("version") long version);
+
+    void endActiveByIncident(
+            @Param("incidentId") UUID incidentId,
+            @Param("endedByAccountId") UUID endedByAccountId,
+            @Param("endedAt") Instant endedAt);
 
     void endActiveByOperationalPeriod(
             @Param("opId") UUID opId,
