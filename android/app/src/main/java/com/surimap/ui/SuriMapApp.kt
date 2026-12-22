@@ -1149,15 +1149,19 @@ private fun IncidentEntryGuard(
     }
     val incidentId = incidentSessionState.incidentContext?.incidentId
     val policePhoneContext = incidentSessionState.policePhoneContext
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val lifecycle = lifecycleOwner.lifecycle
     val coordinator by rememberUpdatedState(
         rememberIncidentEntryCoordinator(policePhoneContext, clockSyncState)
     )
 
     // 확인하는 동안 수색 차수가 바뀌면 이전 수색 차수로 들어가지 않도록 처음부터 다시 확인한다.
     LaunchedEffect(incidentId, incidentSessionState.incidentContext?.currentOpId, policePhoneContext?.policePhoneId) {
+        // 새로 여는 화면에서는 이동 애니메이션이 끝나기를 기다리지 않고 확인을 시작한다.
         // 다른 화면으로 옮겨 가면서 사라지는 화면에서는 들어가기를 시작하지 않는다.
-        lifecycle.withResumed {}
+        if (navController.currentBackStackEntry !== lifecycleOwner) {
+            lifecycle.withResumed {}
+        }
         val incidentContext = incidentSessionState.incidentContext
         if (incidentContext == null || policePhoneContext == null) {
             navController.navigateToIncidentListRoot()
@@ -4035,10 +4039,8 @@ private fun IncidentListRoute(
         signedInAccount = signedInAccount,
         accountMenu = accountMenu,
         onOpenIncident = { incident ->
-            coroutineScope.launch {
-                activateIncident(incident, policePhoneContext, contextResolver, incidentSessionState)
-                navController.navigateToIncidentTopLevel(PolicePhoneRoute.SearchMap)
-            }
+            incidentSessionState.selectIncident(incident.toIncidentContext())
+            navController.navigateToIncidentTopLevel(PolicePhoneRoute.SearchMap)
         },
         onOpenOfflinePackage = { incident ->
             coroutineScope.launch {

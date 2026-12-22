@@ -263,6 +263,14 @@ class IncidentSessionState(
         incidentContext = context
     }
 
+    // 사건 목록에서 사건 카드를 눌렀을 때 쓴다. 수색 차수와 근무는 들어가기 전 확인에서 조회한다.
+    // 이미 들어간 사건이면 목록의 값으로 바꾸지 않는다. 목록의 수색 차수가 비었거나 오래됐으면 진행 중인 수색 경로 기록이 멈추기 때문이다.
+    fun selectIncident(context: IncidentContext) {
+        if (!entered || incidentContext?.incidentId != context.incidentId) {
+            activateIncidentContext(context)
+        }
+    }
+
     fun startDuty(duty: ActiveDuty) {
         updateDuty(duty.incidentId, duty.opId) { it.copy(currentDutyShiftId = duty.dutyShiftId, onDuty = true) }
     }

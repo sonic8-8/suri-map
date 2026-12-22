@@ -40,7 +40,7 @@ class RoomSearchMapResponseCache(
 
     override suspend fun read(context: SearchMapSessionContext, source: String): String? {
         val key = context.cacheKeyOrNull() ?: return null
-        return readResponse(key, source)
+        return readResponse(if (source == CACHE_SOURCE_OVERALL_SEARCH_AREA) overallSearchAreaKey(key) else key, source)
     }
 
     // 지도 상태로 바꾸는 동안 현장 기록 저장이 기다리지 않도록 전체를 한 트랜잭션으로 묶지 않았다.
@@ -65,9 +65,16 @@ class RoomSearchMapResponseCache(
 
     override suspend fun revisions(context: SearchMapSessionContext): Map<String, String> {
         val key = context.cacheKeyOrNull() ?: return emptyMap()
-        val responseRevisions =
-            responseDao.findVersions(key.incidentId, key.opId, key.accountId)
-                .associate { version -> version.source to version.sourceRevision }
+        val overallKey = overallSearchAreaKey(key)
+        val versions =
+            responseDao.findVersions(key.incidentId, key.opId, key.accountId) +
+                if (overallKey == key) {
+                    emptyList()
+                } else {
+                    responseDao.findVersions(overallKey.incidentId, overallKey.opId, overallKey.accountId)
+                        .filter { version -> version.source == CACHE_SOURCE_OVERALL_SEARCH_AREA }
+                }
+        val responseRevisions = versions.associate { version -> version.source to version.sourceRevision }
         val pathRevision = pathDao.findRevision(key.incidentId, key.opId).orEmpty()
         return (responseRevisions + (CACHE_SOURCE_SEARCH_PATHS to pathRevision))
             .filterValues(String::isNotBlank)
@@ -87,6 +94,17 @@ class RoomSearchMapResponseCache(
             upsertResponse(key, source, normalizedBody, sourceRevision.orEmpty())
         }
     }
+
+    // 사건 전체 구역은 수색 차수가 바뀌어도 이어진다. 새 수색 차수로 저장한 값이 없으면 같은 사건에서 마지막에 저장한 값을 쓴다.
+    private suspend fun overallSearchAreaKey(key: SearchMapCacheKey): SearchMapCacheKey = key.copy(
+        opId =
+        responseDao.findOpIdPreferring(
+            opId = key.opId,
+            incidentId = key.incidentId,
+            accountId = key.accountId,
+            source = CACHE_SOURCE_OVERALL_SEARCH_AREA
+        ) ?: key.opId
+    )
 
     private suspend fun readResponse(key: SearchMapCacheKey, source: String): String? = try {
         responseDao.find(key.incidentId, key.opId, key.accountId, source)?.bodyJson
