@@ -9,9 +9,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.surimap.app.controller.map.response.AppMapRevisionResponse;
-import com.surimap.app.controller.map.response.AppMapRevisionResponse.SourceRevision;
 import com.surimap.app.service.map.AppMapRevisionQueryService;
+import com.surimap.app.service.map.response.AppMapRevisionServiceResponse;
+import com.surimap.app.service.map.response.AppMapRevisionServiceResponse.SourceRevision;
 import com.surimap.common.auth.Channel;
 import com.surimap.common.auth.Role;
 import com.surimap.common.auth.guard.IncidentAccessPort;
@@ -59,13 +59,21 @@ class AppMapRevisionApiContractTest {
     void appCanReadMapSourceRevisions() throws Exception {
         when(service.revisions(INCIDENT_ID, OP_ID, ACCOUNT_ID))
                 .thenReturn(
-                        new AppMapRevisionResponse(
-                                INCIDENT_ID,
-                                OP_ID,
-                                OP_ID,
-                                List.of(
-                                        new SourceRevision("incident_detail", "1:1:1000:incident"),
-                                        new SourceRevision("search_paths", "2:7:2000:paths"))));
+                        AppMapRevisionServiceResponse.builder()
+                                .incidentId(INCIDENT_ID)
+                                .opId(OP_ID)
+                                .currentOpId(OP_ID)
+                                .sources(
+                                        List.of(
+                                                SourceRevision.builder()
+                                                        .source("incident_detail")
+                                                        .revision("1:1:1000:incident")
+                                                        .build(),
+                                                SourceRevision.builder()
+                                                        .source("search_paths")
+                                                        .revision("2:7:2000:paths")
+                                                        .build()))
+                                .build());
 
         mockMvc.perform(
                         get("/api/incidents/{incidentId}/map-revisions", INCIDENT_ID)

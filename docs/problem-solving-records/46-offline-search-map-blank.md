@@ -88,8 +88,8 @@ Suri-Map은 실종자 수색을 지원하는 시스템이다. 현장 경찰관�
 
 Backend에서는 오프라인 패키지 manifest에 필요한 지도 자료를 모두 담도록 바꿨다.
 
-- `backend/src/main/java/com/surimap/offlinepackage/service/OfflinePackageRepository.java`: 기존 줌 상수 3개를 소스 목록 `TILE_SOURCES`(`osm-local` 줌 8~16, `gwangju-building-labels` 줌 16)로 바꿨다. `tileItems()`에서 소스마다 `covering()`을 호출해 줌마다 사건 전체 구역과 겹치는 타일을 이어 붙인다. `mapAssetItems()`와 `glyph()`를 추가해 `osm-local` 스타일 JSON 1개와 `Pretendard GOV` 글꼴 PBF 48개를 생성한다. 글꼴 체크섬은 tileserver 응답이 gzip이면 압축을 푼 본문의 SHA-256을 쓰도록 `downloadableBytes()`와 `prefixedSha256()`를 재사용한다. 로컬 에뮬레이터 개발에 쓰는 fixture 모드의 `LocalTileService.getGlyph`는 `TileUnavailableException`을 던지므로, fixture 모드에서는 `mapAssetItems`에 스타일 1개만 담도록 처리했다.
-- `backend/src/main/java/com/surimap/offlinepackage/dto/OfflinePackageManifestResponse.java`: 기존 응답 필드는 유지하고 끝에 `List<MapAssetItem> mapAssetItems`와 `MapAssetItem(itemKey, itemType, url, checksum, bytes)` record를 추가했다.
+- `backend/src/main/java/com/surimap/app/service/offlinepackage/OfflinePackageRepository.java`: 기존 줌 상수 3개를 소스 목록 `TILE_SOURCES`(`osm-local` 줌 8~16, `gwangju-building-labels` 줌 16)로 바꿨다. `tileItems()`에서 소스마다 `covering()`을 호출해 줌마다 사건 전체 구역과 겹치는 타일을 이어 붙인다. `mapAssetItems()`와 `glyph()`를 추가해 `osm-local` 스타일 JSON 1개와 `Pretendard GOV` 글꼴 PBF 48개를 생성한다. 글꼴 체크섬은 tileserver 응답이 gzip이면 압축을 푼 본문의 SHA-256을 쓰도록 `downloadableBytes()`와 `prefixedSha256()`를 재사용한다. 로컬 에뮬레이터 개발에 쓰는 fixture 모드의 `LocalTileService.getGlyph`는 `TileUnavailableException`을 던지므로, fixture 모드에서는 `mapAssetItems`에 스타일 1개만 담도록 처리했다.
+- `backend/src/main/java/com/surimap/app/controller/offlinepackage/response/OfflinePackageManifestResponse.java`: 기존 응답 필드는 유지하고 끝에 `List<MapAssetItem> mapAssetItems`와 `MapAssetItem(itemKey, itemType, url, checksum, bytes)` record를 추가했다.
 
 Android에서는 확장된 manifest 항목을 내려받아 검증하고, 통신이 끊긴 상태에서도 앱 파일 캐시와 다 받은 버전으로 수색 지도와 사건 목록을 복원하도록 바꿨다.
 

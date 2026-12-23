@@ -1,8 +1,8 @@
 package com.surimap.offlinepackage.consumer;
 
+import com.surimap.app.service.offlinepackage.OfflinePackageService;
 import com.surimap.global.event.DomainEventConsumer;
 import com.surimap.global.event.EventPublishRequest;
-import com.surimap.offlinepackage.service.OfflinePackageService;
 import org.springframework.stereotype.Component;
 
 @Component

@@ -35,7 +35,9 @@ public class AppMapRevisionController {
             @RequestParam(required = false) UUID opId,
             // 쓰지 않는 값이다. 형식 검사까지 함께 없애는 일은 #62에서 한다.
             @RequestParam(required = false) UUID policePhoneId) {
-        return ResponseEntity.ok(service.revisions(incidentId, opId, currentAccountId()));
+        return ResponseEntity.ok(
+                AppMapRevisionResponse.from(
+                        service.revisions(incidentId, opId, currentAccountId())));
     }
 
     // 계정 ID가 UUID가 아니면 배정된 구역이 있을 수 없으므로, 배정이 없는 revision이 계산된다.

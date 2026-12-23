@@ -7,6 +7,8 @@ import static org.mockito.Mockito.when;
 
 import com.surimap.api.service.marker.MarkerService;
 import com.surimap.api.service.marker.response.MarkersServiceResponse;
+import com.surimap.app.service.offlinepackage.OfflinePackageRepository;
+import com.surimap.app.service.offlinepackage.response.OfflinePackageManifestServiceResponse;
 import com.surimap.incident.domain.IncidentRecord;
 import com.surimap.incident.repository.IncidentMapper;
 import com.surimap.maparea.geometry.geojson.GeoJsonPolygon;
@@ -17,11 +19,9 @@ import com.surimap.maparea.query.SearchAreaCollection;
 import com.surimap.maparea.query.SearchAreaFilters;
 import com.surimap.maparea.query.SearchAreaQuery;
 import com.surimap.maparea.query.SearchAreaRow;
-import com.surimap.offlinepackage.dto.OfflinePackageManifestResponse;
 import com.surimap.offlinepackage.dto.TileBlobResponse;
 import com.surimap.offlinepackage.dto.TileStyleResponse;
 import com.surimap.offlinepackage.repository.OfflinePackageMapper;
-import com.surimap.offlinepackage.service.OfflinePackageRepository;
 import com.surimap.offlinepackage.service.TileService;
 import com.surimap.operationalperiod.query.OperationalPeriodQuery;
 import com.surimap.operationalperiod.query.OperationalPeriodRow;
@@ -57,20 +57,20 @@ class OfflinePackageRepositoryReadOnlyQueryTest {
     @Test
     @DisplayName("source manifest tile items are computed from overall search area coverage")
     void sourceManifestTileItemsUseOverallSearchAreaCoverage() {
-        OfflinePackageManifestResponse manifest = sourceManifestForOverallSearchArea();
+        OfflinePackageManifestServiceResponse manifest = sourceManifestForOverallSearchArea();
 
-        assertThat(manifest.tileItems()).hasSize(48);
-        assertThat(manifest.tileItems())
-                .filteredOn(tile -> "osm-local".equals(tile.styleId()))
+        assertThat(manifest.getTileItems()).hasSize(48);
+        assertThat(manifest.getTileItems())
+                .filteredOn(tile -> "osm-local".equals(tile.getStyleId()))
                 .hasSize(32)
-                .extracting(OfflinePackageManifestResponse.TileItem::z)
+                .extracting(OfflinePackageManifestServiceResponse.TileItem::getZ)
                 .containsOnly(8, 9, 10, 11, 12, 13, 14, 15, 16);
-        assertThat(manifest.tileItems())
-                .filteredOn(tile -> "gwangju-building-labels".equals(tile.styleId()))
+        assertThat(manifest.getTileItems())
+                .filteredOn(tile -> "gwangju-building-labels".equals(tile.getStyleId()))
                 .hasSize(16)
-                .extracting(OfflinePackageManifestResponse.TileItem::z)
+                .extracting(OfflinePackageManifestServiceResponse.TileItem::getZ)
                 .containsOnly(16);
-        assertThat(tileKeys(manifest.tileItems()))
+        assertThat(tileKeys(manifest.getTileItems()))
                 .contains(
                         "tile:osm-local:8:218:101",
                         "tile:gwangju-building-labels:16:55870:25920",
@@ -79,32 +79,37 @@ class OfflinePackageRepositoryReadOnlyQueryTest {
                         "tile:osm-local:16:55870:25920",
                         "tile:osm-local:16:55873:25923")
                 .doesNotContain("tile:osm-local:16:27925:12681");
-        assertThat(manifest.tileItems())
+        assertThat(manifest.getTileItems())
                 .allSatisfy(
                         tile -> {
                             byte[] expected =
-                                    tilePayload(tile.styleId(), tile.z(), tile.x(), tile.y());
-                            assertThat(tile.bytes()).isEqualTo(expected.length);
-                            assertThat(tile.checksum()).isEqualTo(prefixedSha256(expected));
+                                    tilePayload(
+                                            tile.getStyleId(),
+                                            tile.getZ(),
+                                            tile.getX(),
+                                            tile.getY());
+                            assertThat(tile.getBytes()).isEqualTo(expected.length);
+                            assertThat(tile.getChecksum()).isEqualTo(prefixedSha256(expected));
                         });
     }
 
     @Test
     @DisplayName("manifest에는 스타일 1개와 Pretendard GOV 글꼴 48개가 지도 자료 항목으로 담긴다")
     void sourceManifest_mapAssetItems_containStyleAndPretendardGlyphRanges() {
-        OfflinePackageManifestResponse manifest = sourceManifestForOverallSearchArea();
+        OfflinePackageManifestServiceResponse manifest = sourceManifestForOverallSearchArea();
 
-        assertThat(manifest.mapAssetItems()).hasSize(49);
-        OfflinePackageManifestResponse.MapAssetItem style = manifest.mapAssetItems().get(0);
-        assertThat(style.itemKey()).isEqualTo("style:osm-local");
-        assertThat(style.itemType()).isEqualTo("STYLE");
-        assertThat(style.url()).isEqualTo("/tiles/styles/osm-local.json");
-        assertThat(style.checksum()).isNull();
-        assertThat(style.bytes()).isNull();
-        assertThat(manifest.mapAssetItems())
-                .filteredOn(item -> "GLYPH".equals(item.itemType()))
+        assertThat(manifest.getMapAssetItems()).hasSize(49);
+        OfflinePackageManifestServiceResponse.MapAssetItem style =
+                manifest.getMapAssetItems().get(0);
+        assertThat(style.getItemKey()).isEqualTo("style:osm-local");
+        assertThat(style.getItemType()).isEqualTo("STYLE");
+        assertThat(style.getUrl()).isEqualTo("/tiles/styles/osm-local.json");
+        assertThat(style.getChecksum()).isNull();
+        assertThat(style.getBytes()).isNull();
+        assertThat(manifest.getMapAssetItems())
+                .filteredOn(item -> "GLYPH".equals(item.getItemType()))
                 .hasSize(48)
-                .extracting(OfflinePackageManifestResponse.MapAssetItem::itemKey)
+                .extracting(OfflinePackageManifestServiceResponse.MapAssetItem::getItemKey)
                 .contains(
                         "glyph:Pretendard GOV:0-255",
                         "glyph:Pretendard GOV:8192-8447",
@@ -113,15 +118,18 @@ class OfflinePackageRepositoryReadOnlyQueryTest {
                         "glyph:Pretendard GOV:44032-44287",
                         "glyph:Pretendard GOV:55040-55295")
                 .doesNotContain("glyph:Pretendard GOV:19968-20223");
-        OfflinePackageManifestResponse.MapAssetItem hangulGlyph =
-                manifest.mapAssetItems().stream()
-                        .filter(item -> item.itemKey().equals("glyph:Pretendard GOV:44032-44287"))
+        OfflinePackageManifestServiceResponse.MapAssetItem hangulGlyph =
+                manifest.getMapAssetItems().stream()
+                        .filter(
+                                item ->
+                                        item.getItemKey()
+                                                .equals("glyph:Pretendard GOV:44032-44287"))
                         .findFirst()
                         .orElseThrow();
         byte[] expected = glyphPayload("Pretendard GOV", "44032-44287");
-        assertThat(hangulGlyph.url()).isEqualTo("/tiles/fonts/Pretendard%20GOV/44032-44287.pbf");
-        assertThat(hangulGlyph.bytes()).isEqualTo(expected.length);
-        assertThat(hangulGlyph.checksum()).isEqualTo(prefixedSha256(expected));
+        assertThat(hangulGlyph.getUrl()).isEqualTo("/tiles/fonts/Pretendard%20GOV/44032-44287.pbf");
+        assertThat(hangulGlyph.getBytes()).isEqualTo(expected.length);
+        assertThat(hangulGlyph.getChecksum()).isEqualTo(prefixedSha256(expected));
     }
 
     @Test
@@ -132,17 +140,23 @@ class OfflinePackageRepositoryReadOnlyQueryTest {
         when(clock.instant()).thenReturn(Instant.EPOCH);
         GzipFixtureTileService tileService = new GzipFixtureTileService();
         OfflinePackageRepository repository = repositoryForOverallSearchArea(tileService, clock);
-        OfflinePackageManifestResponse first = repository.manifest(INCIDENT_ID.toString(), null);
+        OfflinePackageManifestServiceResponse first =
+                repository.manifest(INCIDENT_ID.toString(), null);
         assertThat(tileService.requests).isEqualTo(96);
 
         // when: 59분 뒤에 다시 요청한다.
         when(clock.instant()).thenReturn(Instant.EPOCH.plus(Duration.ofMinutes(59)));
-        OfflinePackageManifestResponse second = repository.manifest(INCIDENT_ID.toString(), null);
+        OfflinePackageManifestServiceResponse second =
+                repository.manifest(INCIDENT_ID.toString(), null);
 
         // then: 타일 서버에 요청하지 않고 같은 항목이 담긴다.
         assertThat(tileService.requests).isEqualTo(96);
-        assertThat(second.tileItems()).isEqualTo(first.tileItems());
-        assertThat(second.mapAssetItems()).isEqualTo(first.mapAssetItems());
+        assertThat(second.getTileItems())
+                .usingRecursiveComparison()
+                .isEqualTo(first.getTileItems());
+        assertThat(second.getMapAssetItems())
+                .usingRecursiveComparison()
+                .isEqualTo(first.getMapAssetItems());
     }
 
     @Test
@@ -158,19 +172,20 @@ class OfflinePackageRepositoryReadOnlyQueryTest {
 
         // when: 한 시간 뒤에 다시 요청한다.
         when(clock.instant()).thenReturn(Instant.EPOCH.plus(Duration.ofHours(1)));
-        OfflinePackageManifestResponse manifest = repository.manifest(INCIDENT_ID.toString(), null);
+        OfflinePackageManifestServiceResponse manifest =
+                repository.manifest(INCIDENT_ID.toString(), null);
 
         // then: 바뀐 타일의 체크섬이 담긴다.
-        assertThat(manifest.tileItems())
-                .filteredOn(tile -> "tile:osm-local:8:218:101".equals(tile.itemKey()))
-                .extracting(OfflinePackageManifestResponse.TileItem::checksum)
+        assertThat(manifest.getTileItems())
+                .filteredOn(tile -> "tile:osm-local:8:218:101".equals(tile.getItemKey()))
+                .extracting(OfflinePackageManifestServiceResponse.TileItem::getChecksum)
                 .containsExactly(
                         prefixedSha256(
                                 "downloaded:osm-local:8:218:101:replaced"
                                         .getBytes(StandardCharsets.UTF_8)));
     }
 
-    private static OfflinePackageManifestResponse sourceManifestForOverallSearchArea() {
+    private static OfflinePackageManifestServiceResponse sourceManifestForOverallSearchArea() {
         return repositoryForOverallSearchArea(new GzipFixtureTileService(), Clock.systemUTC())
                 .manifest(INCIDENT_ID.toString(), null);
     }
@@ -367,11 +382,11 @@ class OfflinePackageRepositoryReadOnlyQueryTest {
                                 .markers(List.of())
                                 .build());
 
-        OfflinePackageManifestResponse manifest =
+        OfflinePackageManifestServiceResponse manifest =
                 repository.manifest(incidentId.toString(), requestingAccountId);
 
-        assertThat(manifest.assignedAreas())
-                .extracting(OfflinePackageManifestResponse.AssignedArea::areaId)
+        assertThat(manifest.getAssignedAreas())
+                .extracting(OfflinePackageManifestServiceResponse.AssignedArea::getAreaId)
                 .containsExactly(assignedAreaId.toString());
     }
 
@@ -423,8 +438,11 @@ class OfflinePackageRepositoryReadOnlyQueryTest {
                 1L);
     }
 
-    private static List<String> tileKeys(List<OfflinePackageManifestResponse.TileItem> tiles) {
-        return tiles.stream().map(OfflinePackageManifestResponse.TileItem::itemKey).toList();
+    private static List<String> tileKeys(
+            List<OfflinePackageManifestServiceResponse.TileItem> tiles) {
+        return tiles.stream()
+                .map(OfflinePackageManifestServiceResponse.TileItem::getItemKey)
+                .toList();
     }
 
     private static <T> StaticObjectProvider<T> provider(T value) {

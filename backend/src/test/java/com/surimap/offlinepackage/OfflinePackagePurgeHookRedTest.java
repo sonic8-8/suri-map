@@ -4,9 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.fail;
 
+import com.surimap.app.service.offlinepackage.OfflinePackageService;
 import com.surimap.global.event.EventPublishRequest;
 import com.surimap.offlinepackage.exception.OfflinePackageApiException;
-import com.surimap.offlinepackage.service.OfflinePackageService;
 import com.surimap.retention.purge.PurgeHook;
 import com.surimap.retention.purge.PurgeHookName;
 import com.surimap.retention.purge.PurgeHookRequest;

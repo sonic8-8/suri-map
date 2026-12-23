@@ -1,6 +1,6 @@
 package com.surimap.offlinepackage.purge;
 
-import com.surimap.offlinepackage.service.OfflinePackageRepository;
+import com.surimap.app.service.offlinepackage.OfflinePackageRepository;
 import com.surimap.retention.purge.PurgeHookResult;
 import java.time.Instant;
 import java.util.UUID;
