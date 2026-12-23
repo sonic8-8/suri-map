@@ -86,7 +86,7 @@
 | 사용 중 화면 세션 갱신이 거절됐을 때 | 지운다. 이 토큰은 이미 무효다. |
 | 앱을 시작할 때 화면 세션 갱신이 거절됐을 때 | 지운다. 이 토큰은 이미 무효다. |
 
-- **offline token 철회 (2026-11-27 #63, 가짜 Keycloak 응답을 쓰는 Android JVM 테스트로 확인)**: [철회 작업](../../android/app/src/main/java/com/surimap/core/auth/OfflineTokenRevocation.kt)의 철회 여부는 로그아웃한 계정마다 모든 사건의 미전송 기록 수로 정해진다. 미전송 기록에는 대기, `SENDING`, `FAILED_RETRYABLE`, `FAILED_FINAL` 기록이 든다. 미전송 기록이 0건인 계정의 offline token만 철회가 요청된다. 지금 로그인해 있는 계정의 offline token은 철회되지 않는다.
+- **offline token 철회 (2026-11-27 #63, 가짜 Keycloak 응답을 쓰는 Android JVM 테스트로 확인)**: [철회 작업](../../android/app/src/main/java/com/surimap/core/auth/OfflineTokenRevocation.kt)의 철회 여부는 로그아웃한 계정마다 모든 사건의 미전송 기록 수로 정해진다. 미전송 기록에는 대기, `SENDING`, `FAILED_RETRYABLE`, `FAILED_FINAL` 기록이 든다. 이미 있는 마커에 더한 사진 가운데 첨부 요청이 아직 outbox에 없는 사진도 미전송 기록 수에 든다(2026-12-23 #92, Android JVM 테스트로 확인). 저장하지 않은 새 마커의 사진은 들지 않는다. 미전송 기록이 0건인 계정의 offline token만 철회가 요청된다. 지금 로그인해 있는 계정의 offline token은 철회되지 않는다.
 - 철회 요청은 realm의 `/protocol/openid-connect/revoke`로 간다. 본문에는 `client_id`, `token`, `token_type_hint=refresh_token`이 들어간다. Android client는 public client라서 client secret은 넣지 않는다.
 - 철회 작업은 앱을 켤 때, 로그아웃할 때, outbox를 보낸 뒤에 WorkManager로 예약된다. 로그아웃할 때는 FCM 정리가 끝난 뒤에 예약된다. 로그아웃과 다음 사람의 로그인은 철회를 기다리지 않는다.
 

@@ -2,12 +2,64 @@ package com.surimap.feature.marker
 
 import com.surimap.feature.marker.ui.MarkerDetailPhotoStatus
 import com.surimap.feature.marker.ui.MarkerDetailUiState
+import com.surimap.feature.marker.ui.MarkerSaveStatus
 import com.surimap.feature.marker.ui.MarkerType
+import com.surimap.feature.marker.ui.refreshedWith
+import com.surimap.feature.marker.ui.toMarkerSaveStatus
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MarkerDetailUiStateTest {
+
+    @Test
+    fun mutationStatusFollowsOutboxStatus() {
+        val expected =
+            mapOf(
+                "PENDING" to MarkerSaveStatus.PendingSync,
+                "SENDING" to MarkerSaveStatus.Syncing,
+                "ACKED" to MarkerSaveStatus.Synced,
+                "PURGED" to MarkerSaveStatus.Synced,
+                "FAILED_RETRYABLE" to MarkerSaveStatus.RetryableError,
+                "FAILED_FINAL" to MarkerSaveStatus.FinalError
+            )
+
+        assertEquals(expected, expected.mapValues { (outboxStatus, _) -> outboxStatus.toMarkerSaveStatus() })
+    }
+
+    @Test
+    fun localSaveFailureRetryFinalFailureAndAckAreShownDifferently() {
+        val labels =
+            MarkerSaveStatus.entries.map { status ->
+                MarkerDetailUiState.ownMarker().copy(mutationStatus = status).statusLabel
+            }
+
+        assertEquals(MarkerSaveStatus.entries.size, labels.toSet().size)
+    }
+
+    @Test
+    fun refreshTakesServerVersionAndPhotosButKeepsMemoBeingEdited() {
+        val editing = MarkerDetailUiState.ownMarker().copy(memo = "작성 중인 메모")
+        val server = MarkerDetailUiState.withPhotoProgress().copy(memo = "서버 메모", version = 4)
+
+        val refreshed = editing.refreshedWith(server)
+
+        assertEquals("작성 중인 메모", refreshed.memo)
+        assertEquals(4L, refreshed.version)
+        assertEquals(server.photos, refreshed.photos)
+    }
+
+    @Test
+    fun refreshAfterServerDeleteDisablesEditing() {
+        val own = MarkerDetailUiState.ownMarker()
+
+        val refreshed = own.refreshedWith(MarkerDetailUiState.unavailable(own.markerId))
+
+        assertEquals(own.memo, refreshed.memo)
+        assertFalse(refreshed.canEdit)
+        assertFalse(refreshed.canDelete)
+    }
 
     @Test
     fun ownMarkerAllowsEditAndExplicitDeleteButton() {

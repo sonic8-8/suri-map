@@ -1,4 +1,4 @@
-package com.surimap.global.event;
+package com.surimap.domain.marker;
 
 import java.time.Instant;
 import java.util.UUID;

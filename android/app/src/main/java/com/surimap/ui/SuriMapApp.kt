@@ -86,6 +86,7 @@ import com.surimap.core.auth.OfflineTokenStore
 import com.surimap.core.auth.OidcSessionStateStore
 import com.surimap.core.auth.keycloakLogoutClosed
 import com.surimap.core.auth.openKeycloakLogout
+import com.surimap.core.database.MarkerPhotoUploadPurpose
 import com.surimap.core.database.OfflinePackageInstallationDao
 import com.surimap.core.database.OfflinePackageInstallationEntity
 import com.surimap.core.database.OfflinePackageItemStatusEntity
@@ -212,30 +213,28 @@ import com.surimap.feature.incidents.ui.IncidentListScreen
 import com.surimap.feature.incidents.ui.IncidentListUiState
 import com.surimap.feature.incidents.ui.IncidentPackageStatus
 import com.surimap.feature.incidents.ui.SignedInAccountUiModel
-import com.surimap.feature.marker.data.HttpObjectStorageUploader
 import com.surimap.feature.marker.data.MarkerCreatePhotoInput
-import com.surimap.feature.marker.data.MarkerCreatePhotoUploadResult
 import com.surimap.feature.marker.data.MarkerDetailSessionContext
 import com.surimap.feature.marker.data.MarkerDetailStateLoader
 import com.surimap.feature.marker.data.MarkerLocalRecorder
 import com.surimap.feature.marker.data.MarkerLocation
 import com.surimap.feature.marker.data.MarkerPhotoPayloadReader
-import com.surimap.feature.marker.data.MarkerPhotoUiUploadCoordinator
 import com.surimap.feature.marker.data.MarkerPhotoUploadPayload
-import com.surimap.feature.marker.data.MarkerPhotoUploadResult
+import com.surimap.feature.marker.data.MarkerPhotoUploadScheduler
+import com.surimap.feature.marker.data.MarkerPhotoUploadStore
 import com.surimap.feature.marker.data.MarkerUpsertInput
 import com.surimap.feature.marker.data.MarkerWriteContext
 import com.surimap.feature.marker.data.MarkerWriteResult
 import com.surimap.feature.marker.ui.MarkerCreateBottomSheet
 import com.surimap.feature.marker.ui.MarkerCreateSheetUiState
-import com.surimap.feature.marker.ui.MarkerDetailPhotoStatus
-import com.surimap.feature.marker.ui.MarkerDetailPhotoUiState
 import com.surimap.feature.marker.ui.MarkerDetailScreen
 import com.surimap.feature.marker.ui.MarkerDetailUiState
-import com.surimap.feature.marker.ui.MarkerPhotoStage
-import com.surimap.feature.marker.ui.MarkerPhotoUiState
 import com.surimap.feature.marker.ui.MarkerSaveStatus
 import com.surimap.feature.marker.ui.MarkerType
+import com.surimap.feature.marker.ui.refreshedWith
+import com.surimap.feature.marker.ui.toCreatePhotoUiStates
+import com.surimap.feature.marker.ui.toDetailPhotoUiStates
+import com.surimap.feature.marker.ui.toMarkerSaveStatus
 import com.surimap.feature.marker.ui.withCurrentLocation
 import com.surimap.feature.marker.ui.withManualLocation
 import com.surimap.feature.offline.data.OfflinePackageStateLoader
@@ -1737,6 +1736,7 @@ private fun IncidentClosedEffect(
                                             closedAt = payload.closedAt,
                                             purgeRunId = payload.purgeRunId
                                         )
+                                        .also { MarkerPhotoUploadStore(context).deleteAcked() }
                                 }.getOrNull()
                             }
                         if (payload.incidentId == currentIncidentIdState) {
@@ -2375,20 +2375,8 @@ private fun SearchMapRoute(
             clockSyncedAt = clockSyncState::clockSyncedAt
         )
     }
-    val markerPhotoUploadCoordinator =
-        remember(syncClient, apiBaseUrl, policePhoneContext?.accessToken, clockSyncState) {
-            MarkerPhotoUiUploadCoordinator(
-                syncClient = syncClient,
-                apiClient =
-                SuriMapApiClient(
-                    baseUrl = apiBaseUrl
-                ),
-                accessTokenProvider = accessTokenProvider,
-                uploader = HttpObjectStorageUploader(),
-                clockOffsetMs = clockSyncState::clockOffsetMs,
-                clockSyncedAt = clockSyncState::clockSyncedAt
-            )
-        }
+    val photoUploadStore = remember(context) { MarkerPhotoUploadStore(context) }
+    val photoUploadScheduler = remember(context) { MarkerPhotoUploadScheduler(WorkManager.getInstance(context)) }
     val coroutineScope = rememberCoroutineScope()
     val loader =
         remember(apiBaseUrl, policePhoneContext?.accessToken, database, outboxDao) {
@@ -2532,7 +2520,29 @@ private fun SearchMapRoute(
     var showMarkerDiscardConfirm by remember { mutableStateOf(false) }
     var showSearchLeaveConfirm by remember { mutableStateOf(false) }
     var showOtherIncidentDuty by remember { mutableStateOf(false) }
-    var createPhotoUriById by remember { mutableStateOf<Map<String, Uri>>(emptyMap()) }
+    val createPhotoUploads by remember(
+        photoUploadStore,
+        markerSheetState.draftMarkerId,
+        sessionContext.accountId
+    ) {
+        photoUploadStore.observe(
+            markerId = markerSheetState.draftMarkerId,
+            accountId = sessionContext.accountId.orEmpty(),
+            purpose = MarkerPhotoUploadPurpose.CREATE
+        )
+    }.collectAsState(initial = emptyList())
+    val unsavedCreatePhotos by remember(
+        photoUploadStore,
+        markerSheetState.draftMarkerId,
+        sessionContext.incidentId,
+        sessionContext.accountId
+    ) {
+        photoUploadStore.observeUnsavedMarkerPhotos(
+            incidentId = sessionContext.incidentId.orEmpty(),
+            accountId = sessionContext.accountId.orEmpty(),
+            draftMarkerId = markerSheetState.draftMarkerId
+        )
+    }.collectAsState(initial = emptyList())
     var pendingCreateCameraPhotoUri by remember { mutableStateOf<Uri?>(null) }
     var pendingCurrentLocationCenter by remember { mutableStateOf(false) }
     val localWarningMonitor = remember(
@@ -2652,72 +2662,46 @@ private fun SearchMapRoute(
             }
         }
 
-    fun beginCreatePhotoUpload(uri: Uri, existingLocalId: String? = null) {
+    fun beginCreatePhotoUpload(uri: Uri) {
         val current = markerSheetState
-        if (!current.canAttachPhoto && existingLocalId == null) {
+        if (!current.canAttachPhoto) {
             return
         }
-        val localId = existingLocalId ?: "local-create-photo-${System.currentTimeMillis()}"
-        val label =
-            existingLocalId?.let { id ->
-                current.photos.firstOrNull { photo -> photo.localId == id }?.fileName
-            } ?: "사진 ${current.photos.size + 1}"
-        createPhotoUriById = createPhotoUriById + (localId to uri)
-        markerSheetState =
-            current.upsertCreatePhoto(
-                MarkerPhotoUiState(
-                    localId = localId,
-                    fileName = label,
-                    stage = MarkerPhotoStage.Selected,
-                    progress = 0.1f
-                )
-            )
         coroutineScope.launch {
-            clockSyncState.syncClockForIncident(sessionContext.incidentId, policePhoneContext)
-            val payload = context.markerPhotoUploadPayload(markerId = current.draftMarkerId, uri = uri)
-            if (payload == null) {
-                markerSheetState = markerSheetState.markCreatePhotoFailed(localId)
+            val upload =
+                context.markerPhotoUploadPayload(markerId = current.draftMarkerId, uri = uri)?.let { payload ->
+                    photoUploadStore.save(
+                        context = sessionContext.toMarkerWriteContext(),
+                        purpose = MarkerPhotoUploadPurpose.CREATE,
+                        payload = payload
+                    )
+                }
+            if (upload == null) {
+                context.showMarkerPhotoSaveFailure()
                 return@launch
             }
-            markerSheetState =
-                markerSheetState.upsertCreatePhoto(
-                    MarkerPhotoUiState(
-                        localId = localId,
-                        fileName = label,
-                        stage = MarkerPhotoStage.ObjectStorageUpload,
-                        progress = 0.55f,
-                        sizeBytes = payload.sizeBytes,
-                        contentType = payload.contentType
-                    )
-                )
-            markerSheetState =
-                when (
-                    val upload =
-                        markerPhotoUploadCoordinator.uploadForCreate(
-                            context = sessionContext.toMarkerWriteContext(),
-                            payload = payload
-                        )
-                ) {
-                    MarkerCreatePhotoUploadResult.Blocked,
-                    is MarkerCreatePhotoUploadResult.UploadFailed -> markerSheetState.markCreatePhotoFailed(localId)
-
-                    is MarkerCreatePhotoUploadResult.Uploaded ->
-                        markerSheetState.upsertCreatePhoto(
-                            MarkerPhotoUiState(
-                                localId = localId,
-                                fileName = label,
-                                stage = MarkerPhotoStage.Attach,
-                                progress = 1f,
-                                photoId = upload.photoId,
-                                contentType = upload.contentType,
-                                sizeBytes = upload.sizeBytes,
-                                width = upload.width,
-                                height = upload.height,
-                                checksumSha256 = upload.checksumSha256
-                            )
-                        )
-                }
+            photoUploadScheduler.schedule(upload.uploadId, apiBaseUrl)
+            clockSyncState.syncClockForIncident(sessionContext.incidentId, policePhoneContext)
         }
+    }
+
+    suspend fun restartCreatePhotoUpload(uploadId: String, draftMarkerId: String) {
+        val opId = sessionContext.currentOpId ?: return
+        photoUploadStore.restart(uploadId, draftMarkerId, opId)
+        photoUploadScheduler.schedule(uploadId, apiBaseUrl)
+    }
+
+    LaunchedEffect(createPhotoUploads) {
+        val photos = createPhotoUploads.toCreatePhotoUiStates()
+        markerSheetState = markerSheetState.copy(photos = photos, photoCount = photos.size)
+    }
+    // 앱이 꺼지거나 작성 계정이 로그아웃해 끝나지 않은 사진 첨부를 이어 가고, 서버에 반영된 사진의 원본을 지운다.
+    LaunchedEffect(sessionContext.incidentId, sessionContext.accountId, apiBaseUrl) {
+        photoUploadStore.deleteAcked()
+        photoUploadStore.unfinishedAttachments(
+            incidentId = sessionContext.incidentId.orEmpty(),
+            accountId = sessionContext.accountId.orEmpty()
+        ).forEach { upload -> photoUploadScheduler.schedule(upload.uploadId, apiBaseUrl) }
     }
 
     val createPhotoPicker =
@@ -3059,7 +3043,6 @@ private fun SearchMapRoute(
                 markerSheetState =
                     MarkerCreateSheetUiState.default()
                         .withCurrentLocation(currentGpsLocation.toMarkerLocation())
-                createPhotoUriById = emptyMap()
                 pendingCreateCameraPhotoUri = null
                 markerSheetOpen = true
             },
@@ -3116,7 +3099,7 @@ private fun SearchMapRoute(
         }
         if (markerSheetOpen) {
             MarkerCreateBottomSheet(
-                state = markerSheetState,
+                state = markerSheetState.copy(unsavedPhotoCount = unsavedCreatePhotos.size),
                 onDismiss = ::requestMarkerSheetDismiss,
                 onSelectMarkerType = { type ->
                     markerSheetState =
@@ -3157,7 +3140,7 @@ private fun SearchMapRoute(
                                     incidentId = sessionContext.incidentId,
                                     policePhoneId = sessionContext.policePhoneId
                                 )
-                                markerSheetState = markerSheetState.copy(saveStatus = MarkerSaveStatus.PendingOutbox)
+                                markerSheetState = markerSheetState.copy(saveStatus = MarkerSaveStatus.PendingSync)
                                 markerSheetOpen = false
                                 searchMapState = loadServerStatePreservingMapContent()
                             }
@@ -3173,13 +3156,15 @@ private fun SearchMapRoute(
                 onPickPhoto = {
                     createPhotoPicker.launch("image/*")
                 },
-                onRetryPhoto = { photo ->
-                    val uri = createPhotoUriById[photo.localId]
-                    if (uri != null) {
-                        beginCreatePhotoUpload(uri, existingLocalId = photo.localId)
-                    } else {
-                        createPhotoPicker.launch("image/*")
+                onImportUnsavedPhotos = {
+                    val draft = markerSheetState
+                    val uploads = unsavedCreatePhotos.take(draft.maxPhotoCount - draft.photos.size)
+                    coroutineScope.launch {
+                        uploads.forEach { upload -> restartCreatePhotoUpload(upload.uploadId, draft.draftMarkerId) }
                     }
+                },
+                onRetryPhoto = { photo ->
+                    coroutineScope.launch { restartCreatePhotoUpload(photo.localId, markerSheetState.draftMarkerId) }
                 }
             )
         }
@@ -3193,8 +3178,8 @@ private fun SearchMapRoute(
                 onConfirm = {
                     showMarkerDiscardConfirm = false
                     markerSheetOpen = false
-                    createPhotoUriById = emptyMap()
                     pendingCreateCameraPhotoUri = null
+                    coroutineScope.launch { photoUploadStore.discardCreatePhotos(markerSheetState.draftMarkerId) }
                 }
             )
         }
@@ -3291,10 +3276,6 @@ private fun MarkerDetailRoute(
                 apiBaseUrl = apiBaseUrl
             )
         }
-    val immediateOutboxReplay =
-        remember(context, apiBaseUrl, policePhoneContext?.accessToken) {
-            createAuthorAwareOutboxReplay(context, apiBaseUrl)
-        }
     val markerRecorder = remember(syncClient, clockSyncState) {
         MarkerLocalRecorder(
             syncClient = syncClient,
@@ -3302,20 +3283,13 @@ private fun MarkerDetailRoute(
             clockSyncedAt = clockSyncState::clockSyncedAt
         )
     }
-    val photoUploadCoordinator =
-        remember(syncClient, apiBaseUrl, policePhoneContext?.accessToken, clockSyncState) {
-            MarkerPhotoUiUploadCoordinator(
-                syncClient = syncClient,
-                apiClient = SuriMapApiClient(baseUrl = apiBaseUrl),
-                accessTokenProvider = accessTokenProvider,
-                uploader = HttpObjectStorageUploader(),
-                clockOffsetMs = clockSyncState::clockOffsetMs,
-                clockSyncedAt = clockSyncState::clockSyncedAt
-            )
-        }
+    val photoUploadStore = remember(context) { MarkerPhotoUploadStore(context) }
+    val photoUploadScheduler = remember(context) { MarkerPhotoUploadScheduler(WorkManager.getInstance(context)) }
     val loader =
-        remember(apiBaseUrl, policePhoneContext?.accessToken) {
+        remember(apiBaseUrl, policePhoneContext?.accessToken, database) {
             MarkerDetailStateLoader(
+                responseCache = RoomSearchMapResponseCache(database),
+                localMarkerDao = database.localMarkerDao(),
                 markerRead = { query ->
                     MarkerRepository(
                         apiClient = SuriMapApiClient(baseUrl = apiBaseUrl),
@@ -3332,74 +3306,52 @@ private fun MarkerDetailRoute(
     var markerDetailState by remember(markerId) {
         mutableStateOf(loadingState)
     }
-    var retryPhotoId by remember(markerId) { mutableStateOf<String?>(null) }
-    var photoUriById by remember(markerId) { mutableStateOf<Map<String, Uri>>(emptyMap()) }
+    // 화면을 회전해도 마지막 수정이나 삭제 요청의 상태를 이어서 보여 준다.
+    var mutationOutboxId by rememberSaveable(markerId) { mutableStateOf<String?>(null) }
+    val mutationRow by remember(database, mutationOutboxId) {
+        mutationOutboxId?.let(database.outboxDao()::observeById) ?: flowOf(null)
+    }.collectAsState(initial = null)
+    val mutationSyncStatus =
+        mutationOutboxId?.let { outboxId ->
+            mutationRow?.takeIf { row -> row.outboxId == outboxId }?.idempotencyStatus?.toMarkerSaveStatus()
+                ?: MarkerSaveStatus.PendingSync
+        }
+    val photoUploads by remember(photoUploadStore, markerId, sessionContext.accountId) {
+        photoUploadStore.observe(
+            markerId = markerId.orEmpty(),
+            accountId = sessionContext.accountId.orEmpty(),
+            purpose = MarkerPhotoUploadPurpose.ATTACH
+        )
+    }.collectAsState(initial = emptyList())
     var pendingCameraPhotoUri by remember(markerId) { mutableStateOf<Uri?>(null) }
-    fun beginPhotoUpload(uri: Uri, existingPhotoId: String? = null) {
+    fun beginPhotoUpload(uri: Uri) {
         val current = markerDetailState
         if (!current.canEdit) {
             return
         }
-        val localPhotoId = existingPhotoId ?: "local-photo-${System.currentTimeMillis()}"
-        val label = existingPhotoId?.let { id ->
-            current.photos.firstOrNull { photo -> photo.photoId == id }?.label
-        } ?: "사진 ${current.photos.size + 1}"
-        photoUriById = photoUriById + (localPhotoId to uri)
-        markerDetailState =
-            current.upsertPhoto(
-                MarkerDetailPhotoUiState(
-                    photoId = localPhotoId,
-                    label = label,
-                    status = MarkerDetailPhotoStatus.Attaching,
-                    progress = 0.2f
-                )
-            )
         coroutineScope.launch {
-            clockSyncState.syncClockForIncident(sessionContext.incidentId, policePhoneContext)
-            val payload = context.markerPhotoUploadPayload(markerId = current.markerId, uri = uri)
-            if (payload == null) {
-                markerDetailState = markerDetailState.markPhotoFailed(localPhotoId)
+            val upload =
+                context.markerPhotoUploadPayload(markerId = current.markerId, uri = uri)?.let { payload ->
+                    photoUploadStore.save(
+                        context = sessionContext.toMarkerWriteContext(),
+                        purpose = MarkerPhotoUploadPurpose.ATTACH,
+                        payload = payload
+                    )
+                }
+            if (upload == null) {
+                context.showMarkerPhotoSaveFailure()
                 return@launch
             }
-            markerDetailState = markerDetailState.markPhotoAttaching(localPhotoId, progress = 0.55f)
-            markerDetailState =
-                when (
-                    val result =
-                        photoUploadCoordinator.upload(
-                            context = sessionContext.toMarkerWriteContext(),
-                            payload = payload
-                        )
-                ) {
-                    MarkerPhotoUploadResult.Blocked,
-                    is MarkerPhotoUploadResult.UploadFailed -> markerDetailState.markPhotoFailed(localPhotoId)
-
-                    is MarkerPhotoUploadResult.UploadUrlEnqueued -> markerDetailState.markPhotoAttaching(
-                        localPhotoId,
-                        progress = 0.9f
-                    )
-                    is MarkerPhotoUploadResult.AttachedEnqueued -> {
-                        val pendingState = markerDetailState.markPhotoAttaching(localPhotoId, progress = 0.9f)
-                        val replayResult =
-                            immediateOutboxReplay.flushPendingIfReady(
-                                incidentId = sessionContext.incidentId,
-                                policePhoneId = sessionContext.policePhoneId
-                            )
-                        when {
-                            replayResult?.ackedCount?.let { it > 0 } == true -> loader.load(sessionContext)
-                            replayResult?.finalFailureCount?.let {
-                                it > 0
-                            } == true -> pendingState.markPhotoFailed(localPhotoId)
-                            else -> pendingState
-                        }
-                    }
-                }
+            try {
+                clockSyncState.syncClockForIncident(sessionContext.incidentId, policePhoneContext)
+            } finally {
+                photoUploadScheduler.schedule(upload.uploadId, apiBaseUrl)
+            }
         }
     }
     val photoPicker =
         rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-            val targetPhotoId = retryPhotoId
-            retryPhotoId = null
-            uri?.let { selected -> beginPhotoUpload(selected, targetPhotoId) }
+            uri?.let { selected -> beginPhotoUpload(selected) }
         }
     val photoCapture =
         rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { captured ->
@@ -3420,14 +3372,66 @@ private fun MarkerDetailRoute(
     }
     LaunchedEffect(loader, sessionContext, loadingState) {
         markerDetailState = loadingState
-        markerDetailState = loader.load(sessionContext)
+        val localState = loader.cached(sessionContext) ?: loadingState
+        markerDetailState = localState
+        val loaded = loader.load(sessionContext)
+        // 서버 응답을 기다리는 동안 사용자가 고친 메모는 남긴다.
+        markerDetailState = if (markerDetailState == localState) loaded else markerDetailState.refreshedWith(loaded)
+    }
+
+    fun refreshAfterAck() {
+        coroutineScope.launch {
+            val loaded = loader.load(sessionContext)
+            markerDetailState = markerDetailState.refreshedWith(loaded)
+        }
+    }
+    val attachedPhotoIds =
+        photoUploads
+            .filter { it.outboxStatus?.toMarkerSaveStatus() == MarkerSaveStatus.Synced }
+            .mapNotNull { it.upload.photoId }
+    LaunchedEffect(attachedPhotoIds, markerDetailState.loading) {
+        val shownPhotoIds = markerDetailState.photos.map { it.photoId }
+        if (!markerDetailState.loading && !shownPhotoIds.containsAll(attachedPhotoIds)) {
+            refreshAfterAck()
+        }
+    }
+    LaunchedEffect(mutationOutboxId, mutationSyncStatus, markerDetailState.loading) {
+        if (!markerDetailState.loading && mutationSyncStatus == MarkerSaveStatus.Synced) {
+            refreshAfterAck()
+        }
+    }
+
+    fun showMutationResult(result: MarkerWriteResult) {
+        when (result) {
+            MarkerWriteResult.Blocked -> {
+                markerDetailState = markerDetailState.copy(mutationStatus = MarkerSaveStatus.Failed)
+            }
+            is MarkerWriteResult.Enqueued -> {
+                mutationOutboxId = result.outboxId
+                markerDetailState = markerDetailState.copy(mutationStatus = MarkerSaveStatus.Editing)
+            }
+        }
     }
 
     MarkerDetailScreen(
-        state = markerDetailState,
+        state =
+        if (markerDetailState.loading) {
+            markerDetailState
+        } else {
+            markerDetailState.copy(
+                photos = photoUploads.toDetailPhotoUiStates(markerDetailState.photos),
+                mutationStatus =
+                markerDetailState.mutationStatus.takeIf { it != MarkerSaveStatus.Editing }
+                    ?: mutationSyncStatus
+                    ?: MarkerSaveStatus.Editing
+            )
+        },
         onBack = onClose ?: { navController.navigateBackToParentRoute(PolicePhoneRoute.SearchMap) },
         onMemoChange = { memo ->
             if (markerDetailState.canEdit) {
+                if (mutationSyncStatus in setOf(MarkerSaveStatus.Synced, MarkerSaveStatus.FinalError)) {
+                    mutationOutboxId = null
+                }
                 markerDetailState = markerDetailState.copy(memo = memo, mutationStatus = MarkerSaveStatus.Editing)
             }
         },
@@ -3435,19 +3439,14 @@ private fun MarkerDetailRoute(
             val current = markerDetailState
             coroutineScope.launch {
                 markerDetailState = current.copy(mutationStatus = MarkerSaveStatus.Saving)
-                val input = markerDetailState.toMarkerUpsertInput()
-                markerDetailState =
-                    when (
-                        markerRecorder.updateMarker(
-                            context = sessionContext.toMarkerWriteContext(),
-                            markerId = current.markerId,
-                            version = current.version,
-                            input = input
-                        )
-                    ) {
-                        MarkerWriteResult.Blocked -> current.copy(mutationStatus = MarkerSaveStatus.Failed)
-                        is MarkerWriteResult.Enqueued -> current.copy(mutationStatus = MarkerSaveStatus.PendingOutbox)
-                    }
+                showMutationResult(
+                    markerRecorder.updateMarker(
+                        context = sessionContext.toMarkerWriteContext(),
+                        markerId = current.markerId,
+                        version = current.version,
+                        input = markerDetailState.toMarkerUpsertInput()
+                    )
+                )
             }
         },
         onRequestDelete = {
@@ -3462,38 +3461,35 @@ private fun MarkerDetailRoute(
             val current = markerDetailState.copy(showDeleteConfirm = false)
             coroutineScope.launch {
                 markerDetailState = current.copy(mutationStatus = MarkerSaveStatus.Saving)
-                markerDetailState =
-                    when (
-                        markerRecorder.deleteMarker(
-                            context = sessionContext.toMarkerWriteContext(),
-                            markerId = current.markerId,
-                            version = current.version,
-                            reason = "field_deleted"
-                        )
-                    ) {
-                        MarkerWriteResult.Blocked -> current.copy(mutationStatus = MarkerSaveStatus.Failed)
-                        is MarkerWriteResult.Enqueued -> current.copy(mutationStatus = MarkerSaveStatus.PendingOutbox)
-                    }
+                showMutationResult(
+                    markerRecorder.deleteMarker(
+                        context = sessionContext.toMarkerWriteContext(),
+                        markerId = current.markerId,
+                        version = current.version,
+                        reason = "field_deleted"
+                    )
+                )
             }
         },
         onCapturePhoto = {
-            retryPhotoId = null
             context.createMarkerPhotoCaptureUri(markerDetailState.markerId)?.let { uri ->
                 pendingCameraPhotoUri = uri
                 photoCapture.launch(uri)
             }
         },
         onPickPhoto = {
-            retryPhotoId = null
             photoPicker.launch("image/*")
         },
         onRetryPhoto = { photo ->
-            val uri = photoUriById[photo.photoId]
-            if (uri != null) {
-                beginPhotoUpload(uri, existingPhotoId = photo.photoId)
-            } else {
-                retryPhotoId = photo.photoId
+            val uploadId = photo.uploadId
+            val opId = sessionContext.opId
+            if (uploadId == null || opId == null) {
                 photoPicker.launch("image/*")
+            } else {
+                coroutineScope.launch {
+                    photoUploadStore.restart(uploadId, markerDetailState.markerId, opId)
+                    photoUploadScheduler.schedule(uploadId, apiBaseUrl)
+                }
             }
         },
         onOpenPhoto = { photo ->
@@ -4444,8 +4440,12 @@ private fun Context.createMarkerPhotoCaptureUri(markerId: String): Uri? = runCat
     FileProvider.getUriForFile(this, "$packageName.fileprovider", imageFile)
 }.getOrNull()
 
-private fun Context.markerPhotoUploadPayload(markerId: String, uri: Uri): MarkerPhotoUploadPayload? =
-    MarkerPhotoPayloadReader.read(this, markerId, uri)
+private suspend fun Context.markerPhotoUploadPayload(markerId: String, uri: Uri): MarkerPhotoUploadPayload? =
+    withContext(Dispatchers.IO) { MarkerPhotoPayloadReader.read(this@markerPhotoUploadPayload, markerId, uri) }
+
+private fun Context.showMarkerPhotoSaveFailure() {
+    Toast.makeText(this, "사진을 저장하지 못했습니다. 다시 선택해 주세요.", Toast.LENGTH_SHORT).show()
+}
 
 private fun Context.hasReadableMarkerPhoto(uri: Uri): Boolean = runCatching {
     contentResolver.openInputStream(uri)?.use { input ->
@@ -4463,48 +4463,6 @@ private fun Context.openMarkerPhoto(url: String?) {
     }.onFailure {
         Toast.makeText(this, "사진을 열 수 없습니다.", Toast.LENGTH_SHORT).show()
     }
-}
-
-private fun MarkerDetailUiState.upsertPhoto(photo: MarkerDetailPhotoUiState): MarkerDetailUiState =
-    copy(photos = photos.filterNot { it.photoId == photo.photoId } + photo)
-
-private fun MarkerDetailUiState.markPhotoAttaching(photoId: String, progress: Float): MarkerDetailUiState = copy(
-    photos =
-    photos.map { photo ->
-        if (photo.photoId == photoId) {
-            photo.copy(status = MarkerDetailPhotoStatus.Attaching, progress = progress)
-        } else {
-            photo
-        }
-    }
-)
-
-private fun MarkerDetailUiState.markPhotoFailed(photoId: String): MarkerDetailUiState = copy(
-    photos =
-    photos.map { photo ->
-        if (photo.photoId == photoId) {
-            photo.copy(status = MarkerDetailPhotoStatus.Failed, progress = 1f)
-        } else {
-            photo
-        }
-    }
-)
-
-private fun MarkerCreateSheetUiState.upsertCreatePhoto(photo: MarkerPhotoUiState): MarkerCreateSheetUiState {
-    val nextPhotos = photos.filterNot { it.localId == photo.localId } + photo
-    return copy(photos = nextPhotos, photoCount = nextPhotos.size)
-}
-
-private fun MarkerCreateSheetUiState.markCreatePhotoFailed(localId: String): MarkerCreateSheetUiState {
-    val nextPhotos =
-        photos.map { photo ->
-            if (photo.localId == localId) {
-                photo.copy(stage = MarkerPhotoStage.ObjectStorageUpload, progress = 1f, retryAvailable = true)
-            } else {
-                photo
-            }
-        }
-    return copy(photos = nextPhotos, photoCount = nextPhotos.size)
 }
 
 private fun HandoverSessionContext.toHandoverWriteContext(): HandoverWriteContext = HandoverWriteContext(

@@ -64,13 +64,27 @@ enum class SupportRequestType(val apiValue: String, val label: String) {
     OTHER("OTHER", "기타 지원")
 }
 
-enum class MarkerSaveStatus {
-    Editing,
-    Saving,
-    PendingOutbox,
-    Saved,
-    Failed
+// Failed는 업무폰에 저장하지 못한 상태다. RetryableError와 FinalError는 저장한 뒤 서버로 보내지 못한 상태다.
+enum class MarkerSaveStatus(val label: String) {
+    Editing("입력 중"),
+    Saving("저장 중"),
+    PendingSync("오프라인 저장됨, 전송 대기"),
+    Syncing("전송 중"),
+    Synced("전송 완료"),
+    RetryableError("전송 실패, 재시도 대기"),
+    FinalError("전송 실패"),
+    Failed("저장 실패")
 }
+
+internal val MarkerSaveStatus.chipVariant: PoliChipVariant
+    get() =
+        when (this) {
+            MarkerSaveStatus.Editing -> PoliChipVariant.Neutral
+            MarkerSaveStatus.Saving, MarkerSaveStatus.Syncing -> PoliChipVariant.Outbox
+            MarkerSaveStatus.PendingSync, MarkerSaveStatus.RetryableError -> PoliChipVariant.Warn
+            MarkerSaveStatus.Synced -> PoliChipVariant.Good
+            MarkerSaveStatus.FinalError, MarkerSaveStatus.Failed -> PoliChipVariant.Bad
+        }
 
 enum class MarkerPhotoStage(val label: String) {
     Selected("선택됨"),
@@ -115,7 +129,9 @@ data class MarkerCreateSheetUiState(
     val locationSource: MarkerLocationSource,
     val locationLabel: String,
     val createdAtLabel: String,
-    val authorLabel: String
+    val authorLabel: String,
+    // 저장하지 못한 이전 마커에 남은 사진 수다. 가져오기 전에는 이 마커의 사진이 아니므로 저장을 막지 않는다.
+    val unsavedPhotoCount: Int = 0
 ) {
     val markerTypePayloadName: String = "type"
     val supportRequestPayloadName: String = "supportRequestType"
@@ -129,7 +145,10 @@ data class MarkerCreateSheetUiState(
     val photosWithinSizeLimit: Boolean =
         photos.all { photo -> photo.sizeBytes == null || photo.sizeBytes in 1..maxPhotoBytes }
     val photosReadyForSave: Boolean = photos.all { photo -> photo.photoId != null && !photo.retryAvailable }
-    val canAttachPhoto: Boolean = photoCount < maxPhotoCount && photos.size < maxPhotoCount
+    private val photoCountBelowLimit: Boolean = photoCount < maxPhotoCount && photos.size < maxPhotoCount
+
+    // 저장을 시작한 뒤 더한 사진은 마커 생성 요청에 들어가지 않는다.
+    val canAttachPhoto: Boolean = photoCountBelowLimit && saveStatus != MarkerSaveStatus.Saving
     val canSave: Boolean =
         !requiresSupportRequestType &&
             selectedLocationIsValid &&
@@ -150,18 +169,18 @@ data class MarkerCreateSheetUiState(
     val photoLimitWarning: String? =
         when {
             !photosWithinSizeLimit -> "사진 파일은 10MB 이하만 첨부할 수 있습니다."
-            !canAttachPhoto -> "마커당 사진은 10장까지 첨부할 수 있습니다."
+            !photoCountBelowLimit -> "마커당 사진은 10장까지 첨부할 수 있습니다."
             else -> null
         }
 
-    val statusLabel: String =
-        when (saveStatus) {
-            MarkerSaveStatus.Editing -> "입력 중"
-            MarkerSaveStatus.Saving -> "저장 중"
-            MarkerSaveStatus.PendingOutbox -> "오프라인 저장됨 · 전송 대기"
-            MarkerSaveStatus.Saved -> "저장 완료"
-            MarkerSaveStatus.Failed -> "저장 실패"
+    val unsavedPhotoNotice: String? =
+        if (unsavedPhotoCount > 0) {
+            "저장하지 못한 마커의 사진이 ${unsavedPhotoCount}장 있습니다. 가져오면 이 마커에 첨부됩니다."
+        } else {
+            null
         }
+
+    val statusLabel: String = saveStatus.label
 
     fun visibleText(): List<String> = buildList {
         add("마커 생성")
@@ -193,6 +212,7 @@ data class MarkerCreateSheetUiState(
         add("촬영")
         add("앨범")
         photoLimitWarning?.let(::add)
+        unsavedPhotoNotice?.let(::add)
         photos.forEach { photo ->
             add(photo.fileName)
             add(photo.stage.label)
@@ -220,7 +240,7 @@ data class MarkerCreateSheetUiState(
         )
 
         fun offlinePending(): MarkerCreateSheetUiState = default(selectedType = MarkerType.NOTE, memo = "북측 능선 재확인 필요")
-            .copy(saveStatus = MarkerSaveStatus.PendingOutbox)
+            .copy(saveStatus = MarkerSaveStatus.PendingSync)
 
         fun photoUploading(): MarkerCreateSheetUiState = default(
             selectedType = MarkerType.SUPPORT_REQUEST,
@@ -267,6 +287,7 @@ fun MarkerCreateBottomSheet(
     onAdjustLocation: () -> Unit,
     onCapturePhoto: () -> Unit,
     onPickPhoto: () -> Unit,
+    onImportUnsavedPhotos: () -> Unit,
     onRetryPhoto: (MarkerPhotoUiState) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -303,6 +324,7 @@ fun MarkerCreateBottomSheet(
                     state = state,
                     onCapturePhoto = onCapturePhoto,
                     onPickPhoto = onPickPhoto,
+                    onImportUnsavedPhotos = onImportUnsavedPhotos,
                     onRetryPhoto = onRetryPhoto
                 )
                 SheetActions(state = state, onDismiss = onDismiss, onSave = onSave)
@@ -338,7 +360,7 @@ private fun SheetHeader(state: MarkerCreateSheetUiState, onDismiss: () -> Unit) 
                 overflow = TextOverflow.Ellipsis
             )
         }
-        PoliChip(text = state.statusLabel, variant = state.saveStatusVariant)
+        PoliChip(text = state.statusLabel, variant = state.saveStatus.chipVariant)
         PoliButton(text = "닫기", onClick = onDismiss, size = PoliButtonSize.Small, variant = PoliButtonVariant.Secondary)
     }
 }
@@ -531,6 +553,7 @@ private fun PhotoSection(
     state: MarkerCreateSheetUiState,
     onCapturePhoto: () -> Unit,
     onPickPhoto: () -> Unit,
+    onImportUnsavedPhotos: () -> Unit,
     onRetryPhoto: (MarkerPhotoUiState) -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(PoliDimens.Space2)) {
@@ -565,6 +588,18 @@ private fun PhotoSection(
         }
         state.photoLimitWarning?.let { warning ->
             Text(text = warning, style = MaterialTheme.typography.bodyMedium, color = PoliWarning)
+        }
+        state.unsavedPhotoNotice?.let { notice ->
+            PoliCard {
+                Text(text = notice, style = MaterialTheme.typography.bodyMedium)
+                PoliButton(
+                    text = "가져오기",
+                    onClick = onImportUnsavedPhotos,
+                    enabled = state.canAttachPhoto,
+                    size = PoliButtonSize.Small,
+                    variant = PoliButtonVariant.Secondary
+                )
+            }
         }
         if (state.photos.isEmpty()) {
             PoliCard {
@@ -623,16 +658,6 @@ private fun SheetActions(state: MarkerCreateSheetUiState, onDismiss: () -> Unit,
     }
 }
 
-private val MarkerCreateSheetUiState.saveStatusVariant: PoliChipVariant
-    get() =
-        when (saveStatus) {
-            MarkerSaveStatus.Editing -> PoliChipVariant.Neutral
-            MarkerSaveStatus.Saving -> PoliChipVariant.Outbox
-            MarkerSaveStatus.PendingOutbox -> PoliChipVariant.Warn
-            MarkerSaveStatus.Saved -> PoliChipVariant.Good
-            MarkerSaveStatus.Failed -> PoliChipVariant.Bad
-        }
-
 fun sampleMarkerCreateSheetState(): MarkerCreateSheetUiState = MarkerCreateSheetUiState.default(
     selectedType = MarkerType.SUPPORT_REQUEST,
     supportRequestType = SupportRequestType.DRONE,
@@ -653,6 +678,7 @@ private fun MarkerCreateBottomSheetPreview() {
             onAdjustLocation = {},
             onCapturePhoto = {},
             onPickPhoto = {},
+            onImportUnsavedPhotos = {},
             onRetryPhoto = {}
         )
     }

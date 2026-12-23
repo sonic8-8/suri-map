@@ -1,7 +1,9 @@
-package com.surimap.global.event;
+package com.surimap.domain.marker;
 
 import com.surimap.global.error.BusinessException;
 import com.surimap.global.error.ErrorCode;
+import com.surimap.global.event.EventPublishRequest;
+import com.surimap.global.event.EventPublisher;
 import com.surimap.global.geometry.GeoJsonPoint;
 import java.time.Instant;
 import java.util.LinkedHashMap;

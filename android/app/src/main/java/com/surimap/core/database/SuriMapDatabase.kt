@@ -15,9 +15,10 @@ import androidx.room.RoomDatabase
         SearchMapPathCacheEntity::class,
         SearchMapPathCacheRevisionEntity::class,
         IncidentSummaryEntity::class,
-        SearchRecordingStateEntity::class
+        SearchRecordingStateEntity::class,
+        MarkerPhotoUploadEntity::class
     ],
-    version = 11,
+    version = 12,
     exportSchema = true
 )
 abstract class SuriMapDatabase : RoomDatabase() {
@@ -40,4 +41,6 @@ abstract class SuriMapDatabase : RoomDatabase() {
     abstract fun incidentSummaryDao(): IncidentSummaryDao
 
     abstract fun searchRecordingStateDao(): SearchRecordingStateDao
+
+    abstract fun markerPhotoUploadDao(): MarkerPhotoUploadDao
 }
