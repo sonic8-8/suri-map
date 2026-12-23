@@ -32,6 +32,7 @@ class PolicePhonePersistenceIntegrationTest {
     @Autowired private MockMvc mockMvc;
     @Autowired private JdbcTemplate jdbcTemplate;
     @Autowired private FcmTokenQuery fcmTokenQuery;
+    @Autowired private PolicePhonePersistenceService policePhonePersistenceService;
     @MockitoBean private EventPublisher eventHub;
 
     @BeforeEach
@@ -101,6 +102,33 @@ class PolicePhonePersistenceIntegrationTest {
                             assertThat(row.tokenHash()).isNotBlank();
                             assertThat(row.version()).isEqualTo(2L);
                         });
+    }
+
+    @Test
+    @WithMockAccount(
+            organizationType = OrganizationType.POLICE_SUBSTATION,
+            policePhoneId = "00000000-0000-0000-0000-000000000101")
+    @DisplayName("등록이 사라진 FCM 토큰만 REVOKED로 바꾼다")
+    void revokeUnregisteredToken_revokesOnlyMatchingToken() throws Exception {
+        registerFcm("app-instance-gone", "fcm-token-gone").andExpect(status().isOk());
+        registerFcm("app-instance-live", "fcm-token-live").andExpect(status().isOk());
+
+        policePhonePersistenceService.revokeUnregisteredToken("fcm-token-gone");
+
+        assertThat(fcmTokenQuery.activeByPolicePhone(PolicePhoneFixtures.ASSIGNED_POLICE_PHONE_ID))
+                .singleElement()
+                .satisfies(row -> assertThat(row.appInstanceId()).isEqualTo("app-instance-live"));
+        assertThat(
+                        jdbcTemplate.queryForObject(
+                                """
+            SELECT COUNT(*)
+            FROM fcm_token
+            WHERE app_instance_id = 'app-instance-gone'
+              AND status = 'REVOKED'
+              AND revoked_at IS NOT NULL
+            """,
+                                Integer.class))
+                .isEqualTo(1);
     }
 
     private org.springframework.test.web.servlet.ResultActions registerFcm(

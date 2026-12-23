@@ -25,6 +25,9 @@ public interface PolicePhoneMapper {
             @Param("accountId") UUID accountId,
             @Param("revokedAt") Instant revokedAt);
 
+    void revokeActiveTokenByHash(
+            @Param("tokenHash") String tokenHash, @Param("revokedAt") Instant revokedAt);
+
     void insertFcmToken(
             @Param("id") UUID id,
             @Param("accountId") UUID accountId,

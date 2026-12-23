@@ -32,6 +32,10 @@ class SuriMapApplication : Application() {
     private val _searchPathLocationFixes = MutableSharedFlow<GpsLocationFix>(extraBufferCapacity = 1)
     val searchPathLocationFixes = _searchPathLocationFixes.asSharedFlow()
 
+    // FCM 서버에 쌓인 메시지가 버려졌다는 신호다. 받는 화면이 없으면 버려진다. 이때는 사건에 들어갈 때 확인한다.
+    private val _fcmMessagesDeleted = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val fcmMessagesDeleted = _fcmMessagesDeleted.asSharedFlow()
+
     private val accountHeartbeatScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val accountHeartbeatHttpClient by lazy { OkHttpClient() }
 
@@ -86,6 +90,10 @@ class SuriMapApplication : Application() {
             coroutineScope = searchPathLocationScope,
             onFix = _searchPathLocationFixes::tryEmit
         )
+    }
+
+    fun notifyFcmMessagesDeleted() {
+        _fcmMessagesDeleted.tryEmit(Unit)
     }
 
     fun configureSearchPathRecording(apiBaseUrl: String) {

@@ -119,6 +119,7 @@ import com.surimap.core.network.NoAccessTokenProvider
 import com.surimap.core.network.OutboxRequeueNetworkRequest
 import com.surimap.core.network.SuriMapApiClient
 import com.surimap.core.network.SyncApiClient
+import com.surimap.core.network.connectionRestored
 import com.surimap.core.offline.OfflinePackageDownloadScheduler
 import com.surimap.core.offline.OfflinePackageDownloadWorkRequest
 import com.surimap.core.offline.OfflinePackageItemStatus
@@ -306,6 +307,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -1341,6 +1343,11 @@ private fun OfflinePackageVersionEffect(
                     )
                 }
             )
+        // 연결이 끊긴 동안 놓친 전환을 다음 60초 확인까지 기다리지 않고 바로 확인한다.
+        launch {
+            merge(context.connectionRestored(), (context as SuriMapApplication).fcmMessagesDeleted)
+                .collect { watcher.check() }
+        }
         while (true) {
             watcher.check()
             delay(OFFLINE_PACKAGE_VERSION_CHECK_MS)
