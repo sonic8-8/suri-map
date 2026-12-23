@@ -22,6 +22,11 @@ class SuriMapFirebaseMessagingService : FirebaseMessagingService() {
         SharedPreferencesFcmRegistrationStateStore(applicationContext).savePendingToken(token)
     }
 
+    // 버려진 메시지에 수색 차수 전환이 있었을 수 있다.
+    override fun onDeletedMessages() {
+        (application as? SuriMapApplication)?.notifyFcmMessagesDeleted()
+    }
+
     override fun onMessageReceived(message: RemoteMessage) {
         SearchAreaBoundaryFcmRouter.payload(message.data)?.let { payload ->
             SearchAreaBoundaryAlertNotification.showRemoteExit(applicationContext, payload)

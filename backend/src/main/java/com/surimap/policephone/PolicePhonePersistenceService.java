@@ -63,6 +63,11 @@ public class PolicePhonePersistenceService implements FcmTokenQuery {
         }
     }
 
+    @Transactional
+    public void revokeUnregisteredToken(String token) {
+        mapper.revokeActiveTokenByHash(hashToken(token), clock.instant());
+    }
+
     @Override
     @Transactional(readOnly = true)
     public List<FcmTokenRow> activeByPolicePhone(UUID policePhoneId) {

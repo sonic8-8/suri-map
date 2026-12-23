@@ -23,7 +23,7 @@
 
 - **기존 요구**: 지원 배정 알림은 신규 배정된 팀·순찰차, 지원 요청은 지휘 계정·현장 지휘관, 발견 알림은 사건 배정 계정·업무폰 전체를 대상으로 한다. 알림 전달과 원본 배정 저장의 성공을 구분한다.
 - **현재 차이**: [수신자 조회](../../backend/src/main/java/com/surimap/incident/service/IncidentAssignmentView.java)의 `SUPPORT_ASSIGNMENT`는 활성 지원 부대 팀·순찰차를 고르지만 신규 여부는 받지 않는다. 실제 배정 반영은 이 조회 대신 [FCM 전송 Service](../../backend/src/main/java/com/surimap/incident/service/IncidentAssignmentFcmDispatchService.java)에 추가된 계정 전체를 넘긴다. 수신자 범위가 같은 경로라고 가정하지 않는다.
-- 배정 반영 Service는 트랜잭션 메서드 안에서 FCM을 직접 호출한다. 전송 실패의 로그·저장 보존과 커밋 이후 전송·재시도는 별개다. 실제 전달 시점·누락 복구는 [이벤트 전달 기록](./event-delivery.md)과 함께 확인한다.
+- 사건 배정 반영 트랜잭션에서는 커밋 전에 FCM 발송을 접수만 하고 바로 돌아온다(2026-12-24 #106, Backend 테스트로 확인). 첫 발송과 재시도는 별도 thread에서 실행되므로 트랜잭션 안에서 Firebase 응답을 기다리지 않는다. 다만 커밋 전에 접수하므로 트랜잭션이 롤백돼도 메시지가 나갈 수 있는 문제는 그대로 남았다. 전송 실패의 로그와 저장 보존, 커밋 이후 전송과 재시도는 별개다. 실제 전달 시점과 누락 복구는 [이벤트 전달 기록](./event-delivery.md)과 함께 확인한다.
 
 ## 사건 종료와 개인정보 제거
 

@@ -43,6 +43,14 @@
           AND status = 'ACTIVE'
     </update>
 
+    <update id="revokeActiveTokenByHash">
+        UPDATE fcm_token
+        SET status = 'REVOKED',
+            revoked_at = #{revokedAt}
+        WHERE token_hash = #{tokenHash}
+          AND status = 'ACTIVE'
+    </update>
+
     <insert id="insertFcmToken">
         INSERT INTO fcm_token (
             id,
