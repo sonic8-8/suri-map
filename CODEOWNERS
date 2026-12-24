@@ -53,7 +53,8 @@
 /backend/src/**/com/surimap/sync/ @namyunseo85
 /backend/src/**/com/surimap/marker/ @eolzzang99
 /backend/src/**/com/surimap/notification/ @eolzzang99
-/backend/src/**/com/surimap/board/ @seaung13
+/backend/src/**/com/surimap/api/controller/board/ @seaung13
+/backend/src/**/com/surimap/api/service/board/ @seaung13
 /backend/src/**/com/surimap/offline/ @seaung13
 /backend/src/**/com/surimap/common/ @chlwlstj15 @kkkks9203 @answerme0622 @namyunseo85 @eolzzang99 @seaung13
 /backend/src/**/com/surimap/config/ @chlwlstj15 @kkkks9203 @answerme0622 @namyunseo85 @eolzzang99 @seaung13

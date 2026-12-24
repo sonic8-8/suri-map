@@ -15,7 +15,7 @@ import {
   type RouteAreaColorCandidate,
 } from '../../../../shared/model/routeAreaColorMatcher';
 import { isRecord, readSlotRows, readString } from '../../../../shared/model/boardSlotRows';
-import { type IncidentBoardResponse } from '../../../board/api/incidentBoardApi';
+import type { IncidentBoardResponse } from '../../../../shared/api/incidentBoardResponse';
 import type { RecentMarker } from '../../../../shared/model/situationBoardViewModel';
 
 export type Position = [number, number];

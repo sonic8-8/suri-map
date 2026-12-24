@@ -1,21 +1,12 @@
 import { useQuery, type Query, type QueryClient } from '@tanstack/react-query';
 import { apiClient, type ApiClient, type ApiQuery } from '../../../shared/api';
-import { isBoardMeasurementEnabled, recordBoardMeasurement } from '../model/boardMeasurement';
+import type {
+  BoardSlotName,
+  BoardSourceRowCursor,
+  IncidentBoardResponse,
+} from '../../../shared/api/incidentBoardResponse';
+import { isBoardMeasurementEnabled, recordBoardMeasurement } from '../../../shared/model/boardMeasurement';
 import { isRetryableBoardRead, boardReadRetryDelay, waitForBoardReadRetry } from '../model/boardReadRecovery';
-
-export type BoardSlotName =
-  | 'overall_search_area'
-  | 'area'
-  | 'path'
-  | 'connection_status'
-  | 'marker'
-  | 'marker_notification'
-  | 'op_toggle'
-  | 'op_history'
-  | 'handover_memo'
-  | 'handover_status'
-  | 'search_history_summary'
-  | 'incident_terminal';
 
 export interface BoardSlotRow {
   readonly slot: BoardSlotName;
@@ -48,47 +39,7 @@ const boardSlotRegistry: readonly BoardSlotName[] = [
 
 export const boardSlotsWithoutPaths = boardSlotRegistry.filter((slot) => slot !== 'path');
 
-export interface BoardSourceRowCursor {
-  readonly id: string;
-  readonly status: string;
-  readonly version: number;
-  readonly sequence: number;
-  readonly sourceSpec: string;
-  readonly sourceHash: string;
-  readonly latestEventId: string;
-}
-
-export type IncidentBoardSlotPayload = BoardSourceRowCursor & Record<string, unknown>;
-
-export type IncidentBoardSlotValue = IncidentBoardSlotPayload | readonly IncidentBoardSlotPayload[] | null | undefined;
-
-export interface IncidentBoardResponse {
-  readonly incidentId: string;
-  readonly boardResponseVersion: number;
-  readonly serverTs: string;
-  readonly activeOpId: string | null;
-  readonly selectedOpIds: readonly string[];
-  readonly geometryHash: string;
-  readonly slots: Partial<Record<BoardSlotName, IncidentBoardSlotValue>>;
-  readonly slotSources: Partial<Record<BoardSlotName, readonly BoardSourceRowCursor[]>>;
-  readonly sourceVersions: Partial<Record<BoardSlotName, readonly BoardSourceRowCursor[]>>;
-  readonly sourceHashes: Partial<Record<BoardSlotName, readonly BoardSourceRowCursor[]>>;
-  // 이 응답에 반영된 사건의 마지막 확정 SSE 순번이다. 이 필드가 없는 서버 응답에서는 순번 없이 연결된다.
-  readonly lastSseSequence?: number;
-}
-
-export type SituationBoardResponseDto = {
-  incidentId: string;
-  boardResponseVersion: number;
-  serverTs: string;
-  activeOpId: string | null;
-  selectedOpIds: string[];
-  slots: Record<string, unknown>;
-  sourceVersions: Record<string, number>;
-  geometryHash: string | null;
-  sourceHashes: Record<string, string>;
-  slotSources: Record<string, unknown[]>;
-};
+type IncidentBoardSlotPayload = BoardSourceRowCursor & Record<string, unknown>;
 
 export interface IncidentBoardQuery {
   readonly incidentId: string | null | undefined;
@@ -303,7 +254,7 @@ function boardSlots(): readonly BoardSlotName[] {
   return boardSlotRegistry;
 }
 
-function normalizeSlotRows(slot: BoardSlotName, value: IncidentBoardSlotValue): readonly IncidentBoardSlotRow[] {
+function normalizeSlotRows(slot: BoardSlotName, value: unknown): readonly IncidentBoardSlotRow[] {
   const values = Array.isArray(value) ? value : value ? [value] : [];
   return values.filter(isBoardSlotPayload).map((row) => ({
     ...row,

@@ -4,7 +4,7 @@ import {
   isBoardMeasurementEnabled,
   markBoardPathSourceCurrent,
   measureBoardMapUpdate,
-} from '../../../../board/model/boardMeasurement';
+} from '../../../../../shared/model/boardMeasurement';
 
 type PathSnapshot = {
   data: BoardMapFeatureCollection;

@@ -3,8 +3,8 @@ package com.surimap.harness.sc09;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.fail;
 
-import com.surimap.board.BoardAssemblyLagState;
-import com.surimap.board.BoardRefetchLedgerStatus;
+import com.surimap.api.service.board.BoardAssemblyLagState;
+import com.surimap.api.service.board.BoardRefetchLedgerStatus;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.util.List;

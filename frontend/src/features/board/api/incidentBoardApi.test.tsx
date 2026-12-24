@@ -3,11 +3,11 @@ import { renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, expect, test, vi } from 'vitest';
 import type { ApiClient } from '../../../shared/api';
+import type { IncidentBoardResponse } from '../../../shared/api/incidentBoardResponse';
 import {
   createIncidentBoardApi,
   incidentBoardQueryKeys,
   mapIncidentBoardResponse,
-  type IncidentBoardResponse,
   useIncidentBoardQuery,
 } from './incidentBoardApi';
 

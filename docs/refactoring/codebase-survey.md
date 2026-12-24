@@ -327,8 +327,8 @@ SSE 클래스 이름과 배치는 2026-09에 한 번 정리했다([이름 후보
 - **interface가 넓다**: `DefaultIncidentBoardSourceRowCollector`(1,154줄)는 작은 interface 뒤에 여러 원본 조회를 숨기는 deep module이다. 이 점은 좋다. 그러나 생성자 4개가 null을 넘기는 방식이라(`:80-204`), 만드는 쪽이 알아야 할 interface가 넓다.
 - **의존성을 직접 만든다**: `IncidentBoardQueryService:14`는 `BoardAssembler`를 `new`로 직접 만든다.
 - **interface가 넓다**: 응답의 `sourceVersions`, `sourceHashes`, `slotSources`에 같은 객체가 세 번 들어간다(`BoardAssembler.java:46-48`). 웹은 `slotSources`만 읽는다. 공개 응답도 interface이므로, 쓰지 않는 두 필드가 소비자가 알아야 할 것을 늘린다. 줄이려면 응답 계약 합의가 필요하다. `boardResponseId`는 응답에 나가지 않는다.
-- **locality**: Frontend `SituationBoardResponseDto`가 세 곳에 정의되어 있다(`getSituationBoard.ts:3`, `incidentBoardApi.ts:82`, `getAreaEditBoard.ts:3`). 응답 필드를 바꾸면 세 곳을 함께 고쳐야 한다.
-- **미사용**: Frontend `getSituationBoard()`, `useIncidentBoard`, `mapIncidentBoardResponse`는 운영 호출이 없다. `F/features/board/components/*Slot` 7개는 테스트에서만 쓰인다. `F/components/`와 `F/test/`에는 같은 슬롯의 복사본이 있다.
+- **locality**: Frontend `SituationBoardResponseDto`가 세 곳에 정의되어 있다(`getSituationBoard.ts:3`, `incidentBoardApi.ts:82`, `getAreaEditBoard.ts:3`). 응답 필드를 바꾸면 세 곳을 함께 고쳐야 한다. 2026-12-24 #91에서 응답 DTO를 `shared/api/incidentBoardResponse.ts`의 `IncidentBoardResponse` 하나로 합쳐 해소했다.
+- **미사용**: Frontend `getSituationBoard()`, `useIncidentBoard`, `mapIncidentBoardResponse`는 운영 호출이 없다. `F/features/board/components/*Slot` 7개는 테스트에서만 쓰인다. `F/components/`와 `F/test/`에는 같은 슬롯의 복사본이 있다. 2026-12-24 #91에서 `getSituationBoard()`는 지웠지만 나머지는 아직 남아 있다.
 - **규칙 위반**: `board/`가 최상위 패키지다. 원칙의 예시 위치는 `api/controller/board`다. record가 많고 `BoardDTO`라는 이름도 역할을 드러내지 않는다.
 - **이름 문제**: `PackageBadgeBoardAssembler`는 응답을 조립하지 않고 행만 만든다. 안에 `"S7"`, `"evt-s7-package-status-001"`, 고정 해시가 박혀 있다(`:13-15`). deletion test: 지우면 행 생성 로직이 수집기로 옮겨 갈 뿐이라 module은 남긴다. 고정값은 지운다.
 - 빠진 후보: 1회차의 "구현이 하나뿐인 `IncidentBoardSourceRowCollector` 인터페이스"는 뺐다. 운영 adapter `DefaultIncidentBoardSourceRowCollector`와 테스트 adapter `CapturingCollector`(`IncidentBoardQueryServiceSourceCollectorTest:47`)가 있는 real seam이다(직접 확인). 상황판이 쓰는 `OfflinePackageInstallationQuery`와 `SearchAreaQuery`도 테스트 adapter가 있는 real seam이다.
@@ -336,7 +336,7 @@ SSE 클래스 이름과 배치는 2026-09에 한 번 정리했다([이름 후보
 ### 동작하지 않거나 확인되지 않은 곳
 
 - 지금도 맞는 차이. `sinceVersion`을 받지만 조회에 쓰지 않는다. 종료된 사건도 경로와 마커를 계속 조회하고, 업무폰 최신성만 건너뛴다(수집기 `:218-225`, `:330`). `BoardRefetchGuard`는 운영 호출부가 없다. 클라이언트에서는 순번 간격이 검사되지 않는다(`useIncidentBoardEvents.ts:24,47`). 요청 시간 제한이 없다.
-- 웹이 비워진 슬롯을 이전 값으로 유지한다(직접 확인). `F/features/board/model/incidentBoardMerge.ts:79-89`의 `shouldKeepPreviousSlot`은 새 값이 없거나 빈 배열이면 이전 값을 남긴다. 제외되는 슬롯은 `path`뿐이다(`useSituationBoardData.ts:67`). 마지막 마커를 지워도 화면에 마커가 남을 수 있다(추측, 재현하지 않음).
+- 웹이 비워진 슬롯을 이전 값으로 유지한다(직접 확인). `F/features/board/model/incidentBoardMerge.ts:79-89`의 `shouldKeepPreviousSlot`은 새 값이 없거나 빈 배열이면 이전 값을 남긴다. 제외되는 슬롯은 `path`뿐이다(`useSituationBoardData.ts:67`). 마지막 마커를 지워도 화면에 마커가 남을 수 있다(추측, 재현하지 않음). 2026-12-24 #91에서 이전 값 병합을 지워 해소했다. 정상 빈 응답이면 빈 값으로 보인다. 통신이 실패할 때만 마지막으로 받은 값이 남는다.
 - 이미 해소된 차이. 상황판 기능 정의 문서의 "`retry: false`라서 실패 재시도가 남았다"는 지금 코드와 다르다(`usePagedIncidentBoardQuery.ts:47`, `boardReadRecovery.ts`). 마지막 조회 성공 시각 표시도 구현되어 있다(`useSituationBoardData.ts:190`). 상황판 기능 정의 문서를 고칠 후보다. 브라우저에서 확인하지는 않았다.
 - 경로 API는 `surimap.board.search-path.enabled` 조건으로 켜진다(`SearchPathBoardController.java:26`). 실서버 값은 확인하지 않았다.
 - 검증: `BT/board` 테스트와 Frontend 상황판 테스트(`usePagedIncidentBoardQuery.test.tsx`, `useSituationBoardDataPathMeasurement.test.ts` 등)가 통과했다.

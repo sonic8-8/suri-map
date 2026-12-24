@@ -3,14 +3,15 @@ import { act, cleanup, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { apiClient } from '../../shared/api';
-import { measureBoardMapUpdate, recordBoardMeasurement } from '../../features/board/model/boardMeasurement';
+import { measureBoardMapUpdate, recordBoardMeasurement } from '../../shared/model/boardMeasurement';
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import {
   boardReadRetryDelay,
   isRetryableBoardRead,
   waitForBoardReadRetry,
 } from '../../features/board/model/boardReadRecovery';
-import { useIncidentBoardQuery, type IncidentBoardResponse } from '../../features/board/api/incidentBoardApi';
+import type { IncidentBoardResponse } from '../../shared/api/incidentBoardResponse';
+import { useIncidentBoardQuery } from '../../features/board/api/incidentBoardApi';
 import { refreshSearchPathPages, useSearchPathPages } from '../../features/path/api/searchPathPagesApi';
 import type { SearchPathPage, SearchPathPageRow } from '../../features/path/model/searchPathPages';
 import { useIncidentBoardEvents } from './useIncidentBoardEvents';

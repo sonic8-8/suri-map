@@ -1,7 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
 
-import { createIdempotencyKey } from '../../../../../shared/api/client';
-import { searchAreaApi } from '../../../../searchArea/api/searchAreaApi';
 import type { SearchAreaTreeNode } from '../../constants/mockSituationBoard';
 import { formatAccountDisplayName, formatAccountMeta } from '../../../../../shared/model/accountDisplay';
 import styles from './SearchAreaAssignmentDialog.module.css';
@@ -15,11 +13,17 @@ export type SearchAreaAssignmentCandidate = {
   assignedAt?: string;
 };
 
+export type SearchAreaAssignment = {
+  searchAreaId: string;
+  opId: string;
+  assigneeAccountIds: string[];
+};
+
 type SearchAreaAssignmentDialogProps = {
   activeOperationalPeriodId: string | null;
   assignmentCandidates: SearchAreaAssignmentCandidate[];
-  incidentId: string;
   searchArea: SearchAreaTreeNode;
+  onAssignSearchArea: (assignment: SearchAreaAssignment) => Promise<void>;
   onClose: () => void;
   onSaved: () => void;
 };
@@ -35,8 +39,8 @@ function getAssignedAccountIds(area: SearchAreaTreeNode) {
 export function SearchAreaAssignmentDialog({
   activeOperationalPeriodId,
   assignmentCandidates,
-  incidentId,
   searchArea,
+  onAssignSearchArea,
   onClose,
   onSaved,
 }: SearchAreaAssignmentDialogProps) {
@@ -99,16 +103,11 @@ export function SearchAreaAssignmentDialog({
     try {
       setIsSaving(true);
       setStatusMessage('');
-      await searchAreaApi.assign(
-        searchArea.id,
-        {
-          incidentId,
-          opId: activeOperationalPeriodId,
-          assigneeAccountIds,
-          clientTs: new Date().toISOString(),
-        },
-        createIdempotencyKey('search-area-assignment'),
-      );
+      await onAssignSearchArea({
+        searchAreaId: searchArea.id,
+        opId: activeOperationalPeriodId,
+        assigneeAccountIds,
+      });
       onSaved();
       onClose();
     } catch {

@@ -8,7 +8,7 @@ Suri-Map Web 상황판 전용 규칙이다. 저장소 공통 규칙은 `../AGENT
 |---|---|
 | 의존성·빌드 명령 | `package.json` |
 | HTTP·SSE 수신 | `src/shared/api/`와 각 feature의 API 호출부 |
-| 상황판 조립·슬롯 | `src/features/situationBoard/`와 Backend 상황판 응답 |
+| 상황판 조립과 슬롯 변환 | `src/app/board/`(상황판 조립), `src/features/situationBoard/`(슬롯 변환), Backend 상황판 응답 |
 | 마커 알림 표시 | `src/features/markerNotifications/`와 관련 테스트 |
 
 ## 프로젝트 / 플랫폼 개요

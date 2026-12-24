@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, type CSSProperties } from 'react';
+import { useCallback, useEffect, useMemo, useRef, type ComponentProps, type CSSProperties } from 'react';
 import type maplibregl from 'maplibre-gl';
 import type { LngLatBoundsLike } from 'maplibre-gl';
 import { MapControls } from '../../../../../shared/ui';
@@ -9,7 +9,7 @@ import type {
   MarkerTypeId,
   MovementPath,
   OperationalPeriod,
-  PolicePhoneLegendFilterId,
+  AccountLegendFilterId,
   RecentMarker,
   SearchAreaLegendFilterId,
   SearchAreaTreeNode,
@@ -17,8 +17,6 @@ import type {
 } from '../../constants/mockSituationBoard';
 import { MapLegend } from '../../../../../shared/ui';
 import { SearchMapCanvas, type InitialMapState, type LayerVisibility } from './SearchMapCanvas';
-import type { AreaEditMapCanvasProps } from '../../../../areaEdit/presentation/components/AreaEditMapCanvas';
-import type { HandoverComparisonMapSharedProps } from '../../../../handover/presentation/components/HandoverComparisonMap';
 import styles from './DashboardMapShell.module.css';
 
 const INCIDENT_FIT_PADDING = 44;
@@ -26,7 +24,13 @@ const INCIDENT_FIT_MAX_ZOOM = 15;
 
 type LegendAvailabilityByClassName = Partial<Record<string, boolean>>;
 
-type DashboardMapShellProps = {
+// 구역 분할과 인수인계 화면을 지도에 겹치거나 현장 기록을 저장할 때 쓰는 값이다. page에서 받아 SearchMapCanvas까지 그대로 넘긴다.
+export type SearchMapPageProps = Pick<
+  ComponentProps<typeof SearchMapCanvas>,
+  'isAreaEditing' | 'renderMapOverlay' | 'onCorrectMarkerLocation' | 'onCreateMapMemo' | 'onMapMemoCreated'
+>;
+
+type DashboardMapShellProps = SearchMapPageProps & {
   activeOperationalPeriodId: string | null;
   incidentId: string;
   isMapExpanded: boolean;
@@ -36,7 +40,7 @@ type DashboardMapShellProps = {
   layerVisibility: LayerVisibility;
   selectedLayerIds: LayerFilterId[];
   selectedMarkerTypes: MarkerTypeId[];
-  selectedPolicePhoneLegendFilters: PolicePhoneLegendFilterId[];
+  selectedPolicePhoneLegendFilters: AccountLegendFilterId[];
   selectedSearchAreaLegendFilters: SearchAreaLegendFilterId[];
   selectedSupportRequestTypes: SupportRequestTypeId[];
   movementPaths: MovementPath[];
@@ -52,10 +56,9 @@ type DashboardMapShellProps = {
   onInitialMapStateChange: (state: InitialMapState | null) => void;
   onToggleLayer: (layerId: LayerFilterId) => void;
   onToggleMarkerType: (markerType: MarkerTypeId, supportRequestType?: SupportRequestTypeId) => void;
-  onTogglePolicePhoneLegendFilter: (filterId: PolicePhoneLegendFilterId) => void;
+  onTogglePolicePhoneLegendFilter: (filterId: AccountLegendFilterId) => void;
   onToggleSearchAreaLegendFilter: (filterId: SearchAreaLegendFilterId) => void;
-  areaEditMapProps?: AreaEditMapCanvasProps | null;
-  handoverMapProps?: HandoverComparisonMapSharedProps | null;
+  handoverRightPanelWidthPx?: number | null;
   searchAreaTree: SearchAreaTreeNode;
   onToggleMapExpanded: () => void;
   selectedSearchAreaId: string | null;
@@ -92,8 +95,12 @@ export function DashboardMapShell({
   onToggleMarkerType,
   onTogglePolicePhoneLegendFilter,
   onToggleSearchAreaLegendFilter,
-  areaEditMapProps,
-  handoverMapProps,
+  isAreaEditing,
+  renderMapOverlay,
+  handoverRightPanelWidthPx,
+  onCorrectMarkerLocation,
+  onCreateMapMemo,
+  onMapMemoCreated,
   searchAreaTree,
   onSelectSearchArea,
   onOpenSearchAreaAssign,
@@ -164,14 +171,14 @@ export function DashboardMapShell({
 
   const canvasShellClassName = `${styles.canvasShell}${isHandoverWorkspaceOpen ? ` ${styles.handoverCanvasShell}` : ''}`;
   const canvasShellStyle = useMemo<CSSProperties | undefined>(() => {
-    if (!isHandoverWorkspaceOpen || handoverMapProps?.rightPanelWidthPx == null) {
+    if (!isHandoverWorkspaceOpen || handoverRightPanelWidthPx == null) {
       return undefined;
     }
 
     return {
-      '--handover-right-panel-width': `${handoverMapProps.rightPanelWidthPx}px`,
+      '--handover-right-panel-width': `${handoverRightPanelWidthPx}px`,
     } as CSSProperties;
-  }, [handoverMapProps?.rightPanelWidthPx, isHandoverWorkspaceOpen]);
+  }, [handoverRightPanelWidthPx, isHandoverWorkspaceOpen]);
 
   return (
     <div className={styles.layout}>
@@ -203,8 +210,11 @@ export function DashboardMapShell({
           onInitialBoundsReady={handleInitialBoundsReady}
           onInitialMapStateReady={onInitialMapStateChange}
           onMapReady={handleMapReady}
-          areaEditMapProps={areaEditMapProps}
-          handoverMapProps={handoverMapProps}
+          isAreaEditing={isAreaEditing}
+          renderMapOverlay={renderMapOverlay}
+          onCorrectMarkerLocation={onCorrectMarkerLocation}
+          onCreateMapMemo={onCreateMapMemo}
+          onMapMemoCreated={onMapMemoCreated}
           searchAreaTree={searchAreaTree}
           selectedSearchAreaId={selectedSearchAreaId}
           onClearSelectedSearchArea={onClearSelectedSearchArea}

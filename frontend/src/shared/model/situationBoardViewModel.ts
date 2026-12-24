@@ -17,7 +17,7 @@ export type OperationalPeriod = {
 export type MarkerTypeId = 'CLUE' | 'PERSON_FOUND' | 'FIELD_CONDITION' | 'SUPPORT_REQUEST' | 'NOTE';
 export type SupportRequestTypeId = 'DRONE' | 'POLICE_DOG' | 'OTHER';
 export type SearchAreaLegendFilterId = 'overall_area' | 'unit_area' | 'team_area';
-export type PolicePhoneLegendFilterId = 'active_account' | 'account_online' | 'account_stale' | 'account_lost';
+export type AccountLegendFilterId = 'active_account' | 'account_online' | 'account_stale' | 'account_lost';
 
 export type MarkerFilterOption = {
   markerType: MarkerTypeId;

@@ -5,10 +5,10 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.surimap.api.controller.incident.response.IncidentDetailMissingPersonResponse;
-import com.surimap.board.BoardAssembler;
-import com.surimap.board.BoardAssemblyRequest;
-import com.surimap.board.BoardDTO;
-import com.surimap.board.BoardSourceRow;
+import com.surimap.api.service.board.BoardAssembler;
+import com.surimap.api.service.board.BoardAssemblyRequest;
+import com.surimap.api.service.board.BoardDTO;
+import com.surimap.api.service.board.BoardSourceRow;
 import com.surimap.incident.domain.MissingPersonConsumerView;
 import com.surimap.incident.domain.MissingPersonRecord;
 import com.surimap.incident.repository.IncidentMapper;

@@ -3,7 +3,7 @@ import { areaColorTokens } from '../../../../../shared/constants/areaColorTokens
 import type { CompletedAreaDraft } from '../../../../../shared/model/areaDraft';
 import { resolveRouteColorByGeometry } from '../../../../../shared/model/routeAreaColorMatcher';
 import type { MovementPath, SearchAreaTreeNode } from '../../constants/mockSituationBoard';
-import type { SituationBoardResponseDto } from '../../../data/getSituationBoard';
+import type { IncidentBoardResponse } from '../../../../../shared/api/incidentBoardResponse';
 import { assignRouteColorsToMovementPaths, createMovementPathMapper, toMovementPaths } from './movementPathBoardMapper';
 
 describe('createMovementPathMapper', () => {
@@ -24,7 +24,7 @@ describe('createMovementPathMapper', () => {
   });
   const first = { id: 'path-a', accountId: 'account-a', opId: OP_ID, version: '1', segments: [segment('a-2', 2)] };
   const second = { id: 'path-b', accountId: 'account-b', opId: OP_ID, version: '1', segments: [segment('b-2', 2)] };
-  const board = (rows: unknown[]): SituationBoardResponseDto => ({
+  const board = (rows: unknown[]): IncidentBoardResponse => ({
     incidentId: 'incident-a',
     boardResponseVersion: 1,
     serverTs: '2026-10-07T00:00:00Z',
@@ -32,7 +32,7 @@ describe('createMovementPathMapper', () => {
     selectedOpIds: [OP_ID],
     slots: { path: rows },
     sourceVersions: {},
-    geometryHash: null,
+    geometryHash: '',
     sourceHashes: {},
     slotSources: {},
   });

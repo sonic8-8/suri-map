@@ -1,7 +1,5 @@
-import { DashboardMapShell } from './DashboardMapShell';
+import { DashboardMapShell, type SearchMapPageProps } from './DashboardMapShell';
 import type { InitialMapState, LayerVisibility } from './SearchMapCanvas';
-import type { AreaEditMapCanvasProps } from '../../../../areaEdit/presentation/components/AreaEditMapCanvas';
-import type { HandoverComparisonMapSharedProps } from '../../../../handover/presentation/components/HandoverComparisonMap';
 import type { CompletedAreaDraft } from '../../../../../shared/model/areaDraft';
 import type {
   LegendItem,
@@ -9,7 +7,7 @@ import type {
   MarkerTypeId,
   MovementPath,
   OperationalPeriod,
-  PolicePhoneLegendFilterId,
+  AccountLegendFilterId,
   RecentMarker,
   SearchAreaLegendFilterId,
   SearchAreaTreeNode,
@@ -17,7 +15,7 @@ import type {
 } from '../../constants/mockSituationBoard';
 import styles from './SituationBoardMap.module.css';
 
-type SituationBoardMapProps = {
+type SituationBoardMapProps = SearchMapPageProps & {
   activeOperationalPeriodId: string | null;
   incidentId: string;
   isMapExpanded: boolean;
@@ -27,7 +25,7 @@ type SituationBoardMapProps = {
   layerVisibility: LayerVisibility;
   selectedLayerIds: LayerFilterId[];
   selectedMarkerTypes: MarkerTypeId[];
-  selectedPolicePhoneLegendFilters: PolicePhoneLegendFilterId[];
+  selectedPolicePhoneLegendFilters: AccountLegendFilterId[];
   selectedSearchAreaLegendFilters: SearchAreaLegendFilterId[];
   selectedSupportRequestTypes: SupportRequestTypeId[];
   movementPaths: MovementPath[];
@@ -41,13 +39,12 @@ type SituationBoardMapProps = {
   focusedSearchAreaSequence: number;
   visibleMarkerIds: string[];
   savedAreaDrafts: CompletedAreaDraft[];
-  areaEditMapProps?: AreaEditMapCanvasProps | null;
-  handoverMapProps?: HandoverComparisonMapSharedProps | null;
+  handoverRightPanelWidthPx?: number | null;
   searchAreaTree: SearchAreaTreeNode;
   onInitialMapStateChange: (state: InitialMapState | null) => void;
   onToggleLayer: (layerId: LayerFilterId) => void;
   onToggleMarkerType: (markerType: MarkerTypeId, supportRequestType?: SupportRequestTypeId) => void;
-  onTogglePolicePhoneLegendFilter: (filterId: PolicePhoneLegendFilterId) => void;
+  onTogglePolicePhoneLegendFilter: (filterId: AccountLegendFilterId) => void;
   onToggleSearchAreaLegendFilter: (filterId: SearchAreaLegendFilterId) => void;
   onOpenSearchAreaAssign: () => void;
   onOpenSearchAreaSplit: () => void;
@@ -81,8 +78,12 @@ export function SituationBoardMap({
   focusedSearchAreaSequence,
   visibleMarkerIds,
   savedAreaDrafts,
-  areaEditMapProps,
-  handoverMapProps,
+  isAreaEditing,
+  renderMapOverlay,
+  handoverRightPanelWidthPx,
+  onCorrectMarkerLocation,
+  onCreateMapMemo,
+  onMapMemoCreated,
   searchAreaTree,
   onInitialMapStateChange,
   onToggleLayer,
@@ -121,8 +122,12 @@ export function SituationBoardMap({
         focusedSearchAreaSequence={focusedSearchAreaSequence}
         visibleMarkerIds={visibleMarkerIds}
         savedAreaDrafts={savedAreaDrafts}
-        areaEditMapProps={areaEditMapProps}
-        handoverMapProps={handoverMapProps}
+        isAreaEditing={isAreaEditing}
+        renderMapOverlay={renderMapOverlay}
+        handoverRightPanelWidthPx={handoverRightPanelWidthPx}
+        onCorrectMarkerLocation={onCorrectMarkerLocation}
+        onCreateMapMemo={onCreateMapMemo}
+        onMapMemoCreated={onMapMemoCreated}
         searchAreaTree={searchAreaTree}
         onInitialMapStateChange={onInitialMapStateChange}
         onToggleLayer={onToggleLayer}

@@ -6,7 +6,8 @@ import type { LoginAccount } from '../../../login/presentation/types/login';
 import { getHandoverIncidentDetail } from '../../data/getHandoverIncidentDetail';
 import { HandoverPage } from './HandoverPage';
 import { SearchHistoryPage } from '../../../searchHistory/presentation/pages/SearchHistoryPage';
-import { useIncidentBoardQuery, type IncidentBoardResponse } from '../../../board/api/incidentBoardApi';
+import type { IncidentBoardResponse } from '../../../../shared/api/incidentBoardResponse';
+import { useIncidentBoardQuery } from '../../../board/api/incidentBoardApi';
 import { useIncidentBoardEvents } from '../../../../app/board/useIncidentBoardEvents';
 
 vi.mock('../../../../app/board/useIncidentBoardEvents', () => ({ useIncidentBoardEvents: vi.fn() }));
@@ -451,6 +452,51 @@ describe('HandoverPage', () => {
     expect(within(markerSection).queryByText('북문 메모')).not.toBeInTheDocument();
   });
 
+  test('다시 조회한 상황판에 마커가 없으면, 등록 마커에서 이전 마커를 지운다', async () => {
+    // given: 화면을 연 뒤 받은 첫 응답으로, 선택한 수색 차수에 마커가 하나 보인다.
+    vi.mocked(useIncidentBoardQuery).mockReturnValue(boardQueryResult(null));
+    vi.mocked(operationalPeriodApi.list).mockResolvedValue({
+      currentOpId: 'op-current',
+      items: [operationalPeriod({ id: 'op-current', status: 'ACTIVE', sequenceNumber: 2, endedAt: null })],
+    });
+    const page = (queryClient: QueryClient) => (
+      <QueryClientProvider client={queryClient}>
+        <SearchHistoryPage
+          currentUserAccount={currentUserAccount()}
+          incidentId={INCIDENT_ID}
+          markerNotificationIndex={0}
+          markerNotifications={[]}
+          onCloseMarkerNotifications={vi.fn()}
+          onMoveMarkerNotification={vi.fn()}
+          onOpenIncidentList={vi.fn()}
+          onOpenIncidentDetail={vi.fn()}
+          onOpenSituationBoard={vi.fn()}
+        />
+      </QueryClientProvider>
+    );
+    const queryClient = new QueryClient();
+    const { rerender } = render(page(queryClient));
+    vi.mocked(useIncidentBoardQuery).mockReturnValue(
+      boardQueryResult(
+        incidentBoardResponse(1, {
+          slots: { marker: [markerSlotRow({ id: 'marker-current', opId: 'op-current', title: '남문 단서' })] },
+        }),
+      ),
+    );
+    rerender(page(queryClient));
+    const markerSection = await screen.findByRole('region', { name: '선택 OP 등록 마커' });
+    expect(within(markerSection).getByText('남문 단서')).toBeInTheDocument();
+
+    // when: 마커가 비어 있는 정상 응답을 받는다.
+    vi.mocked(useIncidentBoardQuery).mockReturnValue(
+      boardQueryResult(incidentBoardResponse(2, { slots: { marker: [] } })),
+    );
+    rerender(page(queryClient));
+
+    // then: 이전 마커가 남지 않는다.
+    expect(screen.queryByText('남문 단서')).not.toBeInTheDocument();
+  });
+
   test('source record list highlights map evidence while summary omits evidence badges', async () => {
     vi.mocked(useIncidentBoardQuery).mockReturnValue(
       boardQueryResult(
@@ -758,7 +804,7 @@ const INCIDENT_ID = 'incident-handover-001';
 const HIGHLIGHT_GEOMETRY =
   '{"type":"Polygon","coordinates":[[[126.7,35.1],[126.71,35.1],[126.71,35.11],[126.7,35.1]]]}';
 
-function boardQueryResult(data = incidentBoardResponse(1)) {
+function boardQueryResult(data: IncidentBoardResponse | null = incidentBoardResponse(1)) {
   return {
     data,
     isError: false,

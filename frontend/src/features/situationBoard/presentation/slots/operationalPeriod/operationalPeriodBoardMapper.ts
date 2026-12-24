@@ -1,5 +1,5 @@
 import type { OperationalPeriod } from '../../constants/mockSituationBoard';
-import type { SituationBoardResponseDto } from '../../../data/getSituationBoard';
+import type { IncidentBoardResponse } from '../../../../../shared/api/incidentBoardResponse';
 import { readNumber, readSlotRows, readString } from '../../../../../shared/model/boardSlotRows';
 
 type OperationalPeriodRow = {
@@ -9,7 +9,7 @@ type OperationalPeriodRow = {
 };
 
 export function toOperationalPeriods(
-  board: SituationBoardResponseDto,
+  board: IncidentBoardResponse,
   fallbackOperationalPeriods: OperationalPeriod[],
 ): OperationalPeriod[] {
   const operationalPeriodRows = collectOperationalPeriodRows(board);
@@ -27,7 +27,7 @@ export function toOperationalPeriods(
   }));
 }
 
-function collectOperationalPeriodRows(board: SituationBoardResponseDto): OperationalPeriodRow[] {
+function collectOperationalPeriodRows(board: IncidentBoardResponse): OperationalPeriodRow[] {
   const rowsByOpId = new Map<string, OperationalPeriodRow>();
   const pushRow = (opId: string | null, sequenceNumber: number | null, sourceOrder: number) => {
     if (!opId) return;
@@ -84,7 +84,7 @@ function collectOperationalPeriodRows(board: SituationBoardResponseDto): Operati
   });
 }
 
-export function toMarkerOpLabel(opId: string | null, board: SituationBoardResponseDto) {
+export function toMarkerOpLabel(opId: string | null, board: IncidentBoardResponse) {
   if (!opId) return 'OP 미상';
   const opRows = [...readSlotRows(board, 'op_toggle'), ...readSlotRows(board, 'op_history')];
   const opRow = opRows.find((row) => (readString(row, 'opId') ?? readString(row, 'id')) === opId);

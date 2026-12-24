@@ -23,7 +23,7 @@ API 응답 시각은 JSON을 읽은 직후이므로 순수 네트워크 수신 �
 |---|---|
 | [searchPathPagesApi.ts](../../frontend/src/features/path/api/searchPathPagesApi.ts) | 조회 순서·종류별 재시도·추적 연결 |
 | [searchPathPages.ts](../../frontend/src/features/path/model/searchPathPages.ts) | 종류별 미복구 오류 보존 |
-| [boardMeasurement.ts](../../frontend/src/features/board/model/boardMeasurement.ts) | 사건·만료·필드 제한 추적 |
+| [boardMeasurement.ts](../../frontend/src/shared/model/boardMeasurement.ts) | 사건, 만료, 필드 제한 추적 |
 | [searchPathPagesApi.test.tsx](../../frontend/src/features/path/api/searchPathPagesApi.test.tsx) | 조회 순서·실패 복구 회귀 검사 |
 | [useIncidentBoardEvents.test.tsx](../../frontend/src/app/board/useIncidentBoardEvents.test.tsx) | SSE부터 조회·병합까지의 결합 검사 |
 

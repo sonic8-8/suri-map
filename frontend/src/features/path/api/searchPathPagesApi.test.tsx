@@ -15,7 +15,7 @@ import {
   isRetryableBoardRead as isRetryablePathRead,
   waitForBoardReadRetry,
 } from '../../board/model/boardReadRecovery';
-import { recordBoardMeasurement } from '../../board/model/boardMeasurement';
+import { recordBoardMeasurement } from '../../../shared/model/boardMeasurement';
 import {
   createSearchPathPages,
   type LoadedSearchPath,

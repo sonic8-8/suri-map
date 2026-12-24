@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import type { SituationBoardResponseDto } from '../../../data/getSituationBoard';
+import type { IncidentBoardResponse } from '../../../../../shared/api/incidentBoardResponse';
 import { toOperationalPeriods, toMarkerOpLabel } from './operationalPeriodBoardMapper';
 
 describe('operationalPeriodBoardMapper', () => {
@@ -43,8 +43,8 @@ function boardResponse({
 }: {
   selectedOpIds: string[];
   activeOpId: string | null;
-  slots: Record<string, unknown>;
-}): SituationBoardResponseDto {
+  slots: IncidentBoardResponse['slots'];
+}): IncidentBoardResponse {
   return {
     incidentId: 'incident-001',
     boardResponseVersion: 1,
@@ -53,7 +53,7 @@ function boardResponse({
     selectedOpIds,
     slots,
     sourceVersions: {},
-    geometryHash: null,
+    geometryHash: '',
     sourceHashes: {},
     slotSources: {},
   };

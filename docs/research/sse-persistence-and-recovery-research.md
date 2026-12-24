@@ -36,7 +36,7 @@ afterCommit에서 전송 처리 호출 / 별도 worker도 PENDING 작업 조회
 
 조사 당시 재접속은 브라우저가 `Last-Event-ID: 42`처럼 이전 위치를 보내면 `SseReplayService`가 **메모리에서 42 이후 이벤트**를 읽는 흐름이었다. 저장소는 [당시 InMemorySseReplayEventStore](https://github.com/sonic8-8/suri-map/blob/ffbec82b06650ae3590694382480e96b2a515104/backend/src/main/java/com/surimap/eventhub/stream/InMemorySseReplayEventStore.java)였다. 현재 연결은 위 기능 기록을 따른다.
 
-따라서 서버가 재시작되면 DB의 이벤트 내용은 남아도 메모리의 순번·이력을 잃는다. 현재 조회 경로는 DB 기록으로 그 이력을 복원하지 않는다. 브라우저의 마지막 위치도 두 구독 함수 안의 지역 변수여서 페이지 새로고침에 유지되지 않는다. 상황판 재조회와 놓친 알림 팝업 복구는 별개다. [상황판 갱신 구독](../../frontend/src/features/situationBoard/presentation/hooks/useSituationBoardData.ts), [알림 구독](../../frontend/src/features/markerNotifications/presentation/hooks/useIncidentMarkerNotifications.ts)
+따라서 서버가 재시작되면 DB의 이벤트 내용은 남아도 메모리의 순번과 이력을 잃는다. 현재 조회 경로는 DB 기록으로 그 이력을 복원하지 않는다. 브라우저의 마지막 위치도 두 구독 함수 안의 지역 변수여서 페이지 새로고침에 유지되지 않는다. 상황판 재조회와 놓친 알림 팝업 복구는 별개다. [상황판 갱신 구독](../../frontend/src/app/board/useSituationBoardData.ts), [알림 구독](../../frontend/src/features/markerNotifications/presentation/hooks/useIncidentMarkerNotifications.ts)
 
 ### 구현 전에 검증할 부분
 
@@ -110,8 +110,8 @@ afterCommit에서 전송 처리 호출 / 별도 worker도 PENDING 작업 조회
 
 - [AppSearchPathService](../../backend/src/main/java/com/surimap/app/service/path/AppSearchPathService.java)에서 수용한 좌표가 묶여서 저장된다. 저장이 끝나면 이벤트가 발행된다(2026-12-23 #95, 로컬 Backend 테스트로 확인). [SearchPathEventPublisher](../../backend/src/main/java/com/surimap/domain/path/SearchPathEventPublisher.java)의 `PATH_APPENDED`에는 수색 경로 ID, 상태, 버전, 서버 시각이 들어가지만 좌표는 없다. payload의 `sequence`도 수색 경로 버전이다. SSE 재전송 순번과는 다르다.
 - [GPS Mapper](../../backend/src/main/resources/mapper/path/SearchPathMapper.xml)는 `client_ts`, `elapsed_realtime_nanos`, `point_order`를 저장하고 조회 시 `point_order`로 정렬한다. [마커 알림](../../backend/src/main/java/com/surimap/app/service/marker/MarkerNotificationService.java)도 현장 기록 시각을 `clientTs`로 보존한다. 시각 보존 자체가 현재 DB에 없는 기능은 아니다.
-- [화면 구독](../../frontend/src/features/situationBoard/presentation/hooks/useSituationBoardData.ts)은 처음 연결하거나 새 이벤트를 받을 때 `detail({ incidentId })`를 무효화한다. [조회 함수](../../frontend/src/features/board/api/incidentBoardApi.ts)에 슬롯·경로 변경분 필터를 전달하지 않는다. [공통 설정](../../frontend/src/app/AppProviders.tsx)의 `staleTime: 10_000`은 이벤트 재조회 간격 제한이 아니다. query 함수의 `AbortSignal`도 HTTP 요청으로 전달하지 않는다. 실제 요청 수·동시 실행·취소 비용은 아직 측정하지 않았으므로 이벤트 수와 HTTP 요청 수가 정확히 같다고 단정하지 않는다.
-- [상황판 수집기](../../backend/src/main/java/com/surimap/board/DefaultIncidentBoardSourceRowCollector.java)는 현재·선택 수색 차수 범위의 경로를 조회한다. 조회 서비스는 경로마다 GPS·구간·제외 좌표를 읽고 전체 좌표를 응답에 담는다. 사건 하나의 변경이 모든 사건을 재조회한다는 뜻은 아니다. [지도](../../frontend/src/features/situationBoard/presentation/components/map/SearchMapCanvas.tsx)는 변경된 경로 feature collection을 `setData()`로 넘긴다.
+- [화면 구독](../../frontend/src/app/board/useSituationBoardData.ts)은 처음 연결하거나 새 이벤트를 받을 때 `detail({ incidentId })`를 무효화한다. [조회 함수](../../frontend/src/features/board/api/incidentBoardApi.ts)에 슬롯과 경로 변경분 필터를 전달하지 않는다. [공통 설정](../../frontend/src/app/AppProviders.tsx)의 `staleTime: 10_000`은 이벤트 재조회 간격 제한이 아니다. query 함수의 `AbortSignal`도 HTTP 요청으로 전달하지 않는다. 실제 요청 수, 동시 실행, 취소 비용은 아직 측정하지 않았으므로 이벤트 수와 HTTP 요청 수가 정확히 같다고 단정하지 않는다.
+- [상황판 수집기](../../backend/src/main/java/com/surimap/api/service/board/DefaultIncidentBoardSourceRowCollector.java)는 현재와 선택 수색 차수 범위의 경로를 조회한다. 조회 서비스는 경로마다 GPS, 구간, 제외 좌표를 읽고 전체 좌표를 응답에 담는다. 사건 하나의 변경이 모든 사건을 재조회한다는 뜻은 아니다. [지도](../../frontend/src/features/situationBoard/presentation/components/map/SearchMapCanvas.tsx)는 변경된 경로 feature collection을 `setData()`로 넘긴다.
 
 따라서 **브로커만 Kafka로 바꿔도 반복 조회·경로 조립·전송·렌더링 비용은 그대로 남는다**는 것이 코드에 근거한 판단이다. 이는 현재 부하의 지배적인 병목을 측정했다는 결론이 아니다. 경로 길이·변경 빈도·동시 상황판 수를 바꿔 단계별 비용을 비교해야 한다.
 

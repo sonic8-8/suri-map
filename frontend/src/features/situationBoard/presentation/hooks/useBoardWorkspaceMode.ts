@@ -1,6 +1,4 @@
 import { useState } from 'react';
-import type { AreaEditMapCanvasProps } from '../../../areaEdit/presentation/components/AreaEditMapCanvas';
-import type { HandoverComparisonMapSharedProps } from '../../../handover/presentation/components/HandoverComparisonMap';
 import type { InitialMapState } from '../components/map/SearchMapCanvas';
 
 type UseBoardWorkspaceModeParams = {
@@ -11,7 +9,7 @@ type UseBoardWorkspaceModeParams = {
   onOpenAreaWorkspaceRoute?: (splitParentAreaId?: string | null) => void;
 };
 
-export function useBoardWorkspaceMode({
+export function useBoardWorkspaceMode<AreaEditMapProps, HandoverMapProps>({
   isAreaWorkspaceRoute = false,
   isHandoverWorkspaceRoute = false,
   onCloseAreaWorkspaceRoute,
@@ -23,8 +21,8 @@ export function useBoardWorkspaceMode({
   const [selectedSearchAreaId, setSelectedSearchAreaId] = useState<string | null>(null);
   const [isAreaWorkspaceOpenState, setIsAreaWorkspaceOpen] = useState(false);
   const [isHandoverWorkspaceOpenState, setIsHandoverWorkspaceOpen] = useState(false);
-  const [areaEditMapProps, setAreaEditMapProps] = useState<AreaEditMapCanvasProps | null>(null);
-  const [handoverMapProps, setHandoverMapProps] = useState<HandoverComparisonMapSharedProps | null>(null);
+  const [areaEditMapProps, setAreaEditMapProps] = useState<AreaEditMapProps | null>(null);
+  const [handoverMapProps, setHandoverMapProps] = useState<HandoverMapProps | null>(null);
 
   const hasActiveOverallSearchArea = initialMapState === null || initialMapState === 'overall-ready';
   const isAreaWorkspaceOpen = isAreaWorkspaceRoute || isAreaWorkspaceOpenState;

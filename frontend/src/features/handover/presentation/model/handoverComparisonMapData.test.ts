@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import type { IncidentBoardResponse } from '../../../board/api/incidentBoardApi';
+import type { IncidentBoardResponse } from '../../../../shared/api/incidentBoardResponse';
 import {
   createComparisonBoardMarkers,
   createComparisonFeatureCollections,
@@ -84,7 +84,7 @@ function createBoard(): IncidentBoardResponse {
         createMarkerRow('marker-op-7', OP_7_ID),
         createMarkerRow('marker-op-8', OP_8_ID),
       ],
-    } as unknown as IncidentBoardResponse['slots'],
+    },
     slotSources: {},
     sourceVersions: {},
     sourceHashes: {},

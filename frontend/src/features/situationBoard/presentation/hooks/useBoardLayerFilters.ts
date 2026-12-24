@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type {
   LayerFilterId,
   MarkerTypeId,
-  PolicePhoneLegendFilterId,
+  AccountLegendFilterId,
   RecentMarker,
   SearchAreaLegendFilterId,
   SituationBoardFallbackData,
@@ -22,7 +22,7 @@ const DEFAULT_SELECTED_SEARCH_AREA_LEGEND_FILTERS: SearchAreaLegendFilterId[] = 
   'unit_area',
   'team_area',
 ];
-const DEFAULT_SELECTED_POLICE_PHONE_LEGEND_FILTERS: PolicePhoneLegendFilterId[] = [
+const DEFAULT_SELECTED_POLICE_PHONE_LEGEND_FILTERS: AccountLegendFilterId[] = [
   'active_account',
   'account_online',
   'account_stale',
@@ -39,7 +39,7 @@ export function useBoardLayerFilters({ incidentId, layerOptions, recentMarkers }
   const [selectedSearchAreaLegendFilters, setSelectedSearchAreaLegendFilters] = useState<SearchAreaLegendFilterId[]>(
     DEFAULT_SELECTED_SEARCH_AREA_LEGEND_FILTERS,
   );
-  const [selectedPolicePhoneLegendFilters, setSelectedPolicePhoneLegendFilters] = useState<PolicePhoneLegendFilterId[]>(
+  const [selectedPolicePhoneLegendFilters, setSelectedPolicePhoneLegendFilters] = useState<AccountLegendFilterId[]>(
     DEFAULT_SELECTED_POLICE_PHONE_LEGEND_FILTERS,
   );
 
@@ -112,7 +112,7 @@ export function useBoardLayerFilters({ incidentId, layerOptions, recentMarkers }
     );
   };
 
-  const togglePolicePhoneLegendFilter = (filterId: PolicePhoneLegendFilterId) => {
+  const togglePolicePhoneLegendFilter = (filterId: AccountLegendFilterId) => {
     setSelectedPolicePhoneLegendFilters((currentFilterIds) =>
       currentFilterIds.includes(filterId)
         ? currentFilterIds.filter((currentFilterId) => currentFilterId !== filterId)

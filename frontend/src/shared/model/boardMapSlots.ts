@@ -18,7 +18,7 @@ export type BoardResponseLike = {
 };
 
 export type BoardPosition = [number, number];
-export type BoardPolicePhoneFreshnessStatus = 'ONLINE' | 'STALE' | 'LOST' | 'UNKNOWN';
+export type BoardConnectionStatus = 'ONLINE' | 'STALE' | 'LOST' | 'UNKNOWN';
 
 export type BoardMovementPath = {
   id: string;
@@ -26,7 +26,7 @@ export type BoardMovementPath = {
   searchPathId?: string | null;
   searchPathVersion?: number | string | null;
   accountId: string;
-  freshnessStatus: BoardPolicePhoneFreshnessStatus;
+  freshnessStatus: BoardConnectionStatus;
   routeColor: string | null;
   opId: string;
   label: string;
@@ -150,14 +150,11 @@ function isSamePosition(left: BoardPosition, right: BoardPosition) {
 }
 
 function createFreshnessStatusByAccountId(board: BoardResponseLike) {
-  const freshnessStatusByAccountId = new Map<
-    string,
-    { status: BoardPolicePhoneFreshnessStatus; lastHeartbeatAt: number }
-  >();
+  const freshnessStatusByAccountId = new Map<string, { status: BoardConnectionStatus; lastHeartbeatAt: number }>();
 
   readBoardSlotRows(board, 'connection_status').forEach((row) => {
     const accountId = readAccountId(row);
-    const freshnessStatus = readPolicePhoneFreshnessStatus(row);
+    const freshnessStatus = readConnectionStatus(row);
     if (!accountId || !freshnessStatus) return;
 
     const lastHeartbeatAt = Date.parse(readString(row, 'lastHeartbeatAt') ?? '');
@@ -245,7 +242,7 @@ function readRowOpId(row: Record<string, unknown>) {
   return readString(row, 'opId') ?? readString(row, 'operationalPeriodId');
 }
 
-function readPolicePhoneFreshnessStatus(row: Record<string, unknown>): BoardPolicePhoneFreshnessStatus | null {
+function readConnectionStatus(row: Record<string, unknown>): BoardConnectionStatus | null {
   const freshnessStatus =
     readString(row, 'freshnessStatus') ?? readString(row, 'status') ?? readString(row, 'freshness');
 

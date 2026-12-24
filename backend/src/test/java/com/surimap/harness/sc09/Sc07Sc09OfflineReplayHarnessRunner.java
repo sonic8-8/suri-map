@@ -1,15 +1,15 @@
 package com.surimap.harness.sc09;
 
-import com.surimap.board.BoardAssemblyLagState;
-import com.surimap.board.BoardAssemblyRequest;
-import com.surimap.board.BoardDTO;
-import com.surimap.board.BoardRefetchGuard;
-import com.surimap.board.BoardRefetchLedgerEntry;
-import com.surimap.board.BoardRefetchLedgerStatus;
-import com.surimap.board.BoardRefetchResult;
-import com.surimap.board.BoardRefetchSignal;
-import com.surimap.board.BoardSlotRow;
-import com.surimap.board.BoardSourceRow;
+import com.surimap.api.service.board.BoardAssemblyLagState;
+import com.surimap.api.service.board.BoardAssemblyRequest;
+import com.surimap.api.service.board.BoardDTO;
+import com.surimap.api.service.board.BoardRefetchGuard;
+import com.surimap.api.service.board.BoardRefetchLedgerEntry;
+import com.surimap.api.service.board.BoardRefetchLedgerStatus;
+import com.surimap.api.service.board.BoardRefetchResult;
+import com.surimap.api.service.board.BoardRefetchSignal;
+import com.surimap.api.service.board.BoardSlotRow;
+import com.surimap.api.service.board.BoardSourceRow;
 import com.surimap.sync.idempotency.IdempotentWriteRequest;
 import com.surimap.sync.idempotency.IdempotentWriteResponse;
 import com.surimap.sync.idempotency.IdempotentWriteService;

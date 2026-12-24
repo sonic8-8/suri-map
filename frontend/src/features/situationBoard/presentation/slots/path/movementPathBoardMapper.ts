@@ -7,7 +7,7 @@ import {
   type RouteAreaColorCandidate,
 } from '../../../../../shared/model/routeAreaColorMatcher';
 import type { MovementPath, SearchAreaTreeNode, SituationBoardFallbackData } from '../../constants/mockSituationBoard';
-import type { SituationBoardResponseDto } from '../../../data/getSituationBoard';
+import type { IncidentBoardResponse } from '../../../../../shared/api/incidentBoardResponse';
 import { filterSituationBoardMovementPathsForMap } from '../operationalPeriod/opScopedMapRendering';
 
 export function createMovementPathMapper() {
@@ -15,7 +15,7 @@ export function createMovementPathMapper() {
   let mappedRows = new WeakMap<Record<string, unknown>, { index: number; paths: MovementPath[] }>();
 
   return (
-    board: SituationBoardResponseDto,
+    board: IncidentBoardResponse,
     activeOperationalPeriodId: string | null,
     searchAreaTree: SearchAreaTreeNode,
     searchAreaDrafts: CompletedAreaDraft[],
@@ -62,7 +62,7 @@ export function createMovementPathMapper() {
   };
 }
 
-export function toMovementPaths(board: SituationBoardResponseDto): MovementPath[] {
+export function toMovementPaths(board: IncidentBoardResponse): MovementPath[] {
   return createBoardMovementPaths(board);
 }
 

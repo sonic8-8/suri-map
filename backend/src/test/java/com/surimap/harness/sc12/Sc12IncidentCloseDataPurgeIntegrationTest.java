@@ -10,11 +10,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.surimap.api.service.board.BoardAssembler;
+import com.surimap.api.service.board.BoardAssemblyRequest;
+import com.surimap.api.service.board.BoardDTO;
+import com.surimap.api.service.board.BoardSourceRow;
 import com.surimap.api.service.sse.ServerSentEventHistoryService;
-import com.surimap.board.BoardAssembler;
-import com.surimap.board.BoardAssemblyRequest;
-import com.surimap.board.BoardDTO;
-import com.surimap.board.BoardSourceRow;
 import com.surimap.common.auth.AccountType;
 import com.surimap.common.auth.Channel;
 import com.surimap.common.auth.OrganizationType;

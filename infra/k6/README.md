@@ -678,7 +678,7 @@ node infra/k6/path-display-timing/run.cjs CONFIG.json NEW-OUTPUT-DIR
 | `origin`, `incidentId`, `opId` | 고정값. `https://suri-map.sonic8-8.com`과 시험 사건, 수색 차수 |
 | `deadlineMs`, `maxResponses`, `maxBodyCharacters`, `sampleIntervalMs` | 고정값 `1050000`, `800`, `134217728`, `250` |
 
-페이지에 넣는 코드는 설치할 때 `window.__SURI_MAP_MEASUREMENT_ENABLED__`를 `true`로 켜고, 멈출 때 `false`로 끈다. 화면은 이 플래그가 켜져 있을 때만 시작 시점과 끝 시점을 `suri-map:board-measurement` 이벤트로 보낸다(`frontend/src/features/board/model/boardMeasurement.ts`). 측정 도중 플래그가 꺼지면 측정을 멈춘다. 상황판 계측을 켜면 지도 갱신마다 도형 조회 비용이 더해지므로, 계측을 끄고 잰 2026-10-20 상황판 진입 측정과는 비교하지 않는다.
+페이지에 넣는 코드는 설치할 때 `window.__SURI_MAP_MEASUREMENT_ENABLED__`를 `true`로 켜고, 멈출 때 `false`로 끈다. 화면은 이 플래그가 켜져 있을 때만 시작 시점과 끝 시점을 `suri-map:board-measurement` 이벤트로 보낸다(`frontend/src/shared/model/boardMeasurement.ts`). 측정 도중 플래그가 꺼지면 측정을 멈춘다. 상황판 계측을 켜면 지도 갱신마다 도형 조회 비용이 더해지므로, 계측을 끄고 잰 2026-10-20 상황판 진입 측정과는 비교하지 않는다.
 
 측정이 끝나면 출력 디렉터리에 다음 파일이 남는다.
 

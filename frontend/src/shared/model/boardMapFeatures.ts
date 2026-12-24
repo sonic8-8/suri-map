@@ -1,11 +1,6 @@
 import { areaColorTokens, type AreaColorToken } from '../constants/areaColorTokens';
 import type { AreaBbox, CompletedAreaDraft } from './areaDraft';
-import type {
-  BoardMapMarker,
-  BoardMovementPath,
-  BoardPolicePhoneFreshnessStatus,
-  BoardPosition,
-} from './boardMapSlots';
+import type { BoardMapMarker, BoardMovementPath, BoardConnectionStatus, BoardPosition } from './boardMapSlots';
 
 export type BoardMapMarkerType = BoardMapMarker['markerType'];
 export type BoardMapPolygonGeometry = { type: 'Polygon'; coordinates: BoardPosition[][] };
@@ -55,7 +50,7 @@ const defaultDraftLineWidthByKind: Record<CompletedAreaDraft['kind'], number> = 
   team: 2.2,
 };
 
-const policePhoneFreshnessColors: Record<BoardPolicePhoneFreshnessStatus, string> = {
+const policePhoneFreshnessColors: Record<BoardConnectionStatus, string> = {
   ONLINE: '#22c55e',
   STALE: '#f59e0b',
   LOST: '#ef4444',
@@ -262,7 +257,7 @@ export function getRouteCoreColor(routeColor: string | null | undefined): string
   return normalizedColor ?? routeColor;
 }
 
-export function getPolicePhoneFreshnessColor(freshnessStatus: BoardPolicePhoneFreshnessStatus): string {
+export function getPolicePhoneFreshnessColor(freshnessStatus: BoardConnectionStatus): string {
   return policePhoneFreshnessColors[freshnessStatus];
 }
 

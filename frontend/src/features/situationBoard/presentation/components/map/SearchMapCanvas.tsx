@@ -1,6 +1,5 @@
-﻿import { useQueryClient } from '@tanstack/react-query';
-import { Image as ImageIcon } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+﻿import { Image as ImageIcon } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import maplibregl, {
@@ -9,26 +8,10 @@ import maplibregl, {
   type LayerSpecification,
   type LngLatBoundsLike,
 } from 'maplibre-gl';
-import { createIdempotencyKey } from '../../../../../shared/api/client';
 import { getVWorldApiKey } from '../../../../../shared/config';
 import { transformLocalTileRequest } from '../../../../../shared/map/localTileMap';
 import { getMarkerLegendColor } from '../../../../../shared/constants/markerLegendColors';
-import { refreshSituationBoards } from '../../../../../app/board/refreshSituationBoards';
-import { connectBoardMapObserver } from '../../../../board/model/boardMeasurement';
-import { useUpdateMarkerMutation, type UpdateMarkerRequest } from '../../../../marker/api/markerCommandApi';
-import {
-  handoverApi,
-  handoverQueryKeys,
-  type HandoverMemoTargetType,
-} from '../../../../operationalPeriod/api/handoverApi';
-import {
-  AreaEditMapCanvas,
-  type AreaEditMapCanvasProps,
-} from '../../../../areaEdit/presentation/components/AreaEditMapCanvas';
-import {
-  HandoverComparisonMap,
-  type HandoverComparisonMapSharedProps,
-} from '../../../../handover/presentation/components/HandoverComparisonMap';
+import { connectBoardMapObserver } from '../../../../../shared/model/boardMeasurement';
 import {
   applySearchAreaStatuses,
   EMPTY_OPERATIONAL_FEATURE_COLLECTION,
@@ -54,7 +37,7 @@ import {
 import type {
   MovementPath,
   OperationalPeriod,
-  PolicePhoneLegendFilterId,
+  AccountLegendFilterId,
   RecentMarker,
   SearchAreaLegendFilterId,
 } from '../../constants/mockSituationBoard';
@@ -164,10 +147,11 @@ type OperationalFeatureCollection = BoardMapFeatureCollection;
 type SearchAreaLevel = 'OVERALL' | 'UNIT' | 'TEAM';
 type MapMemoSubmitStatus = 'idle' | 'editing' | 'saving' | 'saved' | 'error';
 type MapMemoTarget = {
-  targetType: HandoverMemoTargetType;
+  targetType: 'SEARCH_AREA' | 'MARKER';
   targetId: string;
   opId: string;
 };
+export type MapMemo = MapMemoTarget & { content: string };
 type MapMemoSubmitOptions = {
   closeComposerOnSuccess?: boolean;
 };
@@ -184,27 +168,6 @@ export function canCorrectReferenceMarker(marker: Pick<RecentMarker, 'source' | 
     typeof marker?.version === 'number' &&
     Number.isFinite(marker.version)
   );
-}
-
-export function createReferenceMarkerCorrectionRequest(
-  marker: Pick<RecentMarker, 'version'>,
-  coordinates: [number, number],
-): UpdateMarkerRequest {
-  return {
-    version: marker.version ?? 0,
-    location: {
-      type: 'Point',
-      coordinates,
-    },
-  };
-}
-
-function createReferenceMarkerCorrectionIdempotencyKey(markerId: string) {
-  const suffix =
-    typeof crypto !== 'undefined' && 'randomUUID' in crypto
-      ? crypto.randomUUID()
-      : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
-  return `web-reference-marker-correction:${markerId}:${suffix}`;
 }
 
 function createMarkerPopupStyle(
@@ -280,7 +243,7 @@ function getMarkerPopupPhotoCountLabel(marker: RecentMarker) {
   return typeof marker.photoCount === 'number' && marker.photoCount > 0 ? `사진 ${marker.photoCount}장` : '사진 포함';
 }
 
-function createMapMemoTargetKey(targetType: HandoverMemoTargetType, targetId: string) {
+function createMapMemoTargetKey(targetType: MapMemoTarget['targetType'], targetId: string) {
   return `${targetType}:${targetId}`;
 }
 
@@ -792,15 +755,18 @@ type SearchMapCanvasProps = {
   focusedSearchAreaSequence: number;
   visibleMarkerIds: string[];
   savedAreaDrafts: CompletedAreaDraft[];
-  selectedPolicePhoneLegendFilters: PolicePhoneLegendFilterId[];
+  selectedPolicePhoneLegendFilters: AccountLegendFilterId[];
   selectedSearchAreaLegendFilters: SearchAreaLegendFilterId[];
   onInitialBoundsReady?: (bounds: LngLatBoundsLike | null) => void;
   onInitialMapStateReady?: (state: InitialMapResolution['state'] | null) => void;
   onMapReady?: (map: maplibregl.Map | null) => void;
-  areaEditMapProps?: AreaEditMapCanvasProps | null;
-  handoverMapProps?: HandoverComparisonMapSharedProps | null;
+  isAreaEditing?: boolean;
+  renderMapOverlay?: (map: maplibregl.Map) => ReactNode;
   searchAreaTree: SearchAreaTreeNode;
   selectedSearchAreaId: string | null;
+  onCorrectMarkerLocation: (marker: RecentMarker, coordinates: [number, number]) => Promise<void>;
+  onCreateMapMemo: (memo: MapMemo) => Promise<void>;
+  onMapMemoCreated: () => Promise<void>;
   onSelectSearchArea: (searchAreaId: string) => void;
   onClearSelectedSearchArea: () => void;
   onOpenSearchAreaSplit: () => void;
@@ -826,21 +792,22 @@ export function SearchMapCanvas({
   onInitialBoundsReady,
   onInitialMapStateReady,
   onMapReady,
-  areaEditMapProps,
-  handoverMapProps,
+  isAreaEditing = false,
+  renderMapOverlay,
   searchAreaTree,
   selectedSearchAreaId,
+  onCorrectMarkerLocation,
+  onCreateMapMemo,
+  onMapMemoCreated,
   onSelectSearchArea,
   onClearSelectedSearchArea,
   onOpenSearchAreaSplit,
   onOpenSearchAreaAssign,
 }: SearchMapCanvasProps) {
-  const queryClient = useQueryClient();
-  const updateMarkerMutation = useUpdateMarkerMutation();
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const selectedSearchAreaIdRef = useRef(selectedSearchAreaId);
-  const areaEditMapPropsRef = useRef(areaEditMapProps);
+  const isAreaEditingRef = useRef(isAreaEditing);
   const layerVisibilityRef = useRef(layerVisibility);
   const recentMarkersRef = useRef(recentMarkers);
   const visibleMarkerIdsRef = useRef(visibleMarkerIds);
@@ -1010,8 +977,8 @@ export function SearchMapCanvas({
   }, [selectedSearchAreaId]);
 
   useEffect(() => {
-    areaEditMapPropsRef.current = areaEditMapProps;
-  }, [areaEditMapProps]);
+    isAreaEditingRef.current = isAreaEditing;
+  }, [isAreaEditing]);
 
   const removeSearchAreaPopup = useCallback(() => {
     searchAreaPopupOverlayRef.current = null;
@@ -1070,17 +1037,12 @@ export function SearchMapCanvas({
     const coordinates: [number, number] = [center.lng, center.lat];
     setReferenceMarkerCorrectionState({ markerId: marker.id, status: 'saving' });
     try {
-      await updateMarkerMutation.mutateAsync({
-        markerId: marker.id,
-        request: createReferenceMarkerCorrectionRequest(marker, coordinates),
-        idempotencyKey: createReferenceMarkerCorrectionIdempotencyKey(marker.id),
-      });
-      await refreshSituationBoards(queryClient, { incidentId });
+      await onCorrectMarkerLocation(marker, coordinates);
       setReferenceMarkerCorrectionState({ markerId: marker.id, status: 'saved' });
     } catch {
       setReferenceMarkerCorrectionState({ markerId: marker.id, status: 'error' });
     }
-  }, [incidentId, queryClient, selectedMarker, updateMarkerMutation]);
+  }, [onCorrectMarkerLocation, selectedMarker]);
 
   const handleCloseSearchAreaPopup = useCallback(() => {
     closeSearchAreaPopup();
@@ -1155,17 +1117,7 @@ export function SearchMapCanvas({
       setMapMemoSubmitStatus('saving');
       setMapMemoErrorMessage('');
       try {
-        await handoverApi.createHandoverMemo(
-          {
-            incidentId,
-            opId: submittedTarget.opId,
-            memoTargetType: submittedTarget.targetType,
-            memoTargetId: submittedTarget.targetId,
-            content: trimmedContent,
-            clientTs: new Date().toISOString(),
-          },
-          createIdempotencyKey('handover-memo'),
-        );
+        await onCreateMapMemo({ ...submittedTarget, content: trimmedContent });
         if (submittedTarget.targetType === 'MARKER') {
           setMarkerMemoOverrides((currentOverrides) => {
             const nextOverrides = new Map(currentOverrides);
@@ -1175,16 +1127,10 @@ export function SearchMapCanvas({
         }
         if (options.closeComposerOnSuccess) {
           handleCloseMapMemoComposer();
-          void Promise.all([
-            refreshSituationBoards(queryClient, { incidentId }),
-            queryClient.invalidateQueries({ queryKey: handoverQueryKeys.all }),
-          ]);
+          void onMapMemoCreated();
           return;
         }
-        await Promise.all([
-          refreshSituationBoards(queryClient, { incidentId }),
-          queryClient.invalidateQueries({ queryKey: handoverQueryKeys.all }),
-        ]);
+        await onMapMemoCreated();
         setMapMemoContent('');
         setMapMemoSubmitStatus('saved');
       } catch {
@@ -1192,7 +1138,7 @@ export function SearchMapCanvas({
         setMapMemoErrorMessage('메모 저장에 실패했습니다.');
       }
     },
-    [handleCloseMapMemoComposer, incidentId, mapMemoContent, mapMemoSubmitStatus, mapMemoTarget, queryClient],
+    [handleCloseMapMemoComposer, mapMemoContent, mapMemoSubmitStatus, mapMemoTarget, onCreateMapMemo, onMapMemoCreated],
   );
 
   const markerInteractionHandlers = useMemo<MarkerInteractionHandlers>(
@@ -1229,12 +1175,12 @@ export function SearchMapCanvas({
   }, [closeSearchAreaPopup, searchAreaPopupLngLat]);
 
   useEffect(() => {
-    if (!mapInstance || !searchAreaPopupLngLat || !selectedSearchAreaId || areaEditMapProps) {
+    if (!mapInstance || !searchAreaPopupLngLat || !selectedSearchAreaId || isAreaEditing) {
       removeSearchAreaPopup();
       return;
     }
   }, [
-    areaEditMapProps,
+    isAreaEditing,
     handleCloseSearchAreaPopup,
     handleOpenSearchAreaAssign,
     handleOpenSearchAreaSplit,
@@ -1483,7 +1429,7 @@ export function SearchMapCanvas({
     onMapReady?.(map);
 
     const handleMapClick = (event: maplibregl.MapMouseEvent) => {
-      if (areaEditMapPropsRef.current) {
+      if (isAreaEditingRef.current) {
         closeSearchAreaPopup();
         return;
       }
@@ -1668,7 +1614,7 @@ export function SearchMapCanvas({
       {overlayPortalTarget && (selectedMarkerPoint || searchAreaPopupPoint)
         ? createPortal(
             <div className={styles.overlayPortalLayer}>
-              {searchAreaPopupPoint && selectedSearchAreaId && !areaEditMapProps ? (
+              {searchAreaPopupPoint && selectedSearchAreaId && !isAreaEditing ? (
                 <div
                   ref={searchAreaPopupOverlayRef}
                   className={styles.searchAreaMapPopup}
@@ -1858,12 +1804,7 @@ export function SearchMapCanvas({
             <span />
           </div>
         ) : null}
-        {areaEditMapProps && mapInstance ? (
-          <AreaEditMapCanvas {...areaEditMapProps} externalMap={mapInstance} hideCanvas />
-        ) : null}
-        {handoverMapProps && mapInstance ? (
-          <HandoverComparisonMap {...handoverMapProps} externalMap={mapInstance} hideCanvas />
-        ) : null}
+        {mapInstance ? renderMapOverlay?.(mapInstance) : null}
         {false ? (
           <aside className={styles.initialMapNotice} aria-live="polite">
             <strong>전체 수색 구역 필요</strong>
