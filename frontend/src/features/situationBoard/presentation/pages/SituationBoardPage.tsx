@@ -1,5 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useSituationBoardCommands } from '../../../../app/board/useSituationBoardCommands';
+import { useSituationBoardPageState } from '../../../../app/board/useSituationBoardPageState';
+import { AreaEditMapCanvas } from '../../../areaEdit/presentation/components/AreaEditMapCanvas';
 import { AreaEditPage } from '../../../areaEdit/presentation/pages/AreaEditPage';
+import { HandoverComparisonMap } from '../../../handover/presentation/components/HandoverComparisonMap';
 import { HandoverPage } from '../../../handover/presentation/pages/HandoverPage';
 import type { CompletedAreaDraft } from '../../../../shared/model/areaDraft';
 import type { MarkerNotification } from '../../../../shared/ui';
@@ -11,9 +15,7 @@ import { SituationBoardLeftPanel } from '../components/leftPanel/SituationBoardL
 import { SituationBoardMap } from '../components/map/SituationBoardMap';
 import type { SearchAreaTreeNode } from '../constants/mockSituationBoard';
 import type { LeftPanelPage } from '../hooks/useLeftPanelPages';
-import { useSituationBoardPageState } from '../hooks/useSituationBoardPageState';
 import pageStyles from './SituationBoardPage.module.css';
-import { isIncidentTerminalClosed, toIncidentTerminal } from '../../../board/model/incidentTerminalSlot';
 import { useBrowserBackToIncidentList } from '../../../../shared/hooks/useBrowserBackToIncidentList';
 
 const HIDDEN_MAP_LAYER_VISIBILITY = {
@@ -123,18 +125,12 @@ export function SituationBoardPage({
     refreshVersion,
     savedAreaDrafts,
   });
+  const commands = useSituationBoardCommands(incidentId);
   useEffect(() => {
     if (isAreaWorkspaceRoute) {
       setAreaWorkspaceInitialSplitParentId(initialSplitParentAreaId);
     }
   }, [initialSplitParentAreaId, isAreaWorkspaceRoute]);
-  const assignmentCandidates = useMemo(
-    () =>
-      boardState.incidentDetail && 'assignments' in boardState.incidentDetail
-        ? boardState.incidentDetail.assignments
-        : [],
-    [boardState.incidentDetail],
-  );
   const assignmentDialogSearchArea = findSearchAreaById(boardState.board.searchAreaTree, assignmentDialogSearchAreaId);
   const handleSelectSearchAreaFromPanel = useCallback(
     (searchAreaId: string) => {
@@ -149,16 +145,16 @@ export function SituationBoardPage({
     },
     [boardState],
   );
-  const incidentTerminal = boardState.apiBoard ? toIncidentTerminal(boardState.apiBoard) : null;
-  const isClosedTerminalBoard = isIncidentTerminalClosed(incidentTerminal);
+  const { isClosedTerminalBoard } = boardState;
+  const areaEditMapProps =
+    !isClosedTerminalBoard && boardState.isAreaWorkspaceOpen ? boardState.areaEditMapProps : null;
+  const handoverMapProps =
+    !isClosedTerminalBoard && boardState.isHandoverWorkspaceOpen ? boardState.handoverMapProps : null;
   const activeTab = isClosedTerminalBoard
     ? 'situationBoard'
     : boardState.isHandoverWorkspaceOpen
       ? 'handover'
       : 'situationBoard';
-  const activeOperationalPeriodLabel =
-    boardState.board.operationalPeriods.find((operationalPeriod) => operationalPeriod.state === 'current')?.label ??
-    null;
   const isHandoverMapMode = !isClosedTerminalBoard && boardState.isHandoverWorkspaceOpen;
   const shouldHideSituationBoardMapData = isClosedTerminalBoard || isHandoverMapMode;
   const handleOpenIncidentList = useCallback(() => {
@@ -241,13 +237,12 @@ export function SituationBoardPage({
       {boardState.isMapExpanded ? null : (
         <SituationBoardHeader
           activeTab={activeTab}
-          apiBoard={boardState.apiBoard}
-          activeOperationalPeriodLabel={activeOperationalPeriodLabel}
-          currentUserAccount={currentUserAccount}
-          incidentDetail={boardState.incidentDetail}
+          currentAccountLabel={currentUserAccount.name}
+          incidentContext={boardState.incidentContext}
           markerNotificationIndex={markerNotificationIndex}
           markerNotifications={markerNotifications}
           syncStatus={boardState.syncStatus}
+          timestampLabel={boardState.timestampLabel}
           onCloseMarkerNotifications={onCloseMarkerNotifications}
           onMoveMarkerNotification={onMoveMarkerNotification}
           onOpenIncidentDetail={onOpenIncidentDetail}
@@ -312,13 +307,14 @@ export function SituationBoardPage({
             savedAreaDrafts={boardState.board.searchAreaDrafts}
             incidentId={incidentId}
             activeOperationalPeriodId={boardState.activeOperationalPeriodId}
-            assignmentCandidates={assignmentCandidates}
+            assignmentCandidates={boardState.assignmentCandidates}
             activePage={leftPanelPage}
             areaMode={areaPanelMode}
             selectedSearchAreaId={boardState.selectedSearchAreaId}
             selectedLayerIds={boardState.selectedLayerIds}
             selectedMarkerTypes={boardState.selectedMarkerTypes}
             selectedSupportRequestTypes={boardState.selectedSupportRequestTypes}
+            onAssignSearchArea={commands.assignSearchArea}
             onAssignmentSaved={boardState.refreshAreaData}
             onActivePageChange={setLeftPanelPage}
             onAreaModeChange={setAreaPanelMode}
@@ -354,12 +350,17 @@ export function SituationBoardPage({
           focusedSearchAreaSequence={focusedSearchAreaRequest.sequence}
           visibleMarkerIds={shouldHideSituationBoardMapData ? [] : boardState.visibleMarkerIds}
           savedAreaDrafts={shouldHideSituationBoardMapData ? [] : boardState.board.searchAreaDrafts}
-          areaEditMapProps={
-            !isClosedTerminalBoard && boardState.isAreaWorkspaceOpen ? boardState.areaEditMapProps : null
-          }
-          handoverMapProps={
-            !isClosedTerminalBoard && boardState.isHandoverWorkspaceOpen ? boardState.handoverMapProps : null
-          }
+          isAreaEditing={areaEditMapProps !== null}
+          handoverRightPanelWidthPx={handoverMapProps?.rightPanelWidthPx}
+          renderMapOverlay={(map) => (
+            <>
+              {areaEditMapProps ? <AreaEditMapCanvas {...areaEditMapProps} externalMap={map} hideCanvas /> : null}
+              {handoverMapProps ? <HandoverComparisonMap {...handoverMapProps} externalMap={map} hideCanvas /> : null}
+            </>
+          )}
+          onCorrectMarkerLocation={commands.correctMarkerLocation}
+          onCreateMapMemo={commands.createMapMemo}
+          onMapMemoCreated={commands.refreshAfterMapMemo}
           searchAreaTree={boardState.board.searchAreaTree}
           onInitialMapStateChange={boardState.setInitialMapState}
           onToggleLayer={boardState.toggleLayer}
@@ -377,9 +378,9 @@ export function SituationBoardPage({
       {assignmentDialogSearchArea ? (
         <SearchAreaAssignmentDialog
           activeOperationalPeriodId={boardState.activeOperationalPeriodId}
-          assignmentCandidates={assignmentCandidates}
-          incidentId={incidentId}
+          assignmentCandidates={boardState.assignmentCandidates}
           searchArea={assignmentDialogSearchArea}
+          onAssignSearchArea={commands.assignSearchArea}
           onClose={() => setAssignmentDialogSearchAreaId(null)}
           onSaved={boardState.refreshAreaData}
         />

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import type { SituationBoardResponseDto } from '../../../data/getSituationBoard';
+import type { IncidentBoardResponse } from '../../../../../shared/api/incidentBoardResponse';
 import type { MovementPath, RecentMarker } from '../../constants/mockSituationBoard';
 import type { BoardSearchAreaRow } from '../searchArea/searchAreaBoardMapper';
 import {
@@ -159,7 +159,7 @@ function createMarker(overrides: Partial<RecentMarker>): RecentMarker {
 function createBoardWithOperationalPeriods(
   activeOpId: string,
   sequenceField: 'sequenceNumber' | 'sequenceNo' = 'sequenceNumber',
-): SituationBoardResponseDto {
+): IncidentBoardResponse {
   return {
     incidentId: 'incident-1',
     boardResponseVersion: 1,

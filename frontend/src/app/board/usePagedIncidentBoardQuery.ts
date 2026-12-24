@@ -13,12 +13,12 @@ import {
   boardReadRetryDelay,
   waitForBoardReadRetry,
 } from '../../features/board/model/boardReadRecovery';
-import { recordBoardMeasurement } from '../../features/board/model/boardMeasurement';
+import type { IncidentBoardResponse } from '../../shared/api/incidentBoardResponse';
+import { recordBoardMeasurement } from '../../shared/model/boardMeasurement';
 import {
   useIncidentBoardQuery,
   boardSlotsWithoutPaths,
   type IncidentBoardQuery,
-  type IncidentBoardResponse,
 } from '../../features/board/api/incidentBoardApi';
 
 const pathReadOptions = {
@@ -27,8 +27,6 @@ const pathReadOptions = {
   waitForRetry: waitForBoardReadRetry,
   recordMeasurement: recordBoardMeasurement,
 };
-
-type PagedIncidentBoardResponse = Omit<IncidentBoardResponse, 'slots'> & { slots: Record<string, unknown> };
 
 type PagedIncidentBoardOptions = {
   // 사건 목록이 준 진행 중 차수. 상황판 응답이 오기 전에만 경로 조회 차수로 쓴다.
@@ -101,12 +99,12 @@ export function usePagedIncidentBoardQuery(
     if (pathLoading) return { label: '수색 경로 불러오는 중 · 일부만 표시', tone: 'syncing' as const };
     return null;
   }, [restricted, pathError, pathLoading, paths.data?.lastSuccessAt]);
-  const data = useMemo<PagedIncidentBoardResponse | undefined>(
+  const data = useMemo<IncidentBoardResponse | undefined>(
     () =>
       current
         ? {
             ...current,
-            // 예전 board 응답의 path나 이전 슬롯 복원으로 새 빈 결과를 덮지 않는다.
+            // 상황판 응답에는 path를 요청하지 않는다. path 슬롯은 경로 페이지 조회 결과로만 채운다.
             slots: restricted
               ? { incident_terminal: current.slots.incident_terminal }
               : { ...current.slots, path: paths.data?.paths ?? [] },

@@ -14,7 +14,7 @@ import {
   type ComparisonFeatureCollections,
   type Position,
 } from '../model/handoverComparisonMapData';
-import { type IncidentBoardResponse } from '../../../board/api/incidentBoardApi';
+import type { IncidentBoardResponse } from '../../../../shared/api/incidentBoardResponse';
 import {
   clearMarkerElements,
   syncMarkerElements,

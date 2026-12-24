@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
 import { ApiError } from '../../../shared/api/client';
-import type { IncidentBoardResponse } from '../../board/api/incidentBoardApi';
+import type { IncidentBoardResponse } from '../../../shared/api/incidentBoardResponse';
 import type { ActiveIncidentDetailResponse } from '../../incident/api/incidentReadApi';
 import type { OperationalPeriodListResponse } from '../../operationalPeriod/api/operationalPeriodApi';
 import { createIncidentCloseViewModel, getCloseErrorMessage } from './incidentCloseViewModel';

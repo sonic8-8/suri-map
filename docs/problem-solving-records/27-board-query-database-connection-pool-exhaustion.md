@@ -23,7 +23,7 @@
 
 상황판은 경로와 마커뿐 아니라 업무폰의 오프라인 자료 설치 상태도 함께 조회합니다. 수정 전에는 이 과정의 트랜잭션이 다음과 같이 나뉘어 있었습니다.
 
-1. [상황판 조회](../../backend/src/main/java/com/surimap/board/DefaultIncidentBoardSourceRowCollector.java)의 `collect()`가 읽기 전용 트랜잭션을 시작하고 커넥션 하나를 확보합니다.
+1. [상황판 조회](../../backend/src/main/java/com/surimap/api/service/board/DefaultIncidentBoardSourceRowCollector.java)의 `collect()`가 읽기 전용 트랜잭션을 시작하고 커넥션 하나를 확보합니다.
 2. 마커 알림까지 조회한 뒤 [패키지 상태 조립](https://github.com/sonic8-8/suri-map/blob/1553651dfb591b90de5d4a6c0dc7acbf4875749b/backend/src/main/java/com/surimap/board/PackageBadgeBoardAssembler.java)을 거쳐 `OfflinePackageService.byIncident()`를 호출합니다.
 3. [서비스](../../backend/src/main/java/com/surimap/offlinepackage/service/OfflinePackageService.java)에 붙어 있던 `REQUIRES_NEW`가 별도 트랜잭션을 시작하려고 새 커넥션을 요구합니다. 이때 상황판이 확보한 첫 번째 커넥션은 반환되지 않습니다.
 

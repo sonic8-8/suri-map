@@ -1,6 +1,5 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render } from '@testing-library/react';
-import { createElement } from 'react';
+import { createElement, type ComponentProps } from 'react';
 import { describe, expect, test, vi } from 'vitest';
 import maplibregl from 'maplibre-gl';
 import { GeoJSONVT } from '@maplibre/geojson-vt';
@@ -8,11 +7,10 @@ import * as config from '../../../../../shared/config';
 import { transformLocalTileRequest } from '../../../../../shared/map/localTileMap';
 import type { BoardMapFeatureCollection } from '../../../../../shared/model/boardMapFeatures';
 import type { SearchAreaTreeNode } from '../../../../../shared/model/situationBoardViewModel';
-import { connectBoardMapObserver, measureBoardMapUpdate } from '../../../../board/model/boardMeasurement';
+import { connectBoardMapObserver, measureBoardMapUpdate } from '../../../../../shared/model/boardMeasurement';
 import {
   addGeoJsonSource,
   canCorrectReferenceMarker,
-  createReferenceMarkerCorrectionRequest,
   SearchMapCanvas,
   syncOperationalGeoJsonSourceDataWhenAvailable,
 } from './SearchMapCanvas';
@@ -529,34 +527,61 @@ test('상황판에서 자체 타일을 사용할 때 로그인 인증 정보를 
   }
 });
 
-function renderTestMap() {
+test('지도가 준비되면, page가 넘긴 화면을 같은 지도 위에 그린다', () => {
+  const map = {
+    on: vi.fn(),
+    once: vi.fn(),
+    off: vi.fn(),
+    loaded: () => false,
+    getSource: vi.fn(),
+    getLayer: vi.fn(),
+    remove: vi.fn(),
+  };
+  vi.spyOn(maplibregl, 'Map').mockImplementation(function () {
+    return map as unknown as maplibregl.Map;
+  });
+  vi.spyOn(config, 'getVWorldApiKey').mockReturnValue('');
+  const renderMapOverlay = vi.fn(() => '구역 분할 화면');
+
+  try {
+    const { container } = renderTestMap({ renderMapOverlay });
+
+    expect(renderMapOverlay).toHaveBeenLastCalledWith(map);
+    expect(container).toHaveTextContent('구역 분할 화면');
+  } finally {
+    cleanup();
+    vi.restoreAllMocks();
+  }
+});
+
+function renderTestMap(overrides: Partial<ComponentProps<typeof SearchMapCanvas>> = {}) {
   return render(
-    createElement(
-      QueryClientProvider,
-      { client: new QueryClient() },
-      createElement(SearchMapCanvas, {
-        activeOperationalPeriodId: null,
-        incidentId: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaa0001',
-        layerVisibility: { vehiclePath: true, footPath: true, searchArea: true, marker: true },
-        movementPaths: [],
-        recentMarkers: [],
-        operationalPeriods: [],
-        focusedMarkerId: null,
-        focusedMarkerSequence: 0,
-        focusedSearchAreaId: null,
-        focusedSearchAreaSequence: 0,
-        visibleMarkerIds: [],
-        savedAreaDrafts: [],
-        selectedPolicePhoneLegendFilters: [],
-        selectedSearchAreaLegendFilters: [],
-        searchAreaTree: searchAreaNode(),
-        selectedSearchAreaId: null,
-        onSelectSearchArea: vi.fn(),
-        onClearSelectedSearchArea: vi.fn(),
-        onOpenSearchAreaSplit: vi.fn(),
-        onOpenSearchAreaAssign: vi.fn(),
-      }),
-    ),
+    createElement(SearchMapCanvas, {
+      activeOperationalPeriodId: null,
+      incidentId: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaa0001',
+      layerVisibility: { vehiclePath: true, footPath: true, searchArea: true, marker: true },
+      movementPaths: [],
+      recentMarkers: [],
+      operationalPeriods: [],
+      focusedMarkerId: null,
+      focusedMarkerSequence: 0,
+      focusedSearchAreaId: null,
+      focusedSearchAreaSequence: 0,
+      visibleMarkerIds: [],
+      savedAreaDrafts: [],
+      selectedPolicePhoneLegendFilters: [],
+      selectedSearchAreaLegendFilters: [],
+      searchAreaTree: searchAreaNode(),
+      selectedSearchAreaId: null,
+      onCorrectMarkerLocation: vi.fn(),
+      onCreateMapMemo: vi.fn(),
+      onMapMemoCreated: vi.fn(),
+      onSelectSearchArea: vi.fn(),
+      onClearSelectedSearchArea: vi.fn(),
+      onOpenSearchAreaSplit: vi.fn(),
+      onOpenSearchAreaAssign: vi.fn(),
+      ...overrides,
+    }),
   );
 }
 
@@ -603,16 +628,6 @@ describe('reference marker correction', () => {
     expect(canCorrectReferenceMarker({ source: 'SYSTEM', version: 2 })).toBe(true);
     expect(canCorrectReferenceMarker({ source: 'APP', version: 1 })).toBe(false);
     expect(canCorrectReferenceMarker({ source: 'MOCK_SEED', version: null })).toBe(false);
-  });
-
-  test('creates canonical marker update request for center point correction', () => {
-    expect(createReferenceMarkerCorrectionRequest({ version: 3 }, [126.9134, 35.1631])).toEqual({
-      version: 3,
-      location: {
-        type: 'Point',
-        coordinates: [126.9134, 35.1631],
-      },
-    });
   });
 });
 

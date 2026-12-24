@@ -8,7 +8,7 @@ import type { CompletedAreaDraft } from '../../../../../shared/model/areaDraft';
 import { areaColorTokens, type AreaColorToken } from '../../../../../shared/constants/areaColorTokens';
 import { getAreaColorToken } from '../../../../../shared/model/areaColorRegistry';
 import type { SearchAreaAssignedAccount, SearchAreaTreeNode } from '../../constants/mockSituationBoard';
-import type { SituationBoardResponseDto } from '../../../data/getSituationBoard';
+import type { IncidentBoardResponse } from '../../../../../shared/api/incidentBoardResponse';
 import {
   isRecord,
   readBbox,
@@ -33,7 +33,7 @@ export type BoardSearchAreaRow = {
   assignedAccounts: SearchAreaAssignedAccount[];
 };
 
-export function toSearchAreaRows(board: SituationBoardResponseDto): BoardSearchAreaRow[] {
+export function toSearchAreaRows(board: IncidentBoardResponse): BoardSearchAreaRow[] {
   const rows = [
     ...readSlotRows(board, 'overall_search_area').map((row) => ({ row, fallbackLevel: 'OVERALL' as const })),
     ...readSlotRows(board, 'area').map((row) => ({ row, fallbackLevel: 'UNIT' as const })),
@@ -70,7 +70,7 @@ export function toSearchAreaDrafts(rows: BoardSearchAreaRow[]): CompletedAreaDra
   return rows.map((row) => toSearchAreaDraft(row));
 }
 
-export function toAssignmentsByAreaId(board: SituationBoardResponseDto) {
+export function toAssignmentsByAreaId(board: IncidentBoardResponse) {
   const assignmentsByAreaId = new Map<string, SearchAreaAssignedAccount[]>();
   for (const row of readSlotRows(board, 'area')) {
     const id = readString(row, 'id') ?? readString(row, 'searchAreaId');

@@ -1,6 +1,6 @@
 import { ApiError } from '../../../shared/api/client';
 import { readSlotRows, readString } from '../../../shared/model/boardSlotRows';
-import type { IncidentBoardResponse } from '../../board/api/incidentBoardApi';
+import type { IncidentBoardResponse } from '../../../shared/api/incidentBoardResponse';
 import type { CloseIncidentResponse } from '../../incident/api/incidentCommandApi';
 import type { IncidentDetailResponse } from '../../incident/api/incidentReadApi';
 import type { OperationalPeriodListResponse } from '../../operationalPeriod/api/operationalPeriodApi';

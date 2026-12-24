@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { GeoJSONSourceDiff, Map as MapLibreMap } from 'maplibre-gl';
 import type { BoardMapFeature, BoardMapFeatureCollection } from '../../../../../shared/model/boardMapFeatures';
-import { markBoardPathHistoryReceived, recordBoardOpenClicked } from '../../../../board/model/boardMeasurement';
+import { markBoardPathHistoryReceived, recordBoardOpenClicked } from '../../../../../shared/model/boardMeasurement';
 import { syncMovementPathSource } from './movementPathSource';
 
 const sourceId = 'operational-movement-path';

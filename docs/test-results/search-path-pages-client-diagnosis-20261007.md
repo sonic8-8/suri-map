@@ -37,7 +37,7 @@
 | 28,860 | 18.81ms | 5.63ms | 51.02ms |
 | 57,720 | 34.61ms | 10.53ms | 109.89ms |
 
-웹은 페이지 단위로 받지만, [화면 데이터 조립](../../frontend/src/features/situationBoard/presentation/hooks/useSituationBoardData.ts)과 [지도 갱신](../../frontend/src/features/situationBoard/presentation/components/map/SearchMapCanvas.tsx)은 누적 경로 전체를 대상으로 한다. 위 결과는 이 비용이 데이터량과 함께 증가함을 보여주며, 실제 지도 Worker·GPU 비용은 포함하지 않는다.
+웹은 페이지 단위로 받지만, [화면 데이터 조립](../../frontend/src/app/board/useSituationBoardData.ts)과 [지도 갱신](../../frontend/src/features/situationBoard/presentation/components/map/SearchMapCanvas.tsx)은 누적 경로 전체를 대상으로 한다. 위 결과는 이 비용이 데이터량과 함께 증가함을 보여주며, 실제 지도 Worker와 GPU 비용은 포함하지 않는다.
 
 ### 이전 구간을 이어 받을 때의 캐시 재비교
 

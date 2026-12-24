@@ -1,40 +1,30 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, test, vi } from 'vitest';
 
-import type { LoginAccount } from '../../../../login/presentation/types/login';
-import type { SituationBoardResponseDto } from '../../../data/getSituationBoard';
+import { createSharedIncidentContext } from '../../../../../shared/ui';
 import { SituationBoardHeader } from './SituationBoardHeader';
 
 describe('SituationBoardHeader', () => {
   test('shows readable incident context without exposing the incident UUID', () => {
     const incidentId = '11111111-2222-3333-4444-555555555555';
+    const incidentDetail = {
+      id: incidentId,
+      incidentId,
+      title: '광산구 실종 신고',
+      status: 'OPEN',
+      version: 9,
+      missingPerson: { displayName: '박민수', lastSeenLocationText: '', lastSeenAt: '' },
+      assignments: [],
+    };
 
     render(
       <SituationBoardHeader
-        activeOperationalPeriodLabel="OP 9차"
         activeTab="situationBoard"
-        apiBoard={null}
-        currentUserAccount={currentUserAccount()}
-        incidentDetail={{
-          id: incidentId,
-          incidentId,
-          title: '광산구 실종 신고',
-          status: 'OPEN',
-          openedAt: '2026-05-14T00:30:00Z',
-          version: 9,
-          missingPerson: {
-            incidentId,
-            displayName: '박민수',
-            photoObjectKey: '',
-            photoUrl: null,
-            appearanceText: '',
-            lastSeenLocationText: '',
-            lastSeenAt: '',
-          },
-          assignments: [],
-        }}
+        currentAccountLabel="광산구 실종 사건 지휘"
+        incidentContext={createSharedIncidentContext({ ...incidentDetail, activeOperationalPeriodLabel: 'OP 9차' })}
         markerNotificationIndex={0}
         markerNotifications={[]}
+        timestampLabel="2026-05-14 11:00"
         onCloseMarkerNotifications={vi.fn()}
         onMoveMarkerNotification={vi.fn()}
         onOpenLogin={vi.fn()}
@@ -52,13 +42,12 @@ describe('SituationBoardHeader', () => {
   test('지휘관은 오프라인 패키지 상태를 확인하지 않아 헤더에 오프라인 패키지 메뉴와 배지가 없다', () => {
     render(
       <SituationBoardHeader
-        activeOperationalPeriodLabel="OP 9차"
         activeTab="situationBoard"
-        apiBoard={board()}
-        currentUserAccount={currentUserAccount()}
-        incidentDetail={null}
+        currentAccountLabel="광산구 실종 사건 지휘"
+        incidentContext={createSharedIncidentContext({ activeOperationalPeriodLabel: 'OP 9차' })}
         markerNotificationIndex={0}
         markerNotifications={[]}
+        timestampLabel="2026-05-14 11:00"
         onCloseMarkerNotifications={vi.fn()}
         onMoveMarkerNotification={vi.fn()}
         onOpenIncidentList={vi.fn()}
@@ -71,32 +60,3 @@ describe('SituationBoardHeader', () => {
     expect(screen.queryByText(/오프라인 패키지/)).not.toBeInTheDocument();
   });
 });
-
-function currentUserAccount(): LoginAccount {
-  return {
-    id: 'acct-missing-team-commander',
-    name: '광산구 실종 사건 지휘',
-    organization: '광산구 실종 사건 지휘',
-    rank: '지휘관',
-    accountType: 'COMMAND',
-    organizationType: 'MISSING_TEAM',
-    role: 'FIELD_COMMANDER',
-    roles: ['FIELD_COMMANDER'],
-    description: '상황판 헤더 테스트 계정',
-  };
-}
-
-function board(): SituationBoardResponseDto {
-  return {
-    incidentId: 'inc-precinct-first-001',
-    boardResponseVersion: 7,
-    serverTs: '2026-05-14T02:00:00Z',
-    activeOpId: 'op-001',
-    selectedOpIds: ['op-001'],
-    geometryHash: 'hash-board',
-    slots: {},
-    sourceVersions: {},
-    sourceHashes: {},
-    slotSources: {},
-  };
-}

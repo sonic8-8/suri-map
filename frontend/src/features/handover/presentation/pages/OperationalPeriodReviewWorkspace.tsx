@@ -18,11 +18,10 @@ import {
 } from '../../../../shared/ui';
 import type { LoginAccount } from '../../../login/presentation/types/login';
 import type { IncidentAssignmentSummary } from '../../../incident/api/incidentReadApi';
-import { type IncidentBoardResponse, type SituationBoardResponseDto } from '../../../board/api/incidentBoardApi';
+import type { IncidentBoardResponse } from '../../../../shared/api/incidentBoardResponse';
 import { refreshSituationBoards } from '../../../../app/board/refreshSituationBoards';
 import { usePagedIncidentBoardQuery } from '../../../../app/board/usePagedIncidentBoardQuery';
 import { useIncidentBoardEvents } from '../../../../app/board/useIncidentBoardEvents';
-import { mergeWithPreviousCriticalSlots } from '../../../board/model/incidentBoardMerge';
 import { getHandoverIncidentDetail, type HandoverIncidentDetailDto } from '../../data/getHandoverIncidentDetail';
 import {
   type HandoverMemoTargetType,
@@ -81,7 +80,7 @@ export type OperationalPeriodReviewWorkspaceProps = {
   isMapExpanded?: boolean;
   viewMode: 'handover' | 'searchHistory';
   sharedMapMode?: boolean;
-  boardSnapshot?: SituationBoardResponseDto | null;
+  boardSnapshot?: IncidentBoardResponse | null;
   incidentId: string;
   currentUserAccount: LoginAccount;
   markerNotificationIndex: number;
@@ -202,12 +201,8 @@ export function OperationalPeriodReviewWorkspace({
   useBrowserBackToIncidentList(onBrowserBackToIncidentList, !embedded);
   const queryClient = useQueryClient();
   const createComparisonMutation = useCreateOpComparisonMutation();
-  const stableBoardRef = useRef<IncidentBoardResponse | null>(null);
   const incidentStateRef = useRef(incidentId);
-  const effectiveBoardSnapshot = sharedMapMode ? null : boardSnapshot;
-  const currentBoardSnapshot = useMemo<SituationBoardResponseDto | null>(() => {
-    return effectiveBoardSnapshot && effectiveBoardSnapshot.incidentId === incidentId ? effectiveBoardSnapshot : null;
-  }, [effectiveBoardSnapshot, incidentId]);
+  const currentBoardSnapshot = !sharedMapMode && boardSnapshot?.incidentId === incidentId ? boardSnapshot : null;
   const isStaleIncidentState = incidentStateRef.current !== incidentId;
   const activeFocusedOpId = isStaleIncidentState ? null : focusedOpId;
   const activeSelectedOpIds = isStaleIncidentState ? [] : selectedOpIds;
@@ -220,23 +215,9 @@ export function OperationalPeriodReviewWorkspace({
       incidentId,
       opIds: isOpSelectionHydrated || requestedBoardOpIds.length > 0 ? requestedBoardOpIds : undefined,
     },
-    currentBoardSnapshot as unknown as IncidentBoardResponse | null,
+    currentBoardSnapshot,
   );
-  const currentBoard = useMemo<IncidentBoardResponse | null>(() => {
-    const data = (boardQuery.data ?? null) as unknown as IncidentBoardResponse | null;
-    return data && data.incidentId === incidentId ? data : null;
-  }, [boardQuery.data, incidentId]);
-  const board = useMemo<IncidentBoardResponse | null>(() => {
-    const mergedBoard = boardQuery.isLocationRestricted
-      ? currentBoard
-      : mergeWithPreviousCriticalSlots(currentBoard, stableBoardRef.current, ['path']);
-
-    if (mergedBoard) {
-      stableBoardRef.current = mergedBoard;
-    }
-
-    return mergedBoard as unknown as IncidentBoardResponse | null;
-  }, [currentBoard, currentBoardSnapshot, boardQuery.isLocationRestricted]);
+  const board = boardQuery.data ?? null;
   const effectiveSelectedOpIds = useMemo(() => {
     const explicitSelectedOpIds = uniqueNonEmptyStrings(activeSelectedOpIds);
     if (explicitSelectedOpIds.length > 0) {
@@ -334,7 +315,7 @@ export function OperationalPeriodReviewWorkspace({
   const selectedOpMarkers = useMemo<RecentMarker[]>(() => {
     if (!board || !activeFocusedOpId) return [];
 
-    return toBoardRecentMarkers(board as unknown as SituationBoardResponseDto)
+    return toBoardRecentMarkers(board)
       .filter((marker) => marker.opId === activeFocusedOpId)
       .sort((current, next) => Date.parse(next.occurredAt) - Date.parse(current.occurredAt))
       .map((marker) => ({
@@ -460,7 +441,6 @@ export function OperationalPeriodReviewWorkspace({
 
   useEffect(() => {
     incidentStateRef.current = incidentId;
-    stableBoardRef.current = null;
     setIncidentDetail(null);
     setOperationalPeriods([]);
     setCurrentOpId(null);

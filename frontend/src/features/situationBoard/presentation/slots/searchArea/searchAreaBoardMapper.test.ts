@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 
 import type { CompletedAreaDraft } from '../../../../../shared/model/areaDraft';
 import type { SearchAreaTreeNode } from '../../constants/mockSituationBoard';
-import type { SituationBoardResponseDto } from '../../../data/getSituationBoard';
+import type { IncidentBoardResponse } from '../../../../../shared/api/incidentBoardResponse';
 import type { BoardSearchAreaRow } from './searchAreaBoardMapper';
 import { buildSearchAreaTree, toAssignmentsByAreaId, toSearchAreaRows } from './searchAreaBoardMapper';
 
@@ -140,7 +140,7 @@ function fallbackSearchAreaTree(): SearchAreaTreeNode {
   };
 }
 
-function createBoard(slots: Record<string, unknown>): SituationBoardResponseDto {
+function createBoard(slots: IncidentBoardResponse['slots']): IncidentBoardResponse {
   return {
     incidentId: 'incident-001',
     boardResponseVersion: 1,
@@ -149,7 +149,7 @@ function createBoard(slots: Record<string, unknown>): SituationBoardResponseDto 
     selectedOpIds: ['op-001'],
     slots,
     sourceVersions: {},
-    geometryHash: null,
+    geometryHash: '',
     sourceHashes: {},
     slotSources: {},
   };

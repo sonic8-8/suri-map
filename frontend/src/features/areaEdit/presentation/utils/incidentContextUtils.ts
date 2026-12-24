@@ -3,7 +3,7 @@ import {
   formatMissingPersonIncidentTitle,
   type SuriMapPageHeaderIncidentContext,
 } from '../../../../shared/ui';
-import type { AreaEditBoardResponseDto } from '../../data/getAreaEditBoard';
+import type { IncidentBoardResponse } from '../../../../shared/api/incidentBoardResponse';
 import type { AreaEditIncidentDetailDto } from '../../data/getAreaEditIncidentDetail';
 import { readNumber, readSlotRows, readString } from '../../../../shared/model/boardSlotRows';
 
@@ -32,7 +32,7 @@ export function formatKstDateTimeFromString(isoString: string) {
   return formatKstDateTime(new Date(isoString));
 }
 
-export function formatBoardTimestamp(board: AreaEditBoardResponseDto | null) {
+export function formatBoardTimestamp(board: IncidentBoardResponse | null) {
   return board?.serverTs ? formatKstDateTime(new Date(board.serverTs)) : '동기화 전';
 }
 
@@ -54,7 +54,7 @@ function createAvatarLabel(displayName: string | null) {
   return displayName.length > 4 ? displayName.slice(0, 4) : displayName;
 }
 
-function createActiveOperationalPeriodLabel(board: AreaEditBoardResponseDto | null) {
+function createActiveOperationalPeriodLabel(board: IncidentBoardResponse | null) {
   if (!board?.activeOpId) return 'OP 정보 없음';
 
   const opRow = readSlotRows(board, 'op_toggle').find(
@@ -68,7 +68,7 @@ function createActiveOperationalPeriodLabel(board: AreaEditBoardResponseDto | nu
 export function createIncidentContext(
   _incidentId: string,
   incidentDetail: AreaEditIncidentDetailDto | null,
-  board: AreaEditBoardResponseDto | null,
+  board: IncidentBoardResponse | null,
 ): SuriMapPageHeaderIncidentContext {
   const missingPerson = incidentDetail && 'missingPerson' in incidentDetail ? incidentDetail.missingPerson : null;
   const assignments = incidentDetail && 'assignments' in incidentDetail ? incidentDetail.assignments : [];

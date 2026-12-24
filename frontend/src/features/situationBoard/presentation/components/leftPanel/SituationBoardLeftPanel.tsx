@@ -1,12 +1,11 @@
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import { Filter, Map, MapPin } from 'lucide-react';
-import { createIdempotencyKey } from '../../../../../shared/api/client';
 import { useLeftPanelPages, type LeftPanelPage } from '../../hooks/useLeftPanelPages';
 import { LayerTogglePanel } from './LayerTogglePanel';
 import { MarkerTypeFilter } from './MarkerTypeFilter';
 import { RecentMarkerList } from './RecentMarkerList';
 import { SearchAreaTree } from './SearchAreaTree';
-import { searchAreaApi } from '../../../../searchArea/api/searchAreaApi';
+import type { SearchAreaAssignment } from '../assignment/SearchAreaAssignmentDialog';
 import type { CompletedAreaDraft } from '../../../../../shared/model/areaDraft';
 import type {
   LayerFilterId,
@@ -71,6 +70,7 @@ type SituationBoardLeftPanelProps = {
   selectedLayerIds: LayerFilterId[];
   selectedMarkerTypes: MarkerTypeId[];
   selectedSupportRequestTypes: SupportRequestTypeId[];
+  onAssignSearchArea: (assignment: SearchAreaAssignment) => Promise<void>;
   onAssignmentSaved: () => void;
   onAreaModeChange: (mode: 'tree' | 'assignment') => void;
   onActivePageChange: (page: LeftPanelPage) => void;
@@ -123,6 +123,7 @@ export function SituationBoardLeftPanel({
   selectedLayerIds,
   selectedMarkerTypes,
   selectedSupportRequestTypes,
+  onAssignSearchArea,
   onAssignmentSaved,
   onAreaModeChange,
   onActivePageChange,
@@ -198,16 +199,11 @@ export function SituationBoardLeftPanel({
 
     try {
       setIsSavingAssignment(true);
-      await searchAreaApi.assign(
-        selectedSearchArea.id,
-        {
-          incidentId,
-          opId: activeOperationalPeriodId,
-          assigneeAccountIds,
-          clientTs: new Date().toISOString(),
-        },
-        createIdempotencyKey('search-area-assignment'),
-      );
+      await onAssignSearchArea({
+        searchAreaId: selectedSearchArea.id,
+        opId: activeOperationalPeriodId,
+        assigneeAccountIds,
+      });
       setAssignmentStatusMessage('수색 구역 담당 계정을 배정했습니다.');
       setAssignmentDraft(null);
       onAssignmentSaved();

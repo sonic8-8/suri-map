@@ -4,7 +4,7 @@ import type {
   LayerFilterId,
   LegendItem,
   MarkerTypeId,
-  PolicePhoneLegendFilterId,
+  AccountLegendFilterId,
   SearchAreaLegendFilterId,
   SupportRequestTypeId,
 } from '../../model/situationBoardViewModel';
@@ -16,12 +16,12 @@ type MapLegendProps = {
   legendAvailabilityByClassName?: Partial<Record<string, boolean>>;
   selectedLayerIds?: LayerFilterId[];
   selectedMarkerTypes?: MarkerTypeId[];
-  selectedPolicePhoneLegendFilters?: PolicePhoneLegendFilterId[];
+  selectedPolicePhoneLegendFilters?: AccountLegendFilterId[];
   selectedSearchAreaLegendFilters?: SearchAreaLegendFilterId[];
   selectedSupportRequestTypes?: SupportRequestTypeId[];
   onToggleLayer?: (layerId: LayerFilterId) => void;
   onToggleMarkerType?: (markerType: MarkerTypeId, supportRequestType?: SupportRequestTypeId) => void;
-  onTogglePolicePhoneLegendFilter?: (filterId: PolicePhoneLegendFilterId) => void;
+  onTogglePolicePhoneLegendFilter?: (filterId: AccountLegendFilterId) => void;
   onToggleSearchAreaLegendFilter?: (filterId: SearchAreaLegendFilterId) => void;
 };
 
@@ -71,7 +71,7 @@ type LegendFilterTarget =
     }
   | {
       type: 'policePhone';
-      filterId: PolicePhoneLegendFilterId;
+      filterId: AccountLegendFilterId;
     };
 
 const legendFilterTargets: Record<string, LegendFilterTarget> = {
@@ -112,7 +112,7 @@ function isLegendTargetActive(
   target: LegendFilterTarget,
   selectedLayerIds: LayerFilterId[] = [],
   selectedMarkerTypes: MarkerTypeId[] = [],
-  selectedPolicePhoneLegendFilters: PolicePhoneLegendFilterId[] = [],
+  selectedPolicePhoneLegendFilters: AccountLegendFilterId[] = [],
   selectedSearchAreaLegendFilters: SearchAreaLegendFilterId[] = [],
   selectedSupportRequestTypes: SupportRequestTypeId[] = [],
 ) {

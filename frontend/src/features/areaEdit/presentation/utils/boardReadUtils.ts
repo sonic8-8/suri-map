@@ -2,7 +2,7 @@ import { areaColorTokens } from '../../../../shared/constants/areaColorTokens';
 import { applyRouteColorsByAssignee, createRouteColorAssigneeKey } from '../../../../shared/model/boardMapFeatures';
 import { createBoardMapMarkers, createBoardMovementPaths } from '../../../../shared/model/boardMapSlots';
 import { isRecord, readSlotRows, readString } from '../../../../shared/model/boardSlotRows';
-import type { AreaEditBoardResponseDto } from '../../data/getAreaEditBoard';
+import type { IncidentBoardResponse } from '../../../../shared/api/incidentBoardResponse';
 import type { AreaEditMapMarker, AreaEditMovementPath } from '../components/AreaEditMap';
 import type { CompletedAreaDraft } from '../constants/mockAreaEdit';
 
@@ -16,7 +16,7 @@ function readAssignedAccountCount(row: Record<string, unknown>) {
   return 0;
 }
 
-export function createAssignedAccountCountsByAreaId(board: AreaEditBoardResponseDto | null) {
+export function createAssignedAccountCountsByAreaId(board: IncidentBoardResponse | null) {
   const countsByAreaId = new Map<string, number>();
   if (!board) return countsByAreaId;
 
@@ -29,7 +29,7 @@ export function createAssignedAccountCountsByAreaId(board: AreaEditBoardResponse
   return countsByAreaId;
 }
 
-function createAreaEditRouteColorsByAssignee(board: AreaEditBoardResponseDto, completedDrafts: CompletedAreaDraft[]) {
+function createAreaEditRouteColorsByAssignee(board: IncidentBoardResponse, completedDrafts: CompletedAreaDraft[]) {
   const colorTokensByAreaId = new Map(completedDrafts.map((draft) => [draft.areaId, draft.colorToken]));
   const routeColorsByAccountId = new Map<string, string>();
   const routeColorsByAccountOpId = new Map<string, string>();
@@ -64,7 +64,7 @@ function createAreaEditRouteColorsByAssignee(board: AreaEditBoardResponseDto, co
 }
 
 export function createAreaEditMovementPaths(
-  board: AreaEditBoardResponseDto | null,
+  board: IncidentBoardResponse | null,
   completedDrafts: CompletedAreaDraft[],
 ): AreaEditMovementPath[] {
   if (!board) return [];
@@ -74,7 +74,7 @@ export function createAreaEditMovementPaths(
   });
 }
 
-export function createAreaEditMapMarkers(board: AreaEditBoardResponseDto | null): AreaEditMapMarker[] {
+export function createAreaEditMapMarkers(board: IncidentBoardResponse | null): AreaEditMapMarker[] {
   if (!board) return [];
   return createBoardMapMarkers(board);
 }

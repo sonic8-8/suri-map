@@ -9,7 +9,7 @@ import {
   type MarkerShellState,
 } from '../../../../../shared/ui/markerGlyph/MarkerGlyph';
 import styles from './SearchMapCanvas.module.css';
-import { measureBoardMapUpdate } from '../../../../board/model/boardMeasurement';
+import { measureBoardMapUpdate } from '../../../../../shared/model/boardMeasurement';
 
 type MarkerTypeKey = 'CLUE' | 'PERSON_FOUND' | 'FIELD_CONDITION' | 'SUPPORT_REQUEST' | 'NOTE' | 'UNKNOWN';
 type MarkerPosition = [number, number];

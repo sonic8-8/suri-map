@@ -1,5 +1,5 @@
 import type { MovementPath, RecentMarker } from '../../constants/mockSituationBoard';
-import type { SituationBoardResponseDto } from '../../../data/getSituationBoard';
+import type { IncidentBoardResponse } from '../../../../../shared/api/incidentBoardResponse';
 import type { BoardSearchAreaRow } from '../searchArea/searchAreaBoardMapper';
 import { readNumber, readSlotRows, readString } from '../../../../../shared/model/boardSlotRows';
 
@@ -30,7 +30,7 @@ export function filterSituationBoardMovementPathsForMap(
 
 export function filterSituationBoardMarkersForMap(
   markers: RecentMarker[],
-  board: SituationBoardResponseDto | null,
+  board: IncidentBoardResponse | null,
   activeOperationalPeriodId: string | null,
 ): RecentMarker[] {
   if (!activeOperationalPeriodId) return [];
@@ -39,7 +39,7 @@ export function filterSituationBoardMarkersForMap(
   return markers.filter((marker) => marker.opId !== null && marker.opId !== undefined && allowedOpIds.has(marker.opId));
 }
 
-function createAccumulatedOpIdSet(board: SituationBoardResponseDto | null, activeOperationalPeriodId: string) {
+function createAccumulatedOpIdSet(board: IncidentBoardResponse | null, activeOperationalPeriodId: string) {
   const opSequenceRows = board ? collectOperationalPeriodSequenceRows(board) : [];
   const activeSequence = opSequenceRows.find((row) => row.opId === activeOperationalPeriodId)?.sequence ?? null;
 
@@ -52,7 +52,7 @@ function createAccumulatedOpIdSet(board: SituationBoardResponseDto | null, activ
   return opIds;
 }
 
-function collectOperationalPeriodSequenceRows(board: SituationBoardResponseDto) {
+function collectOperationalPeriodSequenceRows(board: IncidentBoardResponse) {
   const rows = [...readSlotRows(board, 'op_toggle'), ...readSlotRows(board, 'op_history')];
   const sequenceByOpId = new Map<string, number>();
 

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { ReactNode } from 'react';
 import { apiClient, ApiHttpError } from '../../shared/api';
 import { createBoardMovementPaths } from '../../shared/model/boardMapSlots';
-import type { IncidentBoardResponse } from '../../features/board/api/incidentBoardApi';
+import type { IncidentBoardResponse } from '../../shared/api/incidentBoardResponse';
 import { refreshSituationBoards } from './refreshSituationBoards';
 import { usePagedIncidentBoardQuery } from './usePagedIncidentBoardQuery';
 

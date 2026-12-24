@@ -11,7 +11,7 @@ import {
 } from '../../../incident/api/incidentReadApi';
 import type { LoginAccount } from '../../../login/presentation/types/login';
 import { ActionButton, StatusBadge, type StatusBadgeTone } from '../../../../shared';
-import { recordBoardOpenClicked } from '../../../board/model/boardMeasurement';
+import { recordBoardOpenClicked } from '../../../../shared/model/boardMeasurement';
 import { openAssignedIncidentEventStream } from '../../../../shared/api/eventStream';
 import type { IncidentStatus } from '../../domain/entities/Incident';
 import { createIncidentCard, formatKstDateTime } from '../../model/incidentCardModel';

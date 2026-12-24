@@ -1,5 +1,5 @@
 import type { BoardMapFeatureCollection } from '../../../../../shared/model/boardMapFeatures';
-import type { PolicePhoneLegendFilterId, SearchAreaLegendFilterId } from '../../constants/mockSituationBoard';
+import type { AccountLegendFilterId, SearchAreaLegendFilterId } from '../../constants/mockSituationBoard';
 
 export function filterSearchAreasByLegendFilters(
   searchAreas: BoardMapFeatureCollection,
@@ -29,7 +29,7 @@ export function filterSearchAreasByLegendFilters(
 
 export function filterMovementPathsByPolicePhoneLegendFilters(
   movementPaths: BoardMapFeatureCollection,
-  selectedFilterIds: PolicePhoneLegendFilterId[],
+  selectedFilterIds: AccountLegendFilterId[],
 ): BoardMapFeatureCollection {
   const selectedFilterIdSet = new Set(selectedFilterIds);
 

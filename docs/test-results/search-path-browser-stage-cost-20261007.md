@@ -5,9 +5,9 @@
 ## 코드에서 확인한 흐름
 
 1. [페이지 수신](../../frontend/src/features/path/api/searchPathPagesApi.ts): 응답 검사 → 구간 병합 → Query 캐시 갱신 → 다음 요청 생성.
-2. [화면 자료 조립](../../frontend/src/features/situationBoard/presentation/hooks/useSituationBoardData.ts): 경로 배열이 바뀌면 누적 구간 전체를 `toMovementPaths()`와 `assignRouteColorsToMovementPaths()`에 넣는다.
+2. [화면 자료 조립](../../frontend/src/app/board/useSituationBoardData.ts): 경로 배열이 바뀌면 누적 구간 전체를 `toMovementPaths()`와 `assignRouteColorsToMovementPaths()`에 넣는다.
 3. [지도 반영](../../frontend/src/features/situationBoard/presentation/components/map/SearchMapCanvas.tsx): 전체 경로·현재 위치 도형을 다시 만들고 `setData()`로 source 자료를 교체한다. 추가한 80구간만 전달하는 구조가 아니다.
-4. [측정 코드](../../frontend/src/features/board/model/boardMeasurement.ts): 활성화되면 전체 feature의 좌표 서명·식별 정보·측정용 속성을 만들고, render 이벤트에서 화면 도형을 조회한다. 측정 자체에도 비용이 있다.
+4. [측정 코드](../../frontend/src/shared/model/boardMeasurement.ts): 활성화되면 전체 feature의 좌표 서명, 식별 정보, 측정용 속성을 만들고, render 이벤트에서 화면 도형을 조회한다. 측정 자체에도 비용이 있다.
 
 페이지 루프는 지도 갱신 완료를 `await`하지 않는다. 지도 worker·렌더링 시간 전체를 HTTP 요청 전 대기 시간으로 더해서는 안 된다. 다만 같은 메인 스레드에서 수행되는 자료 조립·계측·지도 처리 때문에 다른 JavaScript 작업이 늦어질 수 있다.
 
