@@ -1,6 +1,7 @@
 package com.surimap.api.service.marker;
 
 import com.surimap.api.service.marker.request.MarkerDeleteServiceRequest;
+import com.surimap.api.service.marker.request.MarkerMutationLegacyRequestBody;
 import com.surimap.api.service.marker.request.MarkerUpdateServiceRequest;
 import com.surimap.api.service.marker.response.MarkerMutationServiceResponse;
 import com.surimap.api.service.marker.response.MarkersServiceResponse;
@@ -8,23 +9,16 @@ import com.surimap.api.service.marker.response.MarkersServiceResponse.MarkerPhot
 import com.surimap.api.service.marker.response.MarkersServiceResponse.MarkerServiceResponse;
 import com.surimap.client.storage.ObjectStoragePort;
 import com.surimap.domain.marker.Marker;
-import com.surimap.domain.marker.MarkerAccessMapper;
 import com.surimap.domain.marker.MarkerMapper;
 import com.surimap.domain.marker.MarkerMapper.AttachedPhotoRow;
-import com.surimap.domain.marker.MarkerMutationLegacyRequestBody;
+import com.surimap.domain.marker.MarkerMutationService;
 import com.surimap.domain.marker.MarkerStatus;
 import com.surimap.domain.marker.MarkerType;
-import com.surimap.domain.marker.MarkerWriteAccessData;
-import com.surimap.domain.marker.MarkerWriteAccessValidator;
 import com.surimap.global.auth.SuriMapAuthentication;
 import com.surimap.global.error.BusinessException;
 import com.surimap.global.error.ErrorCode;
-import com.surimap.global.event.MarkerEventPayload;
-import com.surimap.global.event.MarkerEventPublisher;
-import com.surimap.global.geometry.GeoJsonPoint;
 import com.surimap.sync.idempotency.IdempotentResponseCache;
 import com.surimap.sync.idempotency.IdempotentResponseCache.ResponseMetadata;
-import java.time.Clock;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -32,7 +26,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
-import org.locationtech.jts.geom.Point;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -41,10 +34,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class MarkerService {
 
     private final MarkerMapper markerMapper;
-    private final MarkerAccessMapper markerAccessMapper;
-    private final MarkerWriteAccessValidator markerWriteAccessValidator;
-    private final MarkerEventPublisher markerEventPublisher;
-    private final Clock clock;
+    private final MarkerMutationService markerMutationService;
     private final IdempotentResponseCache idempotentResponseCache;
 
     private final ObjectProvider<ObjectStoragePort> objectStoragePort;
@@ -52,17 +42,11 @@ public class MarkerService {
     public MarkerService(
             ObjectProvider<ObjectStoragePort> objectStoragePort,
             MarkerMapper markerMapper,
-            MarkerAccessMapper markerAccessMapper,
-            MarkerWriteAccessValidator markerWriteAccessValidator,
-            MarkerEventPublisher markerEventPublisher,
-            Clock clock,
+            MarkerMutationService markerMutationService,
             IdempotentResponseCache idempotentResponseCache) {
         this.objectStoragePort = objectStoragePort;
         this.markerMapper = markerMapper;
-        this.markerAccessMapper = markerAccessMapper;
-        this.markerWriteAccessValidator = markerWriteAccessValidator;
-        this.markerEventPublisher = markerEventPublisher;
-        this.clock = clock;
+        this.markerMutationService = markerMutationService;
         this.idempotentResponseCache = idempotentResponseCache;
     }
 
@@ -91,27 +75,15 @@ public class MarkerService {
     }
 
     private MarkerMutationServiceResponse updateMarker(MarkerUpdateServiceRequest request) {
-        UUID markerId = request.getMarkerId();
-        Marker current = requireMutationAccess(markerId, request.getAuthentication());
-        // 기존 오류 우선순위인 버전 → 유형 → 좌표 → 메모 순서를 유지한다.
-        current.requireVersion(request.getVersion());
-        Marker.validateType(request.getType());
-        GeoJsonPoint location = resolveUpdateLocation(current, request);
-        current.update(
-                request.getVersion(), request.getType(), location.toPoint(), request.getMemo());
-        int updated = markerMapper.updateMarker(current, request.getVersion());
-        requireSingleRowUpdated(updated);
-
-        MarkerEventPayload eventPayload =
-                createPublishPayload(
-                        current,
-                        MarkerStatus.UPDATED,
-                        current.getVersion(),
-                        current.getMarkerType(),
-                        location);
-        markerEventPublisher.publish("MARKER_UPDATED", eventPayload);
-
-        return MarkerMutationServiceResponse.from(current);
+        return MarkerMutationServiceResponse.from(
+                markerMutationService.update(
+                        request.getMarkerId(),
+                        request.getAuthentication().accountId(),
+                        Marker::isReferenceMarker,
+                        request.getVersion(),
+                        request.getType(),
+                        request.getLocation(),
+                        request.getMemo()));
     }
 
     @Transactional
@@ -135,36 +107,12 @@ public class MarkerService {
     }
 
     private MarkerMutationServiceResponse deleteMarker(MarkerDeleteServiceRequest request) {
-        UUID markerId = request.getMarkerId();
-        Marker current = requireMutationAccess(markerId, request.getAuthentication());
-        current.delete(request.getVersion());
-        int updated = markerMapper.deleteMarker(current, request.getVersion());
-        requireSingleRowUpdated(updated);
-
-        MarkerEventPayload eventPayload =
-                createPublishPayload(
-                        current, MarkerStatus.DELETED, current.getVersion(), null, null);
-        markerEventPublisher.publish("MARKER_DELETED", eventPayload);
-
-        return MarkerMutationServiceResponse.from(current);
-    }
-
-    private Marker requireMutationAccess(UUID markerId, SuriMapAuthentication authentication) {
-        Marker marker =
-                markerMapper
-                        .findById(markerId)
-                        .filter(saved -> !saved.isDeleted())
-                        .orElseThrow(() -> new BusinessException(ErrorCode.INCIDENT_ACCESS_DENIED));
-        MarkerWriteAccessData accessData =
-                markerAccessMapper.findWriteAccessData(
-                        marker.getIncidentId(),
-                        marker.getOperationalPeriodId(),
-                        authentication.accountId());
-        markerWriteAccessValidator.validateIncidentAccess(accessData);
-        if (!marker.isReferenceMarker()) {
-            throw new BusinessException(ErrorCode.INCIDENT_ACCESS_DENIED);
-        }
-        return marker;
+        return MarkerMutationServiceResponse.from(
+                markerMutationService.delete(
+                        request.getMarkerId(),
+                        request.getAuthentication().accountId(),
+                        Marker::isReferenceMarker,
+                        request.getVersion()));
     }
 
     private void requireMarkerId(UUID markerId) {
@@ -190,40 +138,6 @@ public class MarkerService {
         if (idempotencyKey == null || idempotencyKey.isBlank()) {
             throw new BusinessException(ErrorCode.WRITE_CONFLICT);
         }
-    }
-
-    private GeoJsonPoint resolveUpdateLocation(Marker current, MarkerUpdateServiceRequest request) {
-        if (request.getLocation() == null) {
-            return GeoJsonPoint.from(current.getLocation());
-        }
-        GeoJsonPoint roundedLocation = request.getLocation().roundToSixDecimals();
-        Point location = roundedLocation.toPoint();
-        Marker.validateLocation(location);
-        return roundedLocation;
-    }
-
-    private void requireSingleRowUpdated(int updated) {
-        if (updated != 1) {
-            throw new BusinessException(ErrorCode.WRITE_CONFLICT);
-        }
-    }
-
-    private MarkerEventPayload createPublishPayload(
-            Marker marker,
-            MarkerStatus status,
-            long version,
-            String markerType,
-            GeoJsonPoint location) {
-        return MarkerEventPayload.builder()
-                .id(marker.getId())
-                .incidentId(marker.getIncidentId())
-                .opId(marker.getOperationalPeriodId())
-                .status(status.name())
-                .version(version)
-                .type(markerType)
-                .location(location)
-                .serverTs(clock.instant())
-                .build();
     }
 
     private ResponseMetadata metadataFor(MarkerMutationServiceResponse response) {

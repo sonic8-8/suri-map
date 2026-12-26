@@ -102,12 +102,7 @@ class SchedulingSyncClient(
 // 기록마다 작성 계정의 토큰으로 전송하는 replay다. 작성 계정이 로그인해 있으면 화면 세션의 토큰이 쓰인다.
 // 작성 계정이 로그아웃했으면 그 계정의 offline token이 쓰인다.
 fun createAuthorAwareOutboxReplay(context: Context, apiBaseUrl: String): RoomOutboxReplay {
-    val accessTokens =
-        OutboxAccessTokens(
-            screenSessions = OidcSessionStateStore(context),
-            offlineTokens = OfflineTokenStore(context),
-            keycloak = KeycloakTokenClient()
-        )
+    val accessTokens = createOutboxAccessTokens(context)
     return RoomOutboxReplay(
         outboxDao = SuriMapDatabaseProvider.database(context).outboxDao(),
         senderForAuthor =
@@ -121,6 +116,12 @@ fun createAuthorAwareOutboxReplay(context: Context, apiBaseUrl: String): RoomOut
         enableRetryJitter = !BuildConfig.DEBUG
     )
 }
+
+fun createOutboxAccessTokens(context: Context): OutboxAccessTokens = OutboxAccessTokens(
+    screenSessions = OidcSessionStateStore(context),
+    offlineTokens = OfflineTokenStore(context),
+    keycloak = KeycloakTokenClient()
+)
 
 fun authorOutboxSenders(
     accessTokenFor: suspend (authorAccountId: String?) -> AuthorAccessToken,

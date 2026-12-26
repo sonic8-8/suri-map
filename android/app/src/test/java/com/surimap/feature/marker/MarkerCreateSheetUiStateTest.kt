@@ -45,6 +45,27 @@ class MarkerCreateSheetUiStateTest {
     }
 
     @Test
+    fun unsavedPhotosAreAnnouncedWithoutBlockingSave() {
+        val state = MarkerCreateSheetUiState.default().copy(unsavedPhotoCount = 2)
+
+        assertTrue(state.canSave)
+        assertTrue(state.visibleText().any { it.contains("저장하지 못한 마커의 사진이 2장") })
+        assertFalse(MarkerCreateSheetUiState.default().visibleText().any { it.contains("저장하지 못한 마커") })
+    }
+
+    @Test
+    fun photosCannotBeAddedWhileMarkerIsSaving() {
+        val editing = MarkerCreateSheetUiState.default().copy(unsavedPhotoCount = 1)
+        val saving = editing.copy(saveStatus = MarkerSaveStatus.Saving)
+        val failed = editing.copy(saveStatus = MarkerSaveStatus.Failed)
+
+        assertTrue(editing.canAttachPhoto)
+        assertFalse(saving.canAttachPhoto)
+        assertEquals(null, saving.photoLimitWarning)
+        assertTrue(failed.canAttachPhoto)
+    }
+
+    @Test
     fun manualLocationAdjustmentKeepsChosenPointForMarkerPayload() {
         val state =
             MarkerCreateSheetUiState.default(selectedType = MarkerType.CLUE)
@@ -86,7 +107,7 @@ class MarkerCreateSheetUiStateTest {
     fun offlinePendingDoesNotOpenBlockedOutboxDiagnostic() {
         val pending = MarkerCreateSheetUiState.offlinePending()
 
-        assertEquals(MarkerSaveStatus.PendingOutbox, pending.saveStatus)
+        assertEquals(MarkerSaveStatus.PendingSync, pending.saveStatus)
         assertFalse(pending.opensBlockedOutbox)
         assertTrue(pending.visibleText().any { it.contains("오프라인 저장됨") })
         assertTrue(pending.visibleText().any { it.contains("전송 대기") })

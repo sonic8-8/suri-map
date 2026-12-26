@@ -22,6 +22,9 @@ interface OutboxDao {
     @Query("SELECT * FROM android_outbox_row WHERE outbox_id = :outboxId")
     suspend fun findById(outboxId: String): OutboxEntity?
 
+    @Query("SELECT * FROM android_outbox_row WHERE outbox_id = :outboxId")
+    fun observeById(outboxId: String): Flow<OutboxEntity?>
+
     @Query("SELECT * FROM android_outbox_row WHERE idempotency_key = :idempotencyKey LIMIT 1")
     suspend fun findByIdempotencyKey(idempotencyKey: String): OutboxEntity?
 
@@ -162,11 +165,20 @@ interface OutboxDao {
     ): Int
 
     // 미전송 기록은 서버 반영을 확인받지 못한 기록이다. 최종 실패한 기록도 미전송 기록에 든다.
+    // 아직 첨부 요청을 만들지 못한 사진도 작성 계정의 토큰으로 올려야 하므로 함께 센다.
     @Query(
         """
-        SELECT COUNT(*) FROM android_outbox_row
-        WHERE author_account_id = :authorAccountId
-          AND idempotency_status IN ('PENDING', 'SENDING', 'FAILED_RETRYABLE', 'FAILED_FINAL')
+        SELECT
+          (
+            SELECT COUNT(*) FROM android_outbox_row
+            WHERE author_account_id = :authorAccountId
+              AND idempotency_status IN ('PENDING', 'SENDING', 'FAILED_RETRYABLE', 'FAILED_FINAL')
+          ) + (
+            SELECT COUNT(*) FROM marker_photo_upload
+            WHERE author_account_id = :authorAccountId
+              AND purpose = 'ATTACH'
+              AND outbox_id IS NULL
+          )
         """
     )
     suspend fun countUnsentRowsByAuthor(authorAccountId: String): Int

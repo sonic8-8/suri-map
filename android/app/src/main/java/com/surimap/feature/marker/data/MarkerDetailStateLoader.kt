@@ -1,5 +1,7 @@
 package com.surimap.feature.marker.data
 
+import com.surimap.core.database.LocalMarkerDao
+import com.surimap.core.database.LocalMarkerEntity
 import com.surimap.core.marker.MarkerReadQuery
 import com.surimap.core.marker.MarkerRepository
 import com.surimap.core.network.SuriMapApiResponse
@@ -8,7 +10,14 @@ import com.surimap.feature.marker.ui.MarkerDetailPhotoUiState
 import com.surimap.feature.marker.ui.MarkerDetailUiState
 import com.surimap.feature.marker.ui.MarkerSaveStatus
 import com.surimap.feature.marker.ui.MarkerType
+import com.surimap.feature.search.data.CACHE_SOURCE_INITIAL_MARKERS
+import com.surimap.feature.search.data.CACHE_SOURCE_LIVE_MARKERS
+import com.surimap.feature.search.data.SearchMapResponseCache
+import com.surimap.feature.search.data.SearchMapSessionContext
+import java.time.Instant
 import java.util.Locale
+import kotlinx.coroutines.CancellationException
+import org.json.JSONArray
 import org.json.JSONObject
 
 data class MarkerDetailSessionContext(
@@ -21,41 +30,116 @@ data class MarkerDetailSessionContext(
 )
 
 class MarkerDetailStateLoader(
+    private val responseCache: SearchMapResponseCache? = null,
+    private val localMarkerDao: LocalMarkerDao? = null,
     private val markerRead: suspend (MarkerReadQuery) -> SuriMapApiResponse = { query ->
         MarkerRepository().listMarkers(query)
     }
 ) {
+    // 서버 응답을 수색 지도 캐시에 저장한 뒤 로컬 자료로 화면 상태를 만든다. 서버 조회가 실패하면 저장해 둔 자료가 쓰인다.
     suspend fun load(context: MarkerDetailSessionContext): MarkerDetailUiState {
         val markerId =
             context.markerId?.takeIf(String::isNotBlank) ?: return MarkerDetailUiState.unavailable("marker-id-missing")
         val incidentId =
             context.incidentId?.takeIf(String::isNotBlank) ?: return MarkerDetailUiState.unavailable(markerId)
-        val response =
-            runCatching {
-                markerRead(
-                    MarkerReadQuery(
-                        incidentId = incidentId,
-                        opId = context.opId?.takeIf(String::isNotBlank)
-                    )
-                )
-            }.getOrNull()
-                ?: return MarkerDetailUiState.unavailable(markerId)
-        if (!response.isSuccessful || response.body.isNullOrBlank()) {
-            return MarkerDetailUiState.unavailable(markerId)
+        val serverBody = readServerMarkers(context, incidentId)
+        if (serverBody != null) {
+            saveServerMarkers(context, serverBody)
         }
-        val root =
-            runCatching { JSONObject(response.body) }.getOrNull() ?: return MarkerDetailUiState.unavailable(markerId)
-        val markers =
-            root.optJSONArray("markers") ?: root.optJSONArray("items")
-                ?: return MarkerDetailUiState.unavailable(markerId)
-        repeat(markers.length()) { index ->
-            val marker = markers.optJSONObject(index) ?: return@repeat
-            if (marker.optString("id") == markerId) {
-                return marker.toDetailState(context)
-            }
-        }
-        return MarkerDetailUiState.unavailable(markerId)
+        return localState(context, incidentId, markerId, serverBody) ?: MarkerDetailUiState.unavailable(markerId)
     }
+
+    suspend fun cached(context: MarkerDetailSessionContext): MarkerDetailUiState? {
+        val markerId = context.markerId?.takeIf(String::isNotBlank) ?: return null
+        val incidentId = context.incidentId?.takeIf(String::isNotBlank) ?: return null
+        return localState(context, incidentId, markerId, serverBody = null)
+    }
+
+    private suspend fun readServerMarkers(context: MarkerDetailSessionContext, incidentId: String): String? {
+        val response =
+            try {
+                markerRead(MarkerReadQuery(incidentId = incidentId, opId = context.opId?.takeIf(String::isNotBlank)))
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (_: Exception) {
+                return null
+            }
+        return response.body?.takeIf { body -> response.isSuccessful && body.markers(LIVE_MARKER_FIELDS) != null }
+    }
+
+    // revision을 그대로 두면 수색 지도에서는 서버의 revision이 바뀌었을 때만 마커를 다시 받는다.
+    private suspend fun saveServerMarkers(context: MarkerDetailSessionContext, body: String) {
+        val cache = responseCache ?: return
+        val mapContext = context.toSearchMapContext()
+        cache.upsertIfChanged(
+            context = mapContext,
+            source = CACHE_SOURCE_LIVE_MARKERS,
+            body = body,
+            sourceRevision = cache.revisions(mapContext)[CACHE_SOURCE_LIVE_MARKERS]
+        )
+    }
+
+    // 응답이 너무 커서 캐시에 남지 않으면 방금 받은 응답이 쓰인다.
+    private suspend fun localState(
+        context: MarkerDetailSessionContext,
+        incidentId: String,
+        markerId: String,
+        serverBody: String?
+    ): MarkerDetailUiState? {
+        val mapContext = context.toSearchMapContext()
+        val liveBody = responseCache?.read(mapContext, CACHE_SOURCE_LIVE_MARKERS) ?: serverBody
+        val markers =
+            if (liveBody != null) {
+                liveBody.markers(LIVE_MARKER_FIELDS)
+            } else {
+                responseCache?.read(mapContext, CACHE_SOURCE_INITIAL_MARKERS)?.markers(INITIAL_MARKER_FIELDS)
+            }
+        return markers?.findMarker(markerId)?.toDetailState(context)
+            ?: localMarkerState(context, incidentId, markerId, includeAcked = serverBody == null)
+    }
+
+    // 전송을 마친 마커는 서버 응답이 없을 때만 찾는다. 서버 응답에 없으면 서버에서 지워진 마커다.
+    private suspend fun localMarkerState(
+        context: MarkerDetailSessionContext,
+        incidentId: String,
+        markerId: String,
+        includeAcked: Boolean
+    ): MarkerDetailUiState? {
+        val policePhoneId = context.policePhoneId?.takeIf(String::isNotBlank) ?: return null
+        val marker =
+            localMarkerDao?.findVisibleToAccount(markerId, incidentId, policePhoneId, context.accountId, includeAcked)
+                ?: return null
+        // 업무폰에만 있는 자료에는 서버 버전이 없어 수정하거나 삭제할 수 없다.
+        return marker.toMarkerJson(context.accountId).toDetailState(context).copy(canEditByContext = false)
+    }
+
+    private fun MarkerDetailSessionContext.toSearchMapContext(): SearchMapSessionContext = SearchMapSessionContext(
+        incidentId = incidentId,
+        currentOpId = opId,
+        currentDutyShiftId = null,
+        policePhoneId = policePhoneId,
+        accountId = accountId
+    )
+
+    private fun String.markers(fields: List<String>): JSONArray? {
+        val root = runCatching { JSONObject(this) }.getOrNull() ?: return null
+        return fields.firstNotNullOfOrNull(root::optJSONArray)
+    }
+
+    private fun JSONArray.findMarker(markerId: String): JSONObject? = (0 until length())
+        .mapNotNull(::optJSONObject)
+        .firstOrNull { marker ->
+            marker.optString("id") == markerId && !marker.optString("status").equals("DELETED", ignoreCase = true)
+        }
+
+    private fun LocalMarkerEntity.toMarkerJson(accountId: String?): JSONObject = JSONObject()
+        .put("id", localMarkerId)
+        .put("accountId", accountId.orEmpty())
+        .put("type", type)
+        .put("status", syncStatus)
+        .put("location", JSONObject().put("type", "Point").put("coordinates", JSONArray(listOf(lon, lat))))
+        .put("memo", memo.orEmpty())
+        .put("occurredAt", Instant.ofEpochMilli(createdAtMillis).toString())
 
     private fun JSONObject.toDetailState(context: MarkerDetailSessionContext): MarkerDetailUiState {
         val markerId = optString("id")
@@ -141,6 +225,11 @@ class MarkerDetailStateLoader(
         "FAILED", "FAILED_FINAL", "FAILED_RETRYABLE" -> MarkerDetailPhotoStatus.Failed
         else -> MarkerDetailPhotoStatus.Attached
     }
+
+    private companion object {
+        val LIVE_MARKER_FIELDS = listOf("markers", "items")
+        val INITIAL_MARKER_FIELDS = listOf("initialMarkers", "markers")
+    }
 }
 
 private fun String.toSafeAccountLabel(): String = if (isBlank()) {
@@ -162,7 +251,7 @@ private fun Long.toVersionLabel(): String = if (this > 0L) {
 
 private fun String.toMarkerSyncLabel(): String = when (uppercase()) {
     "ACTIVE", "ACKED", "SYNCED" -> "동기화"
-    "PENDING", "PENDING_SYNC" -> "전송 대기"
+    "PENDING", "PENDING_SYNC", "PENDING_LOCAL", "PENDING_SEND", "SENDING" -> "전송 대기"
     "FAILED", "FAILED_RETRYABLE", "FAILED_FINAL" -> "전송 확인 필요"
     else -> ifBlank { "조회됨" }
 }

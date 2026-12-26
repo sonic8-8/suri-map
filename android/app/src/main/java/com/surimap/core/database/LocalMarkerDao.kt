@@ -32,6 +32,27 @@ interface LocalMarkerDao {
         accountId: String?
     ): List<LocalMarkerEntity>
 
+    @Query(
+        """
+        SELECT local_marker.* FROM local_marker
+        INNER JOIN android_outbox_row
+          ON android_outbox_row.outbox_id = local_marker.outbox_id
+        WHERE local_marker.local_marker_id = :localMarkerId
+          AND local_marker.incident_id = :incidentId
+          AND local_marker.police_phone_id = :policePhoneId
+          AND (:includeAcked OR android_outbox_row.idempotency_status NOT IN ('ACKED', 'PURGED'))
+          AND $OUTBOX_ROW_VISIBLE_TO_ACCOUNT
+        LIMIT 1
+        """
+    )
+    suspend fun findVisibleToAccount(
+        localMarkerId: String,
+        incidentId: String,
+        policePhoneId: String,
+        accountId: String?,
+        includeAcked: Boolean
+    ): LocalMarkerEntity?
+
     @Query("SELECT * FROM local_marker WHERE local_marker_id = :localMarkerId LIMIT 1")
     suspend fun findById(localMarkerId: String): LocalMarkerEntity?
 

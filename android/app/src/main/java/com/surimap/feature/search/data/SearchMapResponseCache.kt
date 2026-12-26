@@ -198,6 +198,8 @@ class RoomSearchMapResponseCache(
 
 internal const val CACHE_SOURCE_SEARCH_PATHS = "search_paths"
 internal const val CACHE_SOURCE_OVERALL_SEARCH_AREA = "overall_search_area"
+internal const val CACHE_SOURCE_LIVE_MARKERS = "live_markers"
+internal const val CACHE_SOURCE_INITIAL_MARKERS = "initial_markers"
 
 // 응답 전체를 한 번에 JSONObject로 만들면 OOM이 날 수 있다. 그래서 수색 경로를 하나씩 해석하게 했다.
 // 결과가 false면 JSON이 잘못됐거나 수색 경로 목록이 없는 응답이다. 이때는 이미 넘어온 수색 경로도 쓰지 않는다.

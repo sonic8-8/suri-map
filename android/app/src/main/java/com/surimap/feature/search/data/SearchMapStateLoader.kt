@@ -1421,8 +1421,6 @@ class SearchMapStateLoader(
     private companion object {
         const val CACHE_SOURCE_INCIDENT_DETAIL = "incident_detail"
         const val CACHE_SOURCE_OP_SEARCH_AREAS = "op_search_areas"
-        const val CACHE_SOURCE_LIVE_MARKERS = "live_markers"
-        const val CACHE_SOURCE_INITIAL_MARKERS = "initial_markers"
         const val MILLIS_PER_MINUTE = 60_000L
         const val POINT_VIEWPORT_DELTA = 0.003
         val KstDateTimeFormatter: DateTimeFormatter =

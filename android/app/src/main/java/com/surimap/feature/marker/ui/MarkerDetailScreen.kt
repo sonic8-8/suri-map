@@ -1,7 +1,5 @@
 package com.surimap.feature.marker.ui
 
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -27,7 +25,9 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -40,6 +40,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.surimap.feature.marker.data.MarkerPhotoImage
+import com.surimap.feature.marker.data.MarkerPhotoImageLoader
 import com.surimap.ui.components.PoliAppBar
 import com.surimap.ui.components.PoliBanner
 import com.surimap.ui.components.PoliBannerVariant
@@ -61,10 +63,7 @@ import com.surimap.ui.theme.PoliFgPrimary
 import com.surimap.ui.theme.PoliFgSecondary
 import com.surimap.ui.theme.PoliOverlayDim
 import com.surimap.ui.theme.SuriMapTheme
-import java.net.URL
 import java.util.Locale
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 enum class MarkerDetailPhotoStatus(val label: String) {
     Attached("첨부됨"),
@@ -82,7 +81,9 @@ data class MarkerDetailPhotoUiState(
     val sizeBytes: Long? = null,
     val attachedAtLabel: String? = null,
     val photoUrl: String? = null,
-    val thumbnailUrl: String? = null
+    val thumbnailUrl: String? = null,
+    // 이 업무폰에서 올리고 있는 사진에만 있다.
+    val uploadId: String? = null
 ) {
     val viewUrl: String? = photoUrl?.takeIf(String::isNotBlank) ?: thumbnailUrl?.takeIf(String::isNotBlank)
     val previewUrl: String? = thumbnailUrl?.takeIf(String::isNotBlank) ?: photoUrl?.takeIf(String::isNotBlank)
@@ -138,13 +139,7 @@ data class MarkerDetailUiState(
         if (loading) {
             "불러오는 중"
         } else {
-            when (mutationStatus) {
-                MarkerSaveStatus.Editing -> syncLabel
-                MarkerSaveStatus.Saving -> "저장 중"
-                MarkerSaveStatus.PendingOutbox -> "오프라인 저장됨 · 전송 대기"
-                MarkerSaveStatus.Saved -> "저장 완료"
-                MarkerSaveStatus.Failed -> "저장 실패"
-            }
+            if (mutationStatus == MarkerSaveStatus.Editing) syncLabel else mutationStatus.label
         }
 
     fun visibleText(): List<String> = buildList {
@@ -351,12 +346,11 @@ fun MarkerDetailScreen(
                     state.statusNoticeLabel?.let { notice ->
                         PoliBanner(
                             text = notice,
-                            variant = if (state.mutationStatus ==
-                                MarkerSaveStatus.Failed
-                            ) {
-                                PoliBannerVariant.Bad
-                            } else {
-                                PoliBannerVariant.Info
+                            variant =
+                            when (state.mutationStatus) {
+                                MarkerSaveStatus.Failed, MarkerSaveStatus.FinalError -> PoliBannerVariant.Bad
+                                MarkerSaveStatus.RetryableError -> PoliBannerVariant.Warn
+                                else -> PoliBannerVariant.Info
                             }
                         )
                     }
@@ -648,50 +642,50 @@ private fun PhotoDetailRow(
 }
 
 @Composable
-private fun MarkerPhotoPreview(photo: MarkerDetailPhotoUiState) {
+private fun MarkerPhotoPreview(
+    photo: MarkerDetailPhotoUiState,
+    imageLoader: MarkerPhotoImageLoader = remember { MarkerPhotoImageLoader() }
+) {
     val previewUrl = photo.previewUrl?.takeIf(String::isNotBlank) ?: return
-    val bitmapState =
-        produceState<Bitmap?>(initialValue = null, previewUrl) {
-            value = loadMarkerPhotoBitmap(previewUrl)
-        }
-    val bitmap = bitmapState.value
-    if (bitmap == null) {
-        Surface(
-            modifier = Modifier.fillMaxWidth().heightIn(min = 144.dp),
-            shape = MaterialTheme.shapes.medium,
-            color = PoliBgInput,
-            border = BorderStroke(1.dp, PoliBorder)
-        ) {
-            Box(modifier = Modifier.fillMaxWidth().padding(PoliDimens.Space4), contentAlignment = Alignment.Center) {
-                Text(text = "사진 불러오는 중", style = MaterialTheme.typography.bodyMedium, color = PoliFgMuted)
-            }
-        }
-        return
+    val image by produceState<MarkerPhotoImage>(initialValue = MarkerPhotoImage.Loading, previewUrl, imageLoader) {
+        value = MarkerPhotoImage.Loading
+        value = imageLoader.load(previewUrl)
     }
-    Image(
-        bitmap = bitmap.asImageBitmap(),
-        contentDescription = "${photo.label} 미리보기",
-        modifier =
-        Modifier
-            .fillMaxWidth()
-            .heightIn(min = 160.dp, max = 260.dp)
-            .clip(MaterialTheme.shapes.medium),
-        contentScale = ContentScale.Crop
-    )
+    when (val current = image) {
+        MarkerPhotoImage.Loading -> MarkerPhotoPreviewMessage("사진 불러오는 중")
+        MarkerPhotoImage.Failed -> MarkerPhotoPreviewMessage("사진을 불러오지 못했습니다")
+        is MarkerPhotoImage.Loaded ->
+            Image(
+                bitmap = current.bitmap.asImageBitmap(),
+                contentDescription = "${photo.label} 미리보기",
+                modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 160.dp, max = 260.dp)
+                    .clip(MaterialTheme.shapes.medium),
+                contentScale = ContentScale.Crop
+            )
+    }
+}
+
+@Composable
+private fun MarkerPhotoPreviewMessage(message: String) {
+    Surface(
+        modifier = Modifier.fillMaxWidth().heightIn(min = 144.dp),
+        shape = MaterialTheme.shapes.medium,
+        color = PoliBgInput,
+        border = BorderStroke(1.dp, PoliBorder)
+    ) {
+        Box(modifier = Modifier.fillMaxWidth().padding(PoliDimens.Space4), contentAlignment = Alignment.Center) {
+            Text(text = message, style = MaterialTheme.typography.bodyMedium, color = PoliFgMuted)
+        }
+    }
 }
 
 private fun Long.toFileSizeLabel(): String = when {
     this >= 1_048_576L -> String.format(Locale.US, "%.1fMB", this / 1_048_576.0)
     this >= 1_024L -> String.format(Locale.US, "%.1fKB", this / 1_024.0)
     else -> "${this}B"
-}
-
-private suspend fun loadMarkerPhotoBitmap(url: String): Bitmap? = withContext(Dispatchers.IO) {
-    runCatching {
-        URL(url).openStream().use { input ->
-            BitmapFactory.decodeStream(input)
-        }
-    }.getOrNull()
 }
 
 @Composable
@@ -810,21 +804,18 @@ private val MarkerDetailPhotoUiState.fieldDetailLabel: String
 
 private val MarkerDetailUiState.mutationStatusVariant: PoliChipVariant
     get() =
-        when (mutationStatus) {
-            MarkerSaveStatus.Editing -> PoliChipVariant.Good
-            MarkerSaveStatus.Saving -> PoliChipVariant.Outbox
-            MarkerSaveStatus.PendingOutbox -> PoliChipVariant.Warn
-            MarkerSaveStatus.Saved -> PoliChipVariant.Good
-            MarkerSaveStatus.Failed -> PoliChipVariant.Bad
-        }
+        if (mutationStatus == MarkerSaveStatus.Editing) PoliChipVariant.Good else mutationStatus.chipVariant
 
 private val MarkerDetailUiState.statusNoticeLabel: String?
     get() =
         when (mutationStatus) {
             MarkerSaveStatus.Editing -> null
             MarkerSaveStatus.Saving -> "저장 중입니다."
-            MarkerSaveStatus.PendingOutbox -> "저장했습니다. 연결되면 자동 전송됩니다."
-            MarkerSaveStatus.Saved -> "저장했습니다."
+            MarkerSaveStatus.PendingSync -> "저장했습니다. 연결되면 자동 전송됩니다."
+            MarkerSaveStatus.Syncing -> "서버로 보내고 있습니다."
+            MarkerSaveStatus.Synced -> "서버에 반영했습니다."
+            MarkerSaveStatus.RetryableError -> "아직 서버로 보내지 못했습니다. 자동으로 다시 보냅니다."
+            MarkerSaveStatus.FinalError -> "서버에 반영하지 못했습니다. 미전송 기록 화면에서 확인하세요."
             MarkerSaveStatus.Failed -> "저장하지 못했습니다. 다시 시도하세요."
         }
 

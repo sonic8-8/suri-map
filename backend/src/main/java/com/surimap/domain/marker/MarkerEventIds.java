@@ -1,4 +1,4 @@
-package com.surimap.global.event;
+package com.surimap.domain.marker;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Objects;

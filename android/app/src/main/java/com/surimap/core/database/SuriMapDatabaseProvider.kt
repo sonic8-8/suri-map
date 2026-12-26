@@ -25,7 +25,8 @@ object SuriMapDatabaseProvider {
                 MIGRATION_7_8,
                 MIGRATION_8_9,
                 MIGRATION_9_10,
-                MIGRATION_10_11
+                MIGRATION_10_11,
+                MIGRATION_11_12
             )
             .build().also { database ->
                 instance = database
@@ -312,6 +313,42 @@ object SuriMapDatabaseProvider {
                     """.trimIndent()
                 )
                 db.execSQL("DELETE FROM `android_outbox_row` WHERE `dependency_group` = 'PACKAGE_INSTALLATION'")
+            }
+        }
+
+    internal val MIGRATION_11_12 =
+        object : Migration(11, 12) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `marker_photo_upload` (
+                        `upload_id` TEXT NOT NULL,
+                        `purpose` TEXT NOT NULL,
+                        `marker_id` TEXT NOT NULL,
+                        `incident_id` TEXT NOT NULL,
+                        `op_id` TEXT NOT NULL,
+                        `police_phone_id` TEXT NOT NULL,
+                        `author_account_id` TEXT NOT NULL,
+                        `file_path` TEXT NOT NULL,
+                        `content_type` TEXT NOT NULL,
+                        `size_bytes` INTEGER NOT NULL,
+                        `width` INTEGER,
+                        `height` INTEGER,
+                        `upload_url_key` TEXT NOT NULL,
+                        `status` TEXT NOT NULL,
+                        `photo_id` TEXT,
+                        `outbox_id` TEXT,
+                        `created_at_millis` INTEGER NOT NULL,
+                        PRIMARY KEY(`upload_id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE INDEX IF NOT EXISTS `idx_marker_photo_upload_marker`
+                    ON `marker_photo_upload` (`marker_id`)
+                    """.trimIndent()
+                )
             }
         }
 

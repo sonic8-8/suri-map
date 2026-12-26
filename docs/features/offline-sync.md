@@ -15,6 +15,7 @@
 - **작성 계정 저장 (2026-11-27 #63, Android JVM 테스트와 Room migration 테스트로 확인)**: 마커, 수색 경로와 GPS 묶음, 근무, 인수인계 메모를 만들면 그때 로그인해 있던 계정이 outbox 기록의 작성 계정(`author_account_id`)으로 저장된다. 이 열은 Room 버전 8 migration에서 더해진다. migration 전에 만든 기록은 남는다. 이 기록의 작성 계정은 비어 있다.
 - 수색 구역 경계 알림의 outbox 기록에도 작성 계정이 저장된다(2026-11-27 #63, Android JVM 테스트로 확인). 경계 알림은 Backend에서 토큰의 계정으로 배정 구역을 확인한 뒤 저장된다. 그래서 다른 계정의 토큰으로 전송되면 다른 사람의 알림으로 저장되거나 거절된다.
 - 오프라인 패키지 설치 상태 보고는 제거되어 Outbox와 서버에 저장되지 않는다. Room 10→11 migration에서 기존 `PACKAGE_INSTALLATION` Outbox 행과 그 초안만 지워진다. 작성 계정이 비어 있는 옛 기록은 전송할 때 로그인해 있는 계정의 토큰으로 전송된다.
+- Room 11→12 migration에서 사진 업로드 작업이 보관되는 `marker_photo_upload` 테이블이 더해진다(2026-12-23 #92, Room migration 테스트로 확인). 기존 데이터는 그대로 남는다.
 - **작성 계정의 토큰으로 전송 (2026-11-27 #63, 가짜 Keycloak 응답을 쓰는 Android JVM 테스트로 확인)**: 전송 대상 기록은 기록마다 작성 계정의 토큰으로 전송된다([RoomOutboxReplay](../../android/app/src/main/java/com/surimap/core/sync/RoomLocalSyncServices.kt)). 전송 대상 기록은 미전송 기록 가운데 `FAILED_FINAL`이 아닌 기록이다. 토큰은 [OutboxAccessTokens](../../android/app/src/main/java/com/surimap/core/auth/OutboxAccessTokens.kt)에서 작성 계정의 상태로 정해진다.
 
 | 작성 계정의 상태 | 전송에 쓰는 토큰 |
@@ -44,6 +45,7 @@
 
 - 이 규칙은 다음 표시에 적용된다.
   - 수색 지도의 미전송 마커
+  - 마커 상세의 미전송 마커와 업로드 중인 사진
   - 수색 지도와 사건 홈의 전송 대기와 재전송을 합친 건수, 처리 불가 건수와 처리 불가 알림
   - 사건 홈의 "미전송 진단 보기" 버튼
   - 수색 지도의 "미전송 기록 적체" 경고와 "오프라인 기록 중" 경고

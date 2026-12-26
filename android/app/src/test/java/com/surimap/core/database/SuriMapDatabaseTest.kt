@@ -701,7 +701,8 @@ class SuriMapDatabaseTest {
                 SuriMapDatabaseProvider.MIGRATION_7_8,
                 SuriMapDatabaseProvider.MIGRATION_8_9,
                 SuriMapDatabaseProvider.MIGRATION_9_10,
-                SuriMapDatabaseProvider.MIGRATION_10_11
+                SuriMapDatabaseProvider.MIGRATION_10_11,
+                SuriMapDatabaseProvider.MIGRATION_11_12
             )
             .allowMainThreadQueries()
             .build()
@@ -785,7 +786,8 @@ class SuriMapDatabaseTest {
                 SuriMapDatabaseProvider.MIGRATION_7_8,
                 SuriMapDatabaseProvider.MIGRATION_8_9,
                 SuriMapDatabaseProvider.MIGRATION_9_10,
-                SuriMapDatabaseProvider.MIGRATION_10_11
+                SuriMapDatabaseProvider.MIGRATION_10_11,
+                SuriMapDatabaseProvider.MIGRATION_11_12
             )
             .allowMainThreadQueries()
             .build()
@@ -921,7 +923,8 @@ class SuriMapDatabaseTest {
             .addMigrations(
                 SuriMapDatabaseProvider.MIGRATION_8_9,
                 SuriMapDatabaseProvider.MIGRATION_9_10,
-                SuriMapDatabaseProvider.MIGRATION_10_11
+                SuriMapDatabaseProvider.MIGRATION_10_11,
+                SuriMapDatabaseProvider.MIGRATION_11_12
             )
             .allowMainThreadQueries()
             .build()
@@ -994,7 +997,11 @@ class SuriMapDatabaseTest {
             SuriMapDatabase::class.java,
             MIGRATION_DATABASE_NAME
         )
-            .addMigrations(SuriMapDatabaseProvider.MIGRATION_9_10, SuriMapDatabaseProvider.MIGRATION_10_11)
+            .addMigrations(
+                SuriMapDatabaseProvider.MIGRATION_9_10,
+                SuriMapDatabaseProvider.MIGRATION_10_11,
+                SuriMapDatabaseProvider.MIGRATION_11_12
+            )
             .allowMainThreadQueries()
             .build()
         val dao = migrated.offlinePackageInstallationDao()
@@ -1077,7 +1084,7 @@ class SuriMapDatabaseTest {
             SuriMapDatabase::class.java,
             MIGRATION_DATABASE_NAME
         )
-            .addMigrations(SuriMapDatabaseProvider.MIGRATION_10_11)
+            .addMigrations(SuriMapDatabaseProvider.MIGRATION_10_11, SuriMapDatabaseProvider.MIGRATION_11_12)
             .allowMainThreadQueries()
             .build()
 
@@ -1093,6 +1100,59 @@ class SuriMapDatabaseTest {
             listOf(packageItem),
             migrated.offlinePackageItemStatusDao().findByManifest(INCIDENT_ID, POLICE_PHONE_ID, MANIFEST_ID)
         )
+        migrated.close()
+        context.deleteDatabase(MIGRATION_DATABASE_NAME)
+    }
+
+    @Test
+    fun migration11To12KeepsUnsentRowAndAddsMarkerPhotoUploadTable() = runBlocking<Unit> {
+        val context = RuntimeEnvironment.getApplication()
+        context.deleteDatabase(MIGRATION_DATABASE_NAME)
+        val version11Database = Room.databaseBuilder(
+            context,
+            SuriMapDatabase::class.java,
+            MIGRATION_DATABASE_NAME
+        ).allowMainThreadQueries().build()
+        val unsent =
+            markerOutboxEntity(
+                outboxId = "outbox-unsent",
+                operationId = "operation-unsent",
+                idempotencyStatus = "PENDING",
+                localMirrorStatus = "PENDING_SEND"
+            )
+        version11Database.outboxDao().upsert(unsent)
+        version11Database.openHelper.writableDatabase.execSQL("DROP TABLE marker_photo_upload")
+        version11Database.openHelper.writableDatabase.version = 11
+        version11Database.close()
+
+        val migrated = Room.databaseBuilder(
+            context,
+            SuriMapDatabase::class.java,
+            MIGRATION_DATABASE_NAME
+        )
+            .addMigrations(SuriMapDatabaseProvider.MIGRATION_11_12)
+            .allowMainThreadQueries()
+            .build()
+        val upload =
+            MarkerPhotoUploadEntity(
+                uploadId = "upload-1",
+                purpose = "ATTACH",
+                markerId = "marker-1",
+                incidentId = INCIDENT_ID,
+                opId = OP_ID,
+                policePhoneId = POLICE_PHONE_ID,
+                authorAccountId = ACCOUNT_A,
+                filePath = "/data/marker-photo-uploads/upload-1",
+                contentType = "image/jpeg",
+                sizeBytes = 4L,
+                uploadUrlKey = "idem-upload-url-1",
+                status = "PENDING",
+                createdAtMillis = 1_000L
+            )
+        migrated.markerPhotoUploadDao().insert(upload)
+
+        assertEquals(unsent, migrated.outboxDao().findById("outbox-unsent"))
+        assertEquals(upload, migrated.markerPhotoUploadDao().findById("upload-1"))
         migrated.close()
         context.deleteDatabase(MIGRATION_DATABASE_NAME)
     }

@@ -1,4 +1,4 @@
-package com.surimap.domain.marker;
+package com.surimap.api.service.marker.request;
 
 import com.surimap.global.geometry.GeoJsonPoint;
 import java.util.UUID;

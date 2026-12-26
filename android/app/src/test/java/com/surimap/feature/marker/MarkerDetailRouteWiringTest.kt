@@ -20,38 +20,39 @@ class MarkerDetailRouteWiringTest {
         assertTrue(source.contains("updateMarker"))
         assertTrue(source.contains("deleteMarker"))
         assertTrue(source.contains("markerDetailState.toMarkerUpsertInput()"))
-        assertTrue(source.contains("MarkerSaveStatus.PendingOutbox"))
+        assertTrue(source.contains("outboxDao()::observeById"))
         assertTrue(source.contains("MarkerSaveStatus.Failed"))
     }
 
     @Test
-    fun markerDetailRouteConnectsPhotoUploadCoordinatorToAddPhotoAction() {
-        val source = java.io.File("src/main/java/com/surimap/ui/SuriMapApp.kt").readText()
-
-        assertTrue(source.contains("MarkerPhotoUiUploadCoordinator"))
-        assertTrue(source.contains("HttpObjectStorageUploader"))
-        assertTrue(source.contains("photoUploadCoordinator.upload"))
-        assertTrue(source.contains("MarkerPhotoUploadPayload"))
-        assertFalse(source.contains("onAddPhoto = {},"))
-    }
-
-    @Test
-    fun markerDetailPhotoUploadRefreshesClockBeforeOutboxAttach() {
+    fun markerDetailRouteStoresPhotoThenRefreshesClockThenSchedulesUpload() {
         val source = java.io.File("src/main/java/com/surimap/ui/SuriMapApp.kt").readText()
 
         val beginPhotoUploadIndex = source.indexOf("fun beginPhotoUpload")
-        val payloadIndex =
-            source.indexOf("val payload = context.markerPhotoUploadPayload", beginPhotoUploadIndex)
+        val saveIndex = source.indexOf("photoUploadStore.save(", beginPhotoUploadIndex)
         val clockSyncIndex =
             source.indexOf(
                 "clockSyncState.syncClockForIncident(sessionContext.incidentId, policePhoneContext)",
                 beginPhotoUploadIndex
             )
+        val scheduleIndex = source.indexOf("photoUploadScheduler.schedule(", beginPhotoUploadIndex)
 
         assertTrue(beginPhotoUploadIndex >= 0)
-        assertTrue(payloadIndex >= 0)
-        assertTrue(clockSyncIndex >= 0)
-        assertTrue(clockSyncIndex < payloadIndex)
+        assertTrue(saveIndex > beginPhotoUploadIndex)
+        assertTrue(clockSyncIndex > saveIndex)
+        assertTrue(scheduleIndex > clockSyncIndex)
+    }
+
+    @Test
+    fun unsavedPhotosMoveToNewMarkerOnlyWhenUserImportsThem() {
+        val source = java.io.File("src/main/java/com/surimap/ui/SuriMapApp.kt").readText()
+
+        val openSheet = source.substringAfter("onCreateMarker = {").substringBefore("onOpenIncidentInfo = {")
+        val importPhotos = source.substringAfter("onImportUnsavedPhotos = {", "").substringBefore("onRetryPhoto = {")
+
+        assertTrue(openSheet.contains("markerSheetOpen = true"))
+        assertFalse(openSheet.contains("restartCreatePhotoUpload"))
+        assertTrue(importPhotos.contains("restartCreatePhotoUpload"))
     }
 
     @Test

@@ -97,7 +97,7 @@ suri-map Android 앱은 현장 경찰관이 실종자 수색 현장에서 위치
 
 ### 변경 대상에서 제외한 범위와 유지한 동작
 
-- **개별 HTTP 클라이언트를 유지한 요청:** heartbeat(`SuriMapApplication.kt`), Keycloak 토큰 발급(`KeycloakTokenClient.kt`), `MapTileClient.kt`, 오프라인 패키지 다운로드 작업의 타일 받기(`RoomOfflinePackageWorkerInstaller.kt`), 사진 업로드(`MarkerPhotoUploadCoordinator.kt`)는 이번 수색 지도 초기 로딩 경로 밖이라 기존 구성을 유지했다. heartbeat는 같은 서버로 요청이 나가므로 연결을 공유하면 첫 요청이 더 빨라질 수 있으나(가설), 이번 범위에서는 바꾸지 않았다.
+- **개별 HTTP 클라이언트를 유지한 요청:** heartbeat(`SuriMapApplication.kt`), Keycloak 토큰 발급(`KeycloakTokenClient.kt`), `MapTileClient.kt`, 오프라인 패키지 다운로드 작업의 타일 받기(`RoomOfflinePackageWorkerInstaller.kt`), 사진 업로드(당시 `MarkerPhotoUploadCoordinator.kt`)는 이번 수색 지도 초기 로딩 경로 밖이라 기존 구성을 유지했다. 이후 #92에서 사진 업로드를 `MarkerPhotoUploader.kt`로 옮기면서 API 요청과 같은 HTTP 클라이언트를 쓰도록 고쳤다. heartbeat는 같은 서버로 요청이 나가므로 연결을 공유하면 첫 요청이 더 빨라질 수 있으나(가설), 이번 범위에서는 바꾸지 않았다.
 - **사건 화면 열림 전 순차 HTTP 대기:** 진입 검사의 manifest 요청과 resolver 요청이 차례로 끝나는 구조는 PR #108에서 바꾸지 않았다.
 - **폴링과 `load`가 겹치는 문제:** 10초 폴링으로 `load`가 겹쳐 실행될 수 있는 구조는 이번 범위 밖이라 유지했다. 다만 조기 반영 콜백에서는 화면에 사건 전체 구역이 없을 때만 상태가 바뀌므로 `load`가 겹쳐도 같은 층이 중복 추가되지 않는다. 이후 #111에서 `load`가 한 번에 하나만 실행되도록 고쳤다.
 
