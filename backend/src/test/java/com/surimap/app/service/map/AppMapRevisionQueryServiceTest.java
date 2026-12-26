@@ -2,7 +2,7 @@ package com.surimap.app.service.map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.surimap.app.controller.map.response.AppMapRevisionResponse;
+import com.surimap.app.service.map.response.AppMapRevisionServiceResponse;
 import com.surimap.maparea.support.PostGisIntegrationTestSupport;
 import java.sql.Timestamp;
 import java.time.Instant;
@@ -94,11 +94,11 @@ class AppMapRevisionQueryServiceTest extends PostGisIntegrationTestSupport {
                 Timestamp.from(BASE_TS.plusSeconds(60)));
 
         // when: 업무폰에서 이전 수색 차수로 지도 revision을 조회한다.
-        AppMapRevisionResponse response =
+        AppMapRevisionServiceResponse response =
                 appMapRevisionQueryService.revisions(INCIDENT_ID, OP_ID, ACCOUNT_A_ID);
 
         // then: 응답에서 새 수색 차수를 알 수 있다.
-        assertThat(response.currentOpId()).isEqualTo(nextOpId);
+        assertThat(response.getCurrentOpId()).isEqualTo(nextOpId);
     }
 
     private void deleteSeededRows() {
@@ -179,13 +179,13 @@ class AppMapRevisionQueryServiceTest extends PostGisIntegrationTestSupport {
     }
 
     private String initialMarkersRevision(UUID accountId) {
-        AppMapRevisionResponse response =
+        AppMapRevisionServiceResponse response =
                 appMapRevisionQueryService.revisions(INCIDENT_ID, OP_ID, accountId);
-        return response.sources().stream()
-                .filter(source -> "initial_markers".equals(source.source()))
+        return response.getSources().stream()
+                .filter(source -> "initial_markers".equals(source.getSource()))
                 .findFirst()
                 .orElseThrow()
-                .revision();
+                .getRevision();
     }
 
     private void cancelAssignment(UUID assignmentId) {

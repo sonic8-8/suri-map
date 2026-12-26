@@ -10,6 +10,8 @@ import com.surimap.api.service.marker.MarkerService;
 import com.surimap.api.service.marker.response.MarkersServiceResponse;
 import com.surimap.api.service.marker.response.MarkersServiceResponse.MarkerServiceResponse;
 import com.surimap.api.service.searcharea.SearchAreaApiService;
+import com.surimap.app.service.offlinepackage.OfflinePackageService;
+import com.surimap.app.service.offlinepackage.response.OfflinePackageManifestServiceResponse;
 import com.surimap.domain.marker.MarkerSource;
 import com.surimap.domain.marker.MarkerStatus;
 import com.surimap.domain.marker.MarkerType;
@@ -23,11 +25,9 @@ import com.surimap.maparea.query.SearchAreaAssignmentQuery;
 import com.surimap.maparea.query.SearchAreaAssignmentRow;
 import com.surimap.maparea.query.SearchAreaCollection;
 import com.surimap.maparea.query.SearchAreaRow;
-import com.surimap.offlinepackage.dto.OfflinePackageManifestResponse;
 import com.surimap.offlinepackage.dto.TileBlobResponse;
 import com.surimap.offlinepackage.exception.OfflinePackageApiException;
 import com.surimap.offlinepackage.service.LocalTileService;
-import com.surimap.offlinepackage.service.OfflinePackageService;
 import com.surimap.operationalperiod.query.OperationalPeriodQuery;
 import com.surimap.operationalperiod.query.OperationalPeriodRow;
 import java.math.BigDecimal;
@@ -103,45 +103,47 @@ class OfflinePackageManifestSourceIntegrationTest {
         givenSourceRows();
         OffsetDateTime beforeRequest = OffsetDateTime.now(ZoneOffset.UTC).minusSeconds(1);
 
-        OfflinePackageManifestResponse manifest =
+        OfflinePackageManifestServiceResponse manifest =
                 service.manifest(INCIDENT_ID.toString(), ACCOUNT_ID);
 
-        assertThat(manifest.incident().incidentId()).isEqualTo(INCIDENT_ID.toString());
-        assertThat(manifest.incident().sourceFixture()).isEqualTo(SOURCE_INCIDENT_ID.toString());
-        assertThat(manifest.missingPerson().displayName()).isEqualTo("동적 실종자");
-        assertThat(manifest.operationalPeriods())
+        assertThat(manifest.getIncident().getIncidentId()).isEqualTo(INCIDENT_ID.toString());
+        assertThat(manifest.getIncident().getSourceFixture())
+                .isEqualTo(SOURCE_INCIDENT_ID.toString());
+        assertThat(manifest.getMissingPerson().getDisplayName()).isEqualTo("동적 실종자");
+        assertThat(manifest.getOperationalPeriods())
                 .singleElement()
                 .satisfies(
                         op -> {
-                            assertThat(op.opId()).isEqualTo(OP_ID.toString());
-                            assertThat(op.sequenceNumber()).isEqualTo(3);
-                            assertThat(op.status()).isEqualTo("ACTIVE");
+                            assertThat(op.getOpId()).isEqualTo(OP_ID.toString());
+                            assertThat(op.getSequenceNumber()).isEqualTo(3);
+                            assertThat(op.getStatus()).isEqualTo("ACTIVE");
                         });
-        assertThat(manifest.assignedAreas())
+        assertThat(manifest.getAssignedAreas())
                 .singleElement()
                 .satisfies(
                         area -> {
-                            assertThat(area.areaId()).isEqualTo(ASSIGNED_AREA_ID.toString());
-                            assertThat(area.opId()).isEqualTo(OP_ID.toString());
-                            assertThat(area.version()).isEqualTo(6L);
+                            assertThat(area.getAreaId()).isEqualTo(ASSIGNED_AREA_ID.toString());
+                            assertThat(area.getOpId()).isEqualTo(OP_ID.toString());
+                            assertThat(area.getVersion()).isEqualTo(6L);
                         });
-        assertThat(manifest.initialMarkers())
+        assertThat(manifest.getInitialMarkers())
                 .singleElement()
                 .satisfies(
                         marker -> {
-                            assertThat(marker.markerId()).isEqualTo(MARKER_ID.toString());
-                            assertThat(marker.opId()).isEqualTo(OP_ID.toString());
-                            assertThat(marker.coordinate())
+                            assertThat(marker.getMarkerId()).isEqualTo(MARKER_ID.toString());
+                            assertThat(marker.getOpId()).isEqualTo(OP_ID.toString());
+                            assertThat(marker.getCoordinate())
                                     .extracting(Object::toString)
                                     .containsExactly("126.917", "35.162");
                         });
-        assertThat(manifest.initialMarkers())
-                .extracting(OfflinePackageManifestResponse.InitialMarker::markerId)
+        assertThat(manifest.getInitialMarkers())
+                .extracting(OfflinePackageManifestServiceResponse.InitialMarker::getMarkerId)
                 .doesNotContain(APP_MARKER_ID.toString());
-        assertThat(manifest.overallSearchArea().areaId()).isEqualTo(OVERALL_AREA_ID.toString());
-        assertThat(manifest.expiresAt()).isAfter(beforeRequest);
-        assertThat(manifest.packageItems())
-                .extracting(OfflinePackageManifestResponse.PackageItem::itemKey)
+        assertThat(manifest.getOverallSearchArea().getAreaId())
+                .isEqualTo(OVERALL_AREA_ID.toString());
+        assertThat(manifest.getExpiresAt()).isAfter(beforeRequest);
+        assertThat(manifest.getPackageItems())
+                .extracting(OfflinePackageManifestServiceResponse.PackageItem::getItemKey)
                 .contains(
                         "incident:" + INCIDENT_ID,
                         "missing-person:" + INCIDENT_ID,
@@ -149,7 +151,7 @@ class OfflinePackageManifestSourceIntegrationTest {
                         "assigned-area:" + ASSIGNED_AREA_ID,
                         "initial-marker:" + MARKER_ID,
                         "overall-search-area:" + OVERALL_AREA_ID,
-                        "tile-manifest:" + manifest.manifestId());
+                        "tile-manifest:" + manifest.getManifestId());
 
         assertThat(
                         jdbcTemplate.queryForObject(
@@ -172,18 +174,21 @@ class OfflinePackageManifestSourceIntegrationTest {
     void manifestTileItemChecksumMatchesLocalTileBlobSha256() {
         givenSourceRows();
 
-        OfflinePackageManifestResponse manifest =
+        OfflinePackageManifestServiceResponse manifest =
                 service.manifest(INCIDENT_ID.toString(), ACCOUNT_ID);
 
-        assertThat(manifest.tileItems())
+        assertThat(manifest.getTileItems())
                 .allSatisfy(
                         tile -> {
                             TileBlobResponse blob =
                                     localTileService.getTile(
-                                            tile.styleId(), tile.z(), tile.x(), tile.y());
+                                            tile.getStyleId(),
+                                            tile.getZ(),
+                                            tile.getX(),
+                                            tile.getY());
 
-                            assertThat(blob.bytes()).hasSize(tile.bytes());
-                            assertThat(sha256(blob.bytes())).isEqualTo(tile.checksum());
+                            assertThat(blob.bytes()).hasSize(tile.getBytes());
+                            assertThat(sha256(blob.bytes())).isEqualTo(tile.getChecksum());
                         });
     }
 

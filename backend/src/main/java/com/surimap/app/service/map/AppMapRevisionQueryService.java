@@ -1,7 +1,7 @@
 package com.surimap.app.service.map;
 
-import com.surimap.app.controller.map.response.AppMapRevisionResponse;
-import com.surimap.app.controller.map.response.AppMapRevisionResponse.SourceRevision;
+import com.surimap.app.service.map.response.AppMapRevisionServiceResponse;
+import com.surimap.app.service.map.response.AppMapRevisionServiceResponse.SourceRevision;
 import com.surimap.operationalperiod.OperationalPeriod;
 import com.surimap.operationalperiod.OperationalPeriodMapper;
 import java.util.List;
@@ -32,54 +32,61 @@ public class AppMapRevisionQueryService {
     }
 
     @Transactional(readOnly = true)
-    public AppMapRevisionResponse revisions(UUID incidentId, UUID opId, UUID accountId) {
-        return new AppMapRevisionResponse(
-                incidentId,
-                opId,
-                operationalPeriodMapper
-                        .findActiveByIncident(incidentId)
-                        .map(OperationalPeriod::getId)
-                        .orElse(null),
-                List.of(
-                        source(
-                                SOURCE_INCIDENT_DETAIL,
-                                () -> mapper.incidentDetailRevision(incidentId)),
-                        source(
-                                SOURCE_OVERALL_SEARCH_AREA,
-                                () -> mapper.overallSearchAreaRevision(incidentId)),
-                        source(
-                                SOURCE_OP_SEARCH_AREAS,
-                                () ->
-                                        opScoped(
-                                                opId,
-                                                () ->
-                                                        mapper.opSearchAreasRevision(
-                                                                incidentId, opId))),
-                        source(
-                                SOURCE_SEARCH_PATHS,
-                                () ->
-                                        opScoped(
-                                                opId,
-                                                () ->
-                                                        mapper.searchPathsRevision(
-                                                                incidentId, opId))),
-                        source(
-                                SOURCE_LIVE_MARKERS,
-                                () ->
-                                        opScoped(
-                                                opId,
-                                                () ->
-                                                        mapper.liveMarkersRevision(
-                                                                incidentId, opId))),
-                        source(
-                                SOURCE_INITIAL_MARKERS,
-                                () -> mapper.initialMarkersRevision(incidentId, opId, accountId))));
+    public AppMapRevisionServiceResponse revisions(UUID incidentId, UUID opId, UUID accountId) {
+        return AppMapRevisionServiceResponse.builder()
+                .incidentId(incidentId)
+                .opId(opId)
+                .currentOpId(
+                        operationalPeriodMapper
+                                .findActiveByIncident(incidentId)
+                                .map(OperationalPeriod::getId)
+                                .orElse(null))
+                .sources(
+                        List.of(
+                                source(
+                                        SOURCE_INCIDENT_DETAIL,
+                                        () -> mapper.incidentDetailRevision(incidentId)),
+                                source(
+                                        SOURCE_OVERALL_SEARCH_AREA,
+                                        () -> mapper.overallSearchAreaRevision(incidentId)),
+                                source(
+                                        SOURCE_OP_SEARCH_AREAS,
+                                        () ->
+                                                opScoped(
+                                                        opId,
+                                                        () ->
+                                                                mapper.opSearchAreasRevision(
+                                                                        incidentId, opId))),
+                                source(
+                                        SOURCE_SEARCH_PATHS,
+                                        () ->
+                                                opScoped(
+                                                        opId,
+                                                        () ->
+                                                                mapper.searchPathsRevision(
+                                                                        incidentId, opId))),
+                                source(
+                                        SOURCE_LIVE_MARKERS,
+                                        () ->
+                                                opScoped(
+                                                        opId,
+                                                        () ->
+                                                                mapper.liveMarkersRevision(
+                                                                        incidentId, opId))),
+                                source(
+                                        SOURCE_INITIAL_MARKERS,
+                                        () ->
+                                                mapper.initialMarkersRevision(
+                                                        incidentId, opId, accountId))))
+                .build();
     }
 
     private SourceRevision source(String source, Supplier<String> revision) {
         String value = revision.get();
-        return new SourceRevision(
-                source, value == null || value.isBlank() ? EMPTY_REVISION : value);
+        return SourceRevision.builder()
+                .source(source)
+                .revision(value == null || value.isBlank() ? EMPTY_REVISION : value)
+                .build();
     }
 
     private String opScoped(UUID opId, Supplier<String> revision) {

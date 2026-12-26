@@ -1,4 +1,4 @@
-package com.surimap.offlinepackage.service;
+package com.surimap.app.service.offlinepackage;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

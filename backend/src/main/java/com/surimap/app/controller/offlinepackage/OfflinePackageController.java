@@ -1,10 +1,10 @@
-package com.surimap.offlinepackage.controller;
+package com.surimap.app.controller.offlinepackage;
 
+import com.surimap.app.controller.offlinepackage.response.OfflinePackageManifestResponse;
+import com.surimap.app.service.offlinepackage.OfflinePackageService;
 import com.surimap.common.auth.SuriMapAuthentication;
 import com.surimap.global.error.BusinessException;
 import com.surimap.global.error.ErrorCode;
-import com.surimap.offlinepackage.dto.OfflinePackageManifestResponse;
-import com.surimap.offlinepackage.service.OfflinePackageService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -28,8 +28,9 @@ public class OfflinePackageController {
             @PathVariable String incidentId,
             @RequestParam(value = "policePhoneId", required = false) String policePhoneId) {
         return ResponseEntity.ok(
-                service.manifestWithIncidentAccess(
-                        incidentId, policePhoneId, currentAuthentication()));
+                OfflinePackageManifestResponse.from(
+                        service.manifestWithIncidentAccess(
+                                incidentId, policePhoneId, currentAuthentication())));
     }
 
     private static SuriMapAuthentication currentAuthentication() {

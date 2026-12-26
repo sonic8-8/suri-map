@@ -1,12 +1,12 @@
-package com.surimap.offlinepackage.service;
+package com.surimap.app.service.offlinepackage;
 
+import com.surimap.app.service.offlinepackage.response.OfflinePackageManifestServiceResponse;
 import com.surimap.common.auth.SuriMapAuthentication;
 import com.surimap.global.auth.PolicePhoneIdFormat;
 import com.surimap.global.error.BusinessException;
 import com.surimap.global.error.ErrorCode;
 import com.surimap.global.event.EventPublishRequest;
 import com.surimap.incident.service.IncidentAccessService;
-import com.surimap.offlinepackage.dto.OfflinePackageManifestResponse;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
@@ -26,7 +26,7 @@ public class OfflinePackageService {
 
     // 사건 권한이 없는 계정이 응답 차이로 패키지 준비나 파기 상태를 알 수 없도록,
     // 사건 권한 확인과 업무폰 확인을 준비 전(409)과 파기(410) 확인보다 앞에 두었다.
-    public OfflinePackageManifestResponse manifestWithIncidentAccess(
+    public OfflinePackageManifestServiceResponse manifestWithIncidentAccess(
             String incidentId, String policePhoneId, SuriMapAuthentication authentication) {
         incidentAccessService.requireIncidentAccess(parseIncidentId(incidentId), authentication);
         if (policePhoneId != null) {
@@ -36,7 +36,7 @@ public class OfflinePackageService {
     }
 
     // 첫 버전의 행이 타일을 조회하기 전에 커밋되도록 트랜잭션으로 묶지 않는다.
-    public OfflinePackageManifestResponse manifest(String incidentId, UUID accountId) {
+    public OfflinePackageManifestServiceResponse manifest(String incidentId, UUID accountId) {
         return repository.manifest(incidentId, accountId);
     }
 

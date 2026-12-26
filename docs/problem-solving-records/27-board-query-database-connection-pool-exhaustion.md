@@ -25,7 +25,7 @@
 
 1. [상황판 조회](../../backend/src/main/java/com/surimap/api/service/board/DefaultIncidentBoardSourceRowCollector.java)의 `collect()`가 읽기 전용 트랜잭션을 시작하고 커넥션 하나를 확보합니다.
 2. 마커 알림까지 조회한 뒤 [패키지 상태 조립](https://github.com/sonic8-8/suri-map/blob/1553651dfb591b90de5d4a6c0dc7acbf4875749b/backend/src/main/java/com/surimap/board/PackageBadgeBoardAssembler.java)을 거쳐 `OfflinePackageService.byIncident()`를 호출합니다.
-3. [서비스](../../backend/src/main/java/com/surimap/offlinepackage/service/OfflinePackageService.java)에 붙어 있던 `REQUIRES_NEW`가 별도 트랜잭션을 시작하려고 새 커넥션을 요구합니다. 이때 상황판이 확보한 첫 번째 커넥션은 반환되지 않습니다.
+3. [서비스](../../backend/src/main/java/com/surimap/app/service/offlinepackage/OfflinePackageService.java)에 붙어 있던 `REQUIRES_NEW`가 별도 트랜잭션을 시작하려고 새 커넥션을 요구합니다. 이때 상황판이 확보한 첫 번째 커넥션은 반환되지 않습니다.
 
 같은 시점의 서버 상태와 오류 기록도 이 흐름을 뒷받침했습니다.
 
@@ -46,7 +46,7 @@
 
 ### 조회 트랜잭션: 기존 커넥션 재사용
 
-현재 [Repository의 `byIncident()`](../../backend/src/main/java/com/surimap/offlinepackage/service/OfflinePackageRepository.java)는 설치 상태를 SELECT하고 결과를 변환합니다. 별도로 저장하는 동작은 없습니다.
+현재 [Repository의 `byIncident()`](../../backend/src/main/java/com/surimap/app/service/offlinepackage/OfflinePackageRepository.java)는 설치 상태를 SELECT하고 결과를 변환합니다. 별도로 저장하는 동작은 없습니다.
 
 Git 이력에서는 [`27eb44c7`](https://github.com/sonic8-8/suri-map/commit/27eb44c7a5e1347a5b17d64b2b4997910c24318a)이 `REQUIRES_NEW`를 추가했고, 이후 [`054406a1`](https://github.com/sonic8-8/suri-map/commit/054406a12eea75dfd14ed4267cb4e09a33c70ea2)이 조회 중 시험용 패키지 자료를 저장하던 호출을 제거했습니다. 저장 호출은 없어졌지만 별도 트랜잭션 설정은 남았습니다. 최초에 그 설정을 선택한 이유까지 커밋 메시지만으로 확정하지는 않습니다.
 

@@ -1,15 +1,15 @@
-package com.surimap.offlinepackage.service;
+package com.surimap.app.service.offlinepackage;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.surimap.app.service.offlinepackage.response.OfflinePackageManifestServiceResponse;
+import com.surimap.app.service.offlinepackage.response.OfflinePackageManifestServiceResponse.AssignedArea;
 import com.surimap.common.auth.AccountType;
 import com.surimap.common.auth.Channel;
 import com.surimap.common.auth.OrganizationType;
 import com.surimap.common.auth.SuriMapAuthentication;
 import com.surimap.maparea.support.PostGisIntegrationTestSupport;
-import com.surimap.offlinepackage.dto.OfflinePackageManifestResponse;
-import com.surimap.offlinepackage.dto.OfflinePackageManifestResponse.AssignedArea;
 import com.surimap.offlinepackage.exception.OfflinePackageApiException;
 import java.sql.Timestamp;
 import java.time.Instant;
@@ -65,15 +65,15 @@ class OfflinePackageServiceTest extends PostGisIntegrationTestSupport {
     @DisplayName("A가 쓰던 업무폰에서 계정 B로 manifest를 받으면 B의 배정 구역만 담긴다")
     void manifest_accountBOnPhoneUsedByA_containsOnlyAreaOfB() {
         // when: A가 쓰던 업무폰에 로그인한 계정 B가 그 업무폰 ID로 manifest를 요청한다.
-        OfflinePackageManifestResponse manifest =
+        OfflinePackageManifestServiceResponse manifest =
                 offlinePackageService.manifestWithIncidentAccess(
                         INCIDENT_ID.toString(),
                         POLICE_PHONE_ID.toString(),
                         appAuthentication(ACCOUNT_B_ID));
 
         // then: 배정 구역에는 B에게 배정된 구역만 있다.
-        assertThat(manifest.assignedAreas())
-                .extracting(AssignedArea::areaId)
+        assertThat(manifest.getAssignedAreas())
+                .extracting(AssignedArea::getAreaId)
                 .containsExactly(AREA_B_ID.toString());
     }
 
@@ -81,13 +81,13 @@ class OfflinePackageServiceTest extends PostGisIntegrationTestSupport {
     @DisplayName("업무폰 ID 없이 manifest를 요청해도 요청한 계정의 배정 구역만 담긴다")
     void manifest_withoutPolicePhoneId_containsOnlyAreaOfRequestingAccount() {
         // when: 계정 B가 업무폰 ID 없이 manifest를 요청한다.
-        OfflinePackageManifestResponse manifest =
+        OfflinePackageManifestServiceResponse manifest =
                 offlinePackageService.manifestWithIncidentAccess(
                         INCIDENT_ID.toString(), null, appAuthentication(ACCOUNT_B_ID));
 
         // then: 배정 구역에는 B에게 배정된 구역만 있다.
-        assertThat(manifest.assignedAreas())
-                .extracting(AssignedArea::areaId)
+        assertThat(manifest.getAssignedAreas())
+                .extracting(AssignedArea::getAreaId)
                 .containsExactly(AREA_B_ID.toString());
     }
 
@@ -101,15 +101,15 @@ class OfflinePackageServiceTest extends PostGisIntegrationTestSupport {
                 appAuthentication(ACCOUNT_A_ID));
 
         // when: 같은 업무폰에 로그인한 B가 같은 업무폰 ID로 manifest를 요청한다.
-        OfflinePackageManifestResponse manifest =
+        OfflinePackageManifestServiceResponse manifest =
                 offlinePackageService.manifestWithIncidentAccess(
                         INCIDENT_ID.toString(),
                         POLICE_PHONE_ID.toString(),
                         appAuthentication(ACCOUNT_B_ID));
 
         // then: 배정 구역에는 B에게 배정된 구역만 있다.
-        assertThat(manifest.assignedAreas())
-                .extracting(AssignedArea::areaId)
+        assertThat(manifest.getAssignedAreas())
+                .extracting(AssignedArea::getAreaId)
                 .containsExactly(AREA_B_ID.toString());
     }
 

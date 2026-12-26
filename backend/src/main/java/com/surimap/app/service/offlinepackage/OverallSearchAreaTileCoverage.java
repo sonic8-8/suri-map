@@ -1,4 +1,4 @@
-package com.surimap.offlinepackage.service;
+package com.surimap.app.service.offlinepackage;
 
 import com.surimap.maparea.geometry.geojson.GeoJsonPolygon;
 import com.surimap.offlinepackage.exception.TileUnavailableException;

@@ -7,7 +7,7 @@
 ## 타일뿐 아니라 사건 자료도 준비
 
 - 필요한 자료의 범위는 [PRD의 오프라인 사용 요구](../prd.md#오프라인-사용동기화)에 남겼고, 타일만 받던 범위를 사건 자료로 넓힌 이유는 [ADR-0019·0028 이력](../adr/README.md#요약으로-남긴-이력)에 보존했다. 전체 수색 구역은 필요하지만, 담당 구역이 아직 없는 초동 수색도 준비할 수 있어야 한다는 요구가 있었다.
-- [Backend Repository](../../backend/src/main/java/com/surimap/offlinepackage/service/OfflinePackageRepository.java)에서 사건, 실종자, 수색 차수, 수색 구역, 초기 마커를 조회해 응답을 조립한다. 2026-12-02 Issue #70부터 사건, 수색 차수, `ACTIVE`인 사건 전체 구역 가운데 하나라도 찾지 못하면 409 `package_manifest_not_ready`로 거절된다. 이전에는 이때 고정 fixture와 고정 타일을 응답했다. 고정 타일이 다 받은 버전으로 저장되지 않게 하려고 작업자는 그 분기를 없앴다.
+- [Backend Repository](../../backend/src/main/java/com/surimap/app/service/offlinepackage/OfflinePackageRepository.java)에서 사건, 실종자, 수색 차수, 수색 구역, 초기 마커를 조회해 응답을 조립한다. 2026-12-02 Issue #70부터 사건, 수색 차수, `ACTIVE`인 사건 전체 구역 가운데 하나라도 찾지 못하면 409 `package_manifest_not_ready`로 거절된다. 이전에는 이때 고정 fixture와 고정 타일을 응답했다. 고정 타일이 다 받은 버전으로 저장되지 않게 하려고 작업자는 그 분기를 없앴다.
 - [Android 설치 처리](../../android/app/src/main/java/com/surimap/core/offline/RoomOfflinePackageWorkerInstaller.kt)에서는 받은 타일, 스타일 JSON, 글꼴을 앱 파일 캐시에 저장한다(2026-12-20 #75부터 스타일 JSON과 글꼴도 저장한다). 2026-12-22 #75부터 설치할 때 manifest의 사건 전체 구역 좌표도 수색 지도 응답 캐시에 저장된다. 키는 사건, manifest의 활성 수색 차수, manifest를 요청한 계정이다. 항목별 진행 상태는 Room에 기록한다. URL 없는 항목은 [항목 설치기](../../android/app/src/main/java/com/surimap/core/offline/OfflinePackageItemInstaller.kt)에서 `SKIPPED`가 된다. 진행 상태만으로 실종자 정보와 사진까지 통신 없이 다시 열 수 있다고 판단하지 않는다.
 
 ## 사건에 들어가기 전에 타일을 모두 받는다
@@ -78,14 +78,14 @@ Issue #70에서는 다음을 정하지 않았다.
 ## 자료가 바뀌거나 유효 기간이 지난 경우
 
 - **기존 요구**: 전체 수색 구역·수색 차수·담당 구역이 바뀌면 패키지 갱신 필요 여부를 판단한다. 옛 버전이나 만료된 manifest로 `READY`를 보고하면 거부하고 새 자료를 받도록 한다.
-- **현재 구현 (2026-12-02 Issue #70)**: [이벤트 소비자](../../backend/src/main/java/com/surimap/offlinepackage/consumer/OfflinePackageSearchAreaChangedConsumer.java)에서 `SEARCH_AREA_CHANGED`를 소비한다. [Service](../../backend/src/main/java/com/surimap/offlinepackage/service/OfflinePackageService.java)에서는 사건 전체 구역의 도형이 바뀐 이벤트일 때만 manifest 버전을 올린다. 이벤트에 `areaLevel`이 `OVERALL`이고 `overallAreaHash`가 있으면 도형이 바뀐 것으로 본다. 열린 사건에서만 올린다. 관서 구역이나 팀 구역을 나누거나 고치면 오르지 않는다([API 테스트](../../backend/src/test/java/com/surimap/offlinepackage/OfflinePackageManifestVersionTest.java)로 확인). 2026-12-18 #82에서 설치 상태 보고를 없애면서 `STALE` 전환을 지웠으므로 사건 전체 구역 도형이 바뀌면 새 manifest 버전만 만들어진다. 작업자는 첫 manifest 행을 타일을 조회하기 전에 커밋하게 했다. 커밋한 뒤에는 사건 전체 구역을 다시 읽어 응답을 만들게 했다. 그래서 처음 manifest를 만들며 타일을 조회하는 동안 지휘관이 사건 전체 구역의 도형을 고쳐도 버전이 오른다. 남은 한계가 있다. 지휘관이 고친 사건 전체 구역의 도형이 커밋되기 직전에 첫 manifest 행이 커밋되고 도형까지 다시 읽히면 버전이 오르지 않는다. 그러면 도형을 다시 고치기 전까지 옛 도형의 타일이 최신 버전으로 남는다. 사건마다 첫 manifest 행을 만들 때만 생길 수 있어서 2026-12-02 사용자 결정으로 이 한계를 받아들였다. 수색 차수 전환과 담당 구역 변경의 갱신 연결은 이 경로와 별도로 확인해야 한다.
+- **현재 구현 (2026-12-02 Issue #70)**: [이벤트 소비자](../../backend/src/main/java/com/surimap/offlinepackage/consumer/OfflinePackageSearchAreaChangedConsumer.java)에서 `SEARCH_AREA_CHANGED`를 소비한다. [Service](../../backend/src/main/java/com/surimap/app/service/offlinepackage/OfflinePackageService.java)에서는 사건 전체 구역의 도형이 바뀐 이벤트일 때만 manifest 버전을 올린다. 이벤트에 `areaLevel`이 `OVERALL`이고 `overallAreaHash`가 있으면 도형이 바뀐 것으로 본다. 열린 사건에서만 올린다. 관서 구역이나 팀 구역을 나누거나 고치면 오르지 않는다([API 테스트](../../backend/src/test/java/com/surimap/offlinepackage/OfflinePackageManifestVersionTest.java)로 확인). 2026-12-18 #82에서 설치 상태 보고를 없애면서 `STALE` 전환을 지웠으므로 사건 전체 구역 도형이 바뀌면 새 manifest 버전만 만들어진다. 작업자는 첫 manifest 행을 타일을 조회하기 전에 커밋하게 했다. 커밋한 뒤에는 사건 전체 구역을 다시 읽어 응답을 만들게 했다. 그래서 처음 manifest를 만들며 타일을 조회하는 동안 지휘관이 사건 전체 구역의 도형을 고쳐도 버전이 오른다. 남은 한계가 있다. 지휘관이 고친 사건 전체 구역의 도형이 커밋되기 직전에 첫 manifest 행이 커밋되고 도형까지 다시 읽히면 버전이 오르지 않는다. 그러면 도형을 다시 고치기 전까지 옛 도형의 타일이 최신 버전으로 남는다. 사건마다 첫 manifest 행을 만들 때만 생길 수 있어서 2026-12-02 사용자 결정으로 이 한계를 받아들였다. 수색 차수 전환과 담당 구역 변경의 갱신 연결은 이 경로와 별도로 확인해야 한다.
 
 ## 접근 권한과 사건 종료 후 정리
 
-- **기존 요구**: 배정된 계정과 등록·배정된 업무폰만 사건 패키지에 접근하고, 종료 사건의 개인정보·재다운로드 주소는 노출하지 않는다. [Controller](../../backend/src/main/java/com/surimap/offlinepackage/controller/OfflinePackageController.java)의 일부 헤더 검사만으로 이 요구가 충족됐다고 판단하지 않고 공용 인증·권한 처리와 함께 확인한다.
+- **기존 요구**: 배정된 계정과 등록되고 배정된 업무폰만 사건 패키지에 접근하고, 종료 사건의 개인정보와 재다운로드 주소는 노출하지 않는다. [Controller](../../backend/src/main/java/com/surimap/app/controller/offlinepackage/OfflinePackageController.java)의 일부 헤더 검사만으로 이 요구가 충족됐다고 판단하지 않고 공용 인증과 권한 처리와 함께 확인한다.
 - **manifest의 사건 권한 확인과 업무폰 확인 (2026-11-16)**: 요청한 사건에 사건 권한이 있는 계정만 `GET /api/incidents/{incidentId}/offline-package/manifest`로 manifest를 받는다. 사건 권한의 기준은 수색 경로 조회와 같다([수색 경로 기능 정의 문서](./search-path.md) 참고). 사건 권한이 없으면 403 `incident_access_denied`로 거절된다. 요청에 `policePhoneId`를 보내면 그 값이 UUID 형식인지만 확인된다. 형식이 틀리면 400 `police_phone_required`로 거절된다. 등록 기록이 없는 업무폰 ID도 받아들여진다.
   - 업무폰 하나를 여러 사람이 각자 계정으로 로그인해 번갈아 가며 쓴다. 한 계정도 여러 업무폰에 번갈아 로그인할 수 있다. 그래서 작업자는 `police_phone.account_id`와 토큰 계정을 비교하지 않게 했다. 2026-11-19 Issue #51에서 작업자는 업무폰 등록 확인을 없앴다. 다른 APP 쓰기 API와 같이 UUID 형식만 확인하게 했다. 업무폰을 넘겨받은 계정도 그 사건에 사건 권한이 있으면 manifest를 받는다.
-  - **요청한 계정의 배정 구역 (2026-11-26 #61, [Service 테스트](../../backend/src/test/java/com/surimap/offlinepackage/service/OfflinePackageServiceTest.java)와 manifest API 테스트로 확인)**: manifest의 배정 구역에는 요청한 계정에 배정된 구역만 담긴다. 경찰관 B가 A가 쓰던 업무폰으로 로그인해 요청해도 B의 배정 구역을 받는다. 업무폰 ID 없이 요청해도 같다. 작업자는 manifest 응답에서 `policePhoneContext`를 없앴다. 서버에는 업무폰마다 두는 기록이 없으므로 작업자는 `police_phone` 테이블도 지웠다.
+  - **요청한 계정의 배정 구역 (2026-11-26 #61, [Service 테스트](../../backend/src/test/java/com/surimap/app/service/offlinepackage/OfflinePackageServiceTest.java)와 manifest API 테스트로 확인)**: manifest의 배정 구역에는 요청한 계정에 배정된 구역만 담긴다. 경찰관 B가 A가 쓰던 업무폰으로 로그인해 요청해도 B의 배정 구역을 받는다. 업무폰 ID 없이 요청해도 같다. 작업자는 manifest 응답에서 `policePhoneContext`를 없앴다. 서버에는 업무폰마다 두는 기록이 없으므로 작업자는 `police_phone` 테이블도 지웠다.
   - 업무폰 ID의 형식 확인으로는 요청이 실제로 그 업무폰에서 왔는지 증명되지 않는다. 그래서 업무폰 ID 확인을 보안 경계로 보지 않는다. 업무폰 인증은 MDM 같은 인프라 계층이 맡는다([업무폰 인증 결정](../adr/0037-police-phone-authentication-at-infrastructure.md)).
   - 지휘관은 그 사건에 개인 배정이 없어도 조직 범위 안의 사건이면 웹으로 manifest를 받는다.
   - 거절 조건은 사건 권한, 업무폰 ID 형식, 준비 전(409 `package_manifest_not_ready`), 파기(410 `package_purged`), 원천 없음(409 `package_manifest_not_ready`) 순서로 확인된다. 2026-12-18 #82부터 파기(410 `package_purged`)는 현재 manifest의 해시가 파기용 해시(0 64개)일 때만 나간다. 작업자는 사건 권한이 없는 계정이 응답 차이로 패키지의 준비나 파기 상태를 알 수 없게 하려고 이 순서로 정했다.
@@ -102,7 +102,7 @@ Issue #70에서는 다음을 정하지 않았다.
 
 - 자체 타일·출처 표시의 선택 이유는 [지도 SDK 결정](../adr/0004-maplibre-and-self-hosted-tiles.md), 공개 요청 형식은 [Tiles API 참고](../api/api-spec.md#49-tiles)를 참조한다. 출처 표시의 실제 Android·Web 노출 위치는 옛 S7에서도 미확정이었으므로 화면에서 확인한다.
 - [설정](../../backend/src/main/resources/application.yml)의 `tileserver.mode`와 소비 구현을 확인한다. 아래 시험은 합성 타일을 반환하는 `LocalTileService`를 직접 사용하며, 실제 tileserver-gl·OSM 데이터·MapLibre 렌더링을 검증하지 않는다.
-- 줌 15~16·최대 8장은 옛 하네스 조건이다. 실제 [범위 계산](../../backend/src/main/java/com/surimap/offlinepackage/service/OverallSearchAreaTileCoverage.java)의 타일 수 제한이나 제품 성능 목표로 옮기지 않는다. 다운로드 용량·manifest 생성 지연·실패 계측은 실제 범위와 타일 서버로 별도 확인한다.
+- 줌 15~16과 최대 8장은 옛 하네스 조건이다. 실제 [범위 계산](../../backend/src/main/java/com/surimap/app/service/offlinepackage/OverallSearchAreaTileCoverage.java)의 타일 수 제한이나 제품 성능 목표로 옮기지 않는다. 다운로드 용량, manifest 생성 지연, 실패 계측은 실제 범위와 타일 서버로 별도 확인한다.
 
 ## 테스트 입력과 원문
 

@@ -1,8 +1,18 @@
-package com.surimap.offlinepackage.service;
+package com.surimap.app.service.offlinepackage;
 
 import com.surimap.api.service.marker.MarkerService;
 import com.surimap.api.service.marker.response.MarkersServiceResponse;
 import com.surimap.api.service.marker.response.MarkersServiceResponse.MarkerServiceResponse;
+import com.surimap.app.service.offlinepackage.response.OfflinePackageManifestServiceResponse;
+import com.surimap.app.service.offlinepackage.response.OfflinePackageManifestServiceResponse.AssignedArea;
+import com.surimap.app.service.offlinepackage.response.OfflinePackageManifestServiceResponse.IncidentMetadata;
+import com.surimap.app.service.offlinepackage.response.OfflinePackageManifestServiceResponse.InitialMarker;
+import com.surimap.app.service.offlinepackage.response.OfflinePackageManifestServiceResponse.MapAssetItem;
+import com.surimap.app.service.offlinepackage.response.OfflinePackageManifestServiceResponse.MissingPerson;
+import com.surimap.app.service.offlinepackage.response.OfflinePackageManifestServiceResponse.OperationalPeriod;
+import com.surimap.app.service.offlinepackage.response.OfflinePackageManifestServiceResponse.OverallSearchArea;
+import com.surimap.app.service.offlinepackage.response.OfflinePackageManifestServiceResponse.PackageItem;
+import com.surimap.app.service.offlinepackage.response.OfflinePackageManifestServiceResponse.TileItem;
 import com.surimap.domain.marker.MarkerSource;
 import com.surimap.incident.domain.IncidentRecord;
 import com.surimap.incident.domain.MissingPersonRecord;
@@ -14,21 +24,13 @@ import com.surimap.maparea.query.SearchAreaCollection;
 import com.surimap.maparea.query.SearchAreaFilters;
 import com.surimap.maparea.query.SearchAreaQuery;
 import com.surimap.maparea.query.SearchAreaRow;
-import com.surimap.offlinepackage.dto.OfflinePackageManifestResponse;
-import com.surimap.offlinepackage.dto.OfflinePackageManifestResponse.AssignedArea;
-import com.surimap.offlinepackage.dto.OfflinePackageManifestResponse.IncidentMetadata;
-import com.surimap.offlinepackage.dto.OfflinePackageManifestResponse.InitialMarker;
-import com.surimap.offlinepackage.dto.OfflinePackageManifestResponse.MapAssetItem;
-import com.surimap.offlinepackage.dto.OfflinePackageManifestResponse.MissingPerson;
-import com.surimap.offlinepackage.dto.OfflinePackageManifestResponse.OperationalPeriod;
-import com.surimap.offlinepackage.dto.OfflinePackageManifestResponse.OverallSearchArea;
-import com.surimap.offlinepackage.dto.OfflinePackageManifestResponse.PackageItem;
-import com.surimap.offlinepackage.dto.OfflinePackageManifestResponse.TileItem;
 import com.surimap.offlinepackage.dto.TileBlobResponse;
 import com.surimap.offlinepackage.exception.OfflinePackageApiException;
 import com.surimap.offlinepackage.exception.TileUnavailableException;
 import com.surimap.offlinepackage.repository.OfflinePackageManifestRecord;
 import com.surimap.offlinepackage.repository.OfflinePackageMapper;
+import com.surimap.offlinepackage.service.LocalTileService;
+import com.surimap.offlinepackage.service.TileService;
 import com.surimap.operationalperiod.query.OperationalPeriodQuery;
 import com.surimap.operationalperiod.query.OperationalPeriodRow;
 import java.io.ByteArrayInputStream;
@@ -161,7 +163,8 @@ public class OfflinePackageRepository {
     // 첫 버전의 행은 타일을 조회하기 전에 커밋되어야 하므로 이 메서드를 트랜잭션으로 묶지 않는다.
     // 커밋하지 않은 채 타일을 조회하면, 그동안 지휘관이 사건 전체 구역을 고쳐도 올릴 버전이 없다.
     // shortcut: 고친 도형이 커밋되기 직전에 첫 버전의 행이 커밋되고 도형까지 다시 읽히면 버전이 오르지 않는다. 실제로 생기면 두 요청에서 사건 행을 잠근다.
-    public synchronized OfflinePackageManifestResponse manifest(String incidentId, UUID accountId) {
+    public synchronized OfflinePackageManifestServiceResponse manifest(
+            String incidentId, UUID accountId) {
         String incidentDbId = incidentDbId(incidentId);
         OfflinePackageManifestRecord current = mapper.findCurrentManifestByIncident(incidentDbId);
         if (current == null) {
@@ -295,81 +298,101 @@ public class OfflinePackageRepository {
         return new OfflinePackageApiException("package_manifest_not_ready", HttpStatus.CONFLICT);
     }
 
-    private OfflinePackageManifestResponse manifestFromSource(
+    private OfflinePackageManifestServiceResponse manifestFromSource(
             OfflinePackageManifestRecord record, SourceSnapshot source) {
         String incidentId = source.incident().getId().toString();
         String manifestId = manifestPublicId(record);
-        return new OfflinePackageManifestResponse(
-                manifestId,
-                incidentId,
-                record.manifestVersion(),
-                record.expiresAt(),
-                "sha256:" + record.manifestHash(),
-                new IncidentMetadata(
-                        incidentId,
-                        source.incident().getStatus(),
-                        "OPEN".equals(source.incident().getStatus()) ? "CURRENT" : "TERMINAL",
-                        source.incident().getSourceIncidentId().toString()),
-                missingPersonFromSource(source.missingPerson()),
-                source.operationalPeriods().stream()
-                        .map(
-                                op ->
-                                        new OperationalPeriod(
-                                                op.opId().toString(),
-                                                op.incidentId().toString(),
-                                                op.sequenceNumber(),
-                                                op.status(),
-                                                op.version()))
-                        .toList(),
-                source.assignedAreas().stream()
-                        .map(
-                                area ->
-                                        new AssignedArea(
-                                                area.id().toString(),
-                                                area.incidentId().toString(),
-                                                area.opId().toString(),
-                                                area.status(),
-                                                area.version()))
-                        .toList(),
-                source.initialMarkers().stream()
-                        .map(
-                                marker ->
-                                        new InitialMarker(
-                                                marker.getId().toString(),
-                                                marker.getIncidentId().toString(),
-                                                marker.getOpId().toString(),
-                                                coordinate(marker.getLocation()),
-                                                marker.getStatus().name()))
-                        .toList(),
-                new OverallSearchArea(
-                        source.overallSearchArea().id().toString(),
-                        source.overallSearchArea().incidentId().toString(),
-                        "OVERALL",
-                        source.overallSearchArea().status(),
-                        sourceHash(
-                                "overall:"
-                                        + source.overallSearchArea().id()
-                                        + ":"
-                                        + source.overallSearchArea().version()),
-                        source.overallSearchArea().geometry().outerRing()),
-                tileItems(source.overallSearchArea().geometry()),
-                sourcePackageItems(manifestId, source),
-                mapAssetItems());
+        return OfflinePackageManifestServiceResponse.builder()
+                .manifestId(manifestId)
+                .incidentId(incidentId)
+                .manifestVersion(record.manifestVersion())
+                .expiresAt(record.expiresAt())
+                .packageHash("sha256:" + record.manifestHash())
+                .incident(
+                        IncidentMetadata.builder()
+                                .incidentId(incidentId)
+                                .status(source.incident().getStatus())
+                                .packageContext(
+                                        "OPEN".equals(source.incident().getStatus())
+                                                ? "CURRENT"
+                                                : "TERMINAL")
+                                .sourceFixture(source.incident().getSourceIncidentId().toString())
+                                .build())
+                .missingPerson(missingPersonFromSource(source.missingPerson()))
+                .operationalPeriods(
+                        source.operationalPeriods().stream()
+                                .map(
+                                        op ->
+                                                OperationalPeriod.builder()
+                                                        .opId(op.opId().toString())
+                                                        .incidentId(op.incidentId().toString())
+                                                        .sequenceNumber(op.sequenceNumber())
+                                                        .status(op.status())
+                                                        .version(op.version())
+                                                        .build())
+                                .toList())
+                .assignedAreas(
+                        source.assignedAreas().stream()
+                                .map(
+                                        area ->
+                                                AssignedArea.builder()
+                                                        .areaId(area.id().toString())
+                                                        .incidentId(area.incidentId().toString())
+                                                        .opId(area.opId().toString())
+                                                        .status(area.status())
+                                                        .version(area.version())
+                                                        .build())
+                                .toList())
+                .initialMarkers(
+                        source.initialMarkers().stream()
+                                .map(
+                                        marker ->
+                                                InitialMarker.builder()
+                                                        .markerId(marker.getId().toString())
+                                                        .incidentId(
+                                                                marker.getIncidentId().toString())
+                                                        .opId(marker.getOpId().toString())
+                                                        .coordinate(
+                                                                coordinate(marker.getLocation()))
+                                                        .status(marker.getStatus().name())
+                                                        .build())
+                                .toList())
+                .overallSearchArea(
+                        OverallSearchArea.builder()
+                                .areaId(source.overallSearchArea().id().toString())
+                                .incidentId(source.overallSearchArea().incidentId().toString())
+                                .areaLevel("OVERALL")
+                                .status(source.overallSearchArea().status())
+                                .overallAreaHash(
+                                        sourceHash(
+                                                "overall:"
+                                                        + source.overallSearchArea().id()
+                                                        + ":"
+                                                        + source.overallSearchArea().version()))
+                                .polygon(source.overallSearchArea().geometry().outerRing())
+                                .build())
+                .tileItems(tileItems(source.overallSearchArea().geometry()))
+                .packageItems(sourcePackageItems(manifestId, source))
+                .mapAssetItems(mapAssetItems())
+                .build();
     }
 
     private static MissingPerson missingPersonFromSource(MissingPersonRecord missingPerson) {
         if (missingPerson == null) {
             return null;
         }
-        return new MissingPerson(
-                missingPerson.getIncidentId().toString(),
-                missingPerson.getDisplayName(),
-                missingPerson.getPhotoObjectKey(),
-                missingPerson.getAppearanceText(),
-                missingPerson.getLastSeenLocationText(),
-                missingPerson.getLastSeenAt() == null
-                        ? null
-                        : OffsetDateTime.ofInstant(missingPerson.getLastSeenAt(), ZoneOffset.UTC));
+        return MissingPerson.builder()
+                .incidentId(missingPerson.getIncidentId().toString())
+                .displayName(missingPerson.getDisplayName())
+                .photoObjectKey(missingPerson.getPhotoObjectKey())
+                .appearanceText(missingPerson.getAppearanceText())
+                .lastSeenLocationText(missingPerson.getLastSeenLocationText())
+                .lastSeenAt(
+                        missingPerson.getLastSeenAt() == null
+                                ? null
+                                : OffsetDateTime.ofInstant(
+                                        missingPerson.getLastSeenAt(), ZoneOffset.UTC))
+                .build();
     }
 
     // 수색 구역 lock을 잡은 채 호출되므로, manifest()와 교착되지 않도록 이 객체의 lock은 잡지 않는다.
@@ -487,7 +510,12 @@ public class OfflinePackageRepository {
 
     private static PackageItem item(
             String itemKey, String itemType, long sourceVersion, String sourceHash) {
-        return new PackageItem(itemKey, itemType, sourceVersion, sourceHash);
+        return PackageItem.builder()
+                .itemKey(itemKey)
+                .itemType(itemType)
+                .sourceVersion(sourceVersion)
+                .sourceHash(sourceHash)
+                .build();
     }
 
     private List<TileItem> fixtureTileItems() {
@@ -516,15 +544,16 @@ public class OfflinePackageRepository {
     private TileItem tile(String styleId, int z, int x, int y) {
         String itemKey = "tile:%s:%d:%d:%d".formatted(styleId, z, x, y);
         MapFileDigest digest = mapFileDigest(itemKey, () -> tileService.getTile(styleId, z, x, y));
-        return new TileItem(
-                itemKey,
-                styleId,
-                z,
-                x,
-                y,
-                "local://tiles/%s/%d/%d/%d.pbf".formatted(INCIDENT_ALIAS, z, x, y),
-                digest.checksum(),
-                digest.bytes());
+        return TileItem.builder()
+                .itemKey(itemKey)
+                .styleId(styleId)
+                .z(z)
+                .x(x)
+                .y(y)
+                .url("local://tiles/%s/%d/%d/%d.pbf".formatted(INCIDENT_ALIAS, z, x, y))
+                .checksum(digest.checksum())
+                .bytes(digest.bytes())
+                .build();
     }
 
     // manifest를 요청할 때마다 모든 파일을 타일 서버에서 받으면 사건 화면이 늦게 열리므로 저장한 체크섬과 크기를 사용한다.
@@ -559,12 +588,11 @@ public class OfflinePackageRepository {
     private List<MapAssetItem> mapAssetItems() {
         List<MapAssetItem> items = new ArrayList<>();
         items.add(
-                new MapAssetItem(
-                        "style:" + MAP_STYLE_ID,
-                        "STYLE",
-                        "/tiles/styles/%s.json".formatted(MAP_STYLE_ID),
-                        null,
-                        null));
+                MapAssetItem.builder()
+                        .itemKey("style:" + MAP_STYLE_ID)
+                        .itemType("STYLE")
+                        .url("/tiles/styles/%s.json".formatted(MAP_STYLE_ID))
+                        .build());
         // fixture 모드에서는 글꼴 요청이 거절된다. fixture 스타일에는 글자 레이어도 없다.
         if (tileService instanceof LocalTileService) {
             return items;
@@ -577,12 +605,15 @@ public class OfflinePackageRepository {
         String itemKey = "glyph:%s:%s".formatted(GLYPH_FONT_STACK, range);
         MapFileDigest digest =
                 mapFileDigest(itemKey, () -> tileService.getGlyph(GLYPH_FONT_STACK, range));
-        return new MapAssetItem(
-                itemKey,
-                "GLYPH",
-                "/tiles/fonts/%s/%s.pbf".formatted(GLYPH_FONT_STACK.replace(" ", "%20"), range),
-                digest.checksum(),
-                digest.bytes());
+        return MapAssetItem.builder()
+                .itemKey(itemKey)
+                .itemType("GLYPH")
+                .url(
+                        "/tiles/fonts/%s/%s.pbf"
+                                .formatted(GLYPH_FONT_STACK.replace(" ", "%20"), range))
+                .checksum(digest.checksum())
+                .bytes(digest.bytes())
+                .build();
     }
 
     private static List<BigDecimal> coordinate(Point point) {
