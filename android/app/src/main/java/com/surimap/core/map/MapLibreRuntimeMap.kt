@@ -1,6 +1,5 @@
 package com.surimap.core.map
 
-import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -10,7 +9,6 @@ import android.graphics.Path
 import android.graphics.PointF
 import android.os.Bundle
 import android.view.View
-import android.view.animation.DecelerateInterpolator
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -95,10 +93,8 @@ private const val CURRENT_LOCATION_MARKER_STROKE_WIDTH_PX = 4.5f
 private const val CURRENT_LOCATION_ICON_SIZE = 1.35f
 private const val CURRENT_LOCATION_HEADING_IMAGE_SDF = false
 private const val CURRENT_LOCATION_GLOW_COLOR = "#38BDF8"
-private const val CURRENT_LOCATION_GLOW_DURATION_MS = 2200L
-private const val CURRENT_LOCATION_GLOW_MIN_RADIUS = 17.0f
-private const val CURRENT_LOCATION_GLOW_RADIUS_RANGE = 11.0f
-private const val CURRENT_LOCATION_GLOW_MAX_OPACITY = 0.22f
+private const val CURRENT_LOCATION_GLOW_RADIUS = 17.0f
+private const val CURRENT_LOCATION_GLOW_OPACITY = 0.22f
 private const val MARKER_ICON_PREFIX = "suri-board-marker"
 private const val MARKER_ICON_WIDTH = 40
 private const val MARKER_ICON_HEIGHT = 46
@@ -355,8 +351,6 @@ class MapLibreMapViewHandle {
     internal var appliedOverlaySignature: List<MapLibreGeometryOverlay>? = null
     internal var appliedOverlayStyleIds: Set<String> = emptySet()
     internal var appliedCameraSignature: String? = null
-    private var currentLocationGlowAnimator: ValueAnimator? = null
-    private var currentLocationGlowLayerIds: Set<String> = emptySet()
 
     fun prepare() {
         preparationAllowed = true
@@ -427,9 +421,6 @@ class MapLibreMapViewHandle {
 
     internal fun destroy() {
         preparationAllowed = false
-        currentLocationGlowAnimator?.cancel()
-        currentLocationGlowAnimator = null
-        currentLocationGlowLayerIds = emptySet()
         cachedLifecycleBridge?.onDestroy()
         cachedLifecycleBridge = null
         cachedMapView = null
@@ -437,38 +428,6 @@ class MapLibreMapViewHandle {
         appliedOverlaySignature = null
         appliedOverlayStyleIds = emptySet()
         appliedCameraSignature = null
-    }
-
-    internal fun syncCurrentLocationGlow(mapLibreMap: MapLibreMap, layerIds: Set<String>) {
-        currentLocationGlowLayerIds = layerIds
-        if (layerIds.isEmpty()) {
-            currentLocationGlowAnimator?.cancel()
-            currentLocationGlowAnimator = null
-            return
-        }
-        if (currentLocationGlowAnimator != null) {
-            return
-        }
-        currentLocationGlowAnimator =
-            ValueAnimator.ofFloat(0f, 1f).apply {
-                duration = CURRENT_LOCATION_GLOW_DURATION_MS
-                repeatCount = ValueAnimator.INFINITE
-                interpolator = DecelerateInterpolator()
-                addUpdateListener { animator ->
-                    val progress = animator.animatedValue as Float
-                    val radius = CURRENT_LOCATION_GLOW_MIN_RADIUS + CURRENT_LOCATION_GLOW_RADIUS_RANGE * progress
-                    val opacity = CURRENT_LOCATION_GLOW_MAX_OPACITY * (1f - progress)
-                    mapLibreMap.getStyle { style ->
-                        currentLocationGlowLayerIds.forEach { layerId ->
-                            (style.getLayer(layerId) as? CircleLayer)?.setProperties(
-                                circleRadius(radius),
-                                circleOpacity(opacity)
-                            )
-                        }
-                    }
-                }
-                start()
-            }
     }
 }
 
@@ -691,10 +650,6 @@ private fun AttachedMapLibreMap(
                             style.upsertGeometryOverlay(overlay)
                         }
                         style.bringCurrentLocationLayersToFront(state.geometryOverlays)
-                        activeMapViewHandle.syncCurrentLocationGlow(
-                            mapLibreMap,
-                            state.geometryOverlays.currentLocationGlowLayerIds()
-                        )
                         activeMapViewHandle.appliedOverlayStyleIds = currentStyleIds
                         activeMapViewHandle.appliedOverlaySignature = overlaySignature
                     }
@@ -801,11 +756,6 @@ private val MapLibreGeometryOverlay.glowLayerId: String
 
 // 도형의 geoJson을 이어 붙이면 경로가 많을 때 메모리가 부족해진다. 그래서 도형 목록을 그대로 비교하도록 구현했다.
 internal fun MapLibreRuntimeMapState.geometryOverlaySignature(): List<MapLibreGeometryOverlay> = geometryOverlays
-
-private fun List<MapLibreGeometryOverlay>.currentLocationGlowLayerIds(): Set<String> =
-    filter { overlay -> overlay.supportsGlowLayer }
-        .map { overlay -> overlay.glowLayerId }
-        .toSet()
 
 private fun Style.upsertGeometryOverlay(overlay: MapLibreGeometryOverlay) {
     val sourceJson = overlay.featureCollectionJson() ?: return
@@ -937,8 +887,8 @@ private fun Style.upsertGlowLayer(overlay: MapLibreGeometryOverlay) {
         addLayer(
             CircleLayer(overlay.glowLayerId, overlay.sourceId).withProperties(
                 circleColor(CURRENT_LOCATION_GLOW_COLOR),
-                circleRadius(CURRENT_LOCATION_GLOW_MIN_RADIUS),
-                circleOpacity(CURRENT_LOCATION_GLOW_MAX_OPACITY),
+                circleRadius(CURRENT_LOCATION_GLOW_RADIUS),
+                circleOpacity(CURRENT_LOCATION_GLOW_OPACITY),
                 circleStrokeColor(CURRENT_LOCATION_GLOW_COLOR),
                 circleStrokeWidth(0.0f)
             )
