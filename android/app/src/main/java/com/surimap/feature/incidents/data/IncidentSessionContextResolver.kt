@@ -6,6 +6,8 @@ import com.surimap.core.operationalperiod.DutyShiftRepository
 import com.surimap.core.operationalperiod.OperationalPeriodReadRepository
 import com.surimap.feature.incidents.ui.AssignedIncidentUiModel
 import com.surimap.ui.navigation.IncidentContext
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -44,12 +46,18 @@ class IncidentSessionContextResolver(
         currentContext: IncidentContext,
         policePhoneId: String?,
         accountId: String?
-    ): ResolvedIncidentContext {
-        val resolvedCurrentOp = loadCurrentOp(currentContext.incidentId)
+    ): ResolvedIncidentContext = coroutineScope {
         val storedOpId = currentContext.currentOpId?.takeIf(String::isNotBlank)
+        // 저장한 수색 차수가 있으면 두 목록을 동시에 요청한다. 수색 차수가 바뀌었으면 이 근무 목록은 쓰지 않는다.
+        val storedOpDutyShifts =
+            storedOpId?.let { opId ->
+                async { loadActiveDutyShifts(currentContext.incidentId, opId, policePhoneId, accountId) }
+            }
+        val resolvedCurrentOp = loadCurrentOp(currentContext.incidentId)
         // FCM을 받지 못해도 들어갈 때 서버에서 수색 차수가 바뀐 것을 알면 새 수색 차수로 넘어간다.
         if (resolvedCurrentOp != null && storedOpId != null && storedOpId != resolvedCurrentOp.id) {
-            return ResolvedIncidentContext(
+            storedOpDutyShifts?.cancel()
+            return@coroutineScope ResolvedIncidentContext(
                 context =
                 IncidentContext(
                     incidentId = currentContext.incidentId,
@@ -60,7 +68,7 @@ class IncidentSessionContextResolver(
                 operationalPeriodChanged = true
             )
         }
-        val currentOpId = currentContext.currentOpId?.takeIf(String::isNotBlank) ?: resolvedCurrentOp?.id
+        val currentOpId = storedOpId ?: resolvedCurrentOp?.id
         val currentOpLabel = currentContext.currentOpLabel?.takeIf(String::isNotBlank) ?: resolvedCurrentOp?.label
         val opContext =
             if (currentOpId != null || currentOpLabel != null) {
@@ -71,15 +79,17 @@ class IncidentSessionContextResolver(
             } else {
                 currentContext
             }
-        val dutyShifts = loadActiveDutyShifts(
-            incidentId = currentContext.incidentId,
-            opId = currentOpId,
-            policePhoneId = policePhoneId,
-            accountId = accountId
-        ) ?: return ResolvedIncidentContext(opContext, ActiveDutyShift.Unknown)
+        val pendingDutyShifts =
+            storedOpDutyShifts
+                ?: async { loadActiveDutyShifts(currentContext.incidentId, currentOpId, policePhoneId, accountId) }
+        val dutyShifts = pendingDutyShifts.await()
+            ?: return@coroutineScope ResolvedIncidentContext(opContext, ActiveDutyShift.Unknown)
         val dutyShiftId = activeDutyShiftId(dutyShifts)
-            ?: return ResolvedIncidentContext(opContext.copy(currentDutyShiftId = null), ActiveDutyShift.None)
-        return ResolvedIncidentContext(
+            ?: return@coroutineScope ResolvedIncidentContext(
+                opContext.copy(currentDutyShiftId = null),
+                ActiveDutyShift.None
+            )
+        ResolvedIncidentContext(
             opContext.copy(currentDutyShiftId = dutyShiftId),
             ActiveDutyShift.Found
         )

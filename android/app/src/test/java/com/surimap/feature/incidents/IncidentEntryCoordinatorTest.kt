@@ -161,6 +161,42 @@ class IncidentEntryCoordinatorTest {
         assertFalse(opened)
     }
 
+    @Test
+    fun hiddenMapPreparationStartsBeforeServerAnswersAndDoesNotOpenScreens() = runBlocking {
+        val preparationStarted = CompletableDeferred<Unit>()
+        var opened = false
+        val coordinator =
+            IncidentEntryCoordinator(
+                readyManifestVersion = { 3 },
+                manifest = {
+                    preparationStarted.await()
+                    manifest(4)
+                },
+                resolveContext = { ResolvedIncidentContext(CONTEXT, ActiveDutyShift.None) },
+                onReadyVersionFound = { preparationStarted.complete(Unit) }
+            )
+
+        val result = withTimeoutOrNull(1_000L) { coordinator.enter(CONTEXT) { opened = true } }
+
+        assertEquals(IncidentEntryResult.TilesRequired, result)
+        assertFalse(opened)
+    }
+
+    @Test
+    fun hiddenMapIsNotPreparedWithoutReadyVersion() = runBlocking {
+        var preparationStarted = false
+        val coordinator =
+            IncidentEntryCoordinator(
+                readyManifestVersion = { null },
+                manifest = { manifest(3) },
+                resolveContext = { ResolvedIncidentContext(CONTEXT, ActiveDutyShift.None) },
+                onReadyVersionFound = { preparationStarted = true }
+            )
+
+        assertEquals(IncidentEntryResult.TilesRequired, coordinator.enter(CONTEXT) {})
+        assertFalse(preparationStarted)
+    }
+
     private fun enter(
         readyVersion: Int?,
         manifest: suspend () -> SuriMapApiResponse,

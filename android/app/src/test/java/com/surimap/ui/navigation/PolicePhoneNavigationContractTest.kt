@@ -88,6 +88,22 @@ class PolicePhoneNavigationContractTest {
     }
 
     @Test
+    fun entryCheckCoversPreparedMapWithoutComposingIncidentScreen() {
+        val source = File("src/main/java/com/surimap/ui/SuriMapApp.kt").readText()
+        val guard = source.section("private fun IncidentEntryGuard(", "private fun rememberIncidentEntryCoordinator(")
+        val opened = guard.section("if (incidentSessionState.screensOpen", "return\n")
+        val checking = guard.substringAfter("return\n")
+        val searchMap = source.section("route = SearchMapDeepLink.RoutePattern", "SearchMapRoute(")
+
+        assertTrue(opened.contains("content()"))
+        assertFalse(checking.contains("content()"))
+        // 불투명한 Material Surface로 덮으면 아래 지도가 보이지 않고 눌리지도 않는다.
+        assertTrue(checking.contains("Surface(modifier = Modifier.fillMaxSize(), color = PoliBgBase)"))
+        // 나중에 그리는 확인 화면이 지도를 덮어야 한다.
+        assertTrue(searchMap.indexOf("MapLibreMapHost(") in 0 until searchMap.indexOf("incidentScreen {"))
+    }
+
+    @Test
     fun incidentListPreparationAndEntryUseRefreshedTokenOffMainThread() {
         val source = File("src/main/java/com/surimap/ui/SuriMapApp.kt").readText()
         val entry = source.section(

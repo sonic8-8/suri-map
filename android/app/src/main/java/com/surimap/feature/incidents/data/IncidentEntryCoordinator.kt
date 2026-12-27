@@ -22,10 +22,13 @@ sealed interface IncidentEntryResult {
 class IncidentEntryCoordinator(
     private val readyManifestVersion: suspend (incidentId: String) -> Int?,
     private val manifest: suspend (incidentId: String) -> SuriMapApiResponse,
-    private val resolveContext: suspend (IncidentContext) -> ResolvedIncidentContext
+    private val resolveContext: suspend (IncidentContext) -> ResolvedIncidentContext,
+    // 다 받은 버전이 있을 때만 서버 응답을 기다리는 동안 가린 지도를 미리 준비하게 한다. 들어가도 된다는 뜻은 아니다.
+    private val onReadyVersionFound: () -> Unit = {}
 ) {
     suspend fun enter(context: IncidentContext, openScreens: suspend (IncidentContext) -> Unit): IncidentEntryResult {
         val readyVersion = readyManifestVersion(context.incidentId) ?: return IncidentEntryResult.TilesRequired
+        onReadyVersionFound()
         // 화면을 여는 데 두 응답이 모두 필요하므로 동시에 요청한다. 화면은 타일을 확인한 뒤에만 연다.
         val resolved =
             coroutineScope {

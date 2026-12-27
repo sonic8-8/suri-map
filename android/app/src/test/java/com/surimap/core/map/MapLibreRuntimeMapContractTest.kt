@@ -7,6 +7,7 @@ import com.surimap.testing.policePhoneIdFixture
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -231,7 +232,8 @@ class MapLibreRuntimeMapContractTest {
         assertTrue(source.contains("var appliedOverlayStyleIds: Set<String> = emptySet()"))
         assertTrue(source.contains("var appliedCameraSignature: String? = null"))
         assertTrue(source.contains("mapViewHandle: MapLibreMapViewHandle? = null"))
-        assertTrue(source.contains("val activeMapViewHandle = mapViewHandle ?: ownedMapViewHandle"))
+        assertTrue(source.contains("activeMapViewHandle = rememberMapLibreMapViewHandle()"))
+        assertTrue(source.contains("activeMapViewHandle = mapViewHandle"))
         assertTrue(source.contains("activeMapViewHandle.mapView(context)"))
         assertTrue(source.contains("lifecycleBridge.onStop()"))
         assertTrue(source.contains("activeMapViewHandle.appliedStyleUrl != styleUrl"))
@@ -270,6 +272,95 @@ class MapLibreRuntimeMapContractTest {
         assertFalse(appSource.contains("searchMapState =\n            loader.fallback(sessionContext)"))
         assertTrue(searchMapSource.contains("mapViewHandle: MapLibreMapViewHandle? = null"))
         assertTrue(searchMapSource.contains("mapViewHandle = mapViewHandle"))
+    }
+
+    @Test
+    fun onlyOverallAreaLabelUsesSourceSeparateFromFillAndLine() {
+        MapLibreGeometryOverlayKind.entries.forEach { kind ->
+            val overlay = MapLibreGeometryOverlay(id = OVERALL_AREA_ID, kind = kind, geoJson = "{}", label = "이름")
+
+            assertEquals(
+                kind.name,
+                kind == MapLibreGeometryOverlayKind.Overall,
+                overlay.labelSourceId != overlay.sourceId
+            )
+        }
+
+        val source = File("src/main/java/com/surimap/core/map/MapLibreRuntimeMap.kt").readText()
+        assertTrue(source.contains("FillLayer(overlay.fillLayerId, overlay.sourceId)"))
+        assertTrue(source.contains("LineLayer(overlay.lineLayerId, overlay.sourceId)"))
+        assertTrue(source.contains("SymbolLayer(overlay.labelLayerId, overlay.labelSourceId)"))
+    }
+
+    @Test
+    fun overallAreaLabelSourceIsUpdatedAndRemovedWithFillAndLineSource() {
+        val overlay =
+            MapLibreGeometryOverlay(id = OVERALL_AREA_ID, kind = MapLibreGeometryOverlayKind.Overall, geoJson = "{}")
+        val source = File("src/main/java/com/surimap/core/map/MapLibreRuntimeMap.kt").readText()
+        val upsert =
+            source.substringAfter("fun Style.upsertGeometryOverlay(").substringBefore("fun Style.upsertGeoJsonSource(")
+        val remove = source.substringAfter("fun Style.removeGeometryOverlays(").substringBefore("\n}\n")
+
+        assertEquals(
+            setOf(overlay.sourceId, overlay.labelSourceId),
+            geometryOverlaySourceIds(overlay.styleId).toSet()
+        )
+        assertTrue(upsert.contains("upsertGeoJsonSource(overlay.sourceId, sourceJson)"))
+        assertTrue(upsert.contains("upsertGeoJsonSource(overlay.labelSourceId, sourceJson)"))
+        // 라벨이 없어지면 레이어를 먼저 지우고 라벨 source를 지운다.
+        assertTrue(
+            upsert.indexOf("removeLayer(overlay.labelLayerId)") in
+                0 until upsert.indexOf("removeSource(overlay.labelSourceId)")
+        )
+        assertTrue(
+            remove.indexOf("removeLayer(\"\$styleId-fill\")") in
+                0 until remove.indexOf("geometryOverlaySourceIds(styleId).forEach")
+        )
+    }
+
+    @Test
+    fun preparedMapStaysHiddenUntilScreenIsShownAndIsDiscardedWhenNotOpened() {
+        val handle = MapLibreMapViewHandle()
+
+        handle.prepare()
+        handle.appliedStyleUrl = STYLE_URL
+        assertTrue(handle.preparationAllowed)
+        assertNull(handle.screenContent)
+
+        handle.leaveHost()
+        assertFalse(handle.preparationAllowed)
+        assertNull(handle.appliedStyleUrl)
+    }
+
+    @Test
+    fun openedMapIsKeptUntilNextEntryCheckFails() {
+        val handle = MapLibreMapViewHandle()
+        handle.prepare()
+        handle.appliedStyleUrl = STYLE_URL
+        handle.showScreen(MapLibreMapScreenContent(state = MapLibreRuntimeMapState()))
+
+        handle.hideScreen()
+        handle.leaveHost()
+        assertFalse(handle.preparationAllowed)
+        assertEquals(STYLE_URL, handle.appliedStyleUrl)
+
+        // 수색 차수가 바뀌어 다시 확인했는데 들어갈 수 없으면 버린다.
+        handle.prepare()
+        handle.leaveHost()
+        assertNull(handle.appliedStyleUrl)
+    }
+
+    @Test
+    fun preparedMapLoadsStyleWithoutMovingCameraOrTakingAccessibilityFocus() {
+        val source = File("src/main/java/com/surimap/core/map/MapLibreRuntimeMap.kt").readText()
+        val applyRuntimeState =
+            source.substringAfter("fun applyRuntimeState(style: Style) {")
+                .substringBefore("if (activeMapViewHandle.appliedStyleUrl != styleUrl)")
+
+        assertTrue(
+            applyRuntimeState.indexOf("if (preparing) return") in 0 until applyRuntimeState.indexOf("moveCamera(")
+        )
+        assertTrue(source.contains("View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS"))
     }
 
     @Test
@@ -320,6 +411,7 @@ class MapLibreRuntimeMapContractTest {
 
     private companion object {
         val POLICE_PHONE_ID = policePhoneIdFixture("1")
+        const val STYLE_URL = "https://tiles.example.test/style.json"
         val OVERALL_AREA_ID = areaIdFixture("overall-001")
         val PATH_ID = pathIdFixture("001")
         val MARKER_ID = markerIdFixture("clue-001")
