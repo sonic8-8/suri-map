@@ -90,7 +90,6 @@ import com.surimap.ui.components.PoliCard
 import com.surimap.ui.components.PoliChip
 import com.surimap.ui.components.PoliChipVariant
 import com.surimap.ui.components.PoliToast
-import com.surimap.ui.theme.PoliBgBase
 import com.surimap.ui.theme.PoliBgInput
 import com.surimap.ui.theme.PoliBgSurface
 import com.surimap.ui.theme.PoliBorder
@@ -548,7 +547,7 @@ fun SearchMapScreen(
     val mapBottomInset = bottomPanelHeight
     val currentLocationBottomInset = mapBottomInset + PoliDimens.TouchGlove + PoliDimens.Space6
 
-    Box(modifier = modifier.fillMaxSize().background(PoliBgBase)) {
+    Box(modifier = modifier.fillMaxSize()) {
         SearchMapShell(
             state = state,
             mapState = mapState,
@@ -736,7 +735,9 @@ private fun SearchMapShell(
 ) {
     val runtimeMapState = state.toRuntimeMapState(mapState, overlayTransparencyLevel.opacityScale)
 
-    Box(modifier = modifier.fillMaxSize().background(PoliBgInput)) {
+    // mapViewHandle이 있으면 지도가 이 화면 아래의 MapLibreMapHost에 붙어 있으므로 배경으로 가리지 않는다.
+    val background = if (mapViewHandle == null) Modifier.background(PoliBgInput) else Modifier
+    Box(modifier = modifier.fillMaxSize().then(background)) {
         if (showMapPreview) {
             SearchMapPreviewScene(
                 state = state,

@@ -4,6 +4,7 @@ import com.surimap.core.network.SuriMapApiResponse
 import com.surimap.core.operationalperiod.DutyShiftQuery
 import com.surimap.feature.incidents.data.ActiveDutyShift
 import com.surimap.feature.incidents.data.IncidentSessionContextResolver
+import com.surimap.feature.incidents.data.ResolvedIncidentContext
 import com.surimap.feature.incidents.ui.AssignedIncidentUiModel
 import com.surimap.feature.incidents.ui.IncidentPackageStatus
 import com.surimap.testing.dutyShiftIdFixture
@@ -11,11 +12,12 @@ import com.surimap.testing.incidentIdFixture
 import com.surimap.testing.opIdFixture
 import com.surimap.testing.policePhoneIdFixture
 import com.surimap.ui.navigation.IncidentContext
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -109,10 +111,49 @@ class IncidentSessionContextResolverTest {
     }
 
     @Test
-    fun storedOpDifferentFromServerCurrentOpMovesToServerCurrentOp() = runBlocking {
+    fun storedOpRequestsDutyShiftsWhileOperationalPeriodsAreStillLoading() = runBlocking {
+        val dutyShiftsRequested = CompletableDeferred<Unit>()
         val resolver =
             IncidentSessionContextResolver(
                 operationalPeriods = {
+                    dutyShiftsRequested.await()
+                    SuriMapApiResponse(
+                        statusCode = 200,
+                        body = """{"currentOpId":"$OP_ID","items":[{"id":"$OP_ID","sequenceNumber":1}]}""",
+                        errorCode = null
+                    )
+                },
+                dutyShifts = { query ->
+                    assertEquals(OP_ID, query.opId)
+                    dutyShiftsRequested.complete(Unit)
+                    SuriMapApiResponse(
+                        statusCode = 200,
+                        body = """{"items":[{"id":"$DUTY_SHIFT_ID","status":"ACTIVE"}]}""",
+                        errorCode = null
+                    )
+                }
+            )
+
+        val resolved =
+            withTimeoutOrNull(1_000L) {
+                resolver.resolve(
+                    currentContext = IncidentContext(incidentId = INCIDENT_ID, currentOpId = OP_ID),
+                    policePhoneId = POLICE_PHONE_ID,
+                    accountId = ACCOUNT_ID
+                )
+            }
+
+        assertEquals(ActiveDutyShift.Found, resolved?.activeDutyShift)
+        assertEquals(DUTY_SHIFT_ID, resolved?.context?.currentDutyShiftId)
+    }
+
+    @Test
+    fun storedOpDifferentFromServerCurrentOpMovesToServerCurrentOp() = runBlocking {
+        val dutyShiftsAnswered = CompletableDeferred<Unit>()
+        val resolver =
+            IncidentSessionContextResolver(
+                operationalPeriods = {
+                    dutyShiftsAnswered.await()
                     SuriMapApiResponse(
                         statusCode = 200,
                         body =
@@ -121,25 +162,40 @@ class IncidentSessionContextResolverTest {
                         errorCode = null
                     )
                 },
-                dutyShifts = { error("수색 차수가 바뀌면 이전 수색 차수의 근무를 확인하지 않는다") }
+                // 이전 수색 차수의 근무가 먼저 응답으로 와도 새 수색 차수의 근무로 쓰지 않는다.
+                dutyShifts = {
+                    dutyShiftsAnswered.complete(Unit)
+                    SuriMapApiResponse(
+                        statusCode = 200,
+                        body = """{"items":[{"id":"$DUTY_SHIFT_ID","status":"ACTIVE"}]}""",
+                        errorCode = null
+                    )
+                }
             )
 
-        val resolved = resolver.resolve(
-            currentContext =
-            IncidentContext(
-                incidentId = INCIDENT_ID,
-                currentOpId = OP_ID,
-                currentOpLabel = "OP 1차",
-                currentDutyShiftId = DUTY_SHIFT_ID
-            ),
-            policePhoneId = POLICE_PHONE_ID,
-            accountId = ACCOUNT_ID
-        )
+        val resolved =
+            withTimeoutOrNull(1_000L) {
+                resolver.resolve(
+                    currentContext =
+                    IncidentContext(
+                        incidentId = INCIDENT_ID,
+                        currentOpId = OP_ID,
+                        currentOpLabel = "OP 1차",
+                        currentDutyShiftId = DUTY_SHIFT_ID
+                    ),
+                    policePhoneId = POLICE_PHONE_ID,
+                    accountId = ACCOUNT_ID
+                )
+            }
 
-        assertTrue(resolved.operationalPeriodChanged)
         assertEquals(
-            IncidentContext(incidentId = INCIDENT_ID, currentOpId = NEXT_OP_ID, currentOpLabel = "OP 2차"),
-            resolved.context
+            ResolvedIncidentContext(
+                context =
+                IncidentContext(incidentId = INCIDENT_ID, currentOpId = NEXT_OP_ID, currentOpLabel = "OP 2차"),
+                activeDutyShift = ActiveDutyShift.Unknown,
+                operationalPeriodChanged = true
+            ),
+            resolved
         )
     }
 

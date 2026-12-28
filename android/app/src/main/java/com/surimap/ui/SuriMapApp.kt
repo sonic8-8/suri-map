@@ -18,6 +18,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -106,6 +107,7 @@ import com.surimap.core.fcm.SharedPreferencesFcmRegistrationStateStore
 import com.surimap.core.incident.IncidentReadRepository
 import com.surimap.core.location.AndroidLocationUpdates
 import com.surimap.core.location.GpsLocationFix
+import com.surimap.core.map.MapLibreMapHost
 import com.surimap.core.map.MapLibreMapViewHandle
 import com.surimap.core.map.MapLibreRuntimeMapState
 import com.surimap.core.map.MapLibreViewportBounds
@@ -289,6 +291,7 @@ import com.surimap.ui.navigation.accountIdClaim
 import com.surimap.ui.navigation.offlineStartupAccountId
 import com.surimap.ui.session.SuriMapSessionSnapshotStore
 import com.surimap.ui.theme.PoliBgBase
+import com.surimap.ui.theme.PoliBgInput
 import com.surimap.ui.theme.PoliBgSurface
 import com.surimap.ui.theme.PoliBorder
 import com.surimap.ui.theme.PoliDimens
@@ -868,6 +871,7 @@ fun SuriMapApp() {
                     navController = navController,
                     clockSyncState = clockSyncState,
                     moveToOperationalPeriod = moveToOperationalPeriod,
+                    onReadyVersionFound = searchMapViewHandle::prepare,
                     content = content
                 )
             }
@@ -961,45 +965,61 @@ fun SuriMapApp() {
                             }
                         )
                     ) { backStackEntry ->
-                        incidentScreen {
-                            SearchMapRoute(
-                                incidentSessionState = incidentSessionState,
-                                navController = navController,
-                                focusMarkerId =
-                                backStackEntry.arguments?.getString(SearchMapDeepLink.FOCUS_MARKER_ID_ARG),
-                                clockSyncState = clockSyncState,
-                                mapViewHandle = searchMapViewHandle,
-                                recordingSession = recordingSession,
-                                onRecordingSessionChanged = { recordingSession = it },
-                                searchDuty = searchDuty,
-                                searchPathRecorder = searchPathRecorder,
-                                searchPathLocationRecorder = searchPathLocationRecorder,
-                                locationUpdates = searchPathLocationUpdates,
-                                recordingLocationFix = latestRecordingLocationFix,
-                                cachedSearchMapState =
-                                incidentSessionState.incidentContext
-                                    ?.incidentId
-                                    ?.let(searchMapStateByIncident::get),
-                                restoredViewportBounds =
-                                incidentSessionState.incidentContext
-                                    ?.incidentId
-                                    ?.let(searchMapViewportByIncident::get),
-                                onSearchMapStateChanged = { incidentId, state ->
-                                    searchMapStateByIncident = searchMapStateByIncident + (incidentId to state)
-                                },
-                                onViewportBoundsChanged = { incidentId, bounds ->
-                                    searchMapViewportByIncident = searchMapViewportByIncident + (incidentId to bounds)
-                                },
-                                onOpenBlockedOutbox = {
-                                    navController.navigateToIncidentTopLevel(PolicePhoneRoute.BlockedOutbox)
-                                },
-                                onRequestIncidentExit = {
-                                    showIncidentExitConfirm = true
-                                },
-                                onSearchPathEnded = { pendingSync ->
-                                    searchPathEnded = SearchPathEndedToastState(pendingSync = pendingSync)
-                                }
-                            )
+                        val screensOpen = incidentSessionState.screensOpen || BuildConfig.SURI_MAP_DEBUG_MAP_ONLY
+                        val preparingMap =
+                            searchMapViewHandle.preparationAllowed && currentBackStackEntry?.id == backStackEntry.id
+                        val cachedSearchMapState =
+                            incidentSessionState.incidentContext
+                                ?.incidentId
+                                ?.let(searchMapStateByIncident::get)
+                        Box(modifier = Modifier.fillMaxSize().background(PoliBgInput)) {
+                            // 화면이 열리기 전에는 incidentScreen의 확인 화면에 가려진다.
+                            if (screensOpen || preparingMap) {
+                                MapLibreMapHost(
+                                    mapViewHandle = searchMapViewHandle,
+                                    preparedState = incidentSessionState.policePhoneContext.toMapLibreRuntimeMapState(),
+                                    // 수색 차수가 바뀌면 이전 수색 차수의 도형을 화면이 열리기 전에 지운다.
+                                    keepDrawnOverlays = cachedSearchMapState != null
+                                )
+                            }
+                            incidentScreen {
+                                SearchMapRoute(
+                                    incidentSessionState = incidentSessionState,
+                                    navController = navController,
+                                    focusMarkerId =
+                                    backStackEntry.arguments?.getString(SearchMapDeepLink.FOCUS_MARKER_ID_ARG),
+                                    clockSyncState = clockSyncState,
+                                    mapViewHandle = searchMapViewHandle,
+                                    recordingSession = recordingSession,
+                                    onRecordingSessionChanged = { recordingSession = it },
+                                    searchDuty = searchDuty,
+                                    searchPathRecorder = searchPathRecorder,
+                                    searchPathLocationRecorder = searchPathLocationRecorder,
+                                    locationUpdates = searchPathLocationUpdates,
+                                    recordingLocationFix = latestRecordingLocationFix,
+                                    cachedSearchMapState = cachedSearchMapState,
+                                    restoredViewportBounds =
+                                    incidentSessionState.incidentContext
+                                        ?.incidentId
+                                        ?.let(searchMapViewportByIncident::get),
+                                    onSearchMapStateChanged = { incidentId, state ->
+                                        searchMapStateByIncident = searchMapStateByIncident + (incidentId to state)
+                                    },
+                                    onViewportBoundsChanged = { incidentId, bounds ->
+                                        searchMapViewportByIncident =
+                                            searchMapViewportByIncident + (incidentId to bounds)
+                                    },
+                                    onOpenBlockedOutbox = {
+                                        navController.navigateToIncidentTopLevel(PolicePhoneRoute.BlockedOutbox)
+                                    },
+                                    onRequestIncidentExit = {
+                                        showIncidentExitConfirm = true
+                                    },
+                                    onSearchPathEnded = { pendingSync ->
+                                        searchPathEnded = SearchPathEndedToastState(pendingSync = pendingSync)
+                                    }
+                                )
+                            }
                         }
                     }
                     composable(PolicePhoneRoute.HandoverSummary.route) {
@@ -1142,6 +1162,7 @@ private fun IncidentEntryGuard(
     navController: NavHostController,
     clockSyncState: ClockSyncState,
     moveToOperationalPeriod: suspend (String, String?) -> Unit,
+    onReadyVersionFound: () -> Unit,
     content: @Composable () -> Unit
 ) {
     if (incidentSessionState.screensOpen || BuildConfig.SURI_MAP_DEBUG_MAP_ONLY) {
@@ -1153,7 +1174,7 @@ private fun IncidentEntryGuard(
     val lifecycleOwner = LocalLifecycleOwner.current
     val lifecycle = lifecycleOwner.lifecycle
     val coordinator by rememberUpdatedState(
-        rememberIncidentEntryCoordinator(policePhoneContext, clockSyncState)
+        rememberIncidentEntryCoordinator(policePhoneContext, clockSyncState, onReadyVersionFound)
     )
 
     // 확인하는 동안 수색 차수가 바뀌면 이전 수색 차수로 들어가지 않도록 처음부터 다시 확인한다.
@@ -1186,25 +1207,29 @@ private fun IncidentEntryGuard(
         }
     }
     BackHandler { navController.navigateToIncidentListRoot() }
-    Column(
-        modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Text(text = "지도 데이터를 확인하고 있습니다.", style = MaterialTheme.typography.bodyLarge)
+    // 아래에서 미리 준비하는 지도가 보이거나 눌리지 않도록 불투명한 Surface로 가린다.
+    Surface(modifier = Modifier.fillMaxSize(), color = PoliBgBase) {
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(text = "지도 데이터를 확인하고 있습니다.", style = MaterialTheme.typography.bodyLarge)
+        }
     }
 }
 
 @Composable
 private fun rememberIncidentEntryCoordinator(
     policePhoneContext: PolicePhoneContext?,
-    clockSyncState: ClockSyncState
+    clockSyncState: ClockSyncState,
+    onReadyVersionFound: () -> Unit
 ): IncidentEntryCoordinator {
     val context = LocalContext.current.applicationContext
     // 앱을 다시 켜면 저장된 access token이 만료됐을 수 있으므로 갱신한 토큰으로 확인한다.
     val accessTokenProvider = remember(context) { EntryCheckAccessTokenProvider(context) }
     val searchDuty = rememberSearchDutyCoordinator(policePhoneContext, clockSyncState)
-    return remember(context, policePhoneContext, searchDuty) {
+    return remember(context, policePhoneContext, searchDuty, onReadyVersionFound) {
         val database = SuriMapDatabaseProvider.database(context)
         val policePhoneId = policePhoneContext?.policePhoneId.orEmpty()
         val apiBaseUrl = policePhoneContext?.apiBaseUrl ?: BuildConfig.SURI_MAP_API_BASE_URL
@@ -1223,7 +1248,8 @@ private fun rememberIncidentEntryCoordinator(
                     packageRepository.manifest(OfflinePackageManifestQuery(incidentId, policePhoneId))
                 }
             },
-            resolveContext = { incidentContext -> searchDuty.resolve(incidentContext, policePhoneContext?.accountId) }
+            resolveContext = { incidentContext -> searchDuty.resolve(incidentContext, policePhoneContext?.accountId) },
+            onReadyVersionFound = onReadyVersionFound
         )
     }
 }

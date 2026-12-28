@@ -8,9 +8,14 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PointF
 import android.os.Bundle
+import android.view.View
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -21,6 +26,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.withResumed
 import com.surimap.BuildConfig
 import org.json.JSONArray
 import org.json.JSONObject
@@ -320,13 +326,53 @@ data class MapLibreRuntimeMapState(
     )
 }
 
+// 열린 지도 화면에서 MapLibreMapHost의 지도에 넘기는 내용이다.
+internal data class MapLibreMapScreenContent(
+    val state: MapLibreRuntimeMapState,
+    val modifier: Modifier = Modifier,
+    val onLoadFailed: (String) -> Unit = {},
+    val onMarkerClick: (String) -> Unit = {},
+    val onMapPointClick: (lon: Double, lat: Double) -> Boolean = { _, _ -> false },
+    val onViewportBoundsChanged: (MapLibreViewportBounds) -> Unit = {}
+)
+
 class MapLibreMapViewHandle {
+    // true이면 사건에 들어갈 수 있는지 확인하는 동안에도 지도를 가린 채 붙여 둔다.
+    internal var preparationAllowed by mutableStateOf(false)
+        private set
+
+    // null이면 아직 지도 화면이 열리지 않은 것이다.
+    internal var screenContent by mutableStateOf<MapLibreMapScreenContent?>(null)
+        private set
+    private var openedAfterPrepare = false
     private var cachedMapView: MapView? = null
     private var cachedLifecycleBridge: MapViewLifecycleBridge? = null
     internal var appliedStyleUrl: String? = null
     internal var appliedOverlaySignature: List<MapLibreGeometryOverlay>? = null
     internal var appliedOverlayStyleIds: Set<String> = emptySet()
     internal var appliedCameraSignature: String? = null
+
+    fun prepare() {
+        preparationAllowed = true
+        openedAfterPrepare = false
+    }
+
+    internal fun showScreen(content: MapLibreMapScreenContent) {
+        screenContent = content
+        openedAfterPrepare = true
+    }
+
+    internal fun hideScreen() {
+        screenContent = null
+    }
+
+    // 준비만 하고 사건 화면을 열지 못한 지도는 다시 쓰지 않는다. 열었던 지도는 탭을 옮겼다가 돌아올 때 다시 쓴다.
+    internal fun leaveHost() {
+        preparationAllowed = false
+        if (!openedAfterPrepare) {
+            destroy()
+        }
+    }
 
     internal fun mapView(context: Context): MapView {
         val existing = cachedMapView
@@ -374,6 +420,7 @@ class MapLibreMapViewHandle {
     }
 
     internal fun destroy() {
+        preparationAllowed = false
         cachedLifecycleBridge?.onDestroy()
         cachedLifecycleBridge = null
         cachedMapView = null
@@ -420,6 +467,84 @@ fun SuriMapLibreMap(
     onMapPointClick: (lon: Double, lat: Double) -> Boolean = { _, _ -> false },
     onViewportBoundsChanged: (MapLibreViewportBounds) -> Unit = {}
 ) {
+    if (mapViewHandle == null) {
+        AttachedMapLibreMap(
+            state = state,
+            activeMapViewHandle = rememberMapLibreMapViewHandle(),
+            preparing = false,
+            modifier = modifier,
+            onLoadFailed = onLoadFailed,
+            onMarkerClick = onMarkerClick,
+            onMapPointClick = onMapPointClick,
+            onViewportBoundsChanged = onViewportBoundsChanged
+        )
+        return
+    }
+    val content =
+        MapLibreMapScreenContent(
+            state = state,
+            modifier = modifier,
+            onLoadFailed = onLoadFailed,
+            onMarkerClick = onMarkerClick,
+            onMapPointClick = onMapPointClick,
+            onViewportBoundsChanged = onViewportBoundsChanged
+        )
+    DisposableEffect(mapViewHandle) {
+        onDispose { mapViewHandle.hideScreen() }
+    }
+    SideEffect { mapViewHandle.showScreen(content) }
+}
+
+// 진입 검사 중에도 사건 화면이 열린 뒤에도 MapView를 같은 자리에 붙여 둔다.
+// 다른 자리로 옮기면 TextureView가 화면에서 떨어져 지도 표면을 다시 만들어야 하기 때문이다.
+// 화면이 열리기 전에는 스타일까지만 읽는다. 호출하는 화면에서 그동안 이 지도를 불투명한 화면으로 가려야 한다.
+@Composable
+internal fun MapLibreMapHost(
+    mapViewHandle: MapLibreMapViewHandle,
+    preparedState: MapLibreRuntimeMapState,
+    keepDrawnOverlays: Boolean
+) {
+    key(mapViewHandle) {
+        val lifecycle = LocalLifecycleOwner.current.lifecycle
+        // 먼저 등록한 effect가 나중에 정리되므로, 아래 지도의 리스너를 뗀 뒤에 지도를 버린다.
+        DisposableEffect(Unit) {
+            onDispose { mapViewHandle.leaveHost() }
+        }
+        // 화면 이동 애니메이션 중에 준비를 시작하면 STARTED까지만 전달되므로 RESUMED가 되면 다시 알린다.
+        LaunchedEffect(lifecycle) {
+            lifecycle.withResumed { mapViewHandle.onResume() }
+        }
+        val drawnOverlays = if (keepDrawnOverlays) mapViewHandle.appliedOverlaySignature.orEmpty() else emptyList()
+        val content =
+            mapViewHandle.screenContent
+                ?: MapLibreMapScreenContent(
+                    state = preparedState.copy(geometryOverlays = drawnOverlays),
+                    modifier = Modifier.fillMaxSize()
+                )
+        AttachedMapLibreMap(
+            state = content.state,
+            activeMapViewHandle = mapViewHandle,
+            preparing = mapViewHandle.screenContent == null,
+            modifier = content.modifier,
+            onLoadFailed = content.onLoadFailed,
+            onMarkerClick = content.onMarkerClick,
+            onMapPointClick = content.onMapPointClick,
+            onViewportBoundsChanged = content.onViewportBoundsChanged
+        )
+    }
+}
+
+@Composable
+private fun AttachedMapLibreMap(
+    state: MapLibreRuntimeMapState,
+    activeMapViewHandle: MapLibreMapViewHandle,
+    preparing: Boolean,
+    modifier: Modifier,
+    onLoadFailed: (String) -> Unit,
+    onMarkerClick: (String) -> Unit,
+    onMapPointClick: (lon: Double, lat: Double) -> Boolean,
+    onViewportBoundsChanged: (MapLibreViewportBounds) -> Unit
+) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val latestLoadFailed by rememberUpdatedState(onLoadFailed)
@@ -429,8 +554,6 @@ fun SuriMapLibreMap(
     val latestMapState by rememberUpdatedState(state)
     var markerClickListener by remember { mutableStateOf<MapLibreMap.OnMapClickListener?>(null) }
     var cameraIdleListener by remember { mutableStateOf<MapLibreMap.OnCameraIdleListener?>(null) }
-    val ownedMapViewHandle = rememberMapLibreMapViewHandle()
-    val activeMapViewHandle = mapViewHandle ?: ownedMapViewHandle
     val mapView = remember(activeMapViewHandle, context) { activeMapViewHandle.mapView(context) }
     val lifecycleBridge = remember(activeMapViewHandle, mapView) { activeMapViewHandle.lifecycleBridge(mapView) }
 
@@ -461,6 +584,13 @@ fun SuriMapLibreMap(
         factory = { mapView },
         modifier = modifier,
         update = { view ->
+            // 가린 지도에 TalkBack 초점이 가지 않게 한다.
+            view.importantForAccessibility =
+                if (preparing) {
+                    View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+                } else {
+                    View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+                }
             val styleUrl = state.tileSourceConfig().styleUrl
             val overlaySignature = state.geometryOverlaySignature()
             val cameraSignature = state.initialBounds?.signature()
@@ -523,6 +653,8 @@ fun SuriMapLibreMap(
                         activeMapViewHandle.appliedOverlayStyleIds = currentStyleIds
                         activeMapViewHandle.appliedOverlaySignature = overlaySignature
                     }
+                    // 가린 동안에는 카메라를 옮기지 않고, 이전에 보던 위치의 적용 이력도 지우지 않는다.
+                    if (preparing) return
                     val bounds = state.initialBounds
                     if (bounds != null && activeMapViewHandle.appliedCameraSignature != cameraSignature) {
                         view.post {
@@ -587,11 +719,19 @@ private fun installMapLibreTileHttp(context: Context, state: MapLibreRuntimeMapS
     )
 }
 
-private val MapLibreGeometryOverlay.styleId: String
+internal val MapLibreGeometryOverlay.styleId: String
     get() = "suri-${kind.name.lowercase()}-${id.ifBlank { kind.name }.replace(UNSAFE_STYLE_ID_CHARS, "-")}"
 
-private val MapLibreGeometryOverlay.sourceId: String
+internal val MapLibreGeometryOverlay.sourceId: String
     get() = "$styleId-source"
+
+// 라벨이 같은 source에 있으면 라벨 글꼴이 준비될 때까지 채움과 선도 그려지지 않는다.
+// 사건 전체 구역은 먼저 보여야 하므로 라벨만 다른 source에 둔다.
+internal val MapLibreGeometryOverlay.labelSourceId: String
+    get() = if (kind == MapLibreGeometryOverlayKind.Overall) "$styleId-label-source" else sourceId
+
+internal fun geometryOverlaySourceIds(styleId: String): List<String> =
+    listOf("$styleId-label-source", "$styleId-source")
 
 private val MapLibreGeometryOverlay.fillLayerId: String
     get() = "$styleId-fill"
@@ -619,12 +759,7 @@ internal fun MapLibreRuntimeMapState.geometryOverlaySignature(): List<MapLibreGe
 
 private fun Style.upsertGeometryOverlay(overlay: MapLibreGeometryOverlay) {
     val sourceJson = overlay.featureCollectionJson() ?: return
-    val source = getSourceAs<GeoJsonSource>(overlay.sourceId)
-    if (source == null) {
-        addSource(GeoJsonSource(overlay.sourceId, sourceJson))
-    } else {
-        source.setGeoJson(sourceJson)
-    }
+    upsertGeoJsonSource(overlay.sourceId, sourceJson)
 
     val paint = mapLibreOverlayPaint(overlay.kind, overlay.highlighted, overlay.visualStyle)
 
@@ -658,10 +793,26 @@ private fun Style.upsertGeometryOverlay(overlay: MapLibreGeometryOverlay) {
     } else {
         removeLayer(overlay.headingLayerId)
     }
+    val hasOwnLabelSource = overlay.labelSourceId != overlay.sourceId
     if (overlay.supportsLabelLayer) {
+        if (hasOwnLabelSource) {
+            upsertGeoJsonSource(overlay.labelSourceId, sourceJson)
+        }
         upsertLabelLayer(overlay, paint)
     } else {
         removeLayer(overlay.labelLayerId)
+        if (hasOwnLabelSource) {
+            removeSource(overlay.labelSourceId)
+        }
+    }
+}
+
+private fun Style.upsertGeoJsonSource(sourceId: String, sourceJson: String) {
+    val source = getSourceAs<GeoJsonSource>(sourceId)
+    if (source == null) {
+        addSource(GeoJsonSource(sourceId, sourceJson))
+    } else {
+        source.setGeoJson(sourceJson)
     }
 }
 
@@ -868,7 +1019,7 @@ private fun Style.upsertLabelLayer(overlay: MapLibreGeometryOverlay, paint: MapL
     val layer = getLayer(overlay.labelLayerId)
     if (layer == null) {
         addLayer(
-            SymbolLayer(overlay.labelLayerId, overlay.sourceId).withProperties(
+            SymbolLayer(overlay.labelLayerId, overlay.labelSourceId).withProperties(
                 symbolPlacement(overlay.labelPlacement),
                 textField(Expression.get("label")),
                 textFont(SURI_MAP_LABEL_FONT_STACK),
@@ -931,7 +1082,7 @@ private fun Style.removeGeometryOverlays(styleIds: Set<String>) {
         removeLayer("$styleId-circle")
         removeLayer("$styleId-line")
         removeLayer("$styleId-fill")
-        removeSource("$styleId-source")
+        geometryOverlaySourceIds(styleId).forEach { sourceId -> removeSource(sourceId) }
     }
 }
 
