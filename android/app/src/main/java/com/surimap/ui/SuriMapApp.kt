@@ -577,6 +577,33 @@ fun SuriMapApp() {
     val activeRecordingSearchPathId = recordingSession.effectiveSearchPathId(serverActiveSearchPathId = null)
     val shouldCollectRecordingGps = recordingSession.shouldCollectGps(serverActiveSearchPathId = null)
     val searchMapViewHandle = rememberMapLibreMapViewHandle(incidentSessionState.incidentContext?.incidentId)
+    // 오프라인 패키지로 저장한 지도 상태를 확인 화면이 떠 있는 동안 읽어 둔다.
+    // 이 상태의 viewportBounds로 가린 지도의 카메라를 옮겨 타일을 미리 읽는다. 사건 화면을 처음 그릴 때도 이 상태를 쓴다.
+    // 이 사건을 이미 열었던 경우에는 보던 상태와 위치를 그대로 쓰도록 읽지 않는다.
+    var preparedSearchMapState by remember(incidentSessionState.policePhoneContext?.accountId) {
+        mutableStateOf<Pair<Pair<String, String?>, SearchMapUiState>?>(null)
+    }
+    // 사건 화면이 열리면 비운다. 처음 그릴 때만 쓰고, 나중에 다시 그려질 때 오래된 상태로 돌아가지 않게 한다.
+    // 화면이 열리면 읽던 것도 취소된다.
+    LaunchedEffect(
+        searchMapViewHandle.preparationAllowed,
+        incidentSessionState.screensOpen,
+        searchRecordingContext.incidentId,
+        searchRecordingContext.currentOpId,
+        searchRecordingContext.accountId
+    ) {
+        preparedSearchMapState = null
+        val incidentId = searchRecordingContext.incidentId?.takeIf(String::isNotBlank) ?: return@LaunchedEffect
+        if (!searchMapViewHandle.preparationAllowed || incidentSessionState.screensOpen) return@LaunchedEffect
+        if (incidentId in searchMapStateByIncident || incidentId in searchMapViewportByIncident) return@LaunchedEffect
+        val cached =
+            SearchMapStateLoader(
+                outboxSummary = searchRecordingDatabase.outboxDao()::statusSummary,
+                pendingMarkers = searchRecordingDatabase.localMarkerDao()::findPendingByIncidentAndPolicePhone,
+                responseCache = RoomSearchMapResponseCache(searchRecordingDatabase)
+            ).cached(searchRecordingContext) ?: return@LaunchedEffect
+        preparedSearchMapState = (incidentId to searchRecordingContext.currentOpId) to cached
+    }
     val currentBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = PolicePhoneRoutes.fromNavigationRoute(currentBackStackEntry?.destination?.route)
     val showIncidentBottomNavigation =
@@ -968,18 +995,32 @@ fun SuriMapApp() {
                         val screensOpen = incidentSessionState.screensOpen || BuildConfig.SURI_MAP_DEBUG_MAP_ONLY
                         val preparingMap =
                             searchMapViewHandle.preparationAllowed && currentBackStackEntry?.id == backStackEntry.id
-                        val cachedSearchMapState =
+                        val rememberedSearchMapState =
                             incidentSessionState.incidentContext
                                 ?.incidentId
                                 ?.let(searchMapStateByIncident::get)
+                        val preparedForIncident =
+                            preparedSearchMapState
+                                ?.takeIf { (key, _) ->
+                                    key ==
+                                        (
+                                            incidentSessionState.incidentContext?.incidentId to
+                                                incidentSessionState.incidentContext?.currentOpId
+                                            )
+                                }
+                                ?.second
+                        val cachedSearchMapState = rememberedSearchMapState ?: preparedForIncident
                         Box(modifier = Modifier.fillMaxSize().background(PoliBgInput)) {
                             // 화면이 열리기 전에는 incidentScreen의 확인 화면에 가려진다.
                             if (screensOpen || preparingMap) {
                                 MapLibreMapHost(
                                     mapViewHandle = searchMapViewHandle,
-                                    preparedState = incidentSessionState.policePhoneContext.toMapLibreRuntimeMapState(),
+                                    preparedState =
+                                    incidentSessionState.policePhoneContext
+                                        .toMapLibreRuntimeMapState()
+                                        .withPreparedViewport(preparedForIncident),
                                     // 수색 차수가 바뀌면 이전 수색 차수의 도형을 화면이 열리기 전에 지운다.
-                                    keepDrawnOverlays = cachedSearchMapState != null
+                                    keepDrawnOverlays = rememberedSearchMapState != null
                                 )
                             }
                             incidentScreen {
@@ -1248,7 +1289,10 @@ private fun rememberIncidentEntryCoordinator(
                     packageRepository.manifest(OfflinePackageManifestQuery(incidentId, policePhoneId))
                 }
             },
-            resolveContext = { incidentContext -> searchDuty.resolve(incidentContext, policePhoneContext?.accountId) },
+            // main thread가 막혀 있어도 업무폰 DB 확인과 서버 요청이 늦어지지 않도록 처음부터 main thread 밖에서 한다.
+            resolveContext = { incidentContext ->
+                withContext(Dispatchers.IO) { searchDuty.resolve(incidentContext, policePhoneContext?.accountId) }
+            },
             onReadyVersionFound = onReadyVersionFound
         )
     }
@@ -4825,6 +4869,19 @@ private fun MarkerCreateSheetUiState.withManualLocation(location: MarkerLocation
     } else {
         withManualLocation(lon = location.lon, lat = location.lat)
     }
+
+private fun MapLibreRuntimeMapState.withPreparedViewport(prepared: SearchMapUiState?): MapLibreRuntimeMapState =
+    prepared?.viewportBounds?.let { bounds ->
+        copy(
+            initialBounds =
+            MapLibreViewportBounds(
+                south = bounds.south,
+                west = bounds.west,
+                north = bounds.north,
+                east = bounds.east
+            )
+        )
+    } ?: this
 
 private fun PolicePhoneContext?.toMapLibreRuntimeMapState(): MapLibreRuntimeMapState = MapLibreRuntimeMapState(
     apiBaseUrl = this?.tileBaseUrl ?: BuildConfig.SURI_MAP_API_BASE_URL,

@@ -104,6 +104,27 @@ class PolicePhoneNavigationContractTest {
     }
 
     @Test
+    fun firstIncidentEntryUsesSavedMapStateBeforeScreensOpen() {
+        val source = File("src/main/java/com/surimap/ui/SuriMapApp.kt").readText()
+
+        // 확인 화면이 떠 있는 동안 저장된 지도 상태를 읽는다. 이미 연 사건이면 보던 상태를 쓴다.
+        assertTrue(source.contains(").cached(searchRecordingContext) ?: return@LaunchedEffect"))
+        assertTrue(
+            source.contains(
+                "if (incidentId in searchMapStateByIncident || incidentId in searchMapViewportByIncident) return"
+            )
+        )
+        assertTrue(
+            source.contains("if (!searchMapViewHandle.preparationAllowed || incidentSessionState.screensOpen) return")
+        )
+        // 미리 읽은 범위로 가린 지도의 카메라를 옮긴다. 사건 화면을 처음 그릴 때도 그 상태를 쓴다.
+        assertTrue(source.contains(".withPreparedViewport(preparedForIncident)"))
+        assertTrue(source.contains("val cachedSearchMapState = rememberedSearchMapState ?: preparedForIncident"))
+        // 수색 차수가 바뀔 때 이전 도형을 남길지는 메모리에 남은 상태로만 정한다.
+        assertTrue(source.contains("keepDrawnOverlays = rememberedSearchMapState != null"))
+    }
+
+    @Test
     fun incidentListPreparationAndEntryUseRefreshedTokenOffMainThread() {
         val source = File("src/main/java/com/surimap/ui/SuriMapApp.kt").readText()
         val entry = source.section(
@@ -121,6 +142,7 @@ class PolicePhoneNavigationContractTest {
             assertFalse(section.contains("policePhoneContext.accessTokenProvider()"))
         }
         assertTrue(entry.contains("apiClient = slowManifestApiClient(apiBaseUrl)"))
+        assertTrue(entry.contains("withContext(Dispatchers.IO) { searchDuty.resolve("))
         assertTrue(preparation.contains("withContext(Dispatchers.IO) { loader?.load() }"))
         assertTrue(incidentList.contains("withContext(Dispatchers.IO) { loader.load() }"))
         assertTrue(

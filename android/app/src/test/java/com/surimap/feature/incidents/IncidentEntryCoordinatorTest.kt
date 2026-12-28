@@ -139,6 +139,27 @@ class IncidentEntryCoordinatorTest {
     }
 
     @Test
+    fun contextRequestStartsBeforeEntryWaitsForManifest() = runBlocking {
+        val calls = mutableListOf<String>()
+        val coordinator =
+            IncidentEntryCoordinator(
+                readyManifestVersion = { 3 },
+                manifest = {
+                    calls += "manifest"
+                    manifest(3)
+                },
+                resolveContext = {
+                    calls += "resolve"
+                    ResolvedIncidentContext(CONTEXT, ActiveDutyShift.None)
+                }
+            )
+
+        coordinator.enter(CONTEXT) {}
+
+        assertEquals(listOf("resolve", "manifest"), calls)
+    }
+
+    @Test
     fun screensStayClosedUntilNewerServerVersionIsChecked() = runBlocking {
         val contextResolved = CompletableDeferred<Unit>()
         var opened = false

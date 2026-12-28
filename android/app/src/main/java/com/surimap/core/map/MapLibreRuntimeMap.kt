@@ -352,6 +352,9 @@ class MapLibreMapViewHandle {
     internal var appliedOverlayStyleIds: Set<String> = emptySet()
     internal var appliedCameraSignature: String? = null
 
+    // 가린 동안 맞춘 카메라는 하단 탭이 없는 높이에 맞춰져 있다. 사건 화면이 열리면 한 번 다시 맞춘다.
+    internal var cameraMovedWhilePreparing = false
+
     fun prepare() {
         preparationAllowed = true
         openedAfterPrepare = false
@@ -428,6 +431,7 @@ class MapLibreMapViewHandle {
         appliedOverlaySignature = null
         appliedOverlayStyleIds = emptySet()
         appliedCameraSignature = null
+        cameraMovedWhilePreparing = false
     }
 }
 
@@ -497,7 +501,8 @@ fun SuriMapLibreMap(
 
 // 진입 검사 중에도 사건 화면이 열린 뒤에도 MapView를 같은 자리에 붙여 둔다.
 // 다른 자리로 옮기면 TextureView가 화면에서 떨어져 지도 표면을 다시 만들어야 하기 때문이다.
-// 화면이 열리기 전에는 스타일까지만 읽는다. 호출하는 화면에서 그동안 이 지도를 불투명한 화면으로 가려야 한다.
+// 화면이 열리기 전에는 스타일을 읽는다. 미리 읽은 viewportBounds가 있으면 카메라도 옮긴다.
+// 호출하는 화면에서 그동안 이 지도를 불투명한 화면으로 가려야 한다.
 @Composable
 internal fun MapLibreMapHost(
     mapViewHandle: MapLibreMapViewHandle,
@@ -653,8 +658,13 @@ private fun AttachedMapLibreMap(
                         activeMapViewHandle.appliedOverlayStyleIds = currentStyleIds
                         activeMapViewHandle.appliedOverlaySignature = overlaySignature
                     }
-                    // 가린 동안에는 카메라를 옮기지 않고, 이전에 보던 위치의 적용 이력도 지우지 않는다.
-                    if (preparing) return
+                    // 가린 동안에는 미리 읽은 viewportBounds가 있을 때만 카메라를 옮긴다.
+                    // viewportBounds가 없으면 이전에 보던 위치의 적용 이력도 지우지 않는다.
+                    if (preparing && state.initialBounds == null) return
+                    if (!preparing && activeMapViewHandle.cameraMovedWhilePreparing) {
+                        activeMapViewHandle.cameraMovedWhilePreparing = false
+                        activeMapViewHandle.appliedCameraSignature = null
+                    }
                     val bounds = state.initialBounds
                     if (bounds != null && activeMapViewHandle.appliedCameraSignature != cameraSignature) {
                         view.post {
@@ -666,7 +676,13 @@ private fun AttachedMapLibreMap(
                                     )
                                 )
                             }.onSuccess {
-                                activeMapViewHandle.appliedCameraSignature = cameraSignature
+                                // 화면이 열린 뒤에 끝난 준비 중 이동은 기록하지 않아, 열린 화면의 크기로 다시 맞춘다.
+                                if (!preparing) {
+                                    activeMapViewHandle.appliedCameraSignature = cameraSignature
+                                } else if (activeMapViewHandle.screenContent == null) {
+                                    activeMapViewHandle.appliedCameraSignature = cameraSignature
+                                    activeMapViewHandle.cameraMovedWhilePreparing = true
+                                }
                             }
                         }
                     } else if (bounds == null) {

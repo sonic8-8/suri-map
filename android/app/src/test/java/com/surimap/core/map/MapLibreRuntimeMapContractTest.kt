@@ -351,15 +351,22 @@ class MapLibreRuntimeMapContractTest {
     }
 
     @Test
-    fun preparedMapLoadsStyleWithoutMovingCameraOrTakingAccessibilityFocus() {
+    fun preparedMapMovesCameraOnlyToPreparedBoundsWithoutTakingAccessibilityFocus() {
         val source = File("src/main/java/com/surimap/core/map/MapLibreRuntimeMap.kt").readText()
         val applyRuntimeState =
             source.substringAfter("fun applyRuntimeState(style: Style) {")
                 .substringBefore("if (activeMapViewHandle.appliedStyleUrl != styleUrl)")
 
         assertTrue(
-            applyRuntimeState.indexOf("if (preparing) return") in 0 until applyRuntimeState.indexOf("moveCamera(")
+            applyRuntimeState.indexOf("if (preparing && state.initialBounds == null) return") in
+                0 until applyRuntimeState.indexOf("moveCamera(")
         )
+        // 가린 동안 맞춘 카메라는 사건 화면이 열리면 열린 화면의 크기로 한 번 다시 맞춘다.
+        assertTrue(
+            applyRuntimeState.indexOf("if (!preparing && activeMapViewHandle.cameraMovedWhilePreparing)") in
+                0 until applyRuntimeState.indexOf("moveCamera(")
+        )
+        assertTrue(applyRuntimeState.contains("activeMapViewHandle.cameraMovedWhilePreparing = true"))
         assertTrue(source.contains("View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS"))
     }
 
