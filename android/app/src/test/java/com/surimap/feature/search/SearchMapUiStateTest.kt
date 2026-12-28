@@ -368,14 +368,15 @@ class SearchMapUiStateTest {
         val evaluateIndex = source.indexOf("localWarningMonitor.evaluate(", routeIndex)
         val uiStateIndex = source.indexOf("localWarnings = LocalWarningUiState.from(localWarningSnapshot)", routeIndex)
         val batteryIndex = source.indexOf("ACTION_BATTERY_CHANGED", routeIndex)
-        val packageIndex = source.indexOf("offlinePackageInstallationDao.observe", routeIndex)
+        val routeEnd = source.indexOf("\nprivate fun ", routeIndex + 1)
+        val packageIndex = source.indexOf(".map(::OfflinePackageInstallationRead)", routeIndex)
 
         assertTrue(routeIndex >= 0)
         assertTrue(monitorIndex > routeIndex)
         assertTrue(evaluateIndex > monitorIndex)
         assertTrue(uiStateIndex > routeIndex)
         assertTrue(batteryIndex > routeIndex)
-        assertTrue(packageIndex > routeIndex)
+        assertTrue(packageIndex in routeIndex until routeEnd)
         assertFalse(source.contains("context.isLocationUsable()"))
     }
 

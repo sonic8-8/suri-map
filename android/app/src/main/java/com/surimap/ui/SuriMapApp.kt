@@ -309,6 +309,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -2635,7 +2636,8 @@ private fun SearchMapRoute(
         mutableStateOf(LocalWarningSnapshot(emptySet()))
     }
     var batterySnapshot by remember { mutableStateOf(context.currentBatterySnapshot()) }
-    val offlinePackageInstallation by remember(
+    // 업무폰 DB에서 설치 상태를 읽기 전에는 null이다. 읽었는데 설치 기록이 없으면 installation이 null이다.
+    val offlinePackageInstallationRead by remember(
         sessionContext.incidentId,
         sessionContext.policePhoneId,
         offlinePackageInstallationDao
@@ -2643,9 +2645,11 @@ private fun SearchMapRoute(
         val incidentId = sessionContext.incidentId?.takeIf(String::isNotBlank)
         val policePhoneId = sessionContext.policePhoneId?.takeIf(String::isNotBlank)
         if (incidentId == null || policePhoneId == null) {
-            flowOf<OfflinePackageInstallationEntity?>(null)
+            flowOf(OfflinePackageInstallationRead(null))
         } else {
-            offlinePackageInstallationDao.observe(incidentId = incidentId, policePhoneId = policePhoneId)
+            offlinePackageInstallationDao
+                .observe(incidentId = incidentId, policePhoneId = policePhoneId)
+                .map(::OfflinePackageInstallationRead)
         }
     }.collectAsState(initial = null)
     val outboxSummaryForWarnings by remember(
@@ -2917,9 +2921,12 @@ private fun SearchMapRoute(
     LaunchedEffect(
         localWarningTickerNowMs,
         batterySnapshot,
-        offlinePackageInstallation,
+        offlinePackageInstallationRead,
         outboxSummaryForWarnings
     ) {
+        // 설치 상태를 읽기 전에 "패키지 없음"으로 계산하면 오프라인 패키지를 다 받은 사건에서도 경고가 깜빡인다.
+        // 그래서 읽은 뒤에만 경고를 계산한다. 가드와 계산에 같은 값을 쓰도록 여기에서 한 번 읽는다.
+        val offlinePackageInstallation = (offlinePackageInstallationRead ?: return@LaunchedEffect).installation
         val nowMs = localWarningTickerNowMs
         val readyVersion = offlinePackageInstallation?.readyManifestVersion
         val packageStatus = if (readyVersion != null) "READY" else offlinePackageInstallation?.status ?: "MISSING"
@@ -4756,6 +4763,8 @@ private fun Double.normalizeBearingDegrees(): Double {
 }
 
 private data class BatterySnapshot(val percent: Int, val charging: Boolean)
+
+private data class OfflinePackageInstallationRead(val installation: OfflinePackageInstallationEntity?)
 
 private fun Context.currentBatterySnapshot(): BatterySnapshot =
     registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
