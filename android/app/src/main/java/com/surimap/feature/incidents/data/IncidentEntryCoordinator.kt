@@ -6,6 +6,7 @@ import com.surimap.core.offline.couldNotCheckManifest
 import com.surimap.core.offline.hasNoManifestToDownload
 import com.surimap.core.offline.manifestVersionOrNull
 import com.surimap.ui.navigation.IncidentContext
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 
@@ -30,9 +31,10 @@ class IncidentEntryCoordinator(
         val readyVersion = readyManifestVersion(context.incidentId) ?: return IncidentEntryResult.TilesRequired
         onReadyVersionFound()
         // 화면을 여는 데 두 응답이 모두 필요하므로 동시에 요청한다. 화면은 타일을 확인한 뒤에만 연다.
+        // 가린 지도를 만드는 동안 main thread가 막혀도 요청이 늦어지지 않도록 바로 시작한다.
         val resolved =
             coroutineScope {
-                val resolving = async { resolveContext(context) }
+                val resolving = async(start = CoroutineStart.UNDISPATCHED) { resolveContext(context) }
                 if (hasRequiredTiles(context.incidentId, readyVersion)) {
                     resolving.await()
                 } else {
