@@ -40,6 +40,30 @@ if [ -n "$deploy" ]; then
   failed=1
 fi
 
+# Java, Kotlin, TS 제품 코드에는 주석을 쓰지 않는다. 동작은 이름으로, 이유는 커밋과 PR에 남긴다.
+# 테스트 파일의 단계 표시와 도구 지시(@vite-ignore, eslint-disable, /// <reference)만 허용한다. 문자열 안의 // 와 /* 는 문자열을 지운 뒤 검사해 주석으로 보지 않는다.
+# shortcut: 이미 있는 Javadoc 블록 안의 * 줄을 고친 경우와 여러 줄 문자열(Java text block) 안의 // 는 구분되지 않는다. 줄 첫머리의 *가 google-java-format의 곱셈 줄바꿈과 같기 때문이다.
+code_comments=$(printf '%s\n' "$all" | grep -E '^(backend/src/[^:]*\.java|android/app/src/[^:]*\.kt|frontend/src/[^:]*\.tsx?):[0-9]+: ' | awk '{
+  file = $0; sub(/:[0-9]+: .*$/, "", file)
+  text = $0; sub(/^[^:]*:[0-9]+: /, "", text)
+  trimmed = text; gsub(/^[ \t]+|[ \t]+$/, "", trimmed)
+  is_test = file ~ /\/src\/(test|androidTest)\// || file ~ /\.test\.tsx?$/
+  if (is_test && trimmed ~ /^\/\/ (given|when|then|when & then)$/) next
+  if (trimmed ~ /^\/\/\/ <reference /) next
+  if (trimmed ~ /^\/\/ eslint-disable(-next-line|-line)?( [a-z0-9@\/_-]+(, *[a-z0-9@\/_-]+)*)?$/) next
+  code = text
+  gsub(/\/\* *@vite-ignore *\*\//, "", code)
+  gsub(/"([^"\\]|\\.)*"/, "\"\"", code)
+  gsub(/\047([^\047\\]|\\.)*\047/, "\047\047", code)
+  gsub(/`([^`\\]|\\.)*`/, "``", code)
+  if (code ~ /(^|[^\\:])\/\// || code ~ /\/\*/) print
+}')
+if [ -n "$code_comments" ]; then
+  echo "코드 주석을 지워 주세요. 동작은 이름으로 드러내고, 이유는 커밋 메시지와 PR에 씁니다. 테스트에는 // given, // when, // then, // when & then만 씁니다." >&2
+  echo "$code_comments" >&2
+  failed=1
+fi
+
 # 스테이징한 파일의 포맷과 린트를 확인한다. ESLint는 #85에서 기존 위반을 고친 뒤 넣는다.
 root=$(git rev-parse --show-toplevel)
 staged=$(git -c core.quotePath=false diff --cached --name-only --diff-filter=ACMR)
