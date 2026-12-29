@@ -104,6 +104,16 @@ class PolicePhoneNavigationContractTest {
     }
 
     @Test
+    fun packageWarningWaitsUntilInstallationIsRead() {
+        val source = File("src/main/java/com/surimap/ui/SuriMapApp.kt").readText()
+        val route = source.section("private fun SearchMapRoute(", "private fun ")
+
+        // 설치 상태를 읽기 전의 null을 "패키지 없음"으로 계산하지 않는다.
+        assertTrue(route.contains(".map(::OfflinePackageInstallationRead)"))
+        assertTrue(route.contains("(offlinePackageInstallationRead ?: return@LaunchedEffect).installation"))
+    }
+
+    @Test
     fun firstIncidentEntryUsesSavedMapStateBeforeScreensOpen() {
         val source = File("src/main/java/com/surimap/ui/SuriMapApp.kt").readText()
 
