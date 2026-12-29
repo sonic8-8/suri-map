@@ -149,6 +149,49 @@ reset
 expect_pre block "SQL 주석에 가운뎃점" backend/a.sql "-- 설계${dot}구현"
 
 reset
+expect_pre block "Java 제품 코드의 주석 줄" backend/src/main/java/A.java "// 사건을 닫는다"
+reset
+expect_pre block "Java 제품 코드의 Javadoc" backend/src/main/java/A.java "/** 사건을 닫는다 */"
+reset
+expect_pre block "Kotlin 제품 코드의 줄 끝 주석" android/app/src/main/java/A.kt "val a = 1 // 기본값"
+reset
+expect_pre block "TSX의 JSX 주석" frontend/src/A.tsx "{/* 범례 */}"
+reset
+expect_pre block "테스트 단계 표시 뒤의 설명" backend/src/test/java/ATest.java "// given: 종료된 사건"
+reset
+expect_pre pass "테스트 단계 표시" backend/src/test/java/ATest.java "        // when & then"
+reset
+expect_pre pass "Kotlin 테스트의 단계 표시" android/app/src/test/java/ATest.kt "    // given"
+reset
+expect_pre pass "문자열 안의 URL" backend/src/main/java/A.java 'String url = "http://a.b/c";'
+reset
+expect_pre pass "glob 문자열" frontend/src/a.ts "const files = import.meta.glob('./**/*.ts');"
+reset
+expect_pre pass "vite 지시 주석" frontend/src/a.ts "await import(/* @vite-ignore */ path);"
+reset
+expect_pre pass "제품 코드 밖의 스크립트 주석" infra/k6/a.js "// 측정 순서"
+reset
+expect_pre block "여는 괄호 뒤의 인자 주석" backend/src/main/java/A.java "close(/* force= */ true);"
+reset
+expect_pre block "공백 없는 줄 끝 주석" frontend/src/a.ts "close();// 설명"
+reset
+expect_pre block "제품 코드의 단계 표시" backend/src/main/java/A.java "// given"
+reset
+expect_pre block "vite 지시 뒤의 설명 주석" frontend/src/a.ts "await import(/* @vite-ignore */ path); // 설명"
+reset
+expect_pre block "eslint 지시처럼 보이는 설명" frontend/src/a.ts "// eslint-disable 사건을 닫는다"
+reset
+expect_pre pass "eslint 지시 주석" frontend/src/a.ts "// eslint-disable-next-line no-console"
+reset
+expect_pre pass "타입 참조 지시" frontend/src/vite-env.d.ts '/// <reference types="vite/client" />'
+reset
+expect_pre pass "문자열 안의 공백 뒤 //" backend/src/main/java/A.java 'String a = "a // b";'
+reset
+expect_pre pass "정규식 안의 /" frontend/src/a.ts "const parts = path.split(/\//g);"
+reset
+expect_pre pass "Frontend 테스트의 단계 표시" frontend/src/a.test.ts "  // when & then"
+
+reset
 expect_pre block "shell 주석에 가운뎃점" infra/a.sh "  # 설계${dot}구현"
 
 reset

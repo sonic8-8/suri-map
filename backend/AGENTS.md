@@ -89,6 +89,7 @@ Suri-Map Spring Boot API 전용 규칙이다. 저장소 공통 규칙은 `../AGE
 - `GlobalExceptionHandler`는 `BusinessException`을 공통으로 처리한다. controller 또는 도메인마다 같은 모양의 exception handler를 새로 만들지 않는다.
 - 특정 도메인 예외 타입은 catch 타입을 다르게 잡아 복구해야 하는 실제 이유가 있을 때만 추가한다.
 - 예상하지 못한 시스템 예외, DB 장애, 외부 API 장애는 `BusinessException`으로 감싸지 않는다.
+- 허용 목록에 없는 예외 class나 `@ExceptionHandler`가 들어 있는 main class(Controller 포함)가 생기면 `ExceptionStructureTest`가 실패한다. 허용 목록에서 옮길 예정으로 표시한 기존 class만 별도 Issue에서 `BusinessException`과 `ErrorCode`로 옮긴다. 바로 위 두 기준에 해당할 때만 허용 목록에 더한다. 더할 때는 그 이유를 PR에 쓴다.
 
 ## Persistence
 
@@ -133,7 +134,7 @@ ResponseEntity<SearchPathStartResponse> start(
 
 - 테스트 클래스명은 `<검증 대상>Test`로 작성한다. 예: `MarkerControllerTest`, `MarkerServiceTest`, `MarkerMapperTest`, `MarkerTest`, `ServerSentEventConnectionRegistryTest`.
 - 클래스의 검증 대상은 클래스명으로 드러내고, `@DisplayName`은 테스트 메서드에 한글로 작성한다. 조건과 기대 결과를 표현하되 `[A할 경우, B한다]` 같은 문장 형식을 강제하지 않는다.
-- 테스트 메서드명은 영어로 작성하고 밑줄로 조건·동작·결과를 구분한다. given/when/then 주석의 설명은 한글로 작성한다.
+- 테스트 메서드명은 영어로 작성하고 밑줄로 조건, 동작, 결과를 구분한다. 테스트 주석과 `@DisplayName`은 루트 `AGENTS.md`의 주석 규칙대로 쓴다.
 - 클래스명은 실제 대상이나 업무 동작으로 구분한다. TDD 단계(`Red`, `Failing`)나 테스트 분류(`Unit`, `Integration`, `Scenario`, `E2E`)를 접미사로 덧붙이지 않는다.
 - 단위·통합·E2E의 검증 범위는 실제 연결한 구성 요소, 대역 사용 여부와 검증 내용으로 판단한다. 이름 정리를 이유로 필요한 통합·전체 흐름 검증을 생략하지 않는다.
 - Domain 규칙은 Spring 없이 단위 테스트로 확인한다. 예: 계산, 상태 변경, 값 검증.
