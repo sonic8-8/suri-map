@@ -91,7 +91,7 @@
 
 수색 지도에 쓰는 서버 응답은 업무폰의 Room DB에 캐시로 저장된다. 캐시는 서버에서 다시 받을 수 있는 데이터다. 아래 내용은 2026-12-02 #66에서 Android JVM 테스트(Robolectric)로 확인했다. 개발 서버에 연결한 에뮬레이터에서는 이전 버전의 데이터를 둔 채 앱을 업데이트한 뒤 수색을 시작하고 마커 유형을 눌러도 앱이 종료되지 않는 것을 확인했다. 실기기에서는 확인하지 않았다.
 
-- 수색 경로는 경로마다 한 행으로 저장된다. 키는 (사건, 수색 차수, 경로 ID)다. 나머지 응답의 키는 (사건, 수색 차수, 계정, 응답 종류)다. 업무폰 ID는 키에 없다([SearchMapResponseCache](../../android/app/src/main/java/com/surimap/feature/search/data/SearchMapResponseCache.kt)).
+- 수색 경로는 경로마다 한 행으로 저장된다. 키는 (사건, 수색 차수, 경로 ID)다. 나머지 응답의 키는 (사건, 수색 차수, 계정, 응답 종류)다. 업무폰 ID는 키에 없다([SearchMapResponseCache](../../android/app/src/main/java/com/surimap/feature/search/data/SearchMapResponseCache.kt)). 사건 전체 구역은 수색 차수가 바뀌어도 이어진다. 그래서 지금 수색 차수로 저장한 사건 전체 구역이 없으면 같은 사건과 계정에서 가장 최근에 저장한 사건 전체 구역이 읽힌다(2026-12-23 #114, 62d9295f에서 더한 `SearchMapStateLoaderRoomTest`의 Android JVM 테스트로 확인).
 - 초기 마커 캐시에는 오프라인 패키지 manifest 가운데 배정된 수색 구역과 초기 마커만 저장된다.
 - 캐시 행을 읽다가 크기 오류(`SQLiteBlobTooBigException`)가 나면 그 행은 본문을 읽지 않고 키로 지워진다. 그 뒤에는 캐시가 없는 것으로 처리되어 서버에서 다시 받는다. 수색 경로는 한 행이라도 읽지 못하면 그 수색 차수의 수색 경로 캐시 전체가 없는 것으로 처리된다.
 - 수색 경로가 아닌 응답이 CursorWindow보다 크면 본문과 revision이 모두 저장되지 않는다. CursorWindow 크기는 기기마다 다를 수 있다. 그래서 저장한 행을 다시 읽어 보는 방법으로 확인하도록 구현했다.
