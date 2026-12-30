@@ -104,4 +104,10 @@ elif [ -n "$web" ] && ! (cd "$root/frontend" && printf '%s\n' "$web" | tr '\n' '
   failed=1
 fi
 
+# Claude Code에서 커밋할 때만(CLAUDECODE) 변경을 설명한 artifact가 있는지 본다. 다른 검사에 걸려 코드를 고치면 artifact도 다시 만들어야 하므로 모두 통과한 뒤에 확인한다.
+# 병합 커밋은 병합해 들어온 다른 작업의 코드까지 스테이징돼 있어 보지 않는다.
+if [ $failed = 0 ] && [ -n "$CLAUDECODE" ] && [ ! -f "$(git rev-parse --git-path MERGE_HEAD)" ]; then
+  sh "$(dirname "$0")/diff-artifact" check || failed=1
+fi
+
 exit $failed

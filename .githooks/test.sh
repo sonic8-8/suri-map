@@ -4,6 +4,8 @@ hooks=$(cd "$(dirname "$0")" && pwd)
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 failed=0
+# Claude Code에서 이 파일을 실행해도 artifact 확인이 다른 사례에 끼어들지 않게 한다.
+unset CLAUDECODE
 
 # pre-commit 훅에서 부르는 포매터와 린터를 가짜 명령으로 바꾼다. 가짜 명령을 부르면 실행 위치와 인자가 STUB_LOG에 남는다. 종료 코드는 STUB_EXIT 값이다.
 export STUB_LOG="$tmp/calls"
@@ -273,6 +275,37 @@ expect_fmt pass "검사 대상이 아닌 파일의 스테이징하지 않은 변
 reset; stage frontend/src/a.ts
 rm "$tmp/r/frontend/node_modules/.bin/prettier"
 expect_fmt block "Frontend node_modules가 없으면 차단" 0 ""
+
+# 기대, 사례 이름을 받아 Claude Code에서 커밋할 때처럼 CLAUDECODE를 넣고 pre-commit 훅의 결과와 비교한다.
+expect_art() {
+  if (cd "$tmp/r" && CLAUDECODE=1 sh "$hooks/pre-commit") > /dev/null 2>&1; then got=pass; else got=block; fi
+  if [ "$got" = "$1" ]; then echo "ok   $2"; else echo "FAIL $2 (기대 $1, 결과 $got)"; failed=1; fi
+}
+record() { (cd "$tmp/r/$1" && sh "$hooks/diff-artifact" record "$2") > /dev/null 2>&1; }
+
+reset; stage backend/src/main/java/A.java
+expect_pre pass "Claude Code가 아니면 artifact 없이 통과" docs/a.md "문서"
+expect_art block "artifact 없는 제품 코드"
+if record . "만들었음"; then echo "FAIL URL이 아닌 값은 기록하지 않음"; failed=1; else echo "ok   URL이 아닌 값은 기록하지 않음"; fi
+record backend https://claude.ai/artifact/a
+expect_art pass "하위 폴더에서 artifact를 기록한 제품 코드"
+if [ "$(cd "$tmp/r" && sh "$hooks/diff-artifact" url)" = https://claude.ai/artifact/a ]; then echo "ok   기록한 URL 출력"; else echo "FAIL 기록한 URL 출력"; failed=1; fi
+stage docs/b.md backend/src/test/java/ATest.java
+expect_art pass "기록한 뒤 문서와 테스트만 바뀜"
+echo y >> "$tmp/r/backend/src/main/java/A.java"; git -C "$tmp/r" add backend
+expect_art block "기록한 뒤 제품 코드가 바뀜"
+git -C "$tmp/r" -c user.name=t -c user.email=t@t commit -q --no-verify -m "[BE] feat: a"
+git -C "$tmp/r" rm -q backend/src/main/java/A.java
+expect_art block "제품 코드 삭제"
+git -C "$tmp/r" rev-parse HEAD > "$tmp/r/.git/MERGE_HEAD"
+expect_art pass "병합 커밋"
+
+reset; stage docs/a.md backend/src/test/java/ATest.java android/app/src/test/java/ATest.kt frontend/src/a.test.tsx frontend/src/features/b/a.test.ts frontend/src/test/setup.ts
+expect_art pass "문서와 테스트만 바꾼 커밋"
+for path in backend/src/main/resources/a.sql android/app/src/main/res/a.xml frontend/src/a.ts; do
+  reset; stage "$path"
+  expect_art block "artifact 없는 $path"
+done
 
 # 코드 지도 hook: 가짜 build.py가 느리고 실패해도 git 명령은 바로 성공하고, 빌드의 출력은 code-map.log에 남아야 한다.
 reset
