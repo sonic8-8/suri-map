@@ -1,4 +1,4 @@
-import { apiRequest, createIdempotencyKey } from '../../../shared/api/client';
+import { apiClient, createIdempotencyKey } from '../../../shared/api/client';
 
 export type IncidentTerminalSnapshotDto = {
   id: string;
@@ -25,7 +25,7 @@ export type CloseIncidentResponseDto = {
 };
 
 export function closeIncident(incidentId: string, request: CloseIncidentRequestDto) {
-  return apiRequest<CloseIncidentResponseDto>(`/incidents/${encodeURIComponent(incidentId)}/close`, {
+  return apiClient.request<CloseIncidentResponseDto>(`/incidents/${encodeURIComponent(incidentId)}/close`, {
     method: 'POST',
     body: request,
     idempotencyKey: createIdempotencyKey('incident-close'),

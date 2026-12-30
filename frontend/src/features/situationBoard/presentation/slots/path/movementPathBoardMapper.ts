@@ -2,12 +2,12 @@ import { areaColorTokens } from '../../../../../shared/constants/areaColorTokens
 import type { CompletedAreaDraft } from '../../../../../shared/model/areaDraft';
 import { applyRouteColorsByAssignee, createRouteColorAssigneeKey } from '../../../../../shared/model/boardMapFeatures';
 import { createBoardMovementPaths, readBoardSlotRows } from '../../../../../shared/model/boardMapSlots';
+import type { MovementPath, SearchAreaTreeNode, SituationBoardFallbackData } from '../../constants/mockSituationBoard';
+import type { IncidentBoardResponse } from '../../../../../shared/api/incidentBoardResponse';
 import {
   resolveRouteColorByGeometry,
   type RouteAreaColorCandidate,
-} from '../../../../../shared/model/routeAreaColorMatcher';
-import type { MovementPath, SearchAreaTreeNode, SituationBoardFallbackData } from '../../constants/mockSituationBoard';
-import type { IncidentBoardResponse } from '../../../../../shared/api/incidentBoardResponse';
+} from '../../../../board/model/routeAreaColorMatcher';
 import { filterSituationBoardMovementPathsForMap } from '../operationalPeriod/opScopedMapRendering';
 
 export function createMovementPathMapper() {

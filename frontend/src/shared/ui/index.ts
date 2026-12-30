@@ -5,6 +5,7 @@ export type { StatusBadgeProps, StatusBadgeSize, StatusBadgeTone } from './statu
 export { MapControls } from './mapControls';
 export type { MapControlsProps } from './mapControls';
 export { MapLegend } from './mapLegend/MapLegend';
+export type { MapLegendItem } from './mapLegend/MapLegend';
 export { MarkerGlyph } from './markerGlyph/MarkerGlyph';
 export type { MarkerGlyphName } from './markerGlyph/MarkerGlyph';
 export { BoardPanel } from './boardPanel';

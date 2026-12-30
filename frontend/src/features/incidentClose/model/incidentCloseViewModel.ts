@@ -1,4 +1,4 @@
-import { ApiError } from '../../../shared/api/client';
+import { ApiHttpError } from '../../../shared/api/client';
 import { readSlotRows, readString } from '../../../shared/model/boardSlotRows';
 import type { IncidentBoardResponse } from '../../../shared/api/incidentBoardResponse';
 import type { CloseIncidentResponse } from '../../incident/api/incidentCommandApi';
@@ -74,7 +74,7 @@ export function createIncidentCloseViewModel({
 }
 
 export function getCloseErrorMessage(error: unknown) {
-  if (error instanceof ApiError) {
+  if (error instanceof ApiHttpError) {
     if (error.code === 'write_conflict') {
       return '사건 종료 상태가 변경되었습니다. 새로고침 후 다시 시도하세요.';
     }

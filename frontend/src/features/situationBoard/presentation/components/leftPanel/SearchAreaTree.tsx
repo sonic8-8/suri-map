@@ -2,16 +2,16 @@ import { type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode
 import { Car, CircleMinus, ClipboardList, Users } from 'lucide-react';
 
 import { areaColorTokens, type AreaColorToken } from '../../../../../shared/constants/areaColorTokens';
+import type { CompletedAreaDraft } from '../../../../../shared/model/areaDraft';
+import type { SearchAreaTreeNode } from '../../constants/mockSituationBoard';
+import { formatAccountDisplayName } from '../../../../../shared/model/accountDisplay';
+import { CollapsiblePanelSection } from '../../../../../shared/ui';
 import {
   getSearchAreaDisplayState,
   type SearchAreaDisplayState,
   searchAreaDisplayStateLabel,
-} from '../../../../../shared/model/searchAreaDisplayState';
-import type { CompletedAreaDraft } from '../../../../../shared/model/areaDraft';
-import { formatSearchAreaKindLabel } from '../../../../../shared/model/searchAreaLabels';
-import type { SearchAreaTreeNode } from '../../constants/mockSituationBoard';
-import { formatAccountDisplayName } from '../../../../../shared/model/accountDisplay';
-import { CollapsiblePanelSection } from '../../../../../shared/ui';
+} from '../../../../searchArea/model/searchAreaDisplayState';
+import { formatSearchAreaKindLabel } from '../../../../searchArea/model/searchAreaLabels';
 import { OverflowTooltipText } from './OverflowTooltipText';
 import styles from './SearchAreaTree.module.css';
 

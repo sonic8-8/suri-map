@@ -10,13 +10,10 @@ import {
   createRouteColorAssigneeKey,
   getRouteCoreColor,
 } from '../../../../shared/model/boardMapFeatures';
-import {
-  resolveRouteColorByGeometry,
-  type RouteAreaColorCandidate,
-} from '../../../../shared/model/routeAreaColorMatcher';
 import { isRecord, readSlotRows, readString } from '../../../../shared/model/boardSlotRows';
 import type { IncidentBoardResponse } from '../../../../shared/api/incidentBoardResponse';
 import type { RecentMarker } from '../../../../shared/model/situationBoardViewModel';
+import { resolveRouteColorByGeometry, type RouteAreaColorCandidate } from '../../../board/model/routeAreaColorMatcher';
 
 export type Position = [number, number];
 

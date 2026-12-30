@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { apiClient, type ApiClient, type ApiQuery } from '../../../shared/api';
+import { apiClient, type ApiClient, type ApiQuery } from '../../../shared/api/client';
 import type { AreaColorToken } from '../../../shared/constants/areaColorTokens';
 
 export type SearchAreaLevel = 'OVERALL' | 'UNIT' | 'TEAM';

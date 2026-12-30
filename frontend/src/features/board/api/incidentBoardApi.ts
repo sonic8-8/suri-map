@@ -1,5 +1,5 @@
 import { useQuery, type Query, type QueryClient } from '@tanstack/react-query';
-import { apiClient, type ApiClient, type ApiQuery } from '../../../shared/api';
+import { apiClient, type ApiClient, type ApiQuery } from '../../../shared/api/client';
 import type {
   BoardSlotName,
   BoardSourceRowCursor,

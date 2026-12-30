@@ -104,6 +104,22 @@ describe('createApiClient', () => {
     await expect(client.get('/incidents')).rejects.toBeInstanceOf(ApiHttpError);
   });
 
+  it('오류 응답의 상태 코드, 본문, Retry-After가 오류에 그대로 남는다', async () => {
+    const body = { error: 'rate_limited', detail: '잠시 후 다시 시도' };
+    const client = createApiClient({
+      baseUrl: '/api',
+      fetch: async () => jsonResponse(body, { status: 429, headers: { 'Retry-After': '30' } }),
+    });
+
+    await expect(client.request('/incidents')).rejects.toMatchObject({
+      name: 'ApiHttpError',
+      status: 429,
+      code: 'rate_limited',
+      body,
+      retryAfter: '30',
+    });
+  });
+
   it('wraps fetch failures as ApiNetworkError', async () => {
     const client = createApiClient({
       baseUrl: '/api',

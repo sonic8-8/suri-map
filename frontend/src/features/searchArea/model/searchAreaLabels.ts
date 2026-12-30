@@ -1,4 +1,4 @@
-import type { AreaNodeKind } from './areaDraft';
+import type { AreaNodeKind } from '../../../shared/model/areaDraft';
 import type { SearchAreaHierarchyLevel } from './searchAreaHierarchy';
 
 const searchAreaKindLabelByKind: Record<AreaNodeKind, string> = {

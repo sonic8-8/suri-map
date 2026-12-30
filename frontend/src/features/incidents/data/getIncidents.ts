@@ -1,4 +1,4 @@
-import { ApiError, apiRequest, getStoredAccessToken } from '../../../shared/api/client';
+import { ApiHttpError, apiClient, getStoredAccessToken } from '../../../shared/api/client';
 
 export type IncidentListItemDto = {
   id: string;
@@ -16,8 +16,8 @@ export type IncidentListResponseDto = {
 export function getIncidents() {
   const accessToken = getStoredAccessToken();
   if (!accessToken) {
-    throw new ApiError(401, 'unauthorized');
+    throw new ApiHttpError(401, 'unauthorized', { error: 'unauthorized' });
   }
 
-  return apiRequest<IncidentListResponseDto>('/incidents', { accessToken });
+  return apiClient.request<IncidentListResponseDto>('/incidents', { accessToken });
 }

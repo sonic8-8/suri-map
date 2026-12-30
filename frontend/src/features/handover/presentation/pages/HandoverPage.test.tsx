@@ -2,6 +2,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
+import { ApiHttpError } from '../../../../shared/api/client';
 import type { LoginAccount } from '../../../login/presentation/types/login';
 import { getHandoverIncidentDetail } from '../../data/getHandoverIncidentDetail';
 import { HandoverPage } from './HandoverPage';
@@ -264,6 +265,37 @@ describe('HandoverPage', () => {
     expect(screen.queryByRole('tab', { name: 'OP 요약' })).not.toBeInTheDocument();
     expect(screen.queryByRole('tab', { name: 'OP 비교' })).not.toBeInTheDocument();
     expect(useIncidentBoardEvents).toHaveBeenLastCalledWith(INCIDENT_ID, true);
+  });
+
+  test('인수인계 메모 조회가 거절되면, 안내 문구에 서버의 오류 코드가 붙는다', async () => {
+    // given
+    vi.mocked(operationalPeriodApi.list).mockResolvedValue({
+      currentOpId: 'op-current',
+      items: [operationalPeriod({ id: 'op-current', status: 'ACTIVE', sequenceNumber: 2, endedAt: null })],
+    });
+    vi.mocked(handoverApi.listHandoverMemos).mockRejectedValue(new ApiHttpError(403, 'incident_access_denied', {}));
+
+    // when
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <HandoverPage
+          currentUserAccount={currentUserAccount()}
+          incidentId={INCIDENT_ID}
+          markerNotificationIndex={0}
+          markerNotifications={[]}
+          onCloseMarkerNotifications={vi.fn()}
+          onMoveMarkerNotification={vi.fn()}
+          onOpenIncidentList={vi.fn()}
+          onOpenIncidentDetail={vi.fn()}
+          onOpenSituationBoard={vi.fn()}
+        />
+      </QueryClientProvider>,
+    );
+
+    // then
+    expect(
+      await screen.findByText('인수인계 메모를 불러오지 못했습니다. (incident_access_denied)'),
+    ).toBeInTheDocument();
   });
 
   test('standalone handover starts with only the current OP selected', async () => {

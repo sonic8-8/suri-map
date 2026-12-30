@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { apiClient, type ApiClient } from '../../../shared/api';
+import { apiClient, type ApiClient } from '../../../shared/api/client';
 
 export interface MarkerGeoJsonPoint {
   type: 'Point';

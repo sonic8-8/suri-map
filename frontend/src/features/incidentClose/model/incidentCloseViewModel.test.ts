@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { ApiError } from '../../../shared/api/client';
+import { ApiHttpError } from '../../../shared/api/client';
 import type { IncidentBoardResponse } from '../../../shared/api/incidentBoardResponse';
 import type { ActiveIncidentDetailResponse } from '../../incident/api/incidentReadApi';
 import type { OperationalPeriodListResponse } from '../../operationalPeriod/api/operationalPeriodApi';
@@ -146,10 +146,10 @@ describe('createIncidentCloseViewModel', () => {
 });
 
 test.each([
-  [new ApiError(409, 'write_conflict'), '사건 종료 상태가 변경되었습니다. 새로고침 후 다시 시도하세요.'],
-  [new ApiError(403, 'role_denied'), '사건 종료 권한이 없습니다.'],
-  [new ApiError(409, 'incident_closed'), '이미 종료된 사건입니다.'],
-  [new ApiError(500, 'internal_error'), '사건 종료 처리에 실패했습니다. (internal_error)'],
+  [new ApiHttpError(409, 'write_conflict', {}), '사건 종료 상태가 변경되었습니다. 새로고침 후 다시 시도하세요.'],
+  [new ApiHttpError(403, 'role_denied', {}), '사건 종료 권한이 없습니다.'],
+  [new ApiHttpError(409, 'incident_closed', {}), '이미 종료된 사건입니다.'],
+  [new ApiHttpError(500, 'internal_error', {}), '사건 종료 처리에 실패했습니다. (internal_error)'],
   [new Error('network'), '사건 종료 처리에 실패했습니다.'],
 ])('종료 명령이 %s 오류로 실패하면 맞는 안내 문구가 나온다', (error, message) => {
   expect(getCloseErrorMessage(error)).toBe(message);

@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from 'vitest';
 import { createIncidentReadApi, incidentQueryKeys, type IncidentDetailResponse } from './incidentReadApi';
-import type { ApiClient } from '../../../shared/api';
+import type { ApiClient } from '../../../shared/api/client';
 
 describe('incident read API', () => {
   test('requests assigned incident list with optional status query', async () => {

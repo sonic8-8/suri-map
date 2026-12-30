@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { ApiError, createIdempotencyKey } from '../../../../shared/api/client';
+import { ApiHttpError, createIdempotencyKey } from '../../../../shared/api/client';
 import { rememberAreaColorToken } from '../../../../shared/model/areaColorRegistry';
 import {
   SuriMapPageHeader,
@@ -843,7 +843,7 @@ export function AreaEditPage({
               createIdempotencyKey('search-area-split'),
             )
             .catch((error: unknown) => {
-              if (error instanceof ApiError && error.code === 'area_state_conflict') {
+              if (error instanceof ApiHttpError && error.code === 'write_conflict') {
                 throw new Error('search_area_split_conflict');
               }
               throw error;
@@ -921,12 +921,12 @@ export function AreaEditPage({
         return;
       }
 
-      if (error instanceof ApiError && error.code === 'area_state_conflict') {
+      if (error instanceof ApiHttpError && error.code === 'area_state_conflict') {
         setValidationMessage('이미 ACTIVE 전체 수색 구역이 존재합니다. 화면을 새로고침한 뒤 다시 확인해주세요.');
         return;
       }
 
-      if (error instanceof ApiError && error.code === 'invalid_geometry') {
+      if (error instanceof ApiHttpError && error.code === 'invalid_geometry') {
         setValidationMessage('수색 구역 형식이 올바르지 않습니다. 구역을 다시 그려주세요.');
         return;
       }
@@ -1008,12 +1008,12 @@ export function AreaEditPage({
       setSelectedAssigneeAccountIds(new Set());
       await reloadBoard();
     } catch (error) {
-      if (error instanceof ApiError && error.code === 'idempotency_mismatch') {
+      if (error instanceof ApiHttpError && error.code === 'idempotency_mismatch') {
         setValidationMessage('동일한 배정 요청 키가 다른 내용으로 재사용되었습니다. 다시 시도해 주세요.');
         return;
       }
 
-      if (error instanceof ApiError && error.code === 'write_conflict') {
+      if (error instanceof ApiHttpError && error.code === 'write_conflict') {
         setValidationMessage(
           '수색 구역 상태가 변경되어 담당 계정을 배정하지 못했습니다. 화면을 새로고침한 뒤 다시 시도해 주세요.',
         );
