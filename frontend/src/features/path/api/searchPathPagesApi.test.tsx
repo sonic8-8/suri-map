@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider, onlineManager, replaceEqualDeep } fro
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { ReactNode } from 'react';
-import { apiClient, ApiHttpError, ApiNetworkError } from '../../../shared/api';
+import { apiClient, ApiHttpError, ApiNetworkError } from '../../../shared/api/client';
 import { createBoardMovementPaths } from '../../../shared/model/boardMapSlots';
 import {
   useSearchPathPages,

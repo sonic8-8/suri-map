@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { apiClient, type ApiClient } from '../../../shared/api';
+import { apiClient, type ApiClient } from '../../../shared/api/client';
 
 export type OperationalPeriodStatus = 'ACTIVE' | 'ENDED';
 export type OperationalPeriodReason = 'INITIAL' | 'RE_SEARCH' | 'AREA_CHANGED' | 'OTHER';

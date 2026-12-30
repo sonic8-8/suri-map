@@ -1,7 +1,7 @@
 import { getAreaColorToken } from '../../../../shared/model/areaColorRegistry';
 import { areaColorTokens, type AreaColorToken } from '../../../../shared/constants/areaColorTokens';
-import { buildSearchAreaHierarchy } from '../../../../shared/model/searchAreaHierarchy';
 import type { GeoJsonPolygon, SearchAreaResponse as SearchAreaDto } from '../../../searchArea/api/searchAreaApi';
+import { buildSearchAreaHierarchy } from '../../../searchArea/model/searchAreaHierarchy';
 import { areaTree } from '../constants/mockAreaEdit';
 import type { AreaEditPosition, AreaTreeNode, CompletedAreaDraft } from '../constants/mockAreaEdit';
 

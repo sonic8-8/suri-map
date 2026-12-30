@@ -1,9 +1,9 @@
 import { describe, expect, test } from 'vitest';
 import { areaColorTokens } from '../../../../../shared/constants/areaColorTokens';
 import type { CompletedAreaDraft } from '../../../../../shared/model/areaDraft';
-import { resolveRouteColorByGeometry } from '../../../../../shared/model/routeAreaColorMatcher';
 import type { MovementPath, SearchAreaTreeNode } from '../../constants/mockSituationBoard';
 import type { IncidentBoardResponse } from '../../../../../shared/api/incidentBoardResponse';
+import { resolveRouteColorByGeometry } from '../../../../board/model/routeAreaColorMatcher';
 import { assignRouteColorsToMovementPaths, createMovementPathMapper, toMovementPaths } from './movementPathBoardMapper';
 
 describe('createMovementPathMapper', () => {

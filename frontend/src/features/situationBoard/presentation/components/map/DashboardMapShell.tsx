@@ -16,13 +16,12 @@ import type {
   SupportRequestTypeId,
 } from '../../constants/mockSituationBoard';
 import { MapLegend } from '../../../../../shared/ui';
+import { createBoardLegendItems, type LegendAvailabilityByClassName } from './boardLegendItems';
 import { SearchMapCanvas, type InitialMapState, type LayerVisibility } from './SearchMapCanvas';
 import styles from './DashboardMapShell.module.css';
 
 const INCIDENT_FIT_PADDING = 44;
 const INCIDENT_FIT_MAX_ZOOM = 15;
-
-type LegendAvailabilityByClassName = Partial<Record<string, boolean>>;
 
 // 구역 분할과 인수인계 화면을 지도에 겹치거나 현장 기록을 저장할 때 쓰는 값이다. page에서 받아 SearchMapCanvas까지 그대로 넘긴다.
 export type SearchMapPageProps = Pick<
@@ -224,17 +223,17 @@ export function DashboardMapShell({
         />
         {isTerminalBoard ? null : (
           <MapLegend
-            legendItems={legendItems}
-            legendAvailabilityByClassName={legendAvailabilityByClassName}
-            selectedLayerIds={selectedLayerIds}
-            selectedMarkerTypes={selectedMarkerTypes}
-            selectedPolicePhoneLegendFilters={selectedPolicePhoneLegendFilters}
-            selectedSearchAreaLegendFilters={selectedSearchAreaLegendFilters}
-            selectedSupportRequestTypes={selectedSupportRequestTypes}
-            onToggleLayer={onToggleLayer}
-            onToggleMarkerType={onToggleMarkerType}
-            onTogglePolicePhoneLegendFilter={onTogglePolicePhoneLegendFilter}
-            onToggleSearchAreaLegendFilter={onToggleSearchAreaLegendFilter}
+            legendItems={createBoardLegendItems(legendItems, legendAvailabilityByClassName, {
+              selectedLayerIds,
+              selectedMarkerTypes,
+              selectedPolicePhoneLegendFilters,
+              selectedSearchAreaLegendFilters,
+              selectedSupportRequestTypes,
+              onToggleLayer,
+              onToggleMarkerType,
+              onTogglePolicePhoneLegendFilter,
+              onToggleSearchAreaLegendFilter,
+            })}
           />
         )}
       </div>

@@ -1,9 +1,3 @@
-import {
-  buildSearchAreaHierarchy,
-  type SearchAreaHierarchyLevel,
-  type SearchAreaHierarchyNode,
-  type SearchAreaHierarchyStatus,
-} from '../../../../../shared/model/searchAreaHierarchy';
 import type { CompletedAreaDraft } from '../../../../../shared/model/areaDraft';
 import { areaColorTokens, type AreaColorToken } from '../../../../../shared/constants/areaColorTokens';
 import { getAreaColorToken } from '../../../../../shared/model/areaColorRegistry';
@@ -18,6 +12,12 @@ import {
   readString,
 } from '../../../../../shared/model/boardSlotRows';
 import { formatAccountDisplayName } from '../../../../../shared/model/accountDisplay';
+import {
+  buildSearchAreaHierarchy,
+  type SearchAreaHierarchyLevel,
+  type SearchAreaHierarchyNode,
+  type SearchAreaHierarchyStatus,
+} from '../../../../searchArea/model/searchAreaHierarchy';
 
 export type BoardSearchAreaRow = {
   id: string;

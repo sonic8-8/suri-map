@@ -42,13 +42,6 @@ export class ApiHttpError extends Error {
   }
 }
 
-export class ApiError extends ApiHttpError {
-  constructor(status: number, code: string, body: unknown = { error: code }) {
-    super(status, code, body);
-    this.name = 'ApiError';
-  }
-}
-
 export class ApiNetworkError extends Error {
   readonly code = 'network_error';
   readonly cause: unknown;
@@ -148,20 +141,6 @@ export const apiClient: ApiClient = {
   patch: (path, body, requestOptions) => realApiClient.patch(path, body, requestOptions),
   delete: (path, requestOptions) => realApiClient.delete(path, requestOptions),
 };
-
-export async function apiRequest<TResponse>(path: string, options: ApiRequestOptions = {}): Promise<TResponse> {
-  try {
-    return await apiClient.request<TResponse>(path, {
-      ...options,
-      accessToken: options.accessToken ?? getStoredAccessToken(),
-    });
-  } catch (error) {
-    if (error instanceof ApiHttpError) {
-      throw new ApiError(error.status, error.code, error.body);
-    }
-    throw error;
-  }
-}
 
 function buildRequestHeaders<TBody>(
   getAccessToken: ApiClientOptions['getAccessToken'],

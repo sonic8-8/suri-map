@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, ClipboardList, Loader2, MapPin, Plus, Route, StickyNote } from 'lucide-react';
 
-import { ApiError, createIdempotencyKey } from '../../../../shared/api/client';
+import { ApiHttpError, createIdempotencyKey } from '../../../../shared/api/client';
 import {
   BoardPanel,
   createSharedIncidentContext,
@@ -1935,7 +1935,7 @@ function formatKstDateParts(date: Date) {
 }
 
 function getApiErrorMessage(error: unknown, fallback: string) {
-  if (error instanceof ApiError) {
+  if (error instanceof ApiHttpError) {
     return `${fallback} (${error.code})`;
   }
 

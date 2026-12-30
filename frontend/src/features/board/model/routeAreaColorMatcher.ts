@@ -1,4 +1,4 @@
-import type { BoardPosition } from './boardMapSlots';
+import type { BoardPosition } from '../../../shared/model/boardMapSlots';
 
 export type RouteAreaColorCandidate = {
   id: string;

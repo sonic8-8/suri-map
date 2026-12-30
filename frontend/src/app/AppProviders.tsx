@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { BrowserRouter } from 'react-router-dom';
-import { ApiHttpError } from '../shared/api';
+import { ApiHttpError } from '../shared/api/client';
 
 const queryClient = new QueryClient({
   defaultOptions: {

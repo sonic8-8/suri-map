@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
-import { ApiError } from '../../../../shared/api/client';
+import { ApiHttpError } from '../../../../shared/api/client';
 import { useIncidentBoardQuery } from '../../../board/api/incidentBoardApi';
 import { useCloseIncidentMutation } from '../../../incident/api/incidentCommandApi';
 import {
@@ -102,7 +102,7 @@ describe('IncidentClosePage', () => {
 
   test('종료 명령이 실패하면 확인 창을 유지한 채 오류가 나오고, 확인 창을 다시 열면 오류와 입력이 지워진다', async () => {
     // given: 서버에서 종료 명령이 거절된다.
-    mockCloseMutation(vi.fn().mockRejectedValue(new ApiError(403, 'role_denied')));
+    mockCloseMutation(vi.fn().mockRejectedValue(new ApiHttpError(403, 'role_denied', {})));
     mockDetail(activeIncidentDetail());
     renderPage();
     fireEvent.click(screen.getByRole('button', { name: '사건 종료' }));

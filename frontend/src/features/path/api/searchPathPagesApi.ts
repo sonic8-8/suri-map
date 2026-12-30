@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { apiClient, ApiHttpError } from '../../../shared/api';
+import { apiClient, ApiHttpError } from '../../../shared/api/client';
 import {
   createSearchPathPages,
   createSearchPathPageRequest,

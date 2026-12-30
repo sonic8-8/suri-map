@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { apiClient } from '../../shared/api';
+import { apiClient } from '../../shared/api/client';
 import { measureBoardMapUpdate, recordBoardMeasurement } from '../../shared/model/boardMeasurement';
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import {

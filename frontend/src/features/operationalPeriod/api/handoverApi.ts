@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { apiClient, type ApiClient, type ApiQuery } from '../../../shared/api';
+import { apiClient, type ApiClient, type ApiQuery } from '../../../shared/api/client';
 
 export type DutyShiftStatus = 'ACTIVE' | 'ENDED';
 export type HandoverMemoTargetType = 'OPERATIONAL_PERIOD' | 'DUTY_SHIFT' | 'SEARCH_PATH' | 'SEARCH_AREA' | 'MARKER';

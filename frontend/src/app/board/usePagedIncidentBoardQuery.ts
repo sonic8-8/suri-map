@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { ApiHttpError } from '../../shared/api';
+import { ApiHttpError } from '../../shared/api/client';
 import {
   useSearchPathPages,
   restrictSearchPathPages,

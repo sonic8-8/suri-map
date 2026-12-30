@@ -1,28 +1,17 @@
 import { useState, type CSSProperties } from 'react';
 import { ChevronDown } from 'lucide-react';
-import type {
-  LayerFilterId,
-  LegendItem,
-  MarkerTypeId,
-  AccountLegendFilterId,
-  SearchAreaLegendFilterId,
-  SupportRequestTypeId,
-} from '../../model/situationBoardViewModel';
+import type { LegendItem } from '../../model/situationBoardViewModel';
 import styles from './MapLegend.module.css';
+
+export type MapLegendItem = LegendItem & {
+  isAvailable?: boolean;
+  isSelected?: boolean;
+  onToggle?: () => void;
+};
 
 type MapLegendProps = {
   className?: string;
-  legendItems: LegendItem[];
-  legendAvailabilityByClassName?: Partial<Record<string, boolean>>;
-  selectedLayerIds?: LayerFilterId[];
-  selectedMarkerTypes?: MarkerTypeId[];
-  selectedPolicePhoneLegendFilters?: AccountLegendFilterId[];
-  selectedSearchAreaLegendFilters?: SearchAreaLegendFilterId[];
-  selectedSupportRequestTypes?: SupportRequestTypeId[];
-  onToggleLayer?: (layerId: LayerFilterId) => void;
-  onToggleMarkerType?: (markerType: MarkerTypeId, supportRequestType?: SupportRequestTypeId) => void;
-  onTogglePolicePhoneLegendFilter?: (filterId: AccountLegendFilterId) => void;
-  onToggleSearchAreaLegendFilter?: (filterId: SearchAreaLegendFilterId) => void;
+  legendItems: MapLegendItem[];
 };
 
 const legendSwatchClassNames: Record<string, string> = {
@@ -55,41 +44,6 @@ type LegendSwatchStyle = CSSProperties & {
   '--legend-device-route-color'?: string;
 };
 
-type LegendFilterTarget =
-  | {
-      type: 'layer';
-      layerId: LayerFilterId;
-    }
-  | {
-      type: 'marker';
-      markerType: MarkerTypeId;
-      supportRequestType?: SupportRequestTypeId;
-    }
-  | {
-      type: 'searchArea';
-      filterId: SearchAreaLegendFilterId;
-    }
-  | {
-      type: 'policePhone';
-      filterId: AccountLegendFilterId;
-    };
-
-const legendFilterTargets: Record<string, LegendFilterTarget> = {
-  'legend-swatch area-overall': { type: 'searchArea', filterId: 'overall_area' },
-  'legend-swatch area-unit': { type: 'searchArea', filterId: 'unit_area' },
-  'legend-swatch area-team': { type: 'searchArea', filterId: 'team_area' },
-  'legend-swatch route-vehicle': { type: 'layer', layerId: 'vehicle_path' },
-  'legend-swatch route-walk': { type: 'layer', layerId: 'foot_path' },
-  'legend-swatch device-active': { type: 'policePhone', filterId: 'active_account' },
-  'legend-swatch marker-clue': { type: 'marker', markerType: 'CLUE' },
-  'legend-swatch marker-found': { type: 'marker', markerType: 'PERSON_FOUND' },
-  'legend-swatch marker-field': { type: 'marker', markerType: 'FIELD_CONDITION' },
-  'legend-swatch marker-drone': { type: 'marker', markerType: 'SUPPORT_REQUEST', supportRequestType: 'DRONE' },
-  'legend-swatch marker-dog': { type: 'marker', markerType: 'SUPPORT_REQUEST', supportRequestType: 'POLICE_DOG' },
-  'legend-swatch marker-support': { type: 'marker', markerType: 'SUPPORT_REQUEST', supportRequestType: 'OTHER' },
-  'legend-swatch marker-note': { type: 'marker', markerType: 'NOTE' },
-};
-
 function getLegendSwatchClassName(item: LegendItem) {
   if (!item.color) return legendSwatchClassNames[item.className] ?? styles.swatch;
 
@@ -100,7 +54,7 @@ function getLegendSwatchStyle(item: LegendItem): LegendSwatchStyle | undefined {
   return item.color ? { '--legend-device-route-color': item.color } : undefined;
 }
 
-function sortLegendItems(legendItems: LegendItem[]) {
+function sortLegendItems(legendItems: MapLegendItem[]) {
   const communicationStatusItems = legendItems.filter((item) =>
     communicationStatusLegendClassNames.has(item.className),
   );
@@ -108,47 +62,7 @@ function sortLegendItems(legendItems: LegendItem[]) {
   return [...regularItems, ...communicationStatusItems];
 }
 
-function isLegendTargetActive(
-  target: LegendFilterTarget,
-  selectedLayerIds: LayerFilterId[] = [],
-  selectedMarkerTypes: MarkerTypeId[] = [],
-  selectedPolicePhoneLegendFilters: AccountLegendFilterId[] = [],
-  selectedSearchAreaLegendFilters: SearchAreaLegendFilterId[] = [],
-  selectedSupportRequestTypes: SupportRequestTypeId[] = [],
-) {
-  if (target.type === 'layer') {
-    return selectedLayerIds.includes(target.layerId);
-  }
-
-  if (target.type === 'searchArea') {
-    return selectedSearchAreaLegendFilters.includes(target.filterId);
-  }
-
-  if (target.type === 'policePhone') {
-    return selectedPolicePhoneLegendFilters.includes(target.filterId);
-  }
-
-  if (target.markerType === 'SUPPORT_REQUEST') {
-    return target.supportRequestType ? selectedSupportRequestTypes.includes(target.supportRequestType) : false;
-  }
-
-  return selectedMarkerTypes.includes(target.markerType);
-}
-
-export function MapLegend({
-  className,
-  legendItems,
-  legendAvailabilityByClassName,
-  selectedLayerIds,
-  selectedMarkerTypes,
-  selectedPolicePhoneLegendFilters,
-  selectedSearchAreaLegendFilters,
-  selectedSupportRequestTypes,
-  onToggleLayer,
-  onToggleMarkerType,
-  onTogglePolicePhoneLegendFilter,
-  onToggleSearchAreaLegendFilter,
-}: MapLegendProps) {
+export function MapLegend({ className, legendItems }: MapLegendProps) {
   const [isCollapsed, setIsCollapsed] = useState(false);
   const rootClassName = `${styles.legend}${isCollapsed ? ` ${styles.collapsed}` : ''}${className ? ` ${className}` : ''}`;
   const toggleClassName = isCollapsed ? styles.toggle : `${styles.toggle} ${styles.toggleExpanded}`;
@@ -156,25 +70,6 @@ export function MapLegend({
 
   const handleToggleCollapsed = () => {
     setIsCollapsed((currentState) => !currentState);
-  };
-
-  const handleToggleLegendFilter = (target: LegendFilterTarget) => {
-    if (target.type === 'layer') {
-      onToggleLayer?.(target.layerId);
-      return;
-    }
-
-    if (target.type === 'searchArea') {
-      onToggleSearchAreaLegendFilter?.(target.filterId);
-      return;
-    }
-
-    if (target.type === 'policePhone') {
-      onTogglePolicePhoneLegendFilter?.(target.filterId);
-      return;
-    }
-
-    onToggleMarkerType?.(target.markerType, target.supportRequestType);
   };
 
   return (
@@ -193,33 +88,10 @@ export function MapLegend({
       {!isCollapsed ? (
         <div id="map-legend-list" className={styles.list}>
           {sortedLegendItems.map((item) => {
-            const target = legendFilterTargets[item.className];
-            const isAvailable = legendAvailabilityByClassName?.[item.className] ?? true;
-            const canToggle = Boolean(
-              target &&
-              (target.type === 'layer'
-                ? selectedLayerIds && onToggleLayer
-                : target.type === 'searchArea'
-                  ? selectedSearchAreaLegendFilters && onToggleSearchAreaLegendFilter
-                  : target.type === 'policePhone'
-                    ? selectedPolicePhoneLegendFilters && onTogglePolicePhoneLegendFilter
-                    : selectedMarkerTypes && selectedSupportRequestTypes && onToggleMarkerType),
-            );
-            const isSelected = Boolean(
-              isAvailable &&
-              target &&
-              isLegendTargetActive(
-                target,
-                selectedLayerIds,
-                selectedMarkerTypes,
-                selectedPolicePhoneLegendFilters,
-                selectedSearchAreaLegendFilters,
-                selectedSupportRequestTypes,
-              ),
-            );
+            const { isAvailable = true, isSelected = false, onToggle } = item;
             const rowClassName = [
               styles.row,
-              canToggle ? styles.rowButton : styles.rowStatic,
+              onToggle ? styles.rowButton : styles.rowStatic,
               communicationStatusLegendClassNames.has(item.className) ? styles.rowEmphasis : undefined,
               isSelected ? styles.rowSelected : undefined,
               !isAvailable ? styles.rowDisabled : undefined,
@@ -237,14 +109,14 @@ export function MapLegend({
               </>
             );
 
-            return canToggle && target ? (
+            return onToggle ? (
               <button
                 key={item.label}
                 type="button"
                 className={rowClassName}
                 aria-pressed={isSelected}
                 disabled={!isAvailable}
-                onClick={() => handleToggleLegendFilter(target)}
+                onClick={onToggle}
               >
                 {content}
               </button>

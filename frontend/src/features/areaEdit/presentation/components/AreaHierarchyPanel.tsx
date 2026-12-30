@@ -1,14 +1,14 @@
 import { type CSSProperties } from 'react';
 import { Plus } from 'lucide-react';
 import { areaColorTokens, type AreaColorToken } from '../../../../shared/constants/areaColorTokens';
+import type { AreaTreeNode } from '../constants/mockAreaEdit';
+import { isAssignableSearchAreaLeaf, isSavedGeometryArea } from '../utils/areaAssignmentUtils';
+import { formatAccountDisplayName, formatAccountMeta } from '../../../../shared/model/accountDisplay';
 import {
   getSearchAreaDisplayState,
   type SearchAreaDisplayState,
   searchAreaDisplayStateLabel,
-} from '../../../../shared/model/searchAreaDisplayState';
-import type { AreaTreeNode } from '../constants/mockAreaEdit';
-import { isAssignableSearchAreaLeaf, isSavedGeometryArea } from '../utils/areaAssignmentUtils';
-import { formatAccountDisplayName, formatAccountMeta } from '../../../../shared/model/accountDisplay';
+} from '../../../searchArea/model/searchAreaDisplayState';
 import styles from './AreaHierarchyPanel.module.css';
 
 type AreaHierarchyPanelProps = {

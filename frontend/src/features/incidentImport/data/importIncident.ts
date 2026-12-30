@@ -1,4 +1,4 @@
-import { apiRequest, createIdempotencyKey } from '../../../shared/api/client';
+import { apiClient, createIdempotencyKey } from '../../../shared/api/client';
 
 export type ImportIncidentResponseDto = {
   id: string;
@@ -9,7 +9,7 @@ export type ImportIncidentResponseDto = {
 };
 
 export async function importIncident(sourceIncidentId: string) {
-  return apiRequest<ImportIncidentResponseDto>('/incidents/import', {
+  return apiClient.request<ImportIncidentResponseDto>('/incidents/import', {
     method: 'POST',
     idempotencyKey: createIdempotencyKey('incident-import'),
     body: {

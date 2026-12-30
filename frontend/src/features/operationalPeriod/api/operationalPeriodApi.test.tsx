@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, expect, test, vi } from 'vitest';
-import type { ApiClient } from '../../../shared/api';
+import type { ApiClient } from '../../../shared/api/client';
 import {
   createOperationalPeriodApi,
   operationalPeriodQueryKeys,

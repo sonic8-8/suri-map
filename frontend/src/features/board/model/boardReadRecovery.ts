@@ -1,4 +1,4 @@
-import { ApiHttpError, ApiNetworkError } from '../../../shared/api';
+import { ApiHttpError, ApiNetworkError } from '../../../shared/api/client';
 
 export function isRetryableBoardRead(error: unknown) {
   if (error instanceof ApiNetworkError) {

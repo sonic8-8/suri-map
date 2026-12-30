@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider, onlineManager } from '@tanstack/react
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { ReactNode } from 'react';
-import { apiClient, ApiHttpError } from '../../shared/api';
+import { apiClient, ApiHttpError } from '../../shared/api/client';
 import { createBoardMovementPaths } from '../../shared/model/boardMapSlots';
 import type { IncidentBoardResponse } from '../../shared/api/incidentBoardResponse';
 import { refreshSituationBoards } from './refreshSituationBoards';

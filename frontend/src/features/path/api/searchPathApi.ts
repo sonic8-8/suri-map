@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { apiClient, type ApiClient, type ApiQuery } from '../../../shared/api';
+import { apiClient, type ApiClient, type ApiQuery } from '../../../shared/api/client';
 
 export type SearchPathStatus = 'RECORDING' | 'PAUSED' | 'ENDED';
 export type MovementType = 'VEHICLE' | 'FOOT' | 'UNKNOWN';
