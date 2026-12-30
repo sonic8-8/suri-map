@@ -116,11 +116,7 @@
 
 ## 검증과 보고
 
-제품 코드 변경 시 아래 명령으로 해당 플랫폼을 직접 검증한다.
-
-- Backend: `cd backend && ./gradlew spotlessCheck test`
-- Frontend: `cd frontend && npm run format:check && npm run typecheck && npm run build`
-- Android: `cd android && ./gradlew ktlintCheck :app:assembleDebug` (테스트를 추가하면 `./gradlew test`도 실행한다)
+코드나 테스트를 바꾼 사람은 Test Impact Analysis로 검증한다. 작업자는 변경을 스테이징한 뒤 `python3 -I agents/scripts/affected-tests.py <작업을 시작한 커밋>`을 실행한다. 이어서 출력된 명령을 그대로 실행한다. 실행 결과에서 코드 지도가 늦었다는 안내를 보면 `code-map-build` 스킬로 코드 지도를 만든 뒤 스크립트를 다시 실행한다. 어떤 변경에 그 플랫폼 전체를 돌리는지와 그 명령은 스크립트 첫머리 설명과 출력에 있다.
 
 - 포맷이나 린트 검사에 걸리면 Backend에서는 `./gradlew spotlessApply`, Frontend에서는 `npm run format`, Android에서는 `./gradlew ktlintFormat`으로 고친다.
 - Android Gradle 실행 JVM은 JDK 21(`android/gradle/gradle-daemon-jvm.properties`)이므로 JDK 21이 설치되어 있어야 한다. 기본 JDK가 25여도 된다. 앱의 Java compile target은 이와 별개로 17(`android/app/build.gradle.kts`)이다.
