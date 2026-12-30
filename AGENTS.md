@@ -140,7 +140,7 @@
 - 커밋 메시지, PR과 Issue의 제목과 본문, Issue 댓글을 쓰거나 리뷰할 때 [커밋, PR, Issue 글쓰기 기준](docs/agents/commit-issue-pr-writing.md)을 읽고 따른다.
 - area는 `BE`, `FE`, `Android`, `Infra` 중 실제 영향받는 것만 이 순서로 `/`로 연결한다. 공통 문서·에이전트 지침에 `Infra`를 대신 붙이거나 별도 `Docs`·`Spec`·`Contract` tag를 만들지 않는다.
 - type은 `feat`, `fix`, `refactor`, `style`, `test`, `docs`, `chore`, `ci`, `build`를 사용한다. scope는 제품 도메인·모듈이 분명할 때만 쓰고 area를 반복하지 않는다.
-- 커밋 형식, 바뀐 경로에 필요한 area, fix 커밋의 `Fixes:` 줄, 커밋 메시지, `.md` 파일에 추가한 줄과 코드에 추가한 주석의 가운뎃점, 기능 정의 문서에 추가한 미배포 표시, Java, Kotlin, TypeScript 제품 코드에 추가한 주석, 스테이징한 Java, Kotlin, Frontend 파일의 포맷은 커밋할 때 `.githooks/`의 훅으로 검사된다. 클론마다 `git config core.hooksPath .githooks`로 켜고, 훅을 고치면 `sh .githooks/test.sh`로 확인한다. 같은 설정으로 커밋, pull, 브랜치 전환, rebase 뒤 코드 지도(`brain/code-map/`)가 백그라운드에서 다시 만들어진다.
+- 커밋 형식, 바뀐 경로에 필요한 area, fix 커밋의 `Fixes:` 줄, 커밋 메시지, `.md` 파일에 추가한 줄과 코드에 추가한 주석의 가운뎃점, 기능 정의 문서에 추가한 미배포 표시, Java, Kotlin, TypeScript 제품 코드에 추가한 주석, 스테이징한 Java, Kotlin, Frontend 파일의 포맷은 커밋할 때 `.githooks/`의 훅으로 검사된다. Claude Code에서 제품 코드를 커밋하면 `show-me-the-diff` 스킬로 만든 artifact가 있는지, 만든 뒤에 코드가 바뀌지 않았는지도 검사된다. 병합, 충돌 없는 revert와 cherry-pick, rebase로 생긴 커밋은 이 검사를 거치지 않으므로, revert와 cherry-pick은 `--no-commit`으로 스테이징한 뒤 `git commit`으로 커밋한다. 클론마다 `git config core.hooksPath .githooks`로 켜고, 훅을 고치면 `sh .githooks/test.sh`로 확인한다. 같은 설정으로 커밋, pull, 브랜치 전환, rebase 뒤 코드 지도(`brain/code-map/`)가 백그라운드에서 다시 만들어진다.
 - PR 제목도 같은 형식을 사용한다. 본문에는 변경 이유·내용, 호환성 영향, 검증 결과와 미확인 사항을 적고, 관련 Issue가 있으면 연결한다.
 
 ## Agent skills

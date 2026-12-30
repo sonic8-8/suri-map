@@ -1,0 +1,38 @@
+#!/bin/sh
+# 스테이징한 제품 코드 변경을 설명한 artifact가 있는지 확인한다. show-me-the-diff 스킬에서 record로 남긴 기록을 pre-commit에서 check로 읽는다.
+#   sh .githooks/diff-artifact record <artifact URL>   지금 스테이징한 변경의 해시와 URL을 남긴다
+#   sh .githooks/diff-artifact url                     이 worktree에 마지막으로 남긴 URL을 출력한다
+#   sh .githooks/diff-artifact check                   지금 스테이징한 변경이 기록과 다르면 실패한다
+# 기록은 <git dir>/diff-artifact에 둔다. git dir은 worktree마다 다르므로 동시에 하는 작업의 기록이 섞이지 않는다.
+file=$(git rev-parse --absolute-git-dir)/diff-artifact || exit 1
+
+product_diff() {
+  git diff --cached --no-ext-diff --no-textconv --no-color --full-index --binary -- \
+    ':(top)backend/src' ':(top)android/app/src' ':(top)frontend/src' \
+    ':(top,exclude)backend/src/test' ':(top,exclude)android/app/src/test' ':(top,exclude)android/app/src/androidTest' \
+    ':(top,exclude,glob)frontend/src/**/*.test.ts' ':(top,exclude,glob)frontend/src/**/*.test.tsx' ':(top,exclude,glob)frontend/src/**/test/**'
+}
+
+case $1 in
+  record)
+    case $2 in
+      https://claude.ai/*artifact/?*) ;;
+      *) echo "artifact URL을 넘겨 주세요: sh .githooks/diff-artifact record https://claude.ai/artifact/..." >&2; exit 2 ;;
+    esac
+    if [ -z "$(product_diff)" ]; then
+      echo "스테이징한 제품 코드 변경이 없습니다. git add 한 뒤 다시 실행해 주세요." >&2
+      exit 1
+    fi
+    printf '%s %s\n' "$(product_diff | git hash-object --stdin)" "$2" > "$file"
+    ;;
+  url)
+    [ ! -f "$file" ] || cut -d' ' -f2 "$file"
+    ;;
+  check)
+    [ -n "$(product_diff)" ] || exit 0
+    [ "$(cut -d' ' -f1 "$file" 2> /dev/null)" != "$(product_diff | git hash-object --stdin)" ] || exit 0
+    echo "스테이징한 제품 코드 변경을 설명한 artifact가 없거나, artifact를 만든 뒤에 코드가 바뀌었습니다. show-me-the-diff 스킬로 artifact를 만들거나 갱신해 사용자에게 보여 준 뒤 커밋해 주세요." >&2
+    exit 1
+    ;;
+  *) echo "사용법: sh .githooks/diff-artifact record <artifact URL> | url | check" >&2; exit 2 ;;
+esac
