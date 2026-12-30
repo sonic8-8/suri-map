@@ -12,8 +12,12 @@
   - `test-fixtures/`의 파일(`.md` 제외). 이때는 Backend와 Android의 전체 테스트를 돌린다.
 - 코드 지도가 없거나 대상 커밋의 코드와 다르면 명령을 출력하지 않고 끝낸다.
 
-usage: affected-tests.py [--db <map-index.db>] <base> [<head>]    (head를 빼면 스테이징한 변경)
+usage: affected-tests.py [--db <map-index.db>] [--json] <base> [<head>]    (head를 빼면 스테이징한 변경)
        affected-tests.py --self-check
+
+Jenkins에서 돌릴 테스트를 고를 때는 --json을 붙인다. 결과는 플랫폼마다 tests와 reasons로 나온다. tests의 값은 "full"(전체), 테스트 목록,
+null(없음) 가운데 하나다. reasons에는 그렇게 정한 이유가 적힌다. --json을 붙이면 `backend/Dockerfile`이나 `frontend/Dockerfile`이 바뀌었을 때도
+그 플랫폼의 전체 테스트를 고른다. Jenkins에서는 이 파일로 만든 이미지 안에서 테스트를 돌리기 때문이다.
 """
 import collections
 import contextlib
@@ -44,6 +48,7 @@ CONTEXT_WIDE = re.compile(
     r'framework:(@(Bean|Configuration|SpringBootApplication|ControllerAdvice|RestControllerAdvice|ExceptionHandler|InitBinder|ModelAttribute'
     r'|Aspect|Around|Before|After|AfterReturning|AfterThrowing)|Application|[\w.]*(Interceptor|Filter|Configurer|TypeHandler))$')
 NO_TEST_NEEDED = re.compile(r'\.md$|(^|/)(Dockerfile|nginx\.conf|\.dockerignore|\.gitignore|\.gitkeep)$')
+CI_TEST_IMAGES = ('backend/Dockerfile', 'frontend/Dockerfile')
 TEST_NAME = re.compile(r'/src/test/.*(Test|Tests|IT)\.(java|kt)$|\.(test|spec)\.tsx?$')
 TEST_PATHS = (':(glob)*/src/test/**/*.java', ':(glob)*/app/src/test/**/*.kt', ':(glob)frontend/**/*.test.ts*', ':(glob)frontend/**/*.spec.ts*')
 MAP_SOURCE = re.compile(r'\.(java|kt|tsx?)$|^backend/src/.*\.xml$|^mock-112/src/main/resources/static/.*\.js$')
@@ -96,14 +101,19 @@ def class_names(files):
     return sorted(re.sub(r'^.*/src/test/java/|\.\w+$', '', f).replace('/', '.') for f in files)
 
 
+def test_names(platform, files):
+    """테스트 도구에 넘길 이름. Gradle은 클래스 이름, vitest는 frontend/ 아래 경로다."""
+    return sorted(f.split('/', 1)[1] for f in files) if platform == 'frontend' else class_names(files)
+
+
 def test_command(platform, files):
     """files가 None이면 전체 테스트 명령을 만든다."""
     if platform == 'frontend':
-        return 'npx vitest run' + ''.join(f' \\\n  {f.split("/", 1)[1]}' for f in sorted(files or ()))
+        return 'npx vitest run' + ''.join(f' \\\n  {f}' for f in test_names(platform, files or ()))
     task = GRADLE_TASK[platform]
     if files is None:
         return f'./gradlew {task}' + (f' {MEMORY_TASK}' if platform == 'android' else '')
-    classes = class_names(files)
+    classes = test_names(platform, files)
     memory = MEMORY_TEST in classes
     classes = [c for c in classes if c != MEMORY_TEST]
     args = (f' {task}' + ''.join(f' \\\n  --tests {c}' for c in classes) if classes else '') + (f' {MEMORY_TASK}' if memory else '')
@@ -140,6 +150,20 @@ def report(full, tests, touched, slow):
     return '\n'.join(out).rstrip() or '# 돌릴 검증과 테스트가 없다'
 
 
+def verdicts(full, tests, changed):
+    """플랫폼마다 --json으로 출력할 판정과 이유."""
+    out = {}
+    for platform in CHECKS:
+        image = [f'{f}: Jenkins에서 테스트를 돌리는 이미지가 바뀐다' for f in CI_TEST_IMAGES if f in changed and f.startswith(platform + '/')]
+        if platform in full or image:
+            out[platform] = {'tests': 'full', 'reasons': full.get(platform, []) + image}
+        elif platform in tests:
+            out[platform] = {'tests': test_names(platform, tests[platform]), 'reasons': [f'영향받는 테스트 파일 {len(tests[platform])}개']}
+        else:
+            out[platform] = {'tests': None, 'reasons': ['돌릴 테스트가 없다']}
+    return out
+
+
 def git(*args, ok=(0,)):
     done = subprocess.run(['git', '-C', str(ROOT), *args], capture_output=True, text=True)
     if done.returncode not in ok:
@@ -166,7 +190,7 @@ def differing_from_map(con, tree):
     return sorted(p for p in paths if MAP_SOURCE.search(p) and mapped.get(p, 'deleted') != target.get(p, 'deleted'))
 
 
-def main(base, head, db):
+def main(base, head, db, as_json):
     tree = head or git('write-tree').strip()
     con = read.open_db(db or str(ROOT / 'brain/code-map/map-index.db'))
     notice = read.stale(con)[1]
@@ -185,10 +209,16 @@ def main(base, head, db):
     test_files = set(git('ls-tree', '-r', '--name-only', '-z', tree).split('\0'))
     runnable = {f for f in test_files if TEST_NAME.search(f)} | grep_tests(tree, '-wE', '-e', '@(Test|ParameterizedTest|RepeatedTest|TestFactory)')
     performance = grep_tests(tree, '-E', '-e', r'^@Tag\("performance"\)')
-    print(report(*plan(
-        dict(zip(fields[1::2], fields[::2])), nodes_of, up, runnable - performance,
+    changed = dict(zip(fields[1::2], fields[::2]))
+    planned = plan(
+        changed, nodes_of, up, runnable - performance,
         lambda path: grep_tests(tree, '-wF', '-e', path.rsplit('/', 1)[-1]),
-        grep_tests(tree, '-E', '-e', r'Files\.(walk|list|find)|walkTopDown'), performance)))
+        grep_tests(tree, '-E', '-e', r'Files\.(walk|list|find)|walkTopDown'), performance)
+    if as_json:
+        ends = {'base': git('rev-parse', base).strip(), 'head': git('rev-parse', tree).strip()}
+        print(json.dumps({**ends, 'platforms': verdicts(*planned[:2], changed)}, ensure_ascii=False, indent=2))
+    else:
+        print(report(*planned))
 
 
 def self_check():
@@ -314,16 +344,31 @@ def self_check():
            '#   backend/build.gradle: 코드 지도에 노드가 없다' in got and '&& ./gradlew test)' in got
            and '(cd android && ./gradlew testDebugUnitTest \\\n  --tests com.surimap.RepoTest)' in got and 'ktlintCheck' not in got, got)
 
+    images = ('backend/Dockerfile', 'frontend/Dockerfile', 'mock-112/Dockerfile')
+    got = verdicts(*run(*images, page_test)[:2], images)
+    passed('--json runs every test of a platform whose Jenkins test image changed, and only there',
+           [got[p]['tests'] for p in CHECKS] == ['full', 'full', None, None] and 'backend/Dockerfile' in got['backend']['reasons'][0]
+           and report(*run(*images)) == '# 돌릴 검증과 테스트가 없다', got)
+    got = verdicts(*run('backend/build.gradle', repo, page_test)[:2], ())
+    passed('--json gives full, a test list or null for every platform, each with a reason',
+           got == {'backend': {'tests': 'full', 'reasons': ['backend/build.gradle: 코드 지도에 노드가 없다']},
+                   'frontend': {'tests': ['src/Page.test.tsx'], 'reasons': ['영향받는 테스트 파일 1개']},
+                   'android': {'tests': ['com.surimap.RepoTest', 'com.surimap.SourceTextTest'], 'reasons': ['영향받는 테스트 파일 2개']},
+                   'mock-112': {'tests': None, 'reasons': ['돌릴 테스트가 없다']}}, got)
+
 
 if __name__ == '__main__':
     argv = sys.argv[1:]
     db = None
     if argv[:1] == ['--db'] and len(argv) > 1:
         db, argv = argv[1], argv[2:]
+    as_json = argv[:1] == ['--json']
+    if as_json:
+        argv = argv[1:]
     if argv == ['--self-check']:
         self_check()
     elif len(argv) in (1, 2) and not argv[0].startswith('-'):
-        main(argv[0], argv[1] if len(argv) == 2 else None, db)
+        main(argv[0], argv[1] if len(argv) == 2 else None, db, as_json)
     else:
         print(__doc__, file=sys.stderr)
         sys.exit(2)
