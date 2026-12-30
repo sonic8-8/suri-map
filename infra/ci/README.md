@@ -2,7 +2,9 @@
 
 Hetzner Jenkins의 `수리맵` 작업은 다음 순서로 실행한다.
 
-`Checkout → Format Check CI → Backend Test CI → Frontend Test CI → Path Display Timing Checks CI → Sync → Build Images → Deploy Backend → Verify Backend → Deploy Web`
+`Checkout → Format Check CI → Select Tests CI → Backend Test CI → Frontend Test CI → Path Display Timing Checks CI → Sync → Build Images → Deploy Backend → Verify Backend → Deploy Web`
+
+`Select Tests CI`와 바뀐 테스트 단계는 아직 Jenkins 작업 설정에 저장하지 않았다(저장은 병합 뒤 한다).
 
 `Format Check CI`는 Issue #80에서 추가한 단계다. 2026-12-18에 이 파일(`develop` 병합 커밋 `9b65f9cb`)과 같은 스크립트를 작업 설정에 저장했다. 포맷 커밋이 `develop`에 들어간 뒤에 저장했다. 먼저 저장하면 포맷되지 않은 `develop` 빌드가 모두 이 단계에서 멈추기 때문이다. 저장한 뒤 다시 조회해 스크립트가 일치하는지 확인했다. 스크립트 밖 설정이 그대로인 것도 확인했다. 이어서 [#154](https://jenkins.sonic8-8.com/job/%EC%88%98%EB%A6%AC%EB%A7%B5/154/)에서 Backend `spotlessCheck`(20초)와 Frontend `format:check`가 통과했다. 같은 빌드에서 웹 배포까지 끝났다. Backend 포맷은 [Backend Dockerfile](../../backend/Dockerfile)의 `source` 이미지에서 `spotlessCheck`로 확인한다. Frontend 포맷은 [Frontend Dockerfile](../../frontend/Dockerfile)의 `tester` 이미지에서 `npm run format:check`로 확인한다. ESLint는 #85에서 기존 위반을 고친 뒤 넣는다. Android ktlint는 Jenkins에서 실행하지 않고 커밋 훅에서만 확인한다.
 
@@ -39,6 +41,38 @@ Hetzner Jenkins의 `수리맵` 작업은 다음 순서로 실행한다.
 
 로컬 회귀 검사는 `node infra/ci/verify-backend.test.cjs`로 실행한다. 실제 검증 단계의 shell을 실행하되 Docker·HTTP·대기는 대역으로 둬 UP, 지연 기동, DOWN, HTTP 오류, 잘못된 JSON·이미지, 재시작·교체, 잘못된 포트와 조회 실패를 확인한다. 실제 Jenkins 실행 검증과 구분한다.
 
+## 테스트 선택과 하루 한 번 전체 테스트
+
+2026-12-31에 사용자는 `develop`에 푸시할 때마다 Backend와 Frontend 전체 테스트 대신 Test Impact Analysis로 고른 테스트만 돌리기로 했다. 전체 테스트는 하루 한 번 GitHub Actions 예약 실행으로 돌린다. 방식과 버린 대안은 [`brain/wiki/patterns/Test-Impact-Analysis.md`](../../brain/wiki/patterns/Test-Impact-Analysis.md)에 있다.
+
+### Select Tests CI
+
+`Select Tests CI` 단계에서는 `Checkout`에서 받은 직전 성공 빌드의 커밋(`GIT_PREVIOUS_SUCCESSFUL_COMMIT`)과 `HEAD` 사이의 변경으로 테스트를 고른다. `infra/ci/code-map.Dockerfile` 이미지에서 `infra/ci/select-tests.py`로 코드 지도를 만든다. 이어서 `agents/scripts/affected-tests.py --json`으로 테스트를 고른다.
+
+이 이미지에는 Backend 클래스, `mock-112` 클래스, JDK 25, Node, `frontend/node_modules`가 들어 있다. Android 클래스는 넣지 않는다. 파일 1,528개를 하나씩 바꿨다고 보고 비교했을 때 Backend와 Frontend 선택 결과가 같았기 때문이다. 이미지 크기는 로컬에서 2.4GB였다. 컨테이너 안의 git 설정에는 `/repo`가 `safe.directory`로 등록되어 있다. Jenkins 작업 공간의 `.git` 소유자가 `root`가 아니면 `detected dubious ownership` 오류로 git 실행이 멈추기 때문이다. 이 오류는 오케스트레이터가 로컬 Docker에서 재현했다.
+
+결과 파일은 `ci-artifacts/test-selection/<빌드 번호>/`에 저장된다. `backend.txt`와 `frontend.txt`에는 `full`, 테스트 목록, 빈 값 중 하나가 들어간다. `selection.json`에는 플랫폼별 판정과 이유가 기록된다. 코드 지도에 Android가 없어 Android 코드가 바뀐 빌드에서는 `selection.json`의 Android 판정이 `full`로 적힌다. Jenkins에서는 Android 테스트를 돌리지 않는다.
+
+### 전체 실행으로 넘어가는 경우
+
+직전 성공 빌드의 커밋이 없거나 테스트 선택에 실패하면 Backend와 Frontend 전체 테스트가 돈다. 이때 빌드는 계속된다. 단계 로그에는 `Backend and Frontend run every test: <이유>` 줄이 남는다. 코드 지도로 영향을 알 수 없는 변경이 있으면 해당 플랫폼의 전체 테스트가 돈다. `backend/Dockerfile`이나 `frontend/Dockerfile`이 바뀐 경우에도 해당 플랫폼의 전체 테스트가 돈다.
+
+### 로컬 확인과 남은 작업
+
+2026-12-31 오케스트레이터는 로컬 Docker에서 `c52e7353`부터 `36329b3d` 위에 이번 변경을 얹은 임시 커밋까지의 범위로 테스트를 골랐다. 선택에는 21초가 걸렸다. Backend에서는 `ExceptionStructureTest`가 골라졌다. Frontend에서는 전체가 골라졌다. 고른 Backend 테스트를 `ServerSentEventHistoryServiceTest`, `ServerSentEventJobWorkerTest`와 함께 `tester` 이미지로 돌렸다. 52건이 통과했다. 건너뜀은 0건이었다. 실행에는 Gradle 로그 기준 42초(`BUILD SUCCESSFUL in 42s`)가 걸렸다. SSE 증거 수집과 검사도 통과했다. 별도로 Docker 대역을 쓰는 `node infra/ci/verify-backend.test.cjs`도 실행했다. 이 테스트는 통과했다.
+
+작업자는 컨테이너 밖에서 `c52e7353`부터 `36329b3d`까지 테스트를 골랐다. 로컬 Docker와 같은 결과가 나왔다. 이때는 45초가 걸렸다. `--self-check`도 통과했다.
+
+이 파일을 Jenkins 작업 설정에 저장하는 일은 아직 하지 않았다. 첫 빌드 확인도 아직 하지 않았다. Jenkins에서 `GIT_PREVIOUS_SUCCESSFUL_COMMIT` 값이 실제로 넘어오는지도 확인하지 않았다. GitHub Actions workflow는 아직 한 번도 돌려 보지 않았다.
+
+### 하루 한 번 전체 테스트
+
+하루 한 번 전체 테스트는 `.github/workflows/daily-full-tests.yml`로 실행된다. 매일 KST 03:17(UTC cron `17 18 * * *`)에 예약 실행된다. `workflow_dispatch`로 수동 실행할 수도 있다.
+
+Backend, Frontend, Android job을 따로 돌린다. Backend와 Frontend job에서는 Jenkins와 같은 `Dockerfile`의 `tester` 이미지로 돌린다. Android job에서는 JDK 21로 `testDebugUnitTest`와 `searchMapPathCacheMemoryTest`를 돌린다. 보고서가 없거나 건너뛴 테스트가 있으면 실패로 끝난다. 배포는 하지 않는다.
+
+[GitHub Actions 트리거 이벤트 공식 문서](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows)에 따르면 예약 실행과 `workflow_dispatch`는 모두 기본 브랜치(`develop`)에 workflow 파일이 있어야 실행된다. 그래서 병합 전에는 수동 실행도 할 수 없다. GitHub 부하가 크면 예약 실행이 늦어질 수 있다. 공개 저장소에서 60일 동안 활동이 없으면 예약 실행이 꺼진다.
+
 ## DB 테스트 실행
 
 [Backend Dockerfile](../../backend/Dockerfile)의 `tester` 이미지는 테스트 코드를 컴파일한다. 테스트 자체는 이미지 빌드 중이 아니라 컨테이너를 실행할 때 수행한다. 따라서 `docker build` 성공만으로 테스트 통과를 판단하지 않는다.
@@ -58,6 +92,8 @@ docker run --rm \
 ```
 
 기본 명령은 `test jacocoTestReport`이며 성능 태그는 기존 Gradle 설정대로 제외한다. Gradle 테스트 결과 캐시는 사용하지 않는다.
+
+`backend.txt`가 `full`이면 이미지의 기본 명령으로 돌린다. `backend.txt`가 테스트 목록이면 같은 이미지로 `./gradlew --no-daemon --no-build-cache test --tests <클래스>... jacocoTestReport --console=plain`을 돌린다. 이때 SSE 증거 검사(`verify-s4-evidence.sh`)에 필요한 `ServerSentEventHistoryServiceTest`와 `ServerSentEventJobWorkerTest`를 늘 함께 넣는다. 고른 테스트가 없어도 이 두 클래스는 돈다. 고른 목록으로 돌리면 `jacoco` 수치는 고른 테스트만의 값이 된다.
 
 - Testcontainers가 별도 PostgreSQL/PostGIS 컨테이너를 생성한다. 운영 DB 주소·인증 정보를 전달하거나 운영 DB 데이터를 사용하지 않는다.
 - 테스트 컨테이너에 호스트 Docker 소켓을 연결한다. 호스트 Docker를 제어할 수 있는 권한이므로 신뢰하는 코드만 실행한다. 별도 Docker daemon을 띄우거나 Docker API를 TCP로 공개하지 않는다. 테스트 DB는 임시 동적 포트를 사용한다.
@@ -97,6 +133,8 @@ SonarQube는 현재 Hetzner 작업에서 실행하지 않는다. 옛 Jenkinsfile
 ## Frontend 테스트 실행
 
 `Frontend Test CI`는 Backend 테스트가 통과한 뒤, `Sync`보다 먼저 Ops 서버의 Docker에서 실행한다. `git archive HEAD:frontend`로 체크아웃한 커밋의 Frontend 코드만 빌드 입력으로 넘기고, [Frontend Dockerfile](../../frontend/Dockerfile)의 `tester` 이미지에서 `npm ci`를 실행한다. 테스트는 이미지 빌드 중이 아니라 컨테이너를 시작할 때 `npm test`(vitest)로 실행한다.
+
+`frontend.txt`가 파일 목록이면 그 파일만 `vitest`로 돌린다. `frontend.txt`가 빈 값이면 `Frontend Test CI`를 건너뛴다. 이때 건너뛴 사실이 `Select Tests CI` 로그에 남는다.
 
 - 테스트 컨테이너는 `--network none`으로 실행한다. 운영 비밀값(`V_WORLD_API_KEY` 등), 운영 DB, Backend, Docker 소켓을 넘기지 않는다. 이미지 빌드의 `npm ci`는 npm 저장소에 접속한다.
 - 실행 방식은 Backend와 같다. `docker create` → `docker start --attach`로 실행하고, 실패해도 컨테이너를 지우기 전에 JUnit 결과를 복사한다. 테스트의 실패 종료 코드는 보고서 회수 여부와 관계없이 유지한다.

@@ -84,6 +84,8 @@ pipeline {
     S4_EVIDENCE_ARTIFACT_DIR = "${BACKEND_TEST_ARTIFACT_DIR}/sse"
     FRONTEND_TEST_IMAGE = 'suri-map-frontend-test:jenkins'
     FRONTEND_TEST_ARTIFACT_DIR = "ci-artifacts/frontend-test/${BUILD_NUMBER}"
+    CODE_MAP_IMAGE = 'suri-map-code-map:jenkins'
+    TEST_SELECTION_DIR = "ci-artifacts/test-selection/${BUILD_NUMBER}"
     // The checks load a .ts module, so Node must strip types by default.
     PATH_DISPLAY_TIMING_CHECK_IMAGE = 'node:22.22.0-alpine'
   }
@@ -91,8 +93,11 @@ pipeline {
   stages {
     stage('Checkout') {
       steps {
-        script { env.FAILED_STAGE = 'Checkout' }
-        checkout([$class: 'GitSCM', branches: [[name: env.BRANCH]], userRemoteConfigs: [[url: env.REPO_URL]]])
+        script {
+          env.FAILED_STAGE = 'Checkout'
+          def scmVars = checkout([$class: 'GitSCM', branches: [[name: env.BRANCH]], userRemoteConfigs: [[url: env.REPO_URL]]])
+          env.TEST_BASE_COMMIT = scmVars.GIT_PREVIOUS_SUCCESSFUL_COMMIT ?: ''
+        }
         sh 'git log -1 --oneline'
       }
     }
@@ -114,6 +119,59 @@ docker run --rm --network none "${FRONTEND_TEST_IMAGE}" npm run format:check
       }
     }
 
+    stage('Select Tests CI') {
+      steps {
+        script {
+          env.FAILED_STAGE = 'Select Tests CI'
+          // returnStatus instead of try/catch: a user abort must still stop the build.
+          def selectionExit = sh(returnStatus: true, script: '''
+set -eu
+mkdir -p "${TEST_SELECTION_DIR}"
+if [ -z "${TEST_BASE_COMMIT:-}" ]; then
+  echo 'No previous successful build to compare with.'
+  exit 1
+fi
+
+git archive HEAD | docker build --target tester -t "${BACKEND_TEST_IMAGE}" -f backend/Dockerfile -
+git archive HEAD infra/ci/code-map.Dockerfile mock-112 | docker build \
+  --build-arg BACKEND_TEST_IMAGE="${BACKEND_TEST_IMAGE}" \
+  --build-arg FRONTEND_TEST_IMAGE="${FRONTEND_TEST_IMAGE}" \
+  --tag "${CODE_MAP_IMAGE}" -f infra/ci/code-map.Dockerfile -
+
+map_container=$(docker create --network none "${CODE_MAP_IMAGE}" sh -c '
+set -eu
+git reset --hard --quiet
+python3 -I infra/ci/select-tests.py "$1" /selection
+' select-tests "${TEST_BASE_COMMIT}")
+trap 'docker rm -fv "${map_container}" >/dev/null 2>&1 || true' EXIT
+docker cp .git "${map_container}:/repo/.git"
+docker start --attach "${map_container}"
+docker cp "${map_container}:/selection/." "${TEST_SELECTION_DIR}/"
+          ''')
+          if (selectionExit != 0) {
+            sh '''
+set -eu
+reason='테스트를 고르다가 실패했다. 원인은 Select Tests CI 로그에 있다'
+[ -n "${TEST_BASE_COMMIT:-}" ] || reason='직전 성공 빌드의 커밋이 없다'
+echo "Backend and Frontend run every test: ${reason}"
+printf full > "${TEST_SELECTION_DIR}/backend.txt"
+printf full > "${TEST_SELECTION_DIR}/frontend.txt"
+cat > "${TEST_SELECTION_DIR}/selection.json" <<EOF
+{"base": "${TEST_BASE_COMMIT:-}", "head": "$(git rev-parse HEAD)", "platforms": {
+  "backend": {"tests": "full", "reasons": ["${reason}"]},
+  "frontend": {"tests": "full", "reasons": ["${reason}"]}
+}}
+EOF
+            '''
+          }
+          archiveArtifacts(allowEmptyArchive: false, artifacts: "${env.TEST_SELECTION_DIR}/**")
+          if (readFile("${env.TEST_SELECTION_DIR}/frontend.txt").trim() == '') {
+            echo 'No Frontend test is affected: Frontend Test CI is skipped.'
+          }
+        }
+      }
+    }
+
     stage('Backend Test CI') {
       steps {
         script { env.FAILED_STAGE = 'Backend Test CI' }
@@ -125,12 +183,25 @@ mkdir -p "${BACKEND_TEST_ARTIFACT_DIR}"
 git rev-parse HEAD > "${BACKEND_TEST_ARTIFACT_DIR}/commit.txt"
 git archive HEAD | docker build --target tester -t "${BACKEND_TEST_IMAGE}" -f backend/Dockerfile -
 
+selected=$(cat "${TEST_SELECTION_DIR}/backend.txt")
+set --
+if [ "${selected}" != full ]; then
+  set -- ./gradlew --no-daemon --no-build-cache test
+  # verify-s4-evidence.sh blocks deployment unless these two classes ran.
+  for test_class in ${selected} \
+    com.surimap.api.service.sse.ServerSentEventHistoryServiceTest \
+    com.surimap.global.sse.ServerSentEventJobWorkerTest; do
+    set -- "$@" --tests "${test_class}"
+  done
+  set -- "$@" jacocoTestReport --console=plain
+fi
+
 test_container=$(docker create \
   --network host \
   --mount type=bind,source=/var/run/docker.sock,target=/var/run/docker.sock \
   --add-host host.docker.internal:host-gateway \
   --env TESTCONTAINERS_HOST_OVERRIDE=host.docker.internal \
-  "${BACKEND_TEST_IMAGE}")
+  "${BACKEND_TEST_IMAGE}" "$@")
 trap 'docker rm -fv "${test_container}" >/dev/null 2>&1 || true' EXIT
 
 test_exit=0
@@ -181,6 +252,7 @@ exit "${evidence_exit}"
     }
 
     stage('Frontend Test CI') {
+      when { expression { readFile("${env.TEST_SELECTION_DIR}/frontend.txt").trim() != '' } }
       steps {
         script { env.FAILED_STAGE = 'Frontend Test CI' }
         sh '''
@@ -190,8 +262,14 @@ mkdir -p "${FRONTEND_TEST_ARTIFACT_DIR}"
 git rev-parse HEAD > "${FRONTEND_TEST_ARTIFACT_DIR}/commit.txt"
 git archive HEAD:frontend | docker build --target tester -t "${FRONTEND_TEST_IMAGE}" -f Dockerfile -
 
+selected=$(cat "${TEST_SELECTION_DIR}/frontend.txt")
+set --
+if [ "${selected}" != full ]; then
+  set -- npm test -- --reporter=default --reporter=junit --outputFile.junit=reports/junit.xml ${selected}
+fi
+
 # Unit tests need no network, secrets or databases.
-test_container=$(docker create --network none "${FRONTEND_TEST_IMAGE}")
+test_container=$(docker create --network none "${FRONTEND_TEST_IMAGE}" "$@")
 trap 'docker rm -fv "${test_container}" >/dev/null 2>&1 || true' EXIT
 
 test_exit=0

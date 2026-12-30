@@ -1,0 +1,109 @@
+name: Daily Full Tests
+
+on:
+  schedule:
+    # KST 03:17
+    - cron: '17 18 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: docker build --target tester -t suri-map-backend-test -f backend/Dockerfile .
+      - name: Run every Backend test
+        run: |
+          docker run --name backend-test \
+            --network host \
+            --mount type=bind,source=/var/run/docker.sock,target=/var/run/docker.sock \
+            --add-host host.docker.internal:host-gateway \
+            --env TESTCONTAINERS_HOST_OVERRIDE=host.docker.internal \
+            suri-map-backend-test
+      - name: Collect reports
+        if: ${{ !cancelled() }}
+        run: |
+          mkdir reports
+          docker cp backend-test:/workspace/build/test-results/test reports/test-results
+          docker cp backend-test:/workspace/build/reports/tests/test reports/test-report
+      # DB tests are skipped, not failed, when Testcontainers cannot reach Docker.
+      - name: Fail on skipped tests
+        run: |
+          ls reports/test-results/TEST-*.xml > /dev/null
+          if grep -E '<testsuite [^>]*skipped="[1-9]' reports/test-results/TEST-*.xml; then
+            echo '::error::Skipped tests found'
+            exit 1
+          fi
+      - uses: actions/upload-artifact@v6
+        if: ${{ !cancelled() }}
+        with:
+          name: backend-test-reports
+          path: reports
+          if-no-files-found: error
+
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: docker build --target tester -t suri-map-frontend-test frontend
+      - name: Run every Frontend test
+        run: docker run --name frontend-test --network none suri-map-frontend-test
+      - name: Collect reports
+        if: ${{ !cancelled() }}
+        run: docker cp frontend-test:/app/reports reports
+      - name: Fail on skipped tests
+        run: |
+          ls reports/junit.xml > /dev/null
+          if grep -E '<testsuite [^>]*skipped="[1-9]' reports/junit.xml; then
+            echo '::error::Skipped tests found'
+            exit 1
+          fi
+      - uses: actions/upload-artifact@v6
+        if: ${{ !cancelled() }}
+        with:
+          name: frontend-test-reports
+          path: reports
+          if-no-files-found: error
+
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      # Gradle runs on 21 (the last version listed becomes JAVA_HOME); the app compiles with the 17 toolchain.
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: |
+            17
+            21
+          cache: gradle
+          cache-dependency-path: |
+            android/**/*.gradle.kts
+            android/gradle/libs.versions.toml
+            android/gradle/wrapper/gradle-wrapper.properties
+      - uses: actions/cache@v5
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('android/gradle/libs.versions.toml') }}
+      - name: Run every Android unit test
+        working-directory: android
+        run: ./gradlew --no-daemon --continue --console=plain testDebugUnitTest searchMapPathCacheMemoryTest
+      - name: Fail on skipped tests
+        working-directory: android/app/build/test-results
+        run: |
+          ls testDebugUnitTest/TEST-*.xml searchMapPathCacheMemoryTest/TEST-*.xml > /dev/null
+          if grep -E '<testsuite [^>]*skipped="[1-9]' */TEST-*.xml; then
+            echo '::error::Skipped tests found'
+            exit 1
+          fi
+      - uses: actions/upload-artifact@v6
+        if: ${{ !cancelled() }}
+        with:
+          name: android-test-reports
+          path: |
+            android/app/build/test-results
+            android/app/build/reports/tests
+          if-no-files-found: error
