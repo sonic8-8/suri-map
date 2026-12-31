@@ -3,7 +3,9 @@ package com.surimap.feature.handover.data
 import com.surimap.core.operationalperiod.CreateHandoverMemoCommand
 import com.surimap.core.operationalperiod.HandoverMemoRepository
 import com.surimap.core.sync.EnqueueResult
+import com.surimap.core.sync.HarnessSyncStatus
 import com.surimap.core.sync.OutboxSequence
+import com.surimap.core.sync.OutboxStatus
 import com.surimap.core.sync.SyncClient
 import java.time.Instant
 import java.util.UUID
@@ -21,7 +23,10 @@ data class HandoverMemoInput(val memoTargetType: String?, val memoTargetId: Stri
 sealed interface HandoverWriteResult {
     data object Blocked : HandoverWriteResult
 
-    data class Enqueued(val operationId: String, val outboxId: String) : HandoverWriteResult
+    data class Rejected(val failedOutboxId: String) : HandoverWriteResult
+
+    data class Enqueued(val operationId: String, val outboxId: String, val syncStatus: HarnessSyncStatus) :
+        HandoverWriteResult
 }
 
 class HandoverMemoLocalRecorder(
@@ -58,29 +63,37 @@ class HandoverMemoLocalRecorder(
                     clientTs = clientTs,
                     clockOffsetMs = clockOffsetMs(),
                     clockSyncedAt = clockSyncedAt(),
-                    accountId = context.accountId?.takeIf(String::isNotBlank)
+                    accountId = valid.accountId
                 )
             )
-        return result.enqueued()
+        return result.toWriteResult()
     }
 
     private fun HandoverWriteContext.valid(): RequiredHandoverWriteContext? {
         val incidentId = incidentId?.takeIf(String::isNotBlank) ?: return null
         val opId = opId?.takeIf(String::isNotBlank) ?: return null
         val policePhoneId = policePhoneId?.takeIf(String::isNotBlank) ?: return null
+        val accountId = accountId?.takeIf(String::isNotBlank) ?: return null
         return RequiredHandoverWriteContext(
             incidentId = incidentId,
             opId = opId,
-            policePhoneId = policePhoneId
+            policePhoneId = policePhoneId,
+            accountId = accountId
         )
     }
 
-    private fun EnqueueResult.enqueued(): HandoverWriteResult.Enqueued = HandoverWriteResult.Enqueued(
-        operationId = operationId,
-        outboxId = outboxId
-    )
+    private fun EnqueueResult.toWriteResult(): HandoverWriteResult = if (status == OutboxStatus.FAILED_FINAL) {
+        HandoverWriteResult.Rejected(outboxId)
+    } else {
+        HandoverWriteResult.Enqueued(operationId, outboxId, harnessStatus)
+    }
 
-    private data class RequiredHandoverWriteContext(val incidentId: String, val opId: String, val policePhoneId: String)
+    private data class RequiredHandoverWriteContext(
+        val incidentId: String,
+        val opId: String,
+        val policePhoneId: String,
+        val accountId: String
+    )
 
     private companion object {
         val SUPPORTED_TARGET_TYPES =

@@ -348,7 +348,9 @@ fun MarkerDetailScreen(
                             text = notice,
                             variant =
                             when (state.mutationStatus) {
-                                MarkerSaveStatus.Failed, MarkerSaveStatus.FinalError -> PoliBannerVariant.Bad
+                                MarkerSaveStatus.Failed,
+                                MarkerSaveStatus.FinalError,
+                                MarkerSaveStatus.IncidentClosed -> PoliBannerVariant.Bad
                                 MarkerSaveStatus.RetryableError -> PoliBannerVariant.Warn
                                 else -> PoliBannerVariant.Info
                             }
@@ -816,6 +818,7 @@ private val MarkerDetailUiState.statusNoticeLabel: String?
             MarkerSaveStatus.Synced -> "서버에 반영했습니다."
             MarkerSaveStatus.RetryableError -> "아직 서버로 보내지 못했습니다. 자동으로 다시 보냅니다."
             MarkerSaveStatus.FinalError -> "서버에 반영하지 못했습니다. 미전송 기록 화면에서 확인하세요."
+            MarkerSaveStatus.IncidentClosed -> "종료된 사건이라 서버에 반영하지 못했습니다."
             MarkerSaveStatus.Failed -> "저장하지 못했습니다. 다시 시도하세요."
         }
 

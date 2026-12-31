@@ -1,4 +1,4 @@
-package com.surimap.sync.outbox;
+package com.surimap.app.controller.sync;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

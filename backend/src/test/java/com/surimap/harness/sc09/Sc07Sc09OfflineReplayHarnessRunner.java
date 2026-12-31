@@ -13,6 +13,7 @@ import com.surimap.api.service.board.BoardSourceRow;
 import com.surimap.sync.idempotency.IdempotentWriteRequest;
 import com.surimap.sync.idempotency.IdempotentWriteResponse;
 import com.surimap.sync.idempotency.IdempotentWriteService;
+import com.surimap.sync.idempotency.InMemoryIdempotencyRecordMapper;
 import com.surimap.sync.idempotency.OwnerReplayRecoveryPort;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
@@ -164,15 +165,15 @@ public class Sc07Sc09OfflineReplayHarnessRunner {
 
     public MockedOwnerEndpointEvidence runMockedOwnerEndpointFixtures() {
         MockOwnerReplayRecoveryPort recoveryPort = new MockOwnerReplayRecoveryPort();
-        IdempotentWriteService idempotency = new IdempotentWriteService(recoveryPort);
+        IdempotentWriteService idempotency =
+                new IdempotentWriteService(recoveryPort, new InMemoryIdempotencyRecordMapper());
         IdempotentWriteRequest pathRequest = pathRequest();
         IdempotentWriteRequest markerRequest = markerRequest();
         idempotency.recordCommittedWithoutResponse(pathRequest, 201, PATH_VERSION, PATH_SEQUENCE);
         idempotency.recordCommittedWithoutResponse(
                 markerRequest, 201, MARKER_VERSION, MARKER_SEQUENCE);
-        recoveryPort.recoverWith(PATH_ENDPOINT, PATH_OPERATION_ID, PATH_ID, pathOwnerResponse());
-        recoveryPort.recoverWith(
-                MARKER_ENDPOINT, MARKER_OPERATION_ID, MARKER_ID, markerOwnerResponse());
+        recoveryPort.recoverWith(PATH_ENDPOINT, PATH_OPERATION_ID, pathOwnerResponse());
+        recoveryPort.recoverWith(MARKER_ENDPOINT, MARKER_OPERATION_ID, markerOwnerResponse());
 
         IdempotentWriteResponse pathReplay =
                 idempotency.reserveAndReplay(
@@ -580,7 +581,8 @@ public class Sc07Sc09OfflineReplayHarnessRunner {
 
         private final MockOwnerEndpoints ownerEndpoints = new MockOwnerEndpoints();
         private final IdempotentWriteService idempotency =
-                new IdempotentWriteService(new MockOwnerReplayRecoveryPort());
+                new IdempotentWriteService(
+                        new MockOwnerReplayRecoveryPort(), new InMemoryIdempotencyRecordMapper());
 
         static HarnessState create() {
             return new HarnessState();
@@ -685,23 +687,19 @@ public class Sc07Sc09OfflineReplayHarnessRunner {
         public Optional<IdempotentWriteResponse> recover(
                 String endpoint, String operationId, String entityId) {
             calls++;
-            return Optional.ofNullable(recovered.get(key(endpoint, operationId, entityId)));
+            return Optional.ofNullable(recovered.get(key(endpoint, operationId)));
         }
 
-        void recoverWith(
-                String endpoint,
-                String operationId,
-                String entityId,
-                IdempotentWriteResponse response) {
-            recovered.put(key(endpoint, operationId, entityId), response);
+        void recoverWith(String endpoint, String operationId, IdempotentWriteResponse response) {
+            recovered.put(key(endpoint, operationId), response);
         }
 
         int calls() {
             return calls;
         }
 
-        private static String key(String endpoint, String operationId, String entityId) {
-            return endpoint + "|" + operationId + "|" + entityId;
+        private static String key(String endpoint, String operationId) {
+            return endpoint + "|" + operationId;
         }
     }
 }

@@ -22,6 +22,7 @@ import com.surimap.core.auth.OutboxAccessTokens
 import com.surimap.core.database.SuriMapDatabaseProvider
 import com.surimap.core.network.AccessTokenProvider
 import com.surimap.core.network.AndroidNetworkFactory
+import com.surimap.feature.marker.data.MarkerPhotoUploadStore
 import java.util.concurrent.TimeUnit
 
 data class OutboxReplayWorkRequest(
@@ -112,6 +113,7 @@ fun createAuthorAwareOutboxReplay(context: Context, apiBaseUrl: String): RoomOut
                 accessTokenProvider = AccessTokenProvider { accessToken }
             )
         },
+        photoUploads = MarkerPhotoUploadStore(context),
         accessRepairAvailable = { accessTokens.screenAccountId() != null },
         enableRetryJitter = !BuildConfig.DEBUG
     )

@@ -26,11 +26,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.surimap.ui.components.PoliBanner
+import com.surimap.ui.components.PoliBannerVariant
 import com.surimap.ui.components.PoliBrandMark
 import com.surimap.ui.components.PoliButton
 import com.surimap.ui.components.PoliButtonSize
@@ -219,6 +224,7 @@ fun AuthBootstrapScreen(
     onRefresh: () -> Unit = {},
     onExit: () -> Unit = {},
     refreshing: Boolean = state.steps.any { it.state == AuthStepState.Checking },
+    loginNotice: String? = null,
     modifier: Modifier = Modifier
 ) {
     PoliPullToRefresh(
@@ -261,6 +267,13 @@ fun AuthBootstrapScreen(
                 }
 
                 Column(verticalArrangement = Arrangement.spacedBy(PoliDimens.Space5)) {
+                    loginNotice?.let { notice ->
+                        PoliBanner(
+                            text = notice,
+                            variant = PoliBannerVariant.Warn,
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                        )
+                    }
                     Column(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = PoliDimens.Space2),
                         verticalArrangement = Arrangement.spacedBy(PoliDimens.Space3)

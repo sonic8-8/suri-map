@@ -1,6 +1,7 @@
-package com.surimap.sync.clock;
+package com.surimap.app.controller.sync;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -16,6 +17,8 @@ import java.time.ZoneId;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -99,6 +102,27 @@ class SyncClockContractTest {
                 .andExpect(jsonPath("$.error").value("clock_skew_exceeded"));
     }
 
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "{\"clientTs\": \"2026-04-28T09:00:40+09:00\"}",
+                "{\"incidentId\": \"b5fdbad6-57ce-4d64-a6f2-82b1d3e16699\"}",
+                "{\"incidentId\": \"b5fdbad6-57ce-4d64-a6f2-82b1d3e16699\", \"clientTs\": \"\"}",
+                "{\"incidentId\": \"b5fdbad6-57ce-4d64-a6f2-82b1d3e16699\", \"clientTs\": \"오늘\"}"
+            })
+    @WithMockAccount(policePhoneId = SyncClockContractFixtures.ASSIGNED_POLICE_PHONE_ID)
+    @DisplayName("사건 ID나 시각이 빠졌거나 시각 형식이 틀린 시각 보정 요청은 400으로 거절된다")
+    void sync_clock_with_invalid_input_returns_bad_request(String body) throws Exception {
+        mockMvc.perform(
+                        post("/api/sync/clock")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .header(
+                                        SyncClockContractFixtures.POLICE_PHONE_HEADER,
+                                        SyncClockContractFixtures.ASSIGNED_POLICE_PHONE_ID)
+                                .content(body))
+                .andExpect(status().isBadRequest());
+    }
+
     @Test
     @WithMockAccount(
             channel = Channel.WEB,
@@ -128,6 +152,18 @@ class SyncClockContractTest {
                                 .content(SyncClockContractFixtures.requestBody()))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").value("police_phone_required"));
+    }
+
+    @Test
+    @WithMockAccount(policePhoneId = SyncClockContractFixtures.ASSIGNED_POLICE_PHONE_ID)
+    @DisplayName("업무폰 ID 헤더가 없는 시각 보정 요청은 police_phone_required만 담은 400으로 거절된다")
+    void sync_clock_without_police_phone_header_returns_bad_request() throws Exception {
+        mockMvc.perform(
+                        post("/api/sync/clock")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(SyncClockContractFixtures.requestBody()))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string("{\"error\":\"police_phone_required\"}"));
     }
 
     @Test

@@ -355,6 +355,87 @@ class IncidentImportApiContractTest {
     @WithMockAccount(
             accountType = AccountType.COMMAND,
             organizationType = OrganizationType.POLICE_SUBSTATION,
+            channel = Channel.WEB,
+            accountId = "11111111-1111-1111-1111-111111110001",
+            roles = {Role.FIELD_COMMANDER})
+    @DisplayName("같은 Idempotency-Key로 다시 가져와도 201을 반환하고 멱등 기록에는 요청 계정 없이 사건 결과가 저장된다")
+    void import_with_same_idempotency_key_stores_result_without_requester_account()
+            throws Exception {
+        givenMock112Incident(SOURCE_INCIDENT_ID);
+        givenOp1CreatorWritesOp1();
+        givenIncidentEventPublisherWritesIncidentCreated();
+
+        for (int request = 0; request < 2; request++) {
+            mockMvc.perform(importRequest(SOURCE_INCIDENT_ID, "idem-import-stored"))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.id", is(INCIDENT_ID.toString())));
+
+            assertThat(
+                            count(
+                                    "idempotency_record",
+                                    """
+                                    id = ? AND incident_id = ? AND result_entity_id = ?
+                                    AND idempotency_key = 'idem-import-stored'
+                                    AND request_path = '/api/incidents/import'
+                                    AND request_method = 'POST'
+                                    AND client_operation_id IS NULL
+                                    AND requester_account_id IS NULL
+                                    AND idempotency_status = 'COMPLETED'
+                                    AND response_status_code = 201
+                                    AND CAST(response_body_json AS VARCHAR) = ?
+                                    AND response_content_type IS NULL
+                                    AND response_body_format_version = 1
+                                    AND result_entity_type = 'incident'
+                                    AND result_entity_status = 'OPEN'
+                                    AND result_entity_version = 1
+                                    AND result_entity_sequence IS NULL
+                                    AND replay_recovered = FALSE
+                                    """,
+                                    importIdempotencyRecordId("idem-import-stored"),
+                                    INCIDENT_ID.toString(),
+                                    INCIDENT_ID.toString(),
+                                    "{\"id\":\""
+                                            + INCIDENT_ID
+                                            + "\",\"incidentId\":\""
+                                            + INCIDENT_ID
+                                            + "\",\"status\":\"OPEN\",\"version\":1}"))
+                    .isEqualTo(1);
+        }
+        assertThat(count("idempotency_record", "1 = 1")).isEqualTo(1);
+    }
+
+    @Test
+    @WithMockAccount(
+            accountType = AccountType.COMMAND,
+            organizationType = OrganizationType.POLICE_SUBSTATION,
+            channel = Channel.WEB,
+            accountId = "11111111-1111-1111-1111-111111110001",
+            roles = {Role.FIELD_COMMANDER})
+    @DisplayName("멱등 기록을 예약하지 못하면 write_conflict로 거부하고 사건을 만들지 않는다")
+    void import_with_unreservable_idempotency_record_is_rejected() throws Exception {
+        jdbc.update(
+                """
+                INSERT INTO idempotency_record (
+                  id, idempotency_key, request_body_hash, request_path, request_method,
+                  idempotency_status, created_at, updated_at
+                ) VALUES (?, 'other-key', ?, '/api/incidents/import', 'POST', 'RESERVED',
+                  CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+                """,
+                importIdempotencyRecordId("idem-import-conflict"),
+                "a".repeat(64));
+
+        mockMvc.perform(importRequest(SOURCE_INCIDENT_ID, "idem-import-conflict"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error", is("write_conflict")));
+
+        assertThat(count("\"incident\"", "1 = 1")).isZero();
+        verifyNoInteractions(externalIncidentAdapter);
+    }
+
+    @Test
+    @WithMockAccount(
+            accountType = AccountType.COMMAND,
+            organizationType = OrganizationType.POLICE_SUBSTATION,
             channel = Channel.APP,
             accountId = "11111111-1111-1111-1111-111111110001",
             roles = {Role.FIELD_COMMANDER})
@@ -563,6 +644,13 @@ class IncidentImportApiContractTest {
                         })
                 .when(incidentEventPublisher)
                 .publishIncidentCreated(any(IncidentCreatedEvent.class));
+    }
+
+    private static String importIdempotencyRecordId(String idempotencyKey) {
+        return UUID.nameUUIDFromBytes(
+                        ("idempotency:/api/incidents/import:" + idempotencyKey)
+                                .getBytes(StandardCharsets.UTF_8))
+                .toString();
     }
 
     private int count(String table, String whereClause, Object... args) {

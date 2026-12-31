@@ -8,7 +8,8 @@ import com.surimap.external.ExternalIncident;
 import com.surimap.external.ExternalIncidentAdapter;
 import com.surimap.external.ExternalMissingPerson;
 import com.surimap.external.ExternalSeedMarker;
-import com.surimap.incident.domain.IncidentImportIdempotencyRecord;
+import com.surimap.global.error.BusinessException;
+import com.surimap.global.error.ErrorCode;
 import com.surimap.incident.domain.IncidentRecord;
 import com.surimap.incident.domain.MissingPersonRecord;
 import com.surimap.incident.event.IncidentCreatedEvent;
@@ -18,6 +19,8 @@ import com.surimap.incident.exception.IncidentImportDependencyException;
 import com.surimap.incident.lifecycle.IncidentLifecycleGuard;
 import com.surimap.incident.repository.IncidentMapper;
 import com.surimap.operationalperiod.command.InitialOperationalPeriodCreator;
+import com.surimap.sync.idempotency.IdempotencyRecord;
+import com.surimap.sync.idempotency.IdempotencyRecordMapper;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -61,6 +64,7 @@ public class IncidentImportService {
     private final IncidentEventPublisherPort incidentEventPublisher;
     private final IncidentLifecycleGuard incidentLifecycleGuard;
     private final IncidentMapper incidentMapper;
+    private final IdempotencyRecordMapper idempotencyRecordMapper;
     private final Clock clock;
 
     public IncidentImportService(
@@ -71,6 +75,7 @@ public class IncidentImportService {
             IncidentEventPublisherPort incidentEventPublisher,
             IncidentLifecycleGuard incidentLifecycleGuard,
             IncidentMapper incidentMapper,
+            IdempotencyRecordMapper idempotencyRecordMapper,
             Clock clock) {
         this.authorizer = authorizer;
         this.externalIncidentAdapter = externalIncidentAdapter;
@@ -79,6 +84,7 @@ public class IncidentImportService {
         this.incidentEventPublisher = incidentEventPublisher;
         this.incidentLifecycleGuard = incidentLifecycleGuard;
         this.incidentMapper = incidentMapper;
+        this.idempotencyRecordMapper = idempotencyRecordMapper;
         this.clock = clock;
     }
 
@@ -149,11 +155,10 @@ public class IncidentImportService {
                 incidentMapper.findActiveAssignmentAccountIds(incident.getId()));
     }
 
-    private IncidentImportIdempotencyRecord reserveIdempotency(
-            IncidentImportCommand command, Instant now) {
+    private IdempotencyRecord reserveIdempotency(IncidentImportCommand command, Instant now) {
         String requestBodyHash = requestBodyHash(command.sourceIncidentId());
         var existing =
-                incidentMapper.findImportIdempotencyRecord(
+                idempotencyRecordMapper.findByIdempotencyKeyAndEndpoint(
                         command.idempotencyKey(), IMPORT_REQUEST_PATH, IMPORT_REQUEST_METHOD);
         if (existing.isPresent()) {
             // 같은 key로 다른 body를 보내면 외부 112 조회나 DB write 전에 차단한다.
@@ -161,32 +166,32 @@ public class IncidentImportService {
             return existing.get();
         }
 
-        IncidentImportIdempotencyRecord reserved =
-                IncidentImportIdempotencyRecord.reserve(
+        IdempotencyRecord reserved =
+                IdempotencyRecord.reserveWithoutRequesterAccount(
                         idempotencyRecordId(command.idempotencyKey()),
                         command.idempotencyKey(),
                         requestBodyHash,
                         IMPORT_REQUEST_PATH,
-                        IMPORT_REQUEST_METHOD);
-        incidentMapper.insertImportIdempotencyRecord(reserved, now);
+                        IMPORT_REQUEST_METHOD,
+                        now);
+        if (idempotencyRecordMapper.insert(reserved) == 0) {
+            throw new BusinessException(ErrorCode.WRITE_CONFLICT);
+        }
         return reserved;
     }
 
-    private void requireSameRequestBody(
-            IncidentImportIdempotencyRecord existing, String requestBodyHash) {
-        if (requestBodyHash.equals(existing.getRequestBodyHash())) {
+    private void requireSameRequestBody(IdempotencyRecord existing, String requestBodyHash) {
+        if (existing.hasBodyHash(requestBodyHash)) {
             return;
         }
         throw new IncidentApiException("idempotency_mismatch", HttpStatus.CONFLICT);
     }
 
     private void completeIdempotency(
-            IncidentImportIdempotencyRecord idempotencyRecord,
-            IncidentImportResult result,
-            Instant now) {
-        idempotencyRecord.complete(result.id(), result.status(), result.version());
-        incidentMapper.completeImportIdempotencyRecord(
-                idempotencyRecord, 201, responseBodyJson(result), now);
+            IdempotencyRecord idempotencyRecord, IncidentImportResult result, Instant now) {
+        idempotencyRecord.completeWithIncident(
+                result.id(), result.status(), result.version(), 201, responseBodyJson(result), now);
+        idempotencyRecordMapper.updateByIdempotencyKeyAndEndpoint(idempotencyRecord);
     }
 
     private String requestBodyHash(UUID sourceIncidentId) {

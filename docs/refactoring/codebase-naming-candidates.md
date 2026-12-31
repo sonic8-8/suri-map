@@ -138,7 +138,7 @@ S4·S3-2 문서 정리에서 수정한 `BoardApiSseConvergenceHarnessRedTest`도
 | [PurgeOrchestrationHarnessRunner](../../backend/src/test/java/com/surimap/retention/purge/harness/PurgeOrchestrationHarnessRunner.java) | 실제 실행 역할에 맞는 테스트 지원 코드 이름 |
 | [InMemoryFcmTokenFixtureStoreTest](../../backend/src/test/java/com/surimap/policephone/InMemoryFcmTokenFixtureStoreTest.java) | 2026-11-15 [기능 영역별 조사](codebase-survey.md)에서 확인했다. 이름의 대상인 `InMemoryFcmTokenFixtureStore` 클래스가 운영 코드와 테스트 코드 어디에도 없다. 실제 검증 대상을 확인해 `<검증 대상>Test`로 정리한다. |
 | [IdempotentWriteServiceBehaviorTest](../../backend/src/test/java/com/surimap/sync/idempotency/IdempotentWriteServiceBehaviorTest.java) | 2026-11-15 [기능 영역별 조사](codebase-survey.md)에서 확인했다. `IdempotentWriteServiceTest`와 검증 대상이 겹친다. 운영에서 쓰이지 않는 `@IdempotentWrite`를 붙인 곳은 이 테스트뿐이다. 애너테이션을 남길지 정할 때 통합 여부를 함께 정한다. |
-| [SyncClockContractTest](../../backend/src/test/java/com/surimap/sync/clock/SyncClockContractTest.java) | 2026-11-15 [기능 영역별 조사](codebase-survey.md)에서 확인했다. `Contract` 분류 대신 실제 검증 대상을 드러낼 후보다. 함께 등록했던 `OfflinePackageInstallationQueryContractTest`는 2026-11-22 Issue #55에서 지웠다. |
+| [SyncClockContractTest](../../backend/src/test/java/com/surimap/app/controller/sync/SyncClockContractTest.java) | 2026-11-15 [기능 영역별 조사](codebase-survey.md)에서 확인했다. `Contract` 분류 대신 실제 검증 대상을 드러낼 후보다. 함께 등록했던 `OfflinePackageInstallationQueryContractTest`는 2026-11-22 Issue #55에서 지웠다. |
 | [PolicePhoneDbFixtureSupport](../../backend/src/test/java/com/surimap/policephone/PolicePhoneDbFixtureSupport.java) | 2026-11-26 #61에서 작업자가 `police_phone` 테이블을 지우며 업무폰 행 입력도 지웠다. 남은 입력은 계정 2개와 사건 배정 1개다. 이 입력에 맞는 이름을 정한다. |
 | [search-path-other-phone.sql](../../backend/src/test/resources/sql/path/search-path-other-phone.sql) | 2026-11-26 #61에서 작업자가 업무폰 행 입력을 지웠다. 남은 입력은 다른 계정의 사건 배정과 근무다. 파일 이름의 `phone`은 이 입력과 맞지 않는다. |
 | [PolicePhoneFixtures.REGISTERED_UNASSIGNED_POLICE_PHONE_ID](../../backend/src/main/java/com/surimap/policephone/PolicePhoneFixtures.java) | 2026-11-26 #61에서 작업자가 `police_phone` 테이블과 업무폰 배정 검사를 지웠다. 서버에서는 업무폰의 등록 여부와 배정 여부를 확인하지 않는다. 그래서 이름에 남은 "등록"과 "배정"에 해당하는 상태가 없다. 이 값을 쓰는 테스트가 실제로 무엇을 확인하는지 보고 이름을 정한다. |
@@ -218,7 +218,7 @@ S8 내용·연결 검토 중 다음 후보도 추가했다. 이름만 바꾸면 
 | [Mock112WebhookIncidentCloseIntegrationTest](../../backend/src/test/java/com/surimap/incident/Mock112WebhookIncidentCloseIntegrationTest.java) | 웹훅 종료 처리의 실제 검증 대상·외부 대역 범위를 드러내도록 명명 |
 | [IncidentAssignmentAccessGuard](../../backend/src/main/java/com/surimap/incident/service/IncidentAssignmentAccessGuard.java) | 계정에 활성 배정이 하나라도 있는지만 검사함. 선택한 사건의 접근 권한까지 확인하는 이름으로 오해되지 않도록 책임부터 확인 |
 | [IncidentAssignmentView](../../backend/src/main/java/com/surimap/incident/service/IncidentAssignmentView.java) | 2026-11-15 [기능 영역별 조사](codebase-survey.md)에서 확인했다. 이름은 배정 조회 화면 값처럼 보인다. 실제로는 마커 알림 수신자를 조회하는 데 쓰인다. 쓰는 곳은 `MarkerNotificationService`뿐이다. |
-| [IncidentCloseService](../../backend/src/main/java/com/surimap/incident/service/IncidentCloseService.java)의 `insertImportIdempotencyRecord` 호출 | 2026-11-15 [기능 영역별 조사](codebase-survey.md)에서 확인했다. 사건을 종료할 때 가져오기 이름의 메서드로 공용 `idempotency_record`에 기록된다. Mapper 메서드 이름이 실제 대상 테이블과 쓰임을 드러내도록 검토한다. |
+| [IncidentCloseService](../../backend/src/main/java/com/surimap/incident/service/IncidentCloseService.java)의 `insertImportIdempotencyRecord` 호출 | 2026-11-15 [기능 영역별 조사](codebase-survey.md)에서 확인했다. #93에서 `insertImportIdempotencyRecord` 메서드를 없애 해소했다. 사건 가져오기와 사건 종료 모두 공통 `IdempotencyRecordMapper.insert`로 저장된다. |
 
 ## 인증·파기·수색 구역·경로·상황판
 

@@ -7,14 +7,14 @@ import org.apache.ibatis.annotations.Param;
 @Mapper
 public interface IdempotencyRecordMapper {
 
-    Optional<IdempotencyRecordRow> findByIdempotencyKeyAndEndpoint(
+    Optional<IdempotencyRecord> findByIdempotencyKeyAndEndpoint(
             @Param("idempotencyKey") String idempotencyKey,
             @Param("requestPath") String requestPath,
             @Param("requestMethod") String requestMethod);
 
-    int insert(IdempotencyRecordRow row);
+    int insert(IdempotencyRecord record);
 
-    int updateByIdempotencyKeyAndEndpoint(IdempotencyRecordRow row);
+    int updateByIdempotencyKeyAndEndpoint(IdempotencyRecord record);
 
     void deleteByIdempotencyKeyAndEndpoint(
             @Param("idempotencyKey") String idempotencyKey,

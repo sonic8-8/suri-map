@@ -163,6 +163,48 @@ class OutboxAuthorAccountTest {
         assertEquals(ACCOUNT_ID, authorOf(memo.outboxId))
     }
 
+    @Test
+    fun writesWithoutLoggedInAccountAreBlockedBeforeOutbox() = runBlocking {
+        val markerContext = MarkerWriteContext(INCIDENT_ID, OP_ID, POLICE_PHONE_ID, accountId = null)
+        val dutyContext = DutyShiftWriteContext(INCIDENT_ID, OP_ID, DUTY_SHIFT_ID, POLICE_PHONE_ID, accountId = " ")
+        val markerRecorder = MarkerLocalRecorder(syncClient = syncClient, localMarkerDao = database.localMarkerDao())
+        val dutyRecorder = DutyShiftLocalRecorder(syncClient = syncClient)
+
+        val marker =
+            markerRecorder.createMarker(
+                markerContext,
+                MarkerUpsertInput(type = "CLUE", location = MarkerLocation(126.9, 35.1))
+            )
+        val dutyStart = dutyRecorder.start(dutyContext)
+        val dutyEnd = dutyRecorder.end(dutyContext)
+        val memo =
+            HandoverMemoLocalRecorder(syncClient = syncClient).createMemo(
+                HandoverWriteContext(INCIDENT_ID, OP_ID, DUTY_SHIFT_ID, POLICE_PHONE_ID, accountId = null),
+                HandoverMemoInput(memoTargetType = "OPERATIONAL_PERIOD", memoTargetId = null, content = "북쪽 능선 확인")
+            )
+        val alert =
+            SearchAreaBoundaryAlertLocalRecorder(syncClient = syncClient).outsideAssignedArea(
+                context = SearchPathWriteContext(INCIDENT_ID, OP_ID, accountId = null, POLICE_PHONE_ID),
+                boundary = AssignedSearchAreaBoundary(searchAreaId = SEARCH_AREA_ID, label = "A 구역", geoJson = "{}"),
+                searchPathId = null,
+                fix =
+                GpsLocationFix(
+                    lon = 126.9,
+                    lat = 37.5,
+                    bearingDegrees = null,
+                    speedMps = null,
+                    horizontalAccuracyM = 5,
+                    capturedAt = Instant.now()
+                )
+            )
+
+        assertEquals(MarkerWriteResult.Blocked, marker)
+        assertEquals(listOf(DutyShiftWriteResult.Blocked, DutyShiftWriteResult.Blocked), listOf(dutyStart, dutyEnd))
+        assertEquals(HandoverWriteResult.Blocked, memo)
+        assertEquals(SearchPathWriteResult.Blocked, alert)
+        assertEquals(emptyList<Any>(), database.outboxDao().findByIncidentId(INCIDENT_ID))
+    }
+
     private suspend fun authorOf(outboxId: String): String? = database.outboxDao().findById(outboxId)!!.authorAccountId
 
     private companion object {

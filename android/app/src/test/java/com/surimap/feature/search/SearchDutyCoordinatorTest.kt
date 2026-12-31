@@ -245,6 +245,26 @@ class SearchDutyCoordinatorTest {
         assertEquals("ACTIVE", recordingStatus(INCIDENT_A))
     }
 
+    @Test
+    fun dutyEndInClosedIncidentEndsDutyOnPhone() = runBlocking {
+        val started = coordinator.startSearch(WRITE_CONTEXT_A) as SearchStartResult.Started
+        locationRecorder.start(PATH_CONTEXT_A, started.searchPathId)
+        markIncidentClosedAndDeleteRecordingState(INCIDENT_A)
+
+        val result = coordinator.endDuty(WRITE_CONTEXT_A.copy(dutyShiftId = DUTY_ID))
+
+        assertTrue(result is DutyShiftWriteResult.Rejected)
+        assertTrue(locationUpdates.stopped)
+        assertNull(activeDuties.find(ACCOUNT_ID))
+        assertFalse(coordinator.resolve(CONTEXT_A, ACCOUNT_ID).context.onDuty)
+        assertTrue(coordinator.startSearch(WRITE_CONTEXT_B) is SearchStartResult.Started)
+    }
+
+    private suspend fun markIncidentClosedAndDeleteRecordingState(incidentId: String) {
+        database.outboxDao().markIncidentClosed(incidentId, PHONE_ID, closedAt = 0L)
+        database.searchRecordingStateDao().deleteByIncidentId(incidentId)
+    }
+
     private fun serverHasNoDuty() {
         server = { ResolvedIncidentContext(it, ActiveDutyShift.None) }
     }

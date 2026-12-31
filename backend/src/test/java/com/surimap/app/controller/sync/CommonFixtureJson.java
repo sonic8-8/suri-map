@@ -1,4 +1,4 @@
-package com.surimap.sync.outbox;
+package com.surimap.app.controller.sync;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;

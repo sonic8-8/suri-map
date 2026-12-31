@@ -144,7 +144,7 @@ class OtherAccountUnsentRecordsTest {
 
     @Test
     fun recordsWithoutAuthorAreVisibleToLoggedInAccount() = runBlocking {
-        recordMarker(authorAccountId = null)
+        recordMarkerSavedBeforeAuthorColumn()
         harness.setStatus(harness.record(null, "legacy-final"), "FAILED_FINAL")
         harness.logIn(ACCOUNT_B)
 
@@ -169,7 +169,12 @@ class OtherAccountUnsentRecordsTest {
         assertEquals(0, outboxDao.observeReplayRowCount(INCIDENT_ID, "other-phone").first())
     }
 
-    private suspend fun recordMarker(authorAccountId: String?) {
+    private suspend fun recordMarkerSavedBeforeAuthorColumn() {
+        recordMarker(ACCOUNT_A)
+        outboxDao.upsert(outboxDao.findByIncidentId(INCIDENT_ID).single().copy(authorAccountId = null))
+    }
+
+    private suspend fun recordMarker(authorAccountId: String) {
         MarkerLocalRecorder(
             syncClient = RoomSyncClient(harness.database),
             localMarkerDao = harness.database.localMarkerDao()

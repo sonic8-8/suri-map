@@ -20,8 +20,8 @@ class MarkerDetailRouteWiringTest {
         assertTrue(source.contains("updateMarker"))
         assertTrue(source.contains("deleteMarker"))
         assertTrue(source.contains("markerDetailState.toMarkerUpsertInput()"))
-        assertTrue(source.contains("outboxDao()::observeById"))
-        assertTrue(source.contains("MarkerSaveStatus.Failed"))
+        assertTrue(source.contains("outboxDao()::observeMarkerSaveStatus"))
+        assertTrue(source.contains("mutationStatus = result.toMarkerSaveStatus()"))
     }
 
     @Test

@@ -2,7 +2,11 @@ package com.surimap.feature.marker.ui
 
 import com.surimap.core.database.MarkerPhotoUploadStatus
 import com.surimap.core.database.MarkerPhotoUploadWithOutbox
+import com.surimap.core.database.OutboxDao
 import com.surimap.core.sync.OutboxStatus
+import com.surimap.feature.marker.data.MarkerWriteResult
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 
 fun String.toMarkerSaveStatus(): MarkerSaveStatus = when (OutboxStatus.valueOf(this)) {
     OutboxStatus.PENDING -> MarkerSaveStatus.PendingSync
@@ -10,6 +14,17 @@ fun String.toMarkerSaveStatus(): MarkerSaveStatus = when (OutboxStatus.valueOf(t
     OutboxStatus.ACKED, OutboxStatus.PURGED -> MarkerSaveStatus.Synced
     OutboxStatus.FAILED_RETRYABLE -> MarkerSaveStatus.RetryableError
     OutboxStatus.FAILED_FINAL -> MarkerSaveStatus.FinalError
+}
+
+fun OutboxDao.observeMarkerSaveStatus(outboxId: String): Flow<Pair<String, MarkerSaveStatus>> =
+    observeById(outboxId).map { row ->
+        outboxId to (row?.idempotencyStatus?.toMarkerSaveStatus() ?: MarkerSaveStatus.IncidentClosed)
+    }
+
+fun MarkerWriteResult.toMarkerSaveStatus(): MarkerSaveStatus = when (this) {
+    MarkerWriteResult.Blocked -> MarkerSaveStatus.Failed
+    is MarkerWriteResult.Rejected -> MarkerSaveStatus.FinalError
+    is MarkerWriteResult.Enqueued -> MarkerSaveStatus.PendingSync
 }
 
 // 서버 반영을 확인한 뒤 다시 읽은 마커로 바꾼다. 사용자가 고치고 있는 메모와 요청 상태는 그대로 둔다.

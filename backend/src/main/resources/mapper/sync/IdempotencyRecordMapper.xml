@@ -4,9 +4,10 @@
   "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 
 <mapper namespace="com.surimap.sync.idempotency.IdempotencyRecordMapper">
-  <resultMap id="idempotencyRecordRowMap" type="com.surimap.sync.idempotency.IdempotencyRecordRow">
+  <resultMap id="idempotencyRecordMap" type="com.surimap.sync.idempotency.IdempotencyRecord">
     <id property="id" column="id" javaType="java.util.UUID"/>
     <result property="clientOperationId" column="client_operation_id"/>
+    <result property="incidentId" column="incident_id" javaType="java.util.UUID"/>
     <result property="idempotencyKey" column="idempotency_key"/>
     <result property="requestBodyHash" column="request_body_hash"/>
     <result property="requesterAccountId" column="requester_account_id" javaType="java.util.UUID"/>
@@ -17,6 +18,7 @@
     <result property="responseBodyJson" column="response_body_json"/>
     <result property="responseContentType" column="response_content_type"/>
     <result property="responseBodyFormatVersion" column="response_body_format_version"/>
+    <result property="resultEntityType" column="result_entity_type"/>
     <result property="resultEntityId" column="result_entity_id" javaType="java.util.UUID"/>
     <result property="resultEntityStatus" column="result_entity_status"/>
     <result property="resultEntityVersion" column="result_entity_version"/>
@@ -26,10 +28,11 @@
     <result property="updatedAt" column="updated_at"/>
   </resultMap>
 
-  <select id="findByIdempotencyKeyAndEndpoint" resultMap="idempotencyRecordRowMap">
+  <select id="findByIdempotencyKeyAndEndpoint" resultMap="idempotencyRecordMap">
     SELECT
       id,
       client_operation_id,
+      incident_id,
       idempotency_key,
       request_body_hash,
       requester_account_id,
@@ -40,6 +43,7 @@
       response_body_json,
       response_content_type,
       response_body_format_version,
+      result_entity_type,
       result_entity_id,
       result_entity_status,
       result_entity_version,
@@ -57,6 +61,7 @@
     INSERT INTO idempotency_record (
       id,
       client_operation_id,
+      incident_id,
       idempotency_key,
       request_body_hash,
       requester_account_id,
@@ -67,6 +72,7 @@
       response_body_json,
       response_content_type,
       response_body_format_version,
+      result_entity_type,
       result_entity_id,
       result_entity_status,
       result_entity_version,
@@ -78,6 +84,7 @@
     VALUES (
       #{id},
       #{clientOperationId},
+      #{incidentId},
       #{idempotencyKey},
       #{requestBodyHash},
       #{requesterAccountId},
@@ -88,6 +95,7 @@
       #{responseBodyJson},
       #{responseContentType},
       #{responseBodyFormatVersion},
+      #{resultEntityType},
       #{resultEntityId},
       #{resultEntityStatus},
       #{resultEntityVersion},
@@ -103,6 +111,7 @@
     UPDATE idempotency_record
     SET
       client_operation_id = #{clientOperationId},
+      incident_id = #{incidentId},
       request_body_hash = #{requestBodyHash},
       request_path = #{requestPath},
       request_method = #{requestMethod},
@@ -111,6 +120,7 @@
       response_body_json = #{responseBodyJson},
       response_content_type = #{responseContentType},
       response_body_format_version = #{responseBodyFormatVersion},
+      result_entity_type = #{resultEntityType},
       result_entity_id = #{resultEntityId},
       result_entity_status = #{resultEntityStatus},
       result_entity_version = #{resultEntityVersion},

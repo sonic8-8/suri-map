@@ -1,6 +1,5 @@
 package com.surimap.incident.repository;
 
-import com.surimap.incident.domain.IncidentImportIdempotencyRecord;
 import com.surimap.incident.domain.IncidentRecord;
 import com.surimap.incident.domain.MissingPersonRecord;
 import java.time.Instant;
@@ -10,11 +9,6 @@ import java.util.UUID;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
-/**
- * Incident import 흐름이 사용하는 MyBatis mapper. incident, missing_person, incident_assignment,
- * idempotency_record 4개 테이블에 대한 write·조회 SQL을 호출한다. 실제 SQL 본문은 {@code
- * mapper/incident/IncidentMapper.xml}에 정의된다.
- */
 @Mapper
 public interface IncidentMapper {
 
@@ -27,20 +21,6 @@ public interface IncidentMapper {
 
     /** 증가한 순번을 반환한다. 사건이 없으면 null이며, 작업 순번 저장과 같은 트랜잭션에서 호출한다. */
     Long incrementAndGetSseSequence(@Param("incidentId") UUID incidentId);
-
-    Optional<IncidentImportIdempotencyRecord> findImportIdempotencyRecord(
-            @Param("idempotencyKey") String idempotencyKey,
-            @Param("requestPath") String requestPath,
-            @Param("requestMethod") String requestMethod);
-
-    void insertImportIdempotencyRecord(
-            @Param("record") IncidentImportIdempotencyRecord record, @Param("now") Instant now);
-
-    void completeImportIdempotencyRecord(
-            @Param("record") IncidentImportIdempotencyRecord record,
-            @Param("responseStatusCode") int responseStatusCode,
-            @Param("responseBodyJson") String responseBodyJson,
-            @Param("now") Instant now);
 
     void insertIncident(@Param("incident") IncidentRecord incident, @Param("now") Instant now);
 

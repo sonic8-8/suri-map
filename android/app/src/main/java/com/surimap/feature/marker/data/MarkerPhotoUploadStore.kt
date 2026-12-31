@@ -11,6 +11,7 @@ import java.io.File
 import java.io.IOException
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
 
@@ -29,7 +30,6 @@ data class MarkerPhotoUploadPayload(
 
 internal fun newMarkerPhotoUploadUrlKey(): String = "idem-${UUID.randomUUID()}"
 
-// 올릴 사진 파일과 업로드 작업을 앱 저장소에 보관한다. 파일은 서버 성공을 확인하거나 사용자가 작성 중인 마커를 폐기할 때만 지운다.
 class MarkerPhotoUploadStore(private val photoDir: File, private val dao: MarkerPhotoUploadDao) {
     constructor(context: Context) : this(
         photoDir = File(context.filesDir, "marker-photo-uploads"),
@@ -100,6 +100,16 @@ class MarkerPhotoUploadStore(private val photoDir: File, private val dao: Marker
     suspend fun discardCreatePhotos(markerId: String) = delete(dao.findCreatePhotos(markerId))
 
     suspend fun deleteAcked() = delete(dao.findAcked())
+
+    suspend fun deleteWithRecord(outboxId: String, deleteRecord: suspend () -> Boolean): Boolean =
+        withContext(NonCancellable) {
+            val photos = dao.findByOutboxId(outboxId)
+            val recordDeleted = deleteRecord()
+            if (recordDeleted) {
+                delete(photos)
+            }
+            recordDeleted
+        }
 
     // 파일을 먼저 지운다. 지우지 못한 파일의 행은 남아서 다음에 다시 지운다.
     private suspend fun delete(uploads: List<MarkerPhotoUploadEntity>) {

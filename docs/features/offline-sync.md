@@ -6,7 +6,7 @@
 
 ## 먼저 저장하고, 서버 반영을 확인한 뒤 정리
 
-- 로컬 저장 우선·유실 및 중복 방지·서버 반영 전 원본 보존은 [PRD의 동기화 요구](../prd.md#오프라인-사용동기화)를 따른다. [RoomSyncClient](../../android/app/src/main/java/com/surimap/core/sync/RoomLocalSyncServices.kt)는 Outbox와 로컬 쓰기 데이터를 트랜잭션으로 저장하고, 별도 전송 처리가 성공 응답을 확인한 뒤 ACK를 기록한다.
+- 로컬 저장 우선, 유실 및 중복 방지, 서버 반영 전 원본 보존은 [PRD의 동기화 요구](../prd.md#오프라인-사용동기화)를 따른다. [RoomSyncClient](../../android/app/src/main/java/com/surimap/core/sync/RoomLocalSyncServices.kt)는 Outbox와 로컬 쓰기 데이터를 트랜잭션으로 저장하고, 별도 전송 처리가 성공 응답을 확인한 뒤 ACK를 기록한다. 서버 반영 전 원본 보존의 예외는 [사건 종료 후 남은 기록](#사건-종료-후-남은-기록) 절을 따른다.
 - 복구 중 일부만 성공하면 항목별 결과를 남긴다. 프로세스 종료, 서버 저장 후 응답 유실, 응답 수신 후 로컬 ACK 저장 전 종료를 각각 검증해야 한다. 로컬 저장 테스트의 통과만으로 실제 서버·상황판까지 전달됐다고 판단하지 않는다.
 - 재전송 시 작성자가 바뀌는 문제는 [문제 해결 기록 6](../problem-solving-records/6-outbox-account-ownership.md)이 분석했고, 결론은 [ADR-0039](../adr/0039-logged-out-records-sent-with-offline-token.md)를 따른다. 옛 S6의 업무폰 단위 큐 설명을 작성자 보존 정책으로 채택하지 않는다.
 
@@ -14,6 +14,7 @@
 
 - **작성 계정 저장 (2026-11-27 #63, Android JVM 테스트와 Room migration 테스트로 확인)**: 마커, 수색 경로와 GPS 묶음, 근무, 인수인계 메모를 만들면 그때 로그인해 있던 계정이 outbox 기록의 작성 계정(`author_account_id`)으로 저장된다. 이 열은 Room 버전 8 migration에서 더해진다. migration 전에 만든 기록은 남는다. 이 기록의 작성 계정은 비어 있다.
 - 수색 구역 경계 알림의 outbox 기록에도 작성 계정이 저장된다(2026-11-27 #63, Android JVM 테스트로 확인). 경계 알림은 Backend에서 토큰의 계정으로 배정 구역을 확인한 뒤 저장된다. 그래서 다른 계정의 토큰으로 전송되면 다른 사람의 알림으로 저장되거나 거절된다.
+- **로그인 계정을 알 수 없을 때 (2026-12-31 #93, 코드 대조로 확인)**: 마커, 근무, 인수인계 메모, 수색 구역 경계 알림에서는 로그인 계정을 알 수 없으면 새 기록이 만들어지지 않는다. 수색 경로는 전부터 로그인 계정을 알 수 없으면 새 기록이 만들어지지 않았다.
 - 오프라인 패키지 설치 상태 보고는 제거되어 Outbox와 서버에 저장되지 않는다. Room 10→11 migration에서 기존 `PACKAGE_INSTALLATION` Outbox 행과 그 초안만 지워진다. 작성 계정이 비어 있는 옛 기록은 전송할 때 로그인해 있는 계정의 토큰으로 전송된다.
 - Room 11→12 migration에서 사진 업로드 작업이 보관되는 `marker_photo_upload` 테이블이 더해진다(2026-12-23 #92, Room migration 테스트로 확인). 기존 데이터는 그대로 남는다.
 - **작성 계정의 토큰으로 전송 (2026-11-27 #63, 가짜 Keycloak 응답을 쓰는 Android JVM 테스트로 확인)**: 전송 대상 기록은 기록마다 작성 계정의 토큰으로 전송된다([RoomOutboxReplay](../../android/app/src/main/java/com/surimap/core/sync/RoomLocalSyncServices.kt)). 전송 대상 기록은 미전송 기록 가운데 `FAILED_FINAL`이 아닌 기록이다. 토큰은 [OutboxAccessTokens](../../android/app/src/main/java/com/surimap/core/auth/OutboxAccessTokens.kt)에서 작성 계정의 상태로 정해진다.
@@ -26,7 +27,7 @@
 
 - 다른 계정의 토큰으로는 전송하지 않는다. 아무도 로그인하지 않았을 때와 앱을 다시 켠 뒤에도 저장된 offline token으로 전송된다.
 - 로그아웃한 계정의 offline token이 갱신에서 거절되면 그 토큰은 지워진다. 그 계정의 기록은 남는다. 그 계정이 다시 로그인하면 남은 전송 대상 기록은 새 offline token으로 전송된다. 로그인할 때와 "다른 계정으로 로그인"을 누를 때 그 계정의 기록이 있는 사건마다 전송이 예약된다.
-- 통신 문제로 토큰을 갱신하지 못한 기록이 있으면 WorkManager 재시도가 예약된다. offline token이 없는 계정의 기록만 남은 경우에는 재시도가 예약되지 않는다. 그 계정이 다시 로그인하면 전송이 예약된다.
+- 통신 문제로 토큰을 갱신하지 못한 기록이 있으면 WorkManager 재시도가 예약된다. 다음 시도 시각을 기다리는 기록이나 전송 중에 끊긴 기록이 남아 있어도 WorkManager 재시도가 예약된다(2026-12-31 #93, 코드 대조로 확인). offline token이 없는 계정의 기록만 남은 경우에는 재시도가 예약되지 않는다. 그 계정이 다시 로그인하면 전송이 예약된다.
 - **현재 차이**: 근무 종료 요청은 같은 작성 계정의 앞선 경로, 마커, 사진, 인수인계 메모 기록이 끝난 뒤에 전송된다. 이전에는 그 업무폰의 앞선 기록이 모두 끝나야 전송됐다. 근무 종료 요청을 보내지 못하는 동안에도 다른 계정의 기록은 계속 전송된다.
 - offline token의 발급, 철회, 30일 뒤 삭제는 [인증과 접근 권한 기능 정의 문서](./authentication.md#로그아웃한-사람의-offline-token)에 적었다.
 - **MDM 전제로 생략한 조건**: 업무폰을 MDM으로 관리한다는 전제에서 업무폰의 offline token에 토큰 교체, 암호화 저장, 최대 기간 제한을 두지 않았다. 미전송 기록이 있는 동안에는 로그아웃한 사람의 offline token이 업무폰에 남을 수 있다. 이유와 위험은 [ADR-0039의 MDM 전제](../adr/0039-logged-out-records-sent-with-offline-token.md#mdm-전제로-생략한-보안-조건)에 있다.
@@ -74,6 +75,7 @@
 - **기존 요구**: 마커 생성이 실패하면 그 마커에 의존하는 사진만 대기하고, 관련 없는 경로·패키지 요청은 계속 처리한다. 선행 요청 확인과 요청 순번을 함께 사용한다.
 - **현재 차이**: [OutboxDao](../../android/app/src/main/java/com/surimap/core/database/OutboxDao.kt)는 사건과 업무폰별로 후보를 `sequence` 순서로 정렬한다. `parentOperationId`는 저장하지만 일반적인 선행 요청 ACK 검사에는 사용하지 않는다. [RoomOutboxReplay](../../android/app/src/main/java/com/surimap/core/sync/RoomLocalSyncServices.kt)의 별도 대기 검사는 두 가지다. 근무 종료 요청은 앞선 기록의 처리가 끝날 때까지 대기한다. 앞선 근무 시작이나 종료의 처리가 끝나지 않았으면 같은 사건과 수색 차수에서 그 계정으로 뒤에 남긴 기록도 대기한다. 다른 계정의 기록은 계속 전송된다(2026-12-22 #110, Android JVM 테스트로 확인). 순번 정렬만으로 모든 의존 관계가 보장되지는 않는다.
 - **같은 요청의 재전송 (2026-12-22 #110, Android JVM 테스트로 확인)**: 첫 전송이 실패하거나 중간에 끊긴 요청은 같은 `Idempotency-Key`로 다시 전송된다. 이전에는 앱에서 같은 전송 객체로 재전송할 때 서버로 전송되지 않은 채 `ACKED`로 처리될 수 있었다. 작업자는 서버의 ACK를 받은 요청만 이미 처리된 요청으로 보도록 고쳤다.
+- **한 번에 하나씩 전송 (2026-12-31 #93, 코드 대조로 확인)**: 앱 프로세스 안에서는 미전송 기록의 전송이 한 번에 하나씩 실행된다. 여러 곳에서 동시에 전송이 시작되어도 순서가 뒤바뀌지 않는다.
 
 ## 중복 요청과 응답 복구
 
@@ -83,9 +85,21 @@
 
 ## 사건 종료 후 남은 기록
 
-- **기존 요구**: 종료 전에 기록한 요청은 마지막으로 한 번 전송하고, 이후의 새 기록·수동 재시도는 막는다. 서버 반영이 확인된 기록만 정리하고 미전송·최종 실패 기록은 삭제 대기로 남긴다. 보존 중인 기록의 최종 삭제 조건은 미정이었다.
-- **현재 차이**: [앱 종료 처리](../../android/app/src/main/java/com/surimap/core/sync/RoomLocalSyncServices.kt)는 종료 상태를 기록하고 마지막 전송을 호출한다. 그러나 [Android 지침](../../android/AGENTS.md#offline-first)은 종료 후 새 전송을 막도록 설명하고, [마커 API](../api/api-spec.md#46-marker--photo)도 종료 사건의 쓰기를 거부한다. 종료 전 기록의 반영 허용 조건과 개인정보 파기 시점은 서버·앱을 함께 확인해 합의한다.
-- **진단 API의 한계**: [OutboxRequeueController](../../backend/src/main/java/com/surimap/sync/outbox/OutboxRequeueController.java)는 실제 사건 상태를 조회하지 않고 고정된 사건 ID 두 개로 종료를 판정한다. 응답을 반환하는 것과 앱의 큐를 다시 예약하거나 서버에 진단 기록을 저장하는 것도 별개다. 배정 권한·종료 판정·호출 연결을 후속 작업에서 확인한다.
+- **기존 요구**: 종료 전에 기록한 요청은 마지막으로 한 번 전송하고, 이후의 새 기록과 수동 재시도는 막는다. 서버 반영이 확인된 기록만 정리하고 미전송 기록과 최종 실패 기록은 삭제 대기로 남긴다. 보존 중인 기록의 최종 삭제 조건은 미정이었다.
+- **2026-12-30, 2026-12-31 사용자 결정 (#93)**: 자동 전송한 미전송 기록이 409 `incident_closed`로 거절되면 업무폰에서 그 기록이 지워진다. 그 기록의 로컬 초안, 그 기록으로 만든 로컬 마커, 그 기록에 이어진 사진 파일도 함께 지워진다. 사용자가 미전송 기록 화면에서 "지금 재시도"를 눌렀을 때 409 `incident_closed`로 거절되어도 같은 방식으로 지워진다. 409 `incident_closed`로 지운 기록이 있으면 사건 종료 창에 "작성 중인 내용은 종료된 사건에 저장되지 않습니다."가 보인다. 업무폰에 남은 기록이 있거나 정리에 실패했을 때 이 문구가 보이는 것은 #93 전부터 있던 조건이다. 사건 종료 창 문구는 에뮬레이터와 실기기에서는 확인하지 않았다.
+- **현재 차이 (2026-12-31 #93, 코드 대조로 확인)**: 사건 종료 알림이 도착하면 [앱 종료 처리](../../android/app/src/main/java/com/surimap/core/sync/RoomLocalSyncServices.kt)에서 사건 종료 시각이 저장된다. 사건 종료 전에 남긴 미전송 기록은 마지막으로 한 번 전송된다. 그 뒤 서버 반영이 확인된 기록이 정리된다. 마지막 전송에서 409 `incident_closed`로 거절된 미전송 기록은 업무폰에서 지워진다. 마지막 전송이 통신 문제로 실패한 미전송 기록은 지워지지 않고 남는다. 이 기록은 다음 시도 시각이 비어 있어 자동으로 다시 전송되지 않는다. 업무폰에 사건 종료 시각이 저장된 뒤에 남긴 새 기록은 전송되지 않는다. 이 기록은 처리 불가(`FAILED_FINAL`)로 남고 지워지지 않는다. 그 밖의 이유로 최종 실패한 미전송 기록도 지워지지 않는다. 기록 시각이 사건 종료 시각보다 앞이거나 같으면 늦게 도착해도 받는 규칙은 정했지만 구현하지 않았다. 통신 문제로 실패한 마지막 전송을 다시 보내는 동작도 정했지만 구현하지 않았다. 남은 미전송 기록의 파기 조건은 아직 없다.
+- **진단 API 동작과 한계 (2026-12-31 #93, 코드 대조로 확인)**: [OutboxRequeueController](../../backend/src/main/java/com/surimap/app/controller/sync/OutboxRequeueController.java)에서는 실제 사건 상태가 조회된다. 종료된 사건이면 409 `incident_closed`로 거절된다. 다만 서버에 진단 기록은 저장되지 않는다. 사건 배정 권한도 검사되지 않는다. 사용자가 미전송 기록 화면에서 "지금 재시도"를 누르면 서버 응답에 따라 아래처럼 처리된다.
+
+  | 서버 응답 | 업무폰의 미전송 기록 | 화면 문구 |
+  | --- | --- | --- |
+  | 접수(`accepted=true`) | 전송 대기로 바뀌고 전송이 예약된다 | "다시 보내기를 시작했습니다." |
+  | 409 `incident_closed` | 업무폰에서 지워진다 | "종료된 사건이라 다시 보낼 수 없습니다." |
+  | 401 | 그대로 남는다. 로그인 화면이 열린다 | "다시 로그인한 뒤 시도해 주세요." |
+  | 그 밖의 4xx | 그대로 남는다 | "서버가 요청을 거절했습니다. IT 부서에 알려 주세요." |
+  | `accepted=false` | 그대로 남는다 | "통신이 연결된 뒤 다시 시도해 주세요." |
+  | 통신 실패, 5xx | 전송 대기로 바뀌고 전송이 예약된다 | "서버 응답을 확인하지 못했습니다. 연결되면 다시 보냅니다." |
+
+  표의 접수 줄과 통신 실패, 5xx 줄은 진행 중인 사건의 미전송 기록에 적용된다. 시각 보정이 오래되지 않았을 때만 그렇다. 시각 보정이 오래됐으면 "통신이 연결된 뒤 다시 시도해 주세요."가 보인다. 서버 응답을 받지 못했고 업무폰에 사건 종료 시각이 저장되어 있으면 그 미전송 기록은 지워지지 않고 처리 불가로 바뀐다. 화면 문구는 에뮬레이터와 실기기에서는 확인하지 않았다.
 
 ## 수색 지도 캐시
 
@@ -111,5 +125,5 @@
 
 - [공용 fixture](../../test-fixtures/common-fixtures.json)의 `confirmed.outboxReplay`, `terminalStateRules`, `outboxSharedRules`는 그대로 사용한다. S6 전체 복사본은 아니며, 종료 재시도 사례와 실패 분류 5개는 원문과 같다.
 - 원문에는 공용 데이터와 다른 `PACKAGE_STATUS` 및 사진·알림의 옛 기대 상태 `FINALIZED`, `READY_FOR_FANOUT`도 있다. 이를 현재 실행 입력에 덮어쓰지 않는다. 원문에만 있는 기대값은 아래 Git 기록에 보존한다.
-- 문서의 schema 이름·문장 순서만 검사하던 테스트 2개는 제거했다. 남은 데이터 검사 2개는 기존 [Outbox fixture 테스트](../../backend/src/test/java/com/surimap/sync/outbox/OutboxRetryDiagnosticsFixtureTest.java)에 합쳤다. 실제 Room 저장·재전송 처리는 [Android 테스트](../../android/app/src/test/java/com/surimap/core/sync/RoomLocalSyncServicesTest.kt)에서 확인하며, 이 테스트의 HTTP 전송은 대역이다.
+- 문서의 schema 이름과 문장 순서만 검사하던 테스트 2개는 제거했다. 남은 데이터 검사 2개는 기존 [Outbox fixture 테스트](../../backend/src/test/java/com/surimap/app/controller/sync/OutboxRetryDiagnosticsFixtureTest.java)에 합쳤다. 실제 Room 저장과 재전송 처리는 [Android 테스트](../../android/app/src/test/java/com/surimap/core/sync/RoomLocalSyncServicesTest.kt)에서 확인하며, 이 테스트의 HTTP 전송은 대역이다.
 - 과거 요구·미정 사항·구현 계획과 전체 fixture: [S6 원문 (`ef5153f9`)](https://github.com/sonic8-8/suri-map/blob/ef5153f951c89866700c91ac3277947418f8926c/docs/spec/specs/S6.json). 기존 주석·시험 기록의 S6 표기는 이 원문을 가리킨다.

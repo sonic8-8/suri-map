@@ -1,4 +1,4 @@
-package com.surimap.sync.clock;
+package com.surimap.app.controller.sync;
 
 final class SyncClockContractFixtures {
 

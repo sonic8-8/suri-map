@@ -32,7 +32,7 @@ class IdempotentWriteServiceTest extends PostGisIntegrationTestSupport {
     private static final UUID OTHER_ACCOUNT_ID =
             UUID.fromString("a0000000-0000-0000-0000-000000006802");
 
-    @Autowired private IdempotencyRecordRepository repository;
+    @Autowired private IdempotencyRecordMapper mapper;
     @Autowired private IdempotentWriteService service;
 
     @BeforeEach
@@ -53,7 +53,7 @@ class IdempotentWriteServiceTest extends PostGisIntegrationTestSupport {
                         BODY_HASH,
                         REQUESTER_ACCOUNT_ID);
         IdempotentWriteService firstService =
-                new IdempotentWriteService(new NoOwnerReplayRecoveryPort(), repository);
+                new IdempotentWriteService(new NoOwnerReplayRecoveryPort(), mapper);
 
         IdempotentWriteResponse first =
                 firstService.reserveAndReplay(
@@ -76,14 +76,16 @@ class IdempotentWriteServiceTest extends PostGisIntegrationTestSupport {
         assertThat(rowCount()).isEqualTo(1);
         assertThat(storedStatus()).isEqualTo("COMPLETED");
         assertThat(storedResponseBody()).isEqualTo(first.bodyJson());
-        IdempotencyRecord persisted = repository.find(ENDPOINT, IDEMPOTENCY_KEY).orElseThrow();
-        assertThat(persisted.status()).isEqualTo(IdempotencyRecordStatus.COMMITTED);
-        assertThat(persisted.bodyHash()).isEqualTo(BODY_HASH);
-        assertThat(persisted.response()).isNotNull();
-        assertThat(persisted.response().statusCode()).isEqualTo(201);
+        IdempotencyRecord persisted =
+                mapper.findByIdempotencyKeyAndEndpoint(IDEMPOTENCY_KEY, "/api/markers", "POST")
+                        .orElseThrow();
+        assertThat(persisted.isCompleted()).isTrue();
+        assertThat(persisted.hasBodyHash(BODY_HASH)).isTrue();
+        assertThat(persisted.hasResponse()).isTrue();
+        assertThat(persisted.replayResponse().statusCode()).isEqualTo(201);
 
         IdempotentWriteService recreatedService =
-                new IdempotentWriteService(new NoOwnerReplayRecoveryPort(), repository);
+                new IdempotentWriteService(new NoOwnerReplayRecoveryPort(), mapper);
         IdempotentWriteResponse replay =
                 recreatedService.reserveAndReplay(
                         request, () -> failOwner("owner write must not run on durable replay"));
@@ -111,7 +113,7 @@ class IdempotentWriteServiceTest extends PostGisIntegrationTestSupport {
                         BODY_HASH,
                         REQUESTER_ACCOUNT_ID);
         IdempotentWriteService service =
-                new IdempotentWriteService(new NoOwnerReplayRecoveryPort(), repository);
+                new IdempotentWriteService(new NoOwnerReplayRecoveryPort(), mapper);
         service.reserveAndReplay(
                 request,
                 () ->
@@ -295,8 +297,7 @@ class IdempotentWriteServiceTest extends PostGisIntegrationTestSupport {
                                 service.reserveAndReplay(
                                         request,
                                         () -> {
-                                            repository.reserve(
-                                                    IdempotencyRecord.reserved(ownerWrite));
+                                            mapper.insert(IdempotencyRecord.reserve(ownerWrite));
                                             throw new IllegalStateException("owner failed");
                                         }))
                 .isInstanceOf(IllegalStateException.class)

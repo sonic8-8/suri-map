@@ -57,7 +57,7 @@ class SearchPathGpsBatchRecorder(
         sortPendingByCaptureOrder()
         val batch = withEstimatedSpeeds(pending.take(MAX_BATCH_POINTS))
         val result = localRecorder.appendBatch(context, pathId, batch)
-        if (result is SearchPathWriteResult.Enqueued) {
+        if (result != SearchPathWriteResult.Blocked) {
             pending.subList(0, batch.size).clear()
             if (pending.isEmpty()) {
                 pendingPathId = null
@@ -71,7 +71,7 @@ class SearchPathGpsBatchRecorder(
         while (true) {
             val result = flush(context, searchPathId) ?: break
             results += result
-            if (result !is SearchPathWriteResult.Enqueued) {
+            if (result == SearchPathWriteResult.Blocked) {
                 break
             }
         }
