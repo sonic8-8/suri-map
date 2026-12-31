@@ -11,18 +11,30 @@ data class OutboxReplayResult(
     val accessRepairRequiredCount: Int = 0,
     val finalFailureCount: Int = 0,
     // 작성 계정의 토큰을 통신 문제로 갱신하지 못해 보내지 않은 기록 수다.
-    val waitingForAccessTokenCount: Int = 0
+    val waitingForAccessTokenCount: Int = 0,
+    val waitingForNextAttemptCount: Int = 0
 ) {
     val shouldRetry: Boolean
-        get() = retryableFailureCount > 0 || waitingForAccessTokenCount > 0
+        get() = retryableFailureCount > 0 || waitingForAccessTokenCount > 0 || waitingForNextAttemptCount > 0
 }
 
 interface OutboxReplay {
     suspend fun flushPending(policePhoneId: String, incidentId: String): OutboxReplayResult
 }
 
+enum class OutboxRequeueResult {
+    REQUEUED,
+    INCIDENT_CLOSED,
+    CLOCK_RESYNC_REQUIRED,
+    NOT_RETRYABLE
+}
+
 interface OutboxRequeue {
-    suspend fun requeue(operationId: String, reason: String)
+    suspend fun requeue(
+        operationId: String,
+        reason: String,
+        calibration: ClockSyncSnapshot? = null
+    ): OutboxRequeueResult
 }
 
 interface LocalSyncPurgeHook {
@@ -47,8 +59,12 @@ data class LocalSyncPurgeResult(
     val retainedCount: Int,
     val retainedRows: List<LocalSyncRetainedRow>,
     val orderedCleanupSteps: List<LocalSyncCleanupStep>,
-    val errorCode: String? = null
-)
+    val errorCode: String? = null,
+    val hasDeletedRecords: Boolean = false
+) {
+    val hasUnsavedRecords: Boolean
+        get() = retainedCount > 0 || hasDeletedRecords || status == "FAILED_RETRYABLE"
+}
 
 data class LocalSyncRetainedRow(
     val outboxId: String,

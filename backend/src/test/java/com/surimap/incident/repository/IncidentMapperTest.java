@@ -2,7 +2,6 @@ package com.surimap.incident.repository;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.surimap.incident.domain.IncidentImportIdempotencyRecord;
 import com.surimap.incident.domain.IncidentRecord;
 import com.surimap.incident.domain.MissingPersonRecord;
 import com.surimap.maparea.support.PostGisIntegrationTestSupport;
@@ -82,36 +81,6 @@ class IncidentMapperTest extends PostGisIntegrationTestSupport {
         assertThat(missingPerson.getImportedAt()).isEqualTo(NOW);
     }
 
-    @Test
-    @DisplayName("예약한 멱등 기록을 완료하면 결과 사건의 상태와 버전이 저장된다")
-    void complete_reserved_idempotency_record_stores_result_incident() {
-        // given: 처리 전에 멱등 키를 예약해 저장했다.
-        UUID incidentId = insertIncident();
-        String requestBodyHash = "a".repeat(64);
-        IncidentImportIdempotencyRecord record =
-                IncidentImportIdempotencyRecord.reserve(
-                        UUID.randomUUID(),
-                        "idem-1",
-                        requestBodyHash,
-                        "/api/incidents/import",
-                        "POST");
-        mapper.insertImportIdempotencyRecord(record, NOW);
-        assertThat(findIdempotencyRecord().isCompleted()).isFalse();
-
-        // when: 처리 결과로 완료한다.
-        record.complete(incidentId, "OPEN", 7L);
-        mapper.completeImportIdempotencyRecord(record, 201, "{}", NOW);
-
-        // then: 요청 내용은 그대로 두고 결과가 저장된다.
-        IncidentImportIdempotencyRecord completed = findIdempotencyRecord();
-        assertThat(completed.isCompleted()).isTrue();
-        assertThat(completed.getId()).isEqualTo(record.getId());
-        assertThat(completed.getRequestBodyHash()).isEqualTo(requestBodyHash);
-        assertThat(completed.getResultEntityId()).isEqualTo(incidentId);
-        assertThat(completed.getResultEntityStatus()).isEqualTo("OPEN");
-        assertThat(completed.getResultEntityVersion()).isEqualTo(7L);
-    }
-
     private UUID insertIncident() {
         UUID incidentId = UUID.randomUUID();
         mapper.insertIncident(
@@ -125,10 +94,5 @@ class IncidentMapperTest extends PostGisIntegrationTestSupport {
                         .build(),
                 NOW);
         return incidentId;
-    }
-
-    private IncidentImportIdempotencyRecord findIdempotencyRecord() {
-        return mapper.findImportIdempotencyRecord("idem-1", "/api/incidents/import", "POST")
-                .orElseThrow();
     }
 }

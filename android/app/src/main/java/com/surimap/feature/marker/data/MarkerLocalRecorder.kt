@@ -9,6 +9,8 @@ import com.surimap.core.marker.MarkerRepository
 import com.surimap.core.marker.PhotoAttachCommand
 import com.surimap.core.marker.PhotoUploadUrlCommand
 import com.surimap.core.marker.UpdateMarkerCommand
+import com.surimap.core.sync.EnqueueResult
+import com.surimap.core.sync.HarnessSyncStatus
 import com.surimap.core.sync.OutboxSequence
 import com.surimap.core.sync.OutboxStatus
 import com.surimap.core.sync.SyncClient
@@ -63,7 +65,10 @@ data class MarkerPhotoAttachInput(
 sealed interface MarkerWriteResult {
     data object Blocked : MarkerWriteResult
 
-    data class Enqueued(val operationId: String, val outboxId: String) : MarkerWriteResult
+    data class Rejected(val failedOutboxId: String) : MarkerWriteResult
+
+    data class Enqueued(val operationId: String, val outboxId: String, val syncStatus: HarnessSyncStatus) :
+        MarkerWriteResult
 }
 
 class MarkerLocalRecorder(
@@ -136,7 +141,7 @@ class MarkerLocalRecorder(
                 )
             )
         }
-        return result.enqueued()
+        return result.toWriteResult()
     }
 
     suspend fun updateMarker(
@@ -177,7 +182,7 @@ class MarkerLocalRecorder(
                     accountId = valid.accountId
                 )
             )
-        return result.enqueued()
+        return result.toWriteResult()
     }
 
     suspend fun deleteMarker(
@@ -211,7 +216,7 @@ class MarkerLocalRecorder(
                     accountId = valid.accountId
                 )
             )
-        return result.enqueued()
+        return result.toWriteResult()
     }
 
     suspend fun requestPhotoUploadUrl(
@@ -245,7 +250,7 @@ class MarkerLocalRecorder(
                     accountId = valid.accountId
                 )
             )
-        return result.enqueued()
+        return result.toWriteResult()
     }
 
     suspend fun attachPhoto(context: MarkerWriteContext, input: MarkerPhotoAttachInput): MarkerWriteResult {
@@ -287,18 +292,19 @@ class MarkerLocalRecorder(
                     accountId = valid.accountId
                 )
             )
-        return result.enqueued()
+        return result.toWriteResult()
     }
 
     private fun MarkerWriteContext.valid(): RequiredMarkerContext? {
         val incidentId = incidentId?.takeIf(String::isNotBlank) ?: return null
         val opId = opId?.takeIf(String::isNotBlank) ?: return null
         val policePhoneId = policePhoneId?.takeIf(String::isNotBlank) ?: return null
+        val accountId = accountId?.takeIf(String::isNotBlank) ?: return null
         return RequiredMarkerContext(
             incidentId = incidentId,
             opId = opId,
             policePhoneId = policePhoneId,
-            accountId = accountId?.takeIf(String::isNotBlank)
+            accountId = accountId
         )
     }
 
@@ -335,16 +341,17 @@ class MarkerLocalRecorder(
         }
     }
 
-    private fun com.surimap.core.sync.EnqueueResult.enqueued(): MarkerWriteResult.Enqueued = MarkerWriteResult.Enqueued(
-        operationId = operationId,
-        outboxId = outboxId
-    )
+    private fun EnqueueResult.toWriteResult(): MarkerWriteResult = if (status == OutboxStatus.FAILED_FINAL) {
+        MarkerWriteResult.Rejected(outboxId)
+    } else {
+        MarkerWriteResult.Enqueued(operationId, outboxId, harnessStatus)
+    }
 
     private data class RequiredMarkerContext(
         val incidentId: String,
         val opId: String,
         val policePhoneId: String,
-        val accountId: String?
+        val accountId: String
     )
 
     private companion object {

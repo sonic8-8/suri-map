@@ -4,7 +4,9 @@ import com.surimap.core.operationalperiod.DutyShiftRepository
 import com.surimap.core.operationalperiod.EndDutyShiftCommand
 import com.surimap.core.operationalperiod.StartDutyShiftCommand
 import com.surimap.core.sync.EnqueueResult
+import com.surimap.core.sync.HarnessSyncStatus
 import com.surimap.core.sync.OutboxSequence
+import com.surimap.core.sync.OutboxStatus
 import com.surimap.core.sync.SyncClient
 import java.time.Instant
 import java.util.UUID
@@ -20,7 +22,10 @@ data class DutyShiftWriteContext(
 sealed interface DutyShiftWriteResult {
     data object Blocked : DutyShiftWriteResult
 
-    data class Enqueued(val operationId: String, val outboxId: String) : DutyShiftWriteResult
+    data class Rejected(val failedOutboxId: String) : DutyShiftWriteResult
+
+    data class Enqueued(val operationId: String, val outboxId: String, val syncStatus: HarnessSyncStatus) :
+        DutyShiftWriteResult
 }
 
 class DutyShiftLocalRecorder(
@@ -49,10 +54,10 @@ class DutyShiftLocalRecorder(
                     clientTs = clientTs,
                     clockOffsetMs = clockOffsetMs(),
                     clockSyncedAt = clockSyncedAt(),
-                    accountId = context.accountId?.takeIf(String::isNotBlank)
+                    accountId = valid.accountId
                 )
             )
-        return result.enqueued()
+        return result.toWriteResult()
     }
 
     suspend fun end(context: DutyShiftWriteContext, memo: String? = null): DutyShiftWriteResult {
@@ -73,20 +78,22 @@ class DutyShiftLocalRecorder(
                     memo = memo?.trim()?.takeIf(String::isNotBlank),
                     clockOffsetMs = clockOffsetMs(),
                     clockSyncedAt = clockSyncedAt(),
-                    accountId = context.accountId?.takeIf(String::isNotBlank)
+                    accountId = valid.accountId
                 )
             )
-        return result.enqueued()
+        return result.toWriteResult()
     }
 
     private fun DutyShiftWriteContext.validForStart(): RequiredDutyShiftStartContext? {
         val incidentId = incidentId?.takeIf(String::isNotBlank) ?: return null
         val opId = opId?.takeIf(String::isNotBlank) ?: return null
         val policePhoneId = policePhoneId?.takeIf(String::isNotBlank) ?: return null
+        val accountId = accountId?.takeIf(String::isNotBlank) ?: return null
         return RequiredDutyShiftStartContext(
             incidentId = incidentId,
             opId = opId,
-            policePhoneId = policePhoneId
+            policePhoneId = policePhoneId,
+            accountId = accountId
         )
     }
 
@@ -95,29 +102,34 @@ class DutyShiftLocalRecorder(
         val opId = opId?.takeIf(String::isNotBlank) ?: return null
         val dutyShiftId = dutyShiftId?.takeIf(String::isNotBlank) ?: return null
         val policePhoneId = policePhoneId?.takeIf(String::isNotBlank) ?: return null
+        val accountId = accountId?.takeIf(String::isNotBlank) ?: return null
         return RequiredDutyShiftEndContext(
             incidentId = incidentId,
             opId = opId,
             dutyShiftId = dutyShiftId,
-            policePhoneId = policePhoneId
+            policePhoneId = policePhoneId,
+            accountId = accountId
         )
     }
 
-    private fun EnqueueResult.enqueued(): DutyShiftWriteResult.Enqueued = DutyShiftWriteResult.Enqueued(
-        operationId = operationId,
-        outboxId = outboxId
-    )
+    private fun EnqueueResult.toWriteResult(): DutyShiftWriteResult = if (status == OutboxStatus.FAILED_FINAL) {
+        DutyShiftWriteResult.Rejected(outboxId)
+    } else {
+        DutyShiftWriteResult.Enqueued(operationId, outboxId, harnessStatus)
+    }
 
     private data class RequiredDutyShiftStartContext(
         val incidentId: String,
         val opId: String,
-        val policePhoneId: String
+        val policePhoneId: String,
+        val accountId: String
     )
 
     private data class RequiredDutyShiftEndContext(
         val incidentId: String,
         val opId: String,
         val dutyShiftId: String,
-        val policePhoneId: String
+        val policePhoneId: String,
+        val accountId: String
     )
 }

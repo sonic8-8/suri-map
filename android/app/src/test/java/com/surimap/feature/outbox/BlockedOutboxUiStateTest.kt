@@ -1,6 +1,7 @@
 package com.surimap.feature.outbox
 
 import com.surimap.feature.outbox.ui.BlockedOutboxReason
+import com.surimap.feature.outbox.ui.BlockedOutboxRetryNotice
 import com.surimap.feature.outbox.ui.BlockedOutboxUiState
 import java.io.File
 import org.junit.Assert.assertEquals
@@ -66,13 +67,35 @@ class BlockedOutboxUiStateTest {
     }
 
     @Test
+    fun retryNoticesUseAgreedCopy() {
+        // when
+        val messages = BlockedOutboxRetryNotice.entries.associate { it to it.message }
+
+        // then
+        assertEquals(
+            mapOf(
+                BlockedOutboxRetryNotice.Requeued to "다시 보내기를 시작했습니다.",
+                BlockedOutboxRetryNotice.WaitingForConnection to
+                    "서버 응답을 확인하지 못했습니다. 연결되면 다시 보냅니다.",
+                BlockedOutboxRetryNotice.IncidentClosed to "종료된 사건이라 다시 보낼 수 없습니다.",
+                BlockedOutboxRetryNotice.ClockResyncRequired to "통신이 연결된 뒤 다시 시도해 주세요.",
+                BlockedOutboxRetryNotice.LoginRequired to "다시 로그인한 뒤 시도해 주세요.",
+                BlockedOutboxRetryNotice.ServerRejected to "서버가 요청을 거절했습니다. IT 부서에 알려 주세요.",
+                BlockedOutboxRetryNotice.AlreadyHandled to "이미 전송을 기다리거나 처리된 기록입니다."
+            ),
+            messages
+        )
+    }
+
+    @Test
     fun appBlockedOutboxRouteUsesRoomDiagnosticsAndRequeueApiInsteadOfSampleState() {
         val source = File("src/main/java/com/surimap/ui/SuriMapApp.kt").readText()
 
         assertTrue(source.contains("BlockedOutboxStateLoader"))
         assertTrue(source.contains("RoomOutboxRequeue"))
-        assertTrue(source.contains("OutboxRequeueNetworkRequest"))
-        assertTrue(source.contains("requeueClient.requeue"))
+        assertTrue(source.contains("requestRequeue = requeueClient::requeue"))
+        assertTrue(source.contains("retryNotice = blockedOutboxRetry.retry(item.operationId)"))
+        assertTrue(source.contains("retryNotice = retryNotice"))
         assertFalse(source.contains("BlockedOutboxRouteScreen(onBack"))
     }
 }

@@ -64,10 +64,10 @@ app/src/main/java/com/surimap/
 - 현장 write는 로컬 저장을 먼저 하고 Outbox replay로 서버 동기화한다.
 - 서버 write를 재시도할 때 같은 요청의 idempotency key를 보존한다.
 - 서버 전송 실패를 로컬 기록 실패로 취급하지 않는다.
-- 서버 ack 전 로컬 원본을 삭제하지 않는다.
+- 서버 ack 전에는 로컬 원본을 유지한다. 단, 409 `incident_closed`로 거절된 기록만 예외로 삭제한다.
 - WorkManager는 네트워크 복구, retry, purge cleanup을 담당한다.
 - Partial success를 표현하고 성공 항목만 ack 처리한다.
-- 사건 종료 후에는 새 flush/requeue를 시작하지 않고, acked 항목만 purge 대상으로 삼는다.
+- 사건 종료 처리에서는 사건 종료 전 미전송 기록을 한 번 flush한다. acked 기록은 purge한다. 409 `incident_closed`로 거절된 기록은 삭제한다. 단, 사건 종료 뒤 남긴 새 기록은 전송하지 않는다.
 
 Outbox 상태와 전이 조건은 `app/src/main/java/com/surimap/core/sync/OutboxStateMachine.kt`와 관련 테스트에서 확인한다.
 
@@ -86,7 +86,7 @@ Outbox 상태와 전이 조건은 `app/src/main/java/com/surimap/core/sync/Outbo
 - 현장 마커 생성은 앱 전용이다.
 - Marker type은 서버·앱이 함께 사용하는 값을 보존한다: `CLUE`, `PERSON_FOUND`, `FIELD_CONDITION`, `SUPPORT_REQUEST`, `NOTE`.
 - 지원 요청 type은 `DRONE`, `POLICE_DOG`, `OTHER`만 사용한다.
-- 사진은 마커 생성/첨부 흐름에서만 다룬다. 업로드 성공 전 로컬 원본을 삭제하지 않는다.
+- 사진은 마커 생성/첨부 흐름에서만 다룬다. 업로드 성공 전에는 로컬 원본을 유지한다. 단, 409 `incident_closed`로 거절된 기록에 이어진 사진 파일과 업로드 작업만 예외로 삭제한다.
 - 사진 제한은 마커당 10장, 파일당 10MB 기준이다.
 
 ## Package / Map

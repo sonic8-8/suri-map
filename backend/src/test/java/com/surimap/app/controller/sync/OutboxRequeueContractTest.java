@@ -1,4 +1,4 @@
-package com.surimap.sync.outbox;
+package com.surimap.app.controller.sync;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.is;
@@ -12,7 +12,7 @@ import com.surimap.common.auth.AccountType;
 import com.surimap.common.auth.Channel;
 import com.surimap.common.auth.OrganizationType;
 import com.surimap.common.auth.Role;
-import com.surimap.policephone.PolicePhoneDbFixtureSupport;
+import com.surimap.maparea.support.PostGisIntegrationTestSupport;
 import com.surimap.support.auth.WithMockAccount;
 import java.time.Clock;
 import java.time.Instant;
@@ -20,25 +20,24 @@ import java.time.ZoneId;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 import org.springframework.http.MediaType;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
-@SpringBootTest
 @AutoConfigureMockMvc
-@ActiveProfiles("test")
 @DisplayName("L4-T07D Outbox requeue diagnostics contract")
-class OutboxRequeueContractTest {
+class OutboxRequeueContractTest extends PostGisIntegrationTestSupport {
+
+    private static final String FORMERLY_HARDCODED_CLOSED_INCIDENT_ID =
+            "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaa0012";
 
     @Autowired private MockMvc mockMvc;
-    @Autowired private JdbcTemplate jdbcTemplate;
 
     @TestConfiguration
     static class FixedClockConfig {
@@ -51,8 +50,64 @@ class OutboxRequeueContractTest {
     }
 
     @BeforeEach
-    void ensureS1_2GuardFixtures() {
-        PolicePhoneDbFixtureSupport.ensureGuardFixtures(jdbcTemplate);
+    void seedIncidents() {
+        jdbcTemplate.execute("TRUNCATE TABLE incident CASCADE");
+        insertIncident(OutboxRetryDiagnosticsFixtures.INCIDENT_ID, "OPEN");
+        insertIncident(FORMERLY_HARDCODED_CLOSED_INCIDENT_ID, "OPEN");
+        insertIncident(OutboxRetryDiagnosticsFixtures.CLOSED_INCIDENT_ID, "CLOSED");
+    }
+
+    @Test
+    @WithMockAccount(policePhoneId = OutboxRetryDiagnosticsFixtures.ASSIGNED_AUTH_POLICE_PHONE_ID)
+    @DisplayName("예전에 서버 코드에 종료 사건으로 적혀 있던 사건 ID라도 진행 중인 사건이면 재요청이 접수된다")
+    void requeue_for_open_incident_is_not_rejected_by_incident_id() throws Exception {
+        mockMvc.perform(
+                        post(OutboxRetryDiagnosticsFixtures.API_PATH)
+                                .header(
+                                        OutboxRetryDiagnosticsFixtures.POLICE_PHONE_HEADER,
+                                        OutboxRetryDiagnosticsFixtures
+                                                .ASSIGNED_AUTH_POLICE_PHONE_ID)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(
+                                        OutboxRetryDiagnosticsFixtures.NETWORK_RESTORED_REQUEUE
+                                                .json()
+                                                .replace(
+                                                        OutboxRetryDiagnosticsFixtures.INCIDENT_ID,
+                                                        FORMERLY_HARDCODED_CLOSED_INCIDENT_ID)))
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.accepted", is(true)));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "operationId, ''",
+        "incidentId, ''",
+        "incidentId, inc-precinct-closed-001",
+        "reason, ''",
+        "clientTs, ''",
+        "clientTs, 오늘",
+        "clockSyncedAt, 오늘"
+    })
+    @WithMockAccount(policePhoneId = OutboxRetryDiagnosticsFixtures.ASSIGNED_AUTH_POLICE_PHONE_ID)
+    @DisplayName("필수 값이 비었거나 사건 ID, 시각 형식이 틀린 재요청은 400으로 거절된다")
+    void requeue_with_invalid_input_returns_bad_request(String field, String value)
+            throws Exception {
+        String body =
+                OutboxRetryDiagnosticsFixtures.NETWORK_RESTORED_REQUEUE
+                        .json()
+                        .replaceFirst(
+                                "\"" + field + "\": \"[^\"]*\"",
+                                "\"" + field + "\": \"" + value + "\"");
+
+        mockMvc.perform(
+                        post(OutboxRetryDiagnosticsFixtures.API_PATH)
+                                .header(
+                                        OutboxRetryDiagnosticsFixtures.POLICE_PHONE_HEADER,
+                                        OutboxRetryDiagnosticsFixtures
+                                                .ASSIGNED_AUTH_POLICE_PHONE_ID)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(body))
+                .andExpect(status().isBadRequest());
     }
 
     @Test
@@ -182,7 +237,9 @@ class OutboxRequeueContractTest {
                                         OutboxRetryDiagnosticsFixtures.NETWORK_RESTORED_REQUEUE
                                                 .json()))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error", is("police_phone_required")));
+                .andExpect(jsonPath("$.error", is("police_phone_required")))
+                .andExpect(jsonPath("$.retryable", is(false)))
+                .andExpect(jsonPath("$.outboxStatus").doesNotExist());
     }
 
     @Test
@@ -219,5 +276,19 @@ class OutboxRequeueContractTest {
                 .andExpect(status().isAccepted())
                 .andExpect(jsonPath("$.accepted", is(true)))
                 .andExpect(jsonPath("$.outboxStatus", is("PENDING")));
+    }
+
+    private void insertIncident(String incidentId, String status) {
+        jdbcTemplate.update(
+                """
+        INSERT INTO incident (
+          id, source_incident_id, title, status, opened_at, closed_at, version, created_at, updated_at
+        )
+        VALUES (?::uuid, gen_random_uuid(), 'Outbox requeue incident', ?, NOW(),
+                CASE WHEN ? = 'CLOSED' THEN NOW() END, 1, NOW(), NOW())
+        """,
+                incidentId,
+                status,
+                status);
     }
 }

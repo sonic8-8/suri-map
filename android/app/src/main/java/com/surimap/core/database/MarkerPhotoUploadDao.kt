@@ -87,6 +87,18 @@ interface MarkerPhotoUploadDao {
     )
     suspend fun findAcked(): List<MarkerPhotoUploadEntity>
 
+    @Query(
+        """
+        SELECT * FROM marker_photo_upload
+        WHERE outbox_id = :outboxId
+          OR (
+            purpose = 'CREATE'
+            AND marker_id IN (SELECT local_marker_id FROM local_marker WHERE outbox_id = :outboxId)
+          )
+        """
+    )
+    suspend fun findByOutboxId(outboxId: String): List<MarkerPhotoUploadEntity>
+
     // 사용자가 재시도해 키가 바뀌었으면 앞선 실행의 결과는 저장되지 않는다.
     @Query(
         """

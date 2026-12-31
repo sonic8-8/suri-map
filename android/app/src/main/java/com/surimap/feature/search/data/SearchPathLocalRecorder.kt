@@ -6,7 +6,10 @@ import com.surimap.core.path.PathPoint
 import com.surimap.core.path.SearchPathLifecycleAction
 import com.surimap.core.path.SearchPathRepository
 import com.surimap.core.path.StartSearchPathCommand
+import com.surimap.core.sync.EnqueueResult
+import com.surimap.core.sync.HarnessSyncStatus
 import com.surimap.core.sync.OutboxSequence
+import com.surimap.core.sync.OutboxStatus
 import com.surimap.core.sync.SyncClient
 import java.time.Instant
 import java.util.UUID
@@ -21,9 +24,22 @@ data class SearchPathWriteContext(
 sealed interface SearchPathWriteResult {
     data object Blocked : SearchPathWriteResult
 
-    data class Enqueued(val operationId: String, val outboxId: String, val entityId: String? = null) :
-        SearchPathWriteResult
+    data class Rejected(val failedOutboxId: String) : SearchPathWriteResult
+
+    data class Enqueued(
+        val operationId: String,
+        val outboxId: String,
+        val syncStatus: HarnessSyncStatus,
+        val entityId: String
+    ) : SearchPathWriteResult
 }
+
+internal fun EnqueueResult.toSearchPathWriteResult(entityId: String): SearchPathWriteResult =
+    if (status == OutboxStatus.FAILED_FINAL) {
+        SearchPathWriteResult.Rejected(outboxId)
+    } else {
+        SearchPathWriteResult.Enqueued(operationId, outboxId, harnessStatus, entityId)
+    }
 
 class SearchPathLocalRecorder(
     syncClient: SyncClient,
@@ -58,11 +74,7 @@ class SearchPathLocalRecorder(
                     clockSyncedAt = clockSyncedAt()
                 )
             )
-        return SearchPathWriteResult.Enqueued(
-            operationId = result.operationId,
-            outboxId = result.outboxId,
-            entityId = searchPathId
-        )
+        return result.toSearchPathWriteResult(entityId = searchPathId)
     }
 
     suspend fun appendBatch(
@@ -92,11 +104,7 @@ class SearchPathLocalRecorder(
                     clockSyncedAt = clockSyncedAt()
                 )
             )
-        return SearchPathWriteResult.Enqueued(
-            operationId = result.operationId,
-            outboxId = result.outboxId,
-            entityId = pathId
-        )
+        return result.toSearchPathWriteResult(entityId = pathId)
     }
 
     suspend fun end(context: SearchPathWriteContext, searchPathId: String?): SearchPathWriteResult = patchLifecycle(
@@ -160,11 +168,7 @@ class SearchPathLocalRecorder(
                     clockSyncedAt = clockSyncedAt()
                 )
             )
-        return SearchPathWriteResult.Enqueued(
-            operationId = result.operationId,
-            outboxId = result.outboxId,
-            entityId = pathId
-        )
+        return result.toSearchPathWriteResult(entityId = pathId)
     }
 
     private fun SearchPathWriteContext.valid(): RequiredSearchPathContext? {

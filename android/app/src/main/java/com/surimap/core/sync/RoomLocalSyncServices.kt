@@ -8,18 +8,24 @@ import com.surimap.core.database.OutboxEntity
 import com.surimap.core.database.SearchRecordingStateDao
 import com.surimap.core.database.SearchRecordingStateEntity
 import com.surimap.core.database.SuriMapDatabase
+import com.surimap.feature.marker.data.MarkerPhotoUploadStore
 import java.time.Instant
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.roundToLong
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
 
 private const val POST_CLOSE_REQUEUE_REJECTED = "post_close_requeue_rejected"
+private const val CLOCK_SKEW_EXCEEDED_AFTER_RESYNC = "clock_skew_exceeded_after_resync"
 private const val LOCAL_INCIDENT_CLOSED_PATH = "/_local/incident-closed"
 private const val OUTBOX_RETRY_BASE_DELAY_MS = 10_000L
 private const val OUTBOX_RETRY_MAX_DELAY_MS = 300_000L
 private const val OUTBOX_RETRY_MAX_ATTEMPTS = 8
 private const val OUTBOX_RETRY_MAX_AGE_MS = 86_400_000L
 private const val OUTBOX_STALE_SENDING_AFTER_MS = 60_000L
+private val incidentsWithDeletedRecords: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
 class RoomSyncClient(private val database: SuriMapDatabase) : SyncClient {
     private val outboxDao = database.outboxDao()
@@ -239,6 +245,7 @@ class RoomSyncClient(private val database: SuriMapDatabase) : SyncClient {
 class RoomOutboxReplay(
     private val outboxDao: OutboxDao,
     private val senderForAuthor: suspend (authorAccountId: String?) -> AuthorOutboxSender,
+    private val photoUploads: MarkerPhotoUploadStore?,
     private val idempotencyReplayGate: InMemoryIdempotencyReplayGate = InMemoryIdempotencyReplayGate(),
     private val accessRepairAvailable: () -> Boolean = { false },
     private val enableRetryJitter: Boolean = false,
@@ -255,6 +262,7 @@ class RoomOutboxReplay(
     ) : this(
         outboxDao = outboxDao,
         senderForAuthor = { AuthorOutboxSender.Ready(sender) },
+        photoUploads = null,
         idempotencyReplayGate = idempotencyReplayGate,
         accessRepairAvailable = accessRepairAvailable,
         enableRetryJitter = enableRetryJitter,
@@ -262,8 +270,13 @@ class RoomOutboxReplay(
     )
 
     private val staleClockSyncAfterMs = 300_000L
+    private val unsentStatuses =
+        listOf(OutboxStatus.PENDING.name, OutboxStatus.SENDING.name, OutboxStatus.FAILED_RETRYABLE.name)
 
-    override suspend fun flushPending(policePhoneId: String, incidentId: String): OutboxReplayResult {
+    override suspend fun flushPending(policePhoneId: String, incidentId: String): OutboxReplayResult =
+        replayLock.withLock { flushPendingInOrder(policePhoneId, incidentId) }
+
+    private suspend fun flushPendingInOrder(policePhoneId: String, incidentId: String): OutboxReplayResult {
         val now = nowMillis()
         outboxDao.rejectPostCloseRows(incidentId, policePhoneId)
         outboxDao.requeueStaleSendingRows(
@@ -303,17 +316,10 @@ class RoomOutboxReplay(
                 blockedAuthors += row.authorAccountId
                 continue
             }
-            attemptedCount += 1
 
             if (row.incidentClosedAt != null && row.clientRequestedAt > row.incidentClosedAt) {
-                outboxDao.upsert(
-                    row.copy(
-                        idempotencyStatus = OutboxStatus.FAILED_FINAL.name,
-                        localMirrorStatus = HarnessSyncStatus.FAILED.name,
-                        nextAttemptAt = null,
-                        lastError = POST_CLOSE_REQUEUE_REJECTED
-                    )
-                )
+                saveFailure(row.outboxId, OutboxStatus.FAILED_FINAL, POST_CLOSE_REQUEUE_REJECTED, now)
+                attemptedCount += 1
                 finalFailureCount += 1
                 continue
             }
@@ -328,17 +334,22 @@ class RoomOutboxReplay(
                 nextAttemptAt = null,
                 attemptCount = row.attemptCount + 1
             )
-            outboxDao.upsert(sending)
+            val started =
+                outboxDao.startSendingIfUnchanged(
+                    outboxId = row.outboxId,
+                    readStatus = row.idempotencyStatus,
+                    readAttemptCount = row.attemptCount,
+                    sendingStatus = sending.idempotencyStatus,
+                    now = now
+                )
+            if (started == 0) {
+                continue
+            }
+            attemptedCount += 1
 
             when (idempotencyReplayGate.reserve(sending.idempotencyKey, sending.requestBodyHash)) {
                 IdempotencyReplayDecision.MISMATCH -> {
-                    outboxDao.upsert(
-                        sending.copy(
-                            idempotencyStatus = OutboxStatus.FAILED_FINAL.name,
-                            localMirrorStatus = HarnessSyncStatus.FAILED.name,
-                            lastError = "idempotency_mismatch"
-                        )
-                    )
+                    saveFailure(sending.outboxId, OutboxStatus.FAILED_FINAL, "idempotency_mismatch", now)
                     finalFailureCount += 1
                 }
 
@@ -358,55 +369,34 @@ class RoomOutboxReplay(
                         SendResult.RETRYABLE_FAILURE -> {
                             val retryableError = sender.retryableFailureErrorCode() ?: "network_unavailable"
                             if (isAccessRepairRequired(retryableError)) {
-                                outboxDao.upsert(
-                                    sending.copy(
-                                        idempotencyStatus = OutboxStatus.FAILED_RETRYABLE.name,
-                                        localMirrorStatus = HarnessSyncStatus.FAILED.name,
-                                        nextAttemptAt = null,
-                                        lastError = retryableError
-                                    )
-                                )
-                                markLocalMirrorFailed(sending.outboxId, now)
+                                saveFailure(sending.outboxId, OutboxStatus.FAILED_RETRYABLE, retryableError, now)
                                 accessRepairRequiredCount += 1
                             } else if (retryLimitReached(sending, now)) {
-                                outboxDao.upsert(
-                                    sending.copy(
-                                        idempotencyStatus = OutboxStatus.FAILED_FINAL.name,
-                                        localMirrorStatus = HarnessSyncStatus.FAILED.name,
-                                        nextAttemptAt = null,
-                                        lastError = retryableError
-                                    )
-                                )
-                                markLocalMirrorFailed(sending.outboxId, now)
+                                saveFailure(sending.outboxId, OutboxStatus.FAILED_FINAL, retryableError, now)
                                 finalFailureCount += 1
                             } else {
-                                outboxDao.upsert(
-                                    sending.copy(
-                                        idempotencyStatus = OutboxStatus.FAILED_RETRYABLE.name,
-                                        localMirrorStatus = HarnessSyncStatus.FAILED.name,
-                                        nextAttemptAt = if (sending.incidentClosedAt == null) {
-                                            now + retryDelayMs(sending, sender.retryAfterDelayMs())
-                                        } else {
-                                            null
-                                        },
-                                        lastError = retryableError
-                                    )
+                                saveFailure(
+                                    outboxId = sending.outboxId,
+                                    status = OutboxStatus.FAILED_RETRYABLE,
+                                    lastError = retryableError,
+                                    now = now,
+                                    nextAttemptAt = if (sending.incidentClosedAt == null) {
+                                        now + retryDelayMs(sending, sender.retryAfterDelayMs())
+                                    } else {
+                                        null
+                                    }
                                 )
-                                markLocalMirrorFailed(sending.outboxId, now)
                                 retryableFailureCount += 1
                             }
                         }
 
                         SendResult.FINAL_FAILURE -> {
-                            outboxDao.upsert(
-                                sending.copy(
-                                    idempotencyStatus = OutboxStatus.FAILED_FINAL.name,
-                                    localMirrorStatus = HarnessSyncStatus.FAILED.name,
-                                    nextAttemptAt = null,
-                                    lastError = sender.finalFailureErrorCode() ?: "invalid_payload"
-                                )
-                            )
-                            markLocalMirrorFailed(sending.outboxId, now)
+                            val finalError = sender.finalFailureErrorCode() ?: "invalid_payload"
+                            if (finalError == "incident_closed") {
+                                deleteRejectedRecord(sending.outboxId, incidentId)
+                            } else {
+                                saveFailure(sending.outboxId, OutboxStatus.FAILED_FINAL, finalError, now)
+                            }
                             finalFailureCount += 1
                         }
                     }
@@ -419,7 +409,9 @@ class RoomOutboxReplay(
             retryableFailureCount = retryableFailureCount,
             accessRepairRequiredCount = accessRepairRequiredCount,
             finalFailureCount = finalFailureCount,
-            waitingForAccessTokenCount = waitingForAccessTokenCount
+            waitingForAccessTokenCount = waitingForAccessTokenCount,
+            waitingForNextAttemptCount =
+            outboxDao.countRowsWaitingForNextAttempt(incidentId, policePhoneId, now, staleClockSyncAfterMs)
         )
     }
 
@@ -484,13 +476,14 @@ class RoomOutboxReplay(
         errorCode in setOf("police_phone_required", "http_401")
 
     private suspend fun persistAck(row: OutboxEntity, serverAckTs: Long) {
-        outboxDao.upsert(
-            row.copy(
-                idempotencyStatus = OutboxStatus.ACKED.name,
-                localMirrorStatus = HarnessSyncStatus.SYNCED.name,
-                serverAckTs = serverAckTs,
-                lastError = null
-            )
+        outboxDao.updateDeliveryState(
+            outboxId = row.outboxId,
+            status = OutboxStatus.ACKED.name,
+            localMirrorStatus = HarnessSyncStatus.SYNCED.name,
+            nextAttemptAt = null,
+            serverAckTs = serverAckTs,
+            lastError = null,
+            replaceableStatuses = unsentStatuses + OutboxStatus.FAILED_FINAL.name
         )
         outboxDao.markLocalMarkerSyncStatusByOutboxId(
             outboxId = row.outboxId,
@@ -500,57 +493,105 @@ class RoomOutboxReplay(
         outboxDao.deleteLocalWriteDraftByOutboxId(row.outboxId)
     }
 
-    private suspend fun markLocalMirrorFailed(outboxId: String, updatedAtMillis: Long) {
-        outboxDao.markLocalMarkerSyncStatusByOutboxId(
-            outboxId = outboxId,
-            syncStatus = HarnessSyncStatus.FAILED.name,
-            updatedAtMillis = updatedAtMillis
-        )
+    private suspend fun deleteRejectedRecord(outboxId: String, incidentId: String) {
+        val deleteRecord = suspend {
+            outboxDao.deleteUnsentRecord(outboxId, unsentStatuses) { incidentsWithDeletedRecords += incidentId }
+        }
+        photoUploads?.deleteWithRecord(outboxId, deleteRecord) ?: deleteRecord()
+    }
+
+    private suspend fun saveFailure(
+        outboxId: String,
+        status: OutboxStatus,
+        lastError: String,
+        now: Long,
+        nextAttemptAt: Long? = null
+    ) {
+        val saved =
+            outboxDao.updateDeliveryState(
+                outboxId = outboxId,
+                status = status.name,
+                localMirrorStatus = HarnessSyncStatus.FAILED.name,
+                nextAttemptAt = nextAttemptAt,
+                serverAckTs = null,
+                lastError = lastError,
+                replaceableStatuses = unsentStatuses
+            )
+        if (saved > 0) {
+            outboxDao.markLocalMarkerSyncStatusByOutboxId(outboxId, HarnessSyncStatus.FAILED.name, now)
+        }
+    }
+
+    private companion object {
+        val replayLock = Mutex()
     }
 }
 
 class RoomOutboxRequeue(private val outboxDao: OutboxDao) : OutboxRequeue {
     private val staleClockSyncAfterMs = 300_000L
 
-    override suspend fun requeue(operationId: String, reason: String) {
-        val row = outboxDao.findByOperationId(operationId) ?: return
-        if (row.idempotencyStatus != OutboxStatus.FAILED_RETRYABLE.name) {
-            return
+    override suspend fun requeue(
+        operationId: String,
+        reason: String,
+        calibration: ClockSyncSnapshot?
+    ): OutboxRequeueResult {
+        val saved = outboxDao.findByOperationId(operationId) ?: return OutboxRequeueResult.NOT_RETRYABLE
+        if (saved.idempotencyStatus != OutboxStatus.FAILED_RETRYABLE.name) {
+            return OutboxRequeueResult.NOT_RETRYABLE
         }
-        val now = System.currentTimeMillis()
-
-        if (isPostCloseRow(row)) {
-            outboxDao.upsert(
-                row.copy(
+        if (isPostCloseRow(saved)) {
+            val rejected =
+                saved.copy(
                     idempotencyStatus = OutboxStatus.FAILED_FINAL.name,
                     localMirrorStatus = HarnessSyncStatus.FAILED.name,
                     nextAttemptAt = null,
                     lastError = POST_CLOSE_REQUEUE_REJECTED
                 )
-            )
-            return
+            return saveIfStillRetryable(rejected, OutboxRequeueResult.INCIDENT_CLOSED)
         }
 
+        val now = System.currentTimeMillis()
+        val row =
+            saved.copy(
+                clockOffsetMs = calibration?.clockOffsetMs ?: saved.clockOffsetMs,
+                clockSyncedAt = calibration?.clockSyncedAt?.toEpochMilli() ?: saved.clockSyncedAt
+            )
+
         if (isClockStale(row)) {
-            outboxDao.upsert(
+            val waitingForClock =
                 row.copy(
                     idempotencyStatus = OutboxStatus.FAILED_RETRYABLE.name,
                     localMirrorStatus = HarnessSyncStatus.FAILED.name,
                     nextAttemptAt = now + 10_000L,
-                    lastError = "clock_skew_exceeded_after_resync"
+                    lastError = CLOCK_SKEW_EXCEEDED_AFTER_RESYNC
                 )
-            )
-            return
+            return saveIfStillRetryable(waitingForClock, OutboxRequeueResult.CLOCK_RESYNC_REQUIRED)
         }
 
-        outboxDao.upsert(
+        val requeued =
             row.copy(
                 idempotencyStatus = OutboxStatus.PENDING.name,
                 localMirrorStatus = HarnessSyncStatus.PENDING_SEND.name,
                 nextAttemptAt = now,
-                lastError = row.lastError ?: reason
+                lastError = row.lastError?.takeUnless { it == CLOCK_SKEW_EXCEEDED_AFTER_RESYNC } ?: reason
             )
-        )
+        return saveIfStillRetryable(requeued, OutboxRequeueResult.REQUEUED)
+    }
+
+    private suspend fun saveIfStillRetryable(row: OutboxEntity, result: OutboxRequeueResult): OutboxRequeueResult {
+        val saved =
+            outboxDao.updateDeliveryState(
+                outboxId = row.outboxId,
+                status = row.idempotencyStatus,
+                localMirrorStatus = row.localMirrorStatus,
+                nextAttemptAt = row.nextAttemptAt,
+                serverAckTs = row.serverAckTs,
+                lastError = row.lastError,
+                replaceableStatuses = listOf(OutboxStatus.FAILED_RETRYABLE.name),
+                clockOffsetMs = row.clockOffsetMs,
+                clockSyncedAt = row.clockSyncedAt
+            )
+        return if (saved > 0) result else OutboxRequeueResult.NOT_RETRYABLE
     }
 
     suspend fun diagnosticsForOperation(operationId: String): OutboxDiagnosticsView? {
@@ -594,7 +635,8 @@ class LocalSyncPurgeHookAdapter(
             retainedCount = retainedRows.size,
             retainedRows = retainedRows,
             orderedCleanupSteps = cleanupSteps(hasRetainedRows = retainedRows.isNotEmpty()),
-            errorCode = null
+            errorCode = null,
+            hasDeletedRecords = incidentId in incidentsWithDeletedRecords
         )
     } catch (exception: RuntimeException) {
         LocalSyncPurgeResult(

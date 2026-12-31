@@ -171,6 +171,7 @@ class MarkerPhotoUploader(
             outboxDao.findByIdempotencyKey("idem-$operationId")?.outboxId
                 ?: when (val result = attachPhoto(upload, operationId)) {
                     is MarkerWriteResult.Enqueued -> result.outboxId
+                    is MarkerWriteResult.Rejected -> result.failedOutboxId
                     MarkerWriteResult.Blocked -> return fail(upload)
                 }
         dao.linkAttachRequest(upload.uploadId, upload.uploadUrlKey, outboxId)

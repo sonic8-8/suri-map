@@ -24,6 +24,7 @@ import com.surimap.incident.event.IncidentClosedEvent;
 import com.surimap.incident.event.IncidentEventPublisherPort;
 import com.surimap.incident.lifecycle.IncidentLifecycleGuardException;
 import com.surimap.support.auth.WithMockAccount;
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.OffsetDateTime;
@@ -46,6 +47,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.RequestBuilder;
 
 @SpringBootTest
 @ActiveProfiles("test")
@@ -72,6 +74,7 @@ class IncidentCloseCommandContractTest {
     private static final String SOURCE_INCIDENT_ID = "00000000-0000-0000-0000-000000000001";
     private static final String COMMANDER_ACCOUNT_ID = "11111111-1111-1111-1111-111111110010";
     private static final Instant CLOSED_AT = Instant.parse("2026-04-28T01:45:00Z");
+    private static final String CLOSE_REQUEST_PATH = "/api/incidents/" + INCIDENT_ID + "/close";
 
     @Autowired private MockMvc mockMvc;
 
@@ -249,6 +252,116 @@ class IncidentCloseCommandContractTest {
         assertThat(singleString("SELECT status FROM \"incident\" WHERE id = ?")).isEqualTo("OPEN");
         assertThat(missingPersonCount()).isEqualTo(1);
         verify(incidentEventPublisher, never()).publishIncidentClosed(any());
+    }
+
+    @Test
+    @WithMockAccount(
+            accountType = AccountType.TEAM,
+            organizationType = OrganizationType.MISSING_TEAM,
+            channel = Channel.WEB,
+            accountId = COMMANDER_ACCOUNT_ID,
+            roles = {Role.MISSING_TEAM_COMMANDER})
+    @DisplayName("같은 Idempotency-Key로 다시 종료해도 상태와 버전이 같고 멱등 기록에는 요청 계정 없이 사건 결과가 저장된다")
+    void close_with_same_idempotency_key_replays_and_stores_result_without_requester_account()
+            throws Exception {
+        for (int request = 0; request < 2; request++) {
+            mockMvc.perform(closeRequest("idem-close-stored"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.status", is("CLOSED")))
+                    .andExpect(jsonPath("$.version", is(2)));
+        }
+
+        Integer stored =
+                jdbc.queryForObject(
+                        """
+                        SELECT COUNT(*) FROM idempotency_record
+                        WHERE id = ? AND incident_id = ? AND result_entity_id = ?
+                          AND idempotency_key = 'idem-close-stored'
+                          AND request_path = ?
+                          AND request_method = 'POST'
+                          AND client_operation_id IS NULL
+                          AND requester_account_id IS NULL
+                          AND idempotency_status = 'COMPLETED'
+                          AND response_status_code = 200
+                          AND CAST(response_body_json AS VARCHAR) = ?
+                          AND response_content_type IS NULL
+                          AND response_body_format_version = 1
+                          AND result_entity_type = 'incident'
+                          AND result_entity_status = 'CLOSED'
+                          AND result_entity_version = 2
+                          AND result_entity_sequence IS NULL
+                          AND replay_recovered = FALSE
+                          AND created_at = ? AND updated_at = ?
+                        """,
+                        Integer.class,
+                        closeIdempotencyRecordId("idem-close-stored"),
+                        INCIDENT_ID.toString(),
+                        INCIDENT_ID.toString(),
+                        CLOSE_REQUEST_PATH,
+                        "{\"id\":\""
+                                + INCIDENT_ID
+                                + "\",\"incidentId\":\""
+                                + INCIDENT_ID
+                                + "\",\"status\":\"CLOSED\",\"version\":2,\"closedAt\":\""
+                                + CLOSED_AT
+                                + "\",\"writeDisabledReason\":\"incident_closed\"}",
+                        CLOSED_AT,
+                        CLOSED_AT);
+        assertThat(stored).isEqualTo(1);
+        verify(incidentEventPublisher).publishIncidentClosed(any());
+    }
+
+    @Test
+    @WithMockAccount(
+            accountType = AccountType.TEAM,
+            organizationType = OrganizationType.MISSING_TEAM,
+            channel = Channel.WEB,
+            accountId = COMMANDER_ACCOUNT_ID,
+            roles = {Role.MISSING_TEAM_COMMANDER})
+    @DisplayName("멱등 기록을 예약하지 못하면 write_conflict로 거부하고 사건을 종료하지 않는다")
+    void close_with_unreservable_idempotency_record_is_rejected() throws Exception {
+        jdbc.update(
+                """
+                INSERT INTO idempotency_record (
+                  id, idempotency_key, request_body_hash, request_path, request_method,
+                  idempotency_status, created_at, updated_at
+                ) VALUES (?, 'other-key', ?, ?, 'POST', 'RESERVED', ?, ?)
+                """,
+                closeIdempotencyRecordId("idem-close-conflict"),
+                "a".repeat(64),
+                CLOSE_REQUEST_PATH,
+                CLOSED_AT,
+                CLOSED_AT);
+
+        mockMvc.perform(closeRequest("idem-close-conflict"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error", is("write_conflict")));
+
+        assertThat(singleString("SELECT status FROM \"incident\" WHERE id = ?")).isEqualTo("OPEN");
+        assertThat(missingPersonCount()).isEqualTo(1);
+        verify(incidentEventPublisher, never()).publishIncidentClosed(any());
+    }
+
+    private static RequestBuilder closeRequest(String idempotencyKey) {
+        return post(CLOSE_REQUEST_PATH)
+                .header("Authorization", "Bearer close-command")
+                .header("X-Client-Channel", "WEB")
+                .header("Idempotency-Key", idempotencyKey)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                        """
+                        {
+                          "closeReason": "SC12_COMPLETE",
+                          "confirmPersonalDataRemoval": true
+                        }
+                        """);
+    }
+
+    private static String closeIdempotencyRecordId(String idempotencyKey) {
+        return UUID.nameUUIDFromBytes(
+                        ("idempotency:" + CLOSE_REQUEST_PATH + ":" + idempotencyKey)
+                                .getBytes(StandardCharsets.UTF_8))
+                .toString();
     }
 
     private static boolean closedEventMatches(IncidentClosedEvent event) {

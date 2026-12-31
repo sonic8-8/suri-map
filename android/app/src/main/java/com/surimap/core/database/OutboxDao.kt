@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
 
 // 화면에 보이는 outbox 행의 조건이다. 작성 계정이 없는 옛 행은 누구의 기록인지 알 수 없어서 로그인한 사람에게 보인다.
@@ -98,7 +99,7 @@ interface OutboxDao {
             last_error = COALESCE(last_error, 'worker_interrupted')
         WHERE incident_id = :incidentId
           AND police_phone_id = :policePhoneId
-          AND idempotency_status = 'SENDING'
+          AND idempotency_status IN ('SENDING', 'FAILED_RETRYABLE')
           AND local_mirror_status = 'SENDING'
           AND COALESCE(first_attempt_at, client_requested_at) <= :staleBefore
           AND (
@@ -108,6 +109,88 @@ interface OutboxDao {
         """
     )
     suspend fun requeueStaleSendingRows(incidentId: String, policePhoneId: String, now: Long, staleBefore: Long): Int
+
+    @Query(
+        """
+        SELECT COUNT(*) FROM android_outbox_row
+        WHERE incident_id = :incidentId
+          AND police_phone_id = :policePhoneId
+          AND (
+            (
+              idempotency_status IN ('SENDING', 'FAILED_RETRYABLE')
+              AND local_mirror_status = 'SENDING'
+              AND (incident_closed_at IS NULL OR client_requested_at <= incident_closed_at)
+            )
+            OR (
+              idempotency_status = 'FAILED_RETRYABLE'
+              AND local_mirror_status = 'FAILED'
+              AND last_error NOT IN ('police_phone_required', 'http_401')
+              AND next_attempt_at > :now
+              AND (
+                (
+                  incident_closed_at IS NULL
+                  AND clock_synced_at > 0
+                  AND client_requested_at - clock_synced_at <= :maxClockSyncAgeMs
+                )
+                OR client_requested_at <= incident_closed_at
+              )
+            )
+          )
+        """
+    )
+    suspend fun countRowsWaitingForNextAttempt(
+        incidentId: String,
+        policePhoneId: String,
+        now: Long,
+        maxClockSyncAgeMs: Long
+    ): Int
+
+    @Query(
+        """
+        UPDATE android_outbox_row
+        SET idempotency_status = :sendingStatus,
+            local_mirror_status = 'SENDING',
+            first_attempt_at = COALESCE(first_attempt_at, :now),
+            next_attempt_at = NULL,
+            attempt_count = attempt_count + 1
+        WHERE outbox_id = :outboxId
+          AND idempotency_status = :readStatus
+          AND attempt_count = :readAttemptCount
+        """
+    )
+    suspend fun startSendingIfUnchanged(
+        outboxId: String,
+        readStatus: String,
+        readAttemptCount: Int,
+        sendingStatus: String,
+        now: Long
+    ): Int
+
+    @Query(
+        """
+        UPDATE android_outbox_row
+        SET idempotency_status = :status,
+            local_mirror_status = :localMirrorStatus,
+            next_attempt_at = :nextAttemptAt,
+            server_ack_ts = :serverAckTs,
+            last_error = :lastError,
+            clock_offset_ms = COALESCE(:clockOffsetMs, clock_offset_ms),
+            clock_synced_at = COALESCE(:clockSyncedAt, clock_synced_at)
+        WHERE outbox_id = :outboxId
+          AND idempotency_status IN (:replaceableStatuses)
+        """
+    )
+    suspend fun updateDeliveryState(
+        outboxId: String,
+        status: String,
+        localMirrorStatus: String,
+        nextAttemptAt: Long?,
+        serverAckTs: Long?,
+        lastError: String?,
+        replaceableStatuses: List<String>,
+        clockOffsetMs: Long? = null,
+        clockSyncedAt: Long? = null
+    ): Int
 
     @Query(
         """
@@ -224,6 +307,29 @@ interface OutboxDao {
 
     @Query("DELETE FROM local_write_draft WHERE draftId = :outboxId")
     suspend fun deleteLocalWriteDraftByOutboxId(outboxId: String): Int
+
+    @Query("DELETE FROM local_marker WHERE outbox_id = :outboxId")
+    suspend fun deleteLocalMarkerByOutboxId(outboxId: String): Int
+
+    @Query(
+        """
+        DELETE FROM android_outbox_row
+        WHERE outbox_id = :outboxId
+          AND idempotency_status IN (:statuses)
+        """
+    )
+    suspend fun deleteRowInStatuses(outboxId: String, statuses: List<String>): Int
+
+    @Transaction
+    suspend fun deleteUnsentRecord(outboxId: String, statuses: List<String>, beforeCommit: () -> Unit = {}): Boolean {
+        if (deleteRowInStatuses(outboxId, statuses) == 0) {
+            return false
+        }
+        deleteLocalWriteDraftByOutboxId(outboxId)
+        deleteLocalMarkerByOutboxId(outboxId)
+        beforeCommit()
+        return true
+    }
 
     @Query(
         """

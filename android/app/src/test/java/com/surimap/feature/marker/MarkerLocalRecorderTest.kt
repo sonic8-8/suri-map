@@ -244,12 +244,43 @@ class MarkerLocalRecorderTest {
         assertTrue(syncClient.operations.isEmpty())
     }
 
+    @Test
+    fun finallyFailedWritesAreRejected() = runBlocking {
+        val recorder =
+            MarkerLocalRecorder(
+                syncClient = CapturingSyncClient(OutboxStatus.FAILED_FINAL, HarnessSyncStatus.FAILED)
+            )
+
+        val create = recorder.createMarker(CONTEXT, MarkerUpsertInput(type = "CLUE", location = LOCATION))
+        val update = recorder.updateMarker(CONTEXT, MARKER_ID, version = 1, input = MarkerUpsertInput(memo = "수정"))
+        val delete = recorder.deleteMarker(CONTEXT, MARKER_ID, version = 1)
+
+        assertEquals(
+            listOf("outbox-1", "outbox-2", "outbox-3").map(MarkerWriteResult::Rejected),
+            listOf(create, update, delete)
+        )
+    }
+
+    @Test
+    fun savedWritesTellLocalSaveFromPendingSend() = runBlocking {
+        listOf(HarnessSyncStatus.PENDING_LOCAL, HarnessSyncStatus.PENDING_SEND).forEach { expected ->
+            val recorder = MarkerLocalRecorder(syncClient = CapturingSyncClient(harnessStatus = expected))
+
+            val result = recorder.deleteMarker(CONTEXT, MARKER_ID, version = 1) as MarkerWriteResult.Enqueued
+
+            assertEquals(expected, result.syncStatus)
+        }
+    }
+
     private fun LocalWriteOperation.payloadField(fieldName: String): String? {
         val pattern = Regex(""""$fieldName":"([^"]+)"""")
         return pattern.find(payload)?.groupValues?.get(1)
     }
 
-    private class CapturingSyncClient : SyncClient {
+    private class CapturingSyncClient(
+        private val status: OutboxStatus = OutboxStatus.PENDING,
+        private val harnessStatus: HarnessSyncStatus = HarnessSyncStatus.PENDING_SEND
+    ) : SyncClient {
         val operations = mutableListOf<LocalWriteOperation>()
 
         override suspend fun enqueue(writeOperation: LocalWriteOperation): EnqueueResult {
@@ -257,8 +288,8 @@ class MarkerLocalRecorderTest {
             return EnqueueResult(
                 outboxId = "outbox-${operations.size}",
                 operationId = writeOperation.operationId,
-                status = OutboxStatus.PENDING,
-                harnessStatus = HarnessSyncStatus.PENDING_SEND
+                status = status,
+                harnessStatus = harnessStatus
             )
         }
     }
@@ -287,6 +318,7 @@ class MarkerLocalRecorderTest {
         const val MARKER_ID = "55555555-5555-5555-5555-555555550001"
         const val PHOTO_ID = "55555555-5555-5555-5555-555555550101"
         const val POLICE_PHONE_ID = "50000000-0000-0000-0000-000000000001"
+        const val ACCOUNT_ID = "account-marker-001"
         const val OP_MARKER_CREATE_ID = "22222222-2222-4222-8222-222222222001"
         const val OP_MARKER_UPDATE_ID = "22222222-2222-4222-8222-222222222002"
         const val OP_MARKER_DELETE_ID = "22222222-2222-4222-8222-222222222003"
@@ -298,7 +330,8 @@ class MarkerLocalRecorderTest {
             MarkerWriteContext(
                 incidentId = INCIDENT_ID,
                 opId = OP_ID,
-                policePhoneId = POLICE_PHONE_ID
+                policePhoneId = POLICE_PHONE_ID,
+                accountId = ACCOUNT_ID
             )
     }
 }

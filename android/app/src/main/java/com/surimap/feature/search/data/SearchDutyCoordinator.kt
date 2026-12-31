@@ -88,7 +88,7 @@ class SearchDutyCoordinator(
             searchPathRecorder.end(context.toSearchPathWriteContext(), recording.searchPathId)
         }
         val result = dutyShiftRecorder.end(context)
-        if (result is DutyShiftWriteResult.Enqueued && activeDuties.find(accountId)?.incidentId == incidentId) {
+        if (result !is DutyShiftWriteResult.Blocked && activeDuties.find(accountId)?.incidentId == incidentId) {
             activeDuties.clear(accountId)
         }
         return result

@@ -1,5 +1,7 @@
 package com.surimap.feature.marker
 
+import com.surimap.core.sync.HarnessSyncStatus
+import com.surimap.feature.marker.data.MarkerWriteResult
 import com.surimap.feature.marker.ui.MarkerDetailPhotoStatus
 import com.surimap.feature.marker.ui.MarkerDetailUiState
 import com.surimap.feature.marker.ui.MarkerSaveStatus
@@ -12,6 +14,16 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MarkerDetailUiStateTest {
+
+    @Test
+    fun rejectedMarkerWriteIsNotShownAsPendingSync() {
+        assertEquals(MarkerSaveStatus.Failed, MarkerWriteResult.Blocked.toMarkerSaveStatus())
+        assertEquals(MarkerSaveStatus.FinalError, MarkerWriteResult.Rejected("outbox-1").toMarkerSaveStatus())
+        assertEquals(
+            MarkerSaveStatus.PendingSync,
+            MarkerWriteResult.Enqueued("op-1", "outbox-1", HarnessSyncStatus.PENDING_SEND).toMarkerSaveStatus()
+        )
+    }
 
     @Test
     fun mutationStatusFollowsOutboxStatus() {

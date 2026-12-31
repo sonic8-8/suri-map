@@ -193,7 +193,7 @@ Backend 최상위 패키지 중 `api`, `app`, `client`, `config`, `domain`, `glo
 - **locality**: 권한 검사 위치가 엔드포인트마다 다르다. 가져오기 권한은 애너테이션 없이 Service 안의 `IncidentImportAuthorizer`에서 검사된다. 종료 권한은 애너테이션(`IncidentCloseController:33-34`)과 Service(`IncidentCloseService:175-186`)에서 두 번 검사된다. 사건 권한 규칙을 바꾸면 엔드포인트마다 어디를 고쳐야 하는지 따로 알아야 한다.
 - **locality**: Frontend API 호출부가 두 벌이다. `F/features/incident/api`와 각 기능 폴더의 `data/*.ts`다. `data/*.ts` 쪽은 대부분 미사용이다(아래).
 - **규칙 위반**: `incident/controller`, `incident/domain/*Record`, `IncidentExceptionHandler`가 패키지 원칙 밖이다. 응답 JSON을 문자열로 직접 만든다(`IncidentCloseService:235`, `Mock112WebhookService:181`).
-- **이름 문제**: `IncidentAssignmentView`는 실제로 마커 알림 수신자를 조회하는 데 쓰인다. 사건을 종료할 때도 가져오기 이름의 `insertImportIdempotencyRecord`로 기록된다. 두 이름 모두 이름 후보 문서에 등록했다.
+- **이름 문제**: `IncidentAssignmentView`는 실제로 마커 알림 수신자를 조회하는 데 쓰인다. 사건을 종료할 때도 가져오기 이름의 `insertImportIdempotencyRecord`로 기록되던 문제는 #93에서 해소됐다. 해당 메서드는 없어졌다. 사건 가져오기와 사건 종료 모두 공통 `IdempotencyRecordMapper.insert`로 저장된다. 두 이름 모두 이름 후보 문서에 등록했다.
 - 빠진 후보: 없음.
 
 ### 동작하지 않거나 확인되지 않은 곳
@@ -403,7 +403,7 @@ SSE 클래스 이름과 배치는 2026-09에 한 번 정리했다([이름 후보
 
 | 플랫폼 | 위치 | 크기 |
 |---|---|---|
-| Backend | `B/sync/`(idempotency, outbox, clock). `IdempotentResponseCache` 156줄, `DbIdempotencyRecordRepository` 184줄 | 30파일, 약 1,350줄 |
+| Backend | `B/sync/`(idempotency 14파일), `B/app/controller/sync/`와 `B/app/service/sync/`(outbox, clock). `IdempotentResponseCache` 156줄 | 조사 당시 30파일, 약 1,350줄 |
 | Frontend | 해당 없음 | - |
 | Android | `A/core/sync/RoomLocalSyncServices.kt`(700줄, 클래스 4개), `A/core/database/OutboxDao`(291줄), `A/core/network/NetworkOutboxSender.kt`(120줄), `SyncApiClient`(92줄), `A/feature/outbox`(400줄) | 약 2,450줄 |
 
@@ -414,16 +414,16 @@ SSE 클래스 이름과 배치는 2026-09에 한 번 정리했다([이름 후보
   - `statusSummary`: `SuriMapApp.kt:1870,2941`, `BlockedOutboxStateLoader.kt:35`, debug 화면 `DeviceQaActivity.kt:461`. 테스트는 `OutboxDaoStatusSummaryTest:47,60`이다.
   - `observeStatusSummary`: `SuriMapApp.kt:1969,2184,2968`. 이 메서드를 직접 검증하는 테스트는 찾지 못했다.
 - **미사용**: `NoopOutboxSender`(`:698`)는 테스트(`MarkerLocalRecorderRoomTest:68`)만 쓰는 테스트 adapter인데 main에 있다. `HarnessStatusMapper`(테스트에서만 사용), `createSyncApiClient`(호출 없음), 쓰기만 하고 읽지 않는 `SyncClockCalibrationRecordStore`는 deletion test에서 복잡도가 그대로 사라진다.
-- **규칙 위반**: 도메인별 ExceptionHandler 3개, 같은 대상을 둘로 나눈 `IdempotencyRecord`(record)와 `IdempotencyRecordRow`, `common.auth` 참조가 원칙과 맞지 않는다.
+- **규칙 위반**: 남은 위반은 두 가지다. 도메인별 ExceptionHandler 두 개(`B/sync/idempotency/IdempotencyExceptionHandler.java`와 `B/app/controller/sync/OutboxRequeueExceptionHandler.java`)와 `common.auth` 참조가 원칙과 맞지 않는다. 해소된 항목도 두 가지다. `IdempotencyRecordRow`가 없어져 `IdempotencyRecord` 하나만 쓰인다. `SyncClockExceptionHandler`도 없어졌다.
 - **이름 문제**: `NetworkOutboxSender.kt` 파일 안의 클래스 이름은 `HttpOutboxSender`다. 운영 이름에 Harness가 남아 있다(`HarnessSyncStatus`를 운영 코드가 31번 쓴다).
 - 빠진 후보: 없음. `IdempotentResponseCache` 자체는 deep module로 판단했다([공통](#공통)).
 
 ### 동작하지 않거나 확인되지 않은 곳
 
-- 지금도 맞는 차이. 재전송은 선행 요청 확인 없이 순번 정렬만 쓴다. 근무 종료만 따로 앞선 기록을 기다린다(`RoomLocalSyncServices.kt:395-413`). `write_conflict`를 최종 실패로 처리한다. 사건 종료 후 마지막 전송을 시도한다(`handleIncidentClosed`, `:576-604`).
+- 지금도 맞는 차이. 재전송은 선행 요청 확인 없이 순번 정렬만 쓴다. 근무 종료는 따로 앞선 기록을 기다린다(`RoomLocalSyncServices.kt`). 앞선 근무 요청을 기다리는 검사는 #110에서 더해졌다. `write_conflict`를 최종 실패로 처리한다. 사건 종료 후 마지막 전송을 시도한다(`handleIncidentClosed`).
 - 응답 복구가 연결되지 않았다. `register` 호출이 운영 코드에 없다. `IdempotentResponseCache.java:56`에서 operationId와 entityId가 null로 넘어가므로, 연결해도 복구에 쓰기 어려울 것으로 본다(추측).
-- 진단 API에서는 고정 사건 ID 목록으로 종료 여부가 정해진다(`OutboxRequeue` 쪽 `:24-25`). 앱은 이 서버 응답을 버리고 로컬 재큐만 한다(`SuriMapApp.kt:1377-1394`의 `runCatching` 결과를 쓰지 않음).
-- 단말 파기의 `cleanupSteps`는 단계 이름만 돌려주고 실제로 지우지 않는다(`RoomLocalSyncServices.kt:676`).
+- 진단 API의 고정 사건 ID 판정과 응답 무시 문제는 #93에서 고쳤다. 실제 사건 상태로 사건 종료 여부가 판정된다. 응답에 따라 미전송 기록이 다르게 처리된다.
+- 단말 파기의 `cleanupSteps`에서는 단계 이름만 반환된다. 그 단계의 데이터는 실제로 지워지지 않는다(`RoomLocalSyncServices.kt`).
 - **미사용**: Backend의 `@IdempotentWrite`와 Aspect([공통](#공통))
 - 실패 메트릭은 DEBUG 로그뿐이어서 확인할 수 없다.
 - 검증: Android `RoomLocalSyncServicesTest`, `OutboxStateMachineTest` 등이 통과했다.

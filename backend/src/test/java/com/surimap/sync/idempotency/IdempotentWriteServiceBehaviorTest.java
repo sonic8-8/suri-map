@@ -26,12 +26,14 @@ class IdempotentWriteServiceBehaviorTest {
 
     private static final UUID REQUESTER_ACCOUNT_ID =
             UUID.fromString("a0000000-0000-0000-0000-000000006801");
+    private static final String PATH_SEGMENT_ID = "b0000000-0000-0000-0000-000000009301";
 
     @Test
     @DisplayName("same key and bodyHash replays cached response without invoking owner twice")
     void sameKeyAndSameBodyHashReplaysCachedResponseWithoutSecondOwnerInvocation() {
         FakeOwnerReplayRecoveryPort recoveryPort = new FakeOwnerReplayRecoveryPort();
-        IdempotentWriteService service = new IdempotentWriteService(recoveryPort);
+        IdempotentWriteService service =
+                new IdempotentWriteService(recoveryPort, new InMemoryIdempotencyRecordMapper());
         AtomicInteger ownerInvocations = new AtomicInteger();
 
         IdempotentWriteRequest request =
@@ -74,7 +76,8 @@ class IdempotentWriteServiceBehaviorTest {
     @DisplayName("same key and different bodyHash returns 409 idempotency_mismatch")
     void sameKeyAndDifferentBodyHashReturnsMismatchWithoutOwnerInvocation() {
         FakeOwnerReplayRecoveryPort recoveryPort = new FakeOwnerReplayRecoveryPort();
-        IdempotentWriteService service = new IdempotentWriteService(recoveryPort);
+        IdempotentWriteService service =
+                new IdempotentWriteService(recoveryPort, new InMemoryIdempotencyRecordMapper());
         AtomicInteger ownerInvocations = new AtomicInteger();
 
         IdempotentWriteRequest firstRequest =
@@ -119,7 +122,8 @@ class IdempotentWriteServiceBehaviorTest {
     @DisplayName("same key on different endpoints is handled as a separate request")
     void sameIdempotencyKeyOnDifferentEndpointRunsOwner() {
         FakeOwnerReplayRecoveryPort recoveryPort = new FakeOwnerReplayRecoveryPort();
-        IdempotentWriteService service = new IdempotentWriteService(recoveryPort);
+        IdempotentWriteService service =
+                new IdempotentWriteService(recoveryPort, new InMemoryIdempotencyRecordMapper());
         AtomicInteger ownerInvocations = new AtomicInteger();
 
         IdempotentWriteRequest firstRequest =
@@ -162,7 +166,8 @@ class IdempotentWriteServiceBehaviorTest {
     @DisplayName("owner failure rolls back RESERVED so retry can invoke owner again")
     void ownerFailureRollsBackReservedRecordForRetry() {
         IdempotentWriteService service =
-                new IdempotentWriteService(new FakeOwnerReplayRecoveryPort());
+                new IdempotentWriteService(
+                        new FakeOwnerReplayRecoveryPort(), new InMemoryIdempotencyRecordMapper());
         AtomicInteger ownerInvocations = new AtomicInteger();
         IdempotentWriteRequest request =
                 request(
@@ -205,12 +210,13 @@ class IdempotentWriteServiceBehaviorTest {
     @DisplayName("COMMITTED cache-missing replay recovers through owner port and marks recovered")
     void committedCacheMissingReplayUsesOwnerRecoveryPortAndFillsCacheWhenVersionSequenceMatch() {
         FakeOwnerReplayRecoveryPort recoveryPort = new FakeOwnerReplayRecoveryPort();
-        IdempotentWriteService service = new IdempotentWriteService(recoveryPort);
+        IdempotentWriteService service =
+                new IdempotentWriteService(recoveryPort, new InMemoryIdempotencyRecordMapper());
         IdempotentWriteRequest request =
                 request(
                         "POST /search-paths/batch",
                         "op-path-batch-001",
-                        "path-segment-001",
+                        PATH_SEGMENT_ID,
                         "idem-path-batch-001",
                         "hash-path-points");
 
@@ -218,8 +224,8 @@ class IdempotentWriteServiceBehaviorTest {
         recoveryPort.recoverWith(
                 response(
                         201,
-                        "{\"id\":\"path-segment-001\",\"status\":\"APPENDED\"}",
-                        "path-segment-001",
+                        "{\"id\":\"" + PATH_SEGMENT_ID + "\",\"status\":\"APPENDED\"}",
+                        PATH_SEGMENT_ID,
                         "APPENDED",
                         11L,
                         901L));
@@ -234,12 +240,12 @@ class IdempotentWriteServiceBehaviorTest {
         assertThat(recoveryPort.calls()).isEqualTo(1);
         assertThat(recoveryPort.lastEndpoint()).isEqualTo("POST /search-paths/batch");
         assertThat(recoveryPort.lastOperationId()).isEqualTo("op-path-batch-001");
-        assertThat(recoveryPort.lastEntityId()).isEqualTo("path-segment-001");
+        assertThat(recoveryPort.lastEntityId()).isEqualTo(PATH_SEGMENT_ID);
         assertThat(recovered.statusCode()).isEqualTo(201);
-        assertThat(recovered.bodyJson()).contains("path-segment-001");
+        assertThat(recovered.bodyJson()).contains(PATH_SEGMENT_ID);
         assertThat(recovered.contentType()).isEqualTo("application/json");
         assertThat(recovered.responseSchemaVersion()).isEqualTo(1);
-        assertThat(recovered.entityId()).isEqualTo("path-segment-001");
+        assertThat(recovered.entityId()).isEqualTo(PATH_SEGMENT_ID);
         assertThat(recovered.entityStatus()).isEqualTo("APPENDED");
         assertThat(recovered.entityVersion()).isEqualTo(11L);
         assertThat(recovered.entitySequence()).isEqualTo(901L);
@@ -264,7 +270,8 @@ class IdempotentWriteServiceBehaviorTest {
             "COMMITTED cache-missing replay returns write_conflict when recovery version mismatches")
     void committedCacheMissingRecoveryVersionMismatchReturnsWriteConflict() {
         FakeOwnerReplayRecoveryPort recoveryPort = new FakeOwnerReplayRecoveryPort();
-        IdempotentWriteService service = new IdempotentWriteService(recoveryPort);
+        IdempotentWriteService service =
+                new IdempotentWriteService(recoveryPort, new InMemoryIdempotencyRecordMapper());
         IdempotentWriteRequest request =
                 request(
                         "POST /search-paths/batch",
@@ -305,7 +312,8 @@ class IdempotentWriteServiceBehaviorTest {
     @DisplayName("@IdempotentWrite aspect wraps owner operation with reserve/replay middleware")
     void idempotentWriteAspectSkipsOwnerInvocationForReplay() {
         FakeOwnerReplayRecoveryPort recoveryPort = new FakeOwnerReplayRecoveryPort();
-        IdempotentWriteService service = new IdempotentWriteService(recoveryPort);
+        IdempotentWriteService service =
+                new IdempotentWriteService(recoveryPort, new InMemoryIdempotencyRecordMapper());
         TestWriteEndpoint target = new TestWriteEndpoint();
         AspectJProxyFactory proxyFactory = new AspectJProxyFactory(target);
         proxyFactory.addAspect(new IdempotentWriteAspect(service));
@@ -331,7 +339,8 @@ class IdempotentWriteServiceBehaviorTest {
     @DisplayName("@IdempotentWrite aspect converts conflict response to 409 exception path")
     void idempotentWriteAspectConvertsMismatchToConflictException() {
         IdempotentWriteService service =
-                new IdempotentWriteService(new FakeOwnerReplayRecoveryPort());
+                new IdempotentWriteService(
+                        new FakeOwnerReplayRecoveryPort(), new InMemoryIdempotencyRecordMapper());
         TestWriteEndpoint target = new TestWriteEndpoint();
         AspectJProxyFactory proxyFactory = new AspectJProxyFactory(target);
         proxyFactory.addAspect(new IdempotentWriteAspect(service));
@@ -377,7 +386,8 @@ class IdempotentWriteServiceBehaviorTest {
     @DisplayName("different idempotency keys do not wait for the previous owner operation")
     void differentIdempotencyKeysRunConcurrently() throws Exception {
         IdempotentWriteService service =
-                new IdempotentWriteService(new FakeOwnerReplayRecoveryPort());
+                new IdempotentWriteService(
+                        new FakeOwnerReplayRecoveryPort(), new InMemoryIdempotencyRecordMapper());
         CountDownLatch firstOwnerStarted = new CountDownLatch(1);
         CountDownLatch releaseFirstOwner = new CountDownLatch(1);
         ExecutorService executor = Executors.newFixedThreadPool(2);

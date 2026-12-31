@@ -119,7 +119,6 @@ import com.surimap.core.marker.MarkerRepository
 import com.surimap.core.network.AccessTokenProvider
 import com.surimap.core.network.AuthPhoneApiClient
 import com.surimap.core.network.NoAccessTokenProvider
-import com.surimap.core.network.OutboxRequeueNetworkRequest
 import com.surimap.core.network.SuriMapApiClient
 import com.surimap.core.network.SyncApiClient
 import com.surimap.core.network.connectionRestored
@@ -234,6 +233,7 @@ import com.surimap.feature.marker.ui.MarkerDetailScreen
 import com.surimap.feature.marker.ui.MarkerDetailUiState
 import com.surimap.feature.marker.ui.MarkerSaveStatus
 import com.surimap.feature.marker.ui.MarkerType
+import com.surimap.feature.marker.ui.observeMarkerSaveStatus
 import com.surimap.feature.marker.ui.refreshedWith
 import com.surimap.feature.marker.ui.toCreatePhotoUiStates
 import com.surimap.feature.marker.ui.toDetailPhotoUiStates
@@ -244,7 +244,9 @@ import com.surimap.feature.offline.data.OfflinePackageStateLoader
 import com.surimap.feature.offline.ui.OfflinePackageScreen
 import com.surimap.feature.offline.ui.OfflinePackageUiState
 import com.surimap.feature.outbox.data.BlockedOutboxQuery
+import com.surimap.feature.outbox.data.BlockedOutboxRetry
 import com.surimap.feature.outbox.data.BlockedOutboxStateLoader
+import com.surimap.feature.outbox.ui.BlockedOutboxRetryNotice
 import com.surimap.feature.outbox.ui.BlockedOutboxScreen
 import com.surimap.feature.outbox.ui.BlockedOutboxUiState
 import com.surimap.feature.search.data.RoomSearchMapResponseCache
@@ -813,6 +815,22 @@ fun SuriMapApp() {
         }
     }
 
+    var loginNotice by remember { mutableStateOf<String?>(null) }
+    val expireSession: (String?) -> Unit = { notice ->
+        loginNotice = notice
+        incidentSessionState.policePhoneContext?.let { expiredContext ->
+            startFcmLogoutCleanup(
+                application = application,
+                apiBaseUrl = expiredContext.apiBaseUrl,
+                policePhoneId = expiredContext.policePhoneId,
+                accessToken = { expiredContext.accessToken }
+            )
+        }
+        accountSessions.screenSessionRejected()
+        oidcAuthStateJson = null
+        incidentSessionState.clearOidcSession()
+        navController.navigateToAuthBootstrapRoot()
+    }
     OidcSessionRefreshEffect(
         enabled =
         offlineStartupState != null &&
@@ -830,20 +848,7 @@ fun SuriMapApp() {
                     ?.let(incidentSessionState::activatePolicePhoneContext)
             }
         },
-        onSessionExpired = {
-            incidentSessionState.policePhoneContext?.let { expiredContext ->
-                startFcmLogoutCleanup(
-                    application = application,
-                    apiBaseUrl = expiredContext.apiBaseUrl,
-                    policePhoneId = expiredContext.policePhoneId,
-                    accessToken = { expiredContext.accessToken }
-                )
-            }
-            accountSessions.screenSessionRejected()
-            oidcAuthStateJson = null
-            incidentSessionState.clearOidcSession()
-            navController.navigateToAuthBootstrapRoot()
-        }
+        onSessionExpired = { expireSession(null) }
     )
     LaunchedEffect(application) {
         // 앱을 켤 때 지난번에 보내지 못한 철회를 다시 요청한다.
@@ -936,7 +941,9 @@ fun SuriMapApp() {
                             navController = navController,
                             assignmentRefreshNonce = assignmentRefreshNonce,
                             initialOidcSession = persistedOidcSession,
+                            loginNotice = loginNotice,
                             onLoggedIn = { oidcSession ->
+                                loginNotice = null
                                 accountSessions.loggedIn(oidcSession.authStateJson)
                                 oidcAuthStateJson = oidcSession.authStateJson
                             },
@@ -1133,7 +1140,8 @@ fun SuriMapApp() {
                             BlockedOutboxRoute(
                                 incidentSessionState = incidentSessionState,
                                 navController = navController,
-                                clockSyncState = clockSyncState
+                                clockSyncState = clockSyncState,
+                                onSessionExpired = { expireSession(BlockedOutboxRetryNotice.LoginRequired.message) }
                             )
                         }
                     }
@@ -1819,11 +1827,7 @@ private fun IncidentClosedEffect(
                             }
                         if (payload.incidentId == currentIncidentIdState) {
                             currentOnClosed(
-                                IncidentClosedOverlayState(
-                                    hasDraft =
-                                    purgeResult?.retainedCount?.let { it > 0 } == true ||
-                                        purgeResult?.status == "FAILED_RETRYABLE"
-                                )
+                                IncidentClosedOverlayState(hasDraft = purgeResult?.hasUnsavedRecords == true)
                             )
                         }
                     }
@@ -2002,7 +2006,8 @@ private fun AccountHeartbeatEffect(scheduler: AccountHeartbeatScheduler, policeP
 private fun BlockedOutboxRoute(
     incidentSessionState: IncidentSessionState,
     navController: NavHostController,
-    clockSyncState: ClockSyncState
+    clockSyncState: ClockSyncState,
+    onSessionExpired: () -> Unit
 ) {
     val incidentContext = incidentSessionState.incidentContext
     val policePhoneContext = incidentSessionState.policePhoneContext
@@ -2010,6 +2015,7 @@ private fun BlockedOutboxRoute(
     val database = remember(context) { SuriMapDatabaseProvider.database(context) }
     val outboxDao = remember(database) { database.outboxDao() }
     val outboxRequeue = remember(outboxDao) { RoomOutboxRequeue(outboxDao) }
+    val photoUploadStore = remember(context) { MarkerPhotoUploadStore(context) }
     val outboxReplayScheduler = remember(context) {
         OutboxReplayScheduler(WorkManager.getInstance(context))
     }
@@ -2022,6 +2028,25 @@ private fun BlockedOutboxRoute(
                 accessTokenProvider = accessTokenProvider
             )
         }
+    val blockedOutboxRetry =
+        BlockedOutboxRetry(
+            outboxDao = outboxDao,
+            outboxRequeue = outboxRequeue,
+            photoUploads = photoUploadStore,
+            syncClock = { incidentId -> clockSyncState.syncClockForIncident(incidentId, policePhoneContext) },
+            clockSnapshot = clockSyncState::snapshot,
+            requestRequeue = requeueClient::requeue,
+            scheduleReplay = { incidentId, policePhoneId ->
+                outboxReplayScheduler.schedule(
+                    OutboxReplayWorkRequest(
+                        incidentId = incidentId,
+                        policePhoneId = policePhoneId,
+                        apiBaseUrl = apiBaseUrl
+                    )
+                )
+            },
+            onSessionExpired = onSessionExpired
+        )
     val loader = remember(outboxDao) {
         BlockedOutboxStateLoader(
             rowsByIncident = outboxDao::findVisibleByIncidentId,
@@ -2031,6 +2056,8 @@ private fun BlockedOutboxRoute(
     val coroutineScope = rememberCoroutineScope()
     var refreshNonce by remember { mutableStateOf(0) }
     var refreshing by remember { mutableStateOf(false) }
+    var retrying by remember { mutableStateOf(false) }
+    var retryNotice by remember(incidentContext?.incidentId) { mutableStateOf<BlockedOutboxRetryNotice?>(null) }
     var state by remember {
         mutableStateOf(
             BlockedOutboxUiState(
@@ -2070,40 +2097,24 @@ private fun BlockedOutboxRoute(
         state = state,
         onBack = { navController.navigateToIncidentHomeRoot() },
         onOpenSupportGuide = {},
-        onRefresh = { refreshNonce += 1 },
-        refreshing = refreshing,
+        onRefresh = {
+            retryNotice = null
+            refreshNonce += 1
+        },
+        refreshing = refreshing || retrying,
+        retryNotice = retryNotice,
         onRetry = { item ->
-            coroutineScope.launch {
-                val row = outboxDao.findByOperationId(item.operationId) ?: return@launch
-                val incidentId = row.incidentId?.takeIf(String::isNotBlank) ?: return@launch
-                clockSyncState.syncClockForIncident(incidentId, policePhoneContext)
-                val clockSnapshot = clockSyncState.snapshot()
-                runCatching {
-                    requeueClient.requeue(
-                        OutboxRequeueNetworkRequest(
-                            operationId = row.operationId,
-                            incidentId = incidentId,
-                            reason = "USER_RETRY",
-                            clientTs = java.time.Instant.now().toString(),
-                            clockOffsetMs = clockSnapshot.clockOffsetMs ?: 0L,
-                            clockSyncedAt =
-                            clockSnapshot.clockSyncedAt
-                                ?.toString()
-                                ?: java.time.Instant.now().toString(),
-                            attemptCount = row.attemptCount,
-                            policePhoneId = row.policePhoneId
-                        )
-                    )
+            if (!retrying) {
+                retrying = true
+                retryNotice = null
+                coroutineScope.launch {
+                    try {
+                        retryNotice = blockedOutboxRetry.retry(item.operationId)
+                        refreshNonce += 1
+                    } finally {
+                        retrying = false
+                    }
                 }
-                outboxRequeue.requeue(operationId = row.operationId, reason = "USER_RETRY")
-                outboxReplayScheduler.schedule(
-                    OutboxReplayWorkRequest(
-                        incidentId = incidentId,
-                        policePhoneId = row.policePhoneId,
-                        apiBaseUrl = apiBaseUrl
-                    )
-                )
-                refreshNonce += 1
             }
         }
     )
@@ -2263,7 +2274,7 @@ private fun HandoverSummaryRoute(
                 val result =
                     withContext(NonCancellable) {
                         searchDuty.endDuty(incidentContext.toDutyShiftWriteContext(policePhoneContext)).also {
-                            if (it is DutyShiftWriteResult.Enqueued && incidentContext != null) {
+                            if (it !is DutyShiftWriteResult.Blocked && incidentContext != null) {
                                 onDutyEnded(incidentContext.incidentId)
                                 incidentSessionState.endDuty(incidentContext.incidentId, incidentContext.currentOpId)
                             }
@@ -2272,6 +2283,8 @@ private fun HandoverSummaryRoute(
                 endingDutyShift = false
                 if (result is DutyShiftWriteResult.Enqueued) {
                     navController.navigateToIncidentHomeRoot()
+                } else {
+                    context.showRecordSaveFailure()
                 }
             }
         }
@@ -2354,8 +2367,9 @@ private fun HandoverMemoRoute(
                         input = memoState.toHandoverMemoInput(sessionContext)
                     )
                 ) {
-                    HandoverWriteResult.Blocked -> {
+                    HandoverWriteResult.Blocked, is HandoverWriteResult.Rejected -> {
                         memoState = memoState.copy(saving = false)
+                        context.showRecordSaveFailure()
                     }
 
                     is HandoverWriteResult.Enqueued -> {
@@ -2719,7 +2733,7 @@ private fun SearchMapRoute(
                     elapsedTickerNowMs = now
                 }
                 SearchStartResult.OnDutyInOtherIncident -> showOtherIncidentDuty = true
-                SearchStartResult.Blocked -> Unit
+                SearchStartResult.Blocked -> context.showRecordSaveFailure()
             }
         }
     }
@@ -3071,11 +3085,15 @@ private fun SearchMapRoute(
                                     if (error is CancellationException) throw error
                                     null
                                 }
-                            if (pauseResult is SearchPathWriteResult.Enqueued) {
-                                onRecordingSessionChanged(recordingSession.pause(now))
-                                elapsedTickerNowMs = now
-                            } else {
+                            val nextSession = recordingSession.afterPause(pauseResult, now)
+                            if (nextSession.shouldCollectGps(activeSearchPathId)) {
                                 searchPathLocationRecorder.start(writeContext, activeSearchPathId)
+                            } else {
+                                onRecordingSessionChanged(nextSession)
+                                elapsedTickerNowMs = now
+                            }
+                            if (pauseResult !is SearchPathWriteResult.Enqueued) {
+                                context.showRecordSaveFailure()
                             }
                         }
                         SearchLifecycleStatus.Paused -> {
@@ -3088,6 +3106,8 @@ private fun SearchMapRoute(
                             if (resumeResult is SearchPathWriteResult.Enqueued) {
                                 onRecordingSessionChanged(recordingSession.resume(now))
                                 elapsedTickerNowMs = now
+                            } else {
+                                context.showRecordSaveFailure()
                             }
                         }
                         SearchLifecycleStatus.OpRequired -> {
@@ -3113,12 +3133,23 @@ private fun SearchMapRoute(
                             if (error is CancellationException) throw error
                             null
                         }
-                    if (endResult is SearchPathWriteResult.Enqueued) {
-                        onRecordingSessionChanged(recordingSession.stop(now))
-                        elapsedTickerNowMs = now
-                        onSearchPathEnded(true)
-                    } else {
-                        searchPathLocationRecorder.start(writeContext, pathId)
+                    when (endResult) {
+                        is SearchPathWriteResult.Enqueued -> {
+                            onRecordingSessionChanged(recordingSession.stop(now))
+                            elapsedTickerNowMs = now
+                            onSearchPathEnded(true)
+                        }
+
+                        is SearchPathWriteResult.Rejected -> {
+                            onRecordingSessionChanged(recordingSession.stop(now))
+                            elapsedTickerNowMs = now
+                            context.showRecordSaveFailure()
+                        }
+
+                        SearchPathWriteResult.Blocked, null -> {
+                            searchPathLocationRecorder.start(writeContext, pathId)
+                            context.showRecordSaveFailure()
+                        }
                     }
                 }
             },
@@ -3210,14 +3241,14 @@ private fun SearchMapRoute(
                 onSave = {
                     coroutineScope.launch {
                         markerSheetState = markerSheetState.copy(saveStatus = MarkerSaveStatus.Saving)
-                        when (
+                        val result =
                             markerRecorder.createMarker(
                                 context = sessionContext.toMarkerWriteContext(),
                                 input = markerSheetState.toMarkerUpsertInput()
                             )
-                        ) {
-                            MarkerWriteResult.Blocked -> {
-                                markerSheetState = markerSheetState.copy(saveStatus = MarkerSaveStatus.Failed)
+                        when (result) {
+                            MarkerWriteResult.Blocked, is MarkerWriteResult.Rejected -> {
+                                markerSheetState = markerSheetState.copy(saveStatus = result.toMarkerSaveStatus())
                             }
                             is MarkerWriteResult.Enqueued -> {
                                 immediateOutboxReplay.flushPendingIfReady(
@@ -3392,12 +3423,12 @@ private fun MarkerDetailRoute(
     }
     // 화면을 회전해도 마지막 수정이나 삭제 요청의 상태를 이어서 보여 준다.
     var mutationOutboxId by rememberSaveable(markerId) { mutableStateOf<String?>(null) }
-    val mutationRow by remember(database, mutationOutboxId) {
-        mutationOutboxId?.let(database.outboxDao()::observeById) ?: flowOf(null)
+    val observedMutation by remember(database, mutationOutboxId) {
+        mutationOutboxId?.let(database.outboxDao()::observeMarkerSaveStatus) ?: flowOf(null)
     }.collectAsState(initial = null)
     val mutationSyncStatus =
         mutationOutboxId?.let { outboxId ->
-            mutationRow?.takeIf { row -> row.outboxId == outboxId }?.idempotencyStatus?.toMarkerSaveStatus()
+            observedMutation?.takeIf { (observedId, _) -> observedId == outboxId }?.second
                 ?: MarkerSaveStatus.PendingSync
         }
     val photoUploads by remember(photoUploadStore, markerId, sessionContext.accountId) {
@@ -3488,7 +3519,11 @@ private fun MarkerDetailRoute(
     fun showMutationResult(result: MarkerWriteResult) {
         when (result) {
             MarkerWriteResult.Blocked -> {
-                markerDetailState = markerDetailState.copy(mutationStatus = MarkerSaveStatus.Failed)
+                markerDetailState = markerDetailState.copy(mutationStatus = result.toMarkerSaveStatus())
+            }
+            is MarkerWriteResult.Rejected -> {
+                mutationOutboxId = result.failedOutboxId
+                markerDetailState = markerDetailState.copy(mutationStatus = result.toMarkerSaveStatus())
             }
             is MarkerWriteResult.Enqueued -> {
                 mutationOutboxId = result.outboxId
@@ -3513,7 +3548,10 @@ private fun MarkerDetailRoute(
         onBack = onClose ?: { navController.navigateBackToParentRoute(PolicePhoneRoute.SearchMap) },
         onMemoChange = { memo ->
             if (markerDetailState.canEdit) {
-                if (mutationSyncStatus in setOf(MarkerSaveStatus.Synced, MarkerSaveStatus.FinalError)) {
+                if (
+                    mutationSyncStatus in
+                    setOf(MarkerSaveStatus.Synced, MarkerSaveStatus.FinalError, MarkerSaveStatus.IncidentClosed)
+                ) {
                     mutationOutboxId = null
                 }
                 markerDetailState = markerDetailState.copy(memo = memo, mutationStatus = MarkerSaveStatus.Editing)
@@ -3839,6 +3877,7 @@ private fun AuthBootstrapRoute(
     navController: NavHostController,
     assignmentRefreshNonce: Int,
     initialOidcSession: OidcLoginSession?,
+    loginNotice: String?,
     onLoggedIn: (OidcLoginSession) -> Unit,
     onSessionRefreshed: (previousAuthStateJson: String, OidcLoginSession) -> Unit,
     onSessionRejected: () -> Unit,
@@ -4003,6 +4042,7 @@ private fun AuthBootstrapRoute(
         },
         onRefresh = { retryNonce += 1 },
         refreshing = refreshing,
+        loginNotice = loginNotice,
         onExit = {
             context.findActivity()?.finish()
         }
@@ -4175,9 +4215,12 @@ private fun PolicePhoneContext.withOidcSession(oidcSession: OidcLoginSession): P
     idToken = oidcSession.idToken
 )
 
-private suspend fun ClockSyncState.syncClockForIncident(incidentId: String?, policePhoneContext: PolicePhoneContext?) {
-    val apiBaseUrl = policePhoneContext?.apiBaseUrl?.takeIf(String::isNotBlank) ?: return
-    sync(
+private suspend fun ClockSyncState.syncClockForIncident(
+    incidentId: String?,
+    policePhoneContext: PolicePhoneContext?
+): Boolean {
+    val apiBaseUrl = policePhoneContext?.apiBaseUrl?.takeIf(String::isNotBlank) ?: return false
+    return sync(
         client = SyncApiClient(
             apiClient = SuriMapApiClient(baseUrl = apiBaseUrl),
             accessTokenProvider = policePhoneContext.accessTokenProvider()
@@ -4526,6 +4569,10 @@ private fun Context.createMarkerPhotoCaptureUri(markerId: String): Uri? = runCat
 
 private suspend fun Context.markerPhotoUploadPayload(markerId: String, uri: Uri): MarkerPhotoUploadPayload? =
     withContext(Dispatchers.IO) { MarkerPhotoPayloadReader.read(this@markerPhotoUploadPayload, markerId, uri) }
+
+private fun Context.showRecordSaveFailure() {
+    Toast.makeText(this, "기록을 저장하지 못했습니다. 사건 상태를 확인해 주세요.", Toast.LENGTH_SHORT).show()
+}
 
 private fun Context.showMarkerPhotoSaveFailure() {
     Toast.makeText(this, "사진을 저장하지 못했습니다. 다시 선택해 주세요.", Toast.LENGTH_SHORT).show()

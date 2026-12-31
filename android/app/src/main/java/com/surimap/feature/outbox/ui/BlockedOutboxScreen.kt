@@ -13,8 +13,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import com.surimap.ui.components.PoliAppBar
+import com.surimap.ui.components.PoliBanner
+import com.surimap.ui.components.PoliBannerVariant
 import com.surimap.ui.components.PoliButton
 import com.surimap.ui.components.PoliButtonSize
 import com.surimap.ui.components.PoliButtonVariant
@@ -63,6 +68,37 @@ enum class BlockedOutboxReason(val errorCode: String, val title: String, val act
         errorCode = "police_phone_access_required",
         title = "단말 접근 복구 필요",
         actionGuide = "로그인/단말 배정 상태를 복구한 뒤 다시 전송하세요."
+    )
+}
+
+enum class BlockedOutboxRetryNotice(val message: String, val variant: PoliBannerVariant) {
+    Requeued(
+        message = "다시 보내기를 시작했습니다.",
+        variant = PoliBannerVariant.Info
+    ),
+    WaitingForConnection(
+        message = "서버 응답을 확인하지 못했습니다. 연결되면 다시 보냅니다.",
+        variant = PoliBannerVariant.Info
+    ),
+    IncidentClosed(
+        message = "종료된 사건이라 다시 보낼 수 없습니다.",
+        variant = PoliBannerVariant.Bad
+    ),
+    ClockResyncRequired(
+        message = "통신이 연결된 뒤 다시 시도해 주세요.",
+        variant = PoliBannerVariant.Warn
+    ),
+    LoginRequired(
+        message = "다시 로그인한 뒤 시도해 주세요.",
+        variant = PoliBannerVariant.Warn
+    ),
+    ServerRejected(
+        message = "서버가 요청을 거절했습니다. IT 부서에 알려 주세요.",
+        variant = PoliBannerVariant.Bad
+    ),
+    AlreadyHandled(
+        message = "이미 전송을 기다리거나 처리된 기록입니다.",
+        variant = PoliBannerVariant.Info
     )
 }
 
@@ -175,6 +211,7 @@ fun BlockedOutboxScreen(
     onRetry: (BlockedOutboxItemUiState) -> Unit = {},
     onRefresh: () -> Unit = {},
     refreshing: Boolean = false,
+    retryNotice: BlockedOutboxRetryNotice? = null,
     modifier: Modifier = Modifier
 ) {
     PoliPullToRefresh(
@@ -195,6 +232,17 @@ fun BlockedOutboxScreen(
                     )
                 }
             )
+
+            retryNotice?.let { notice ->
+                PoliBanner(
+                    text = notice.message,
+                    variant = notice.variant,
+                    modifier =
+                    Modifier
+                        .padding(horizontal = PoliDimens.SectionPadding, vertical = PoliDimens.Space3)
+                        .semantics { liveRegion = LiveRegionMode.Polite }
+                )
+            }
 
             Column(
                 modifier =

@@ -1,8 +1,8 @@
 package com.surimap.sync.idempotency;
 
 import java.util.Objects;
+import java.util.Optional;
 import java.util.function.Supplier;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -13,23 +13,12 @@ public class IdempotentWriteService {
     private static final int DEFAULT_SCHEMA_VERSION = 1;
 
     private final OwnerReplayRecoveryPort recoveryPort;
-    private final IdempotencyRecordRepository repository;
+    private final IdempotencyRecordMapper mapper;
 
-    public IdempotentWriteService() {
-        this(
-                (endpoint, operationId, entityId) -> java.util.Optional.empty(),
-                new InMemoryIdempotencyRecordRepository());
-    }
-
-    public IdempotentWriteService(OwnerReplayRecoveryPort recoveryPort) {
-        this(recoveryPort, new InMemoryIdempotencyRecordRepository());
-    }
-
-    @Autowired
     public IdempotentWriteService(
-            OwnerReplayRecoveryPort recoveryPort, IdempotencyRecordRepository repository) {
+            OwnerReplayRecoveryPort recoveryPort, IdempotencyRecordMapper mapper) {
         this.recoveryPort = Objects.requireNonNull(recoveryPort, "recoveryPort must not be null");
-        this.repository = Objects.requireNonNull(repository, "repository must not be null");
+        this.mapper = Objects.requireNonNull(mapper, "mapper must not be null");
     }
 
     @Transactional
@@ -46,47 +35,47 @@ public class IdempotentWriteService {
         Objects.requireNonNull(request, "request must not be null");
         Objects.requireNonNull(ownerOperation, "ownerOperation must not be null");
 
-        var existing = repository.find(request.endpoint(), request.idempotencyKey());
-        if (existing.isEmpty() && repository.reserve(IdempotencyRecord.reserved(request))) {
-            try {
-                IdempotentWriteResponse response = ownerOperation.get();
-                repository.save(
-                        IdempotencyRecord.committed(request, response.statusCode(), response));
-                return response;
-            } catch (RuntimeException | Error exception) {
-                repository.delete(request.endpoint(), request.idempotencyKey());
-                throw exception;
-            }
-        }
-
+        var existing = find(request);
         if (existing.isEmpty()) {
-            existing = repository.find(request.endpoint(), request.idempotencyKey());
+            IdempotencyRecord reserved = IdempotencyRecord.reserve(request);
+            if (mapper.insert(reserved) == 1) {
+                try {
+                    IdempotentWriteResponse response = ownerOperation.get();
+                    reserved.complete(response);
+                    save(reserved);
+                    return response;
+                } catch (RuntimeException | Error exception) {
+                    mapper.deleteByIdempotencyKeyAndEndpoint(
+                            request.idempotencyKey(),
+                            request.requestPath(),
+                            request.requestMethod());
+                    throw exception;
+                }
+            }
+            existing = find(request);
         }
         if (existing.isEmpty()) {
             return conflict("write_conflict");
         }
 
         IdempotencyRecord record = existing.get();
-        // 계정이 저장되지 않은 기록은 누가 처음 요청했는지 알 수 없으므로 함께 거절한다.
-        if (record.requesterAccountId() == null
-                || !record.requesterAccountId().equals(request.requesterAccountId())) {
+        if (!record.isRequestedBy(request.requesterAccountId())) {
             return conflict("idempotency_mismatch");
         }
 
-        if (!record.bodyHash().equals(request.bodyHash())
-                && !record.bodyHash().equals(legacyBodyHash.get())) {
+        if (!record.hasBodyHash(request.bodyHash()) && !record.hasBodyHash(legacyBodyHash.get())) {
             return conflict("idempotency_mismatch");
         }
 
-        if (record.status() != IdempotencyRecordStatus.COMMITTED) {
+        if (!record.isCompleted()) {
             return conflict("write_conflict");
         }
 
-        if (record.response() != null) {
-            return record.response().asReplay(record.replayRecovered());
+        if (record.hasResponse()) {
+            return record.replayResponse();
         }
 
-        return recoverCommittedResponse(record);
+        return recoverCompletedResponse(record);
     }
 
     public synchronized void recordCommittedWithoutResponse(
@@ -95,28 +84,38 @@ public class IdempotentWriteService {
             long entityVersion,
             long entitySequence) {
         Objects.requireNonNull(request, "request must not be null");
-        repository.save(
-                IdempotencyRecord.committedWithoutResponse(
-                        request, statusCode, entityVersion, entitySequence));
+        IdempotencyRecord record = IdempotencyRecord.reserve(request);
+        record.completeWithoutResponse(statusCode, entityVersion, entitySequence);
+        save(record);
     }
 
-    private IdempotentWriteResponse recoverCommittedResponse(IdempotencyRecord record) {
-        var recovered =
-                recoveryPort.recover(record.endpoint(), record.operationId(), record.entityId());
+    private Optional<IdempotencyRecord> find(IdempotentWriteRequest request) {
+        return mapper.findByIdempotencyKeyAndEndpoint(
+                request.idempotencyKey(), request.requestPath(), request.requestMethod());
+    }
 
-        if (recovered.isEmpty() || !matchesCommittedEntity(record, recovered.get())) {
+    private void save(IdempotencyRecord record) {
+        if (mapper.updateByIdempotencyKeyAndEndpoint(record) == 0 && mapper.insert(record) == 0) {
+            throw new IllegalStateException(
+                    "idempotency record already exists: " + record.getIdempotencyKey());
+        }
+    }
+
+    private IdempotentWriteResponse recoverCompletedResponse(IdempotencyRecord record) {
+        var recovered =
+                recoveryPort.recover(
+                        record.endpoint(),
+                        record.getClientOperationId(),
+                        record.resultEntityIdText());
+
+        if (recovered.isEmpty() || !record.hasResultOf(recovered.get())) {
             return conflict("write_conflict");
         }
 
         IdempotentWriteResponse replay = recovered.get().asReplay(true);
-        repository.save(record.withResponse(replay));
+        record.complete(replay);
+        save(record);
         return replay;
-    }
-
-    private boolean matchesCommittedEntity(
-            IdempotencyRecord record, IdempotentWriteResponse recoveredResponse) {
-        return record.entityVersion() == recoveredResponse.entityVersion()
-                && record.entitySequence() == recoveredResponse.entitySequence();
     }
 
     private static IdempotentWriteResponse conflict(String error) {

@@ -169,7 +169,7 @@ class MarkerLocalRecorderRoomTest {
         val pendingMarkers = database.localMarkerDao().findPendingByIncidentAndPolicePhone(
             INCIDENT_ID,
             POLICE_PHONE_ID,
-            accountId = null
+            accountId = CONTEXT.accountId
         )
         assertEquals(1, pendingMarkers.size)
         assertEquals(create.operationId, pendingMarkers.single().localMarkerId)
@@ -215,7 +215,7 @@ class MarkerLocalRecorderRoomTest {
         val pendingMarkers = database.localMarkerDao().findPendingByIncidentAndPolicePhone(
             INCIDENT_ID,
             POLICE_PHONE_ID,
-            accountId = null
+            accountId = CONTEXT.accountId
         )
         val pendingByType = pendingMarkers.associateBy { it.type }
 
@@ -258,7 +258,7 @@ class MarkerLocalRecorderRoomTest {
             database.localMarkerDao().findPendingByIncidentAndPolicePhone(
                 INCIDENT_ID,
                 POLICE_PHONE_ID,
-                accountId = null
+                accountId = CONTEXT.accountId
             ).isEmpty()
         )
     }
@@ -301,7 +301,7 @@ class MarkerLocalRecorderRoomTest {
             database.localMarkerDao().findPendingByIncidentAndPolicePhone(
                 INCIDENT_ID,
                 POLICE_PHONE_ID,
-                accountId = null
+                accountId = CONTEXT.accountId
             ).isEmpty()
         )
     }
@@ -330,7 +330,8 @@ class MarkerLocalRecorderRoomTest {
             MarkerWriteContext(
                 incidentId = INCIDENT_ID,
                 opId = OP_ID,
-                policePhoneId = POLICE_PHONE_ID
+                policePhoneId = POLICE_PHONE_ID,
+                accountId = "account-1"
             )
     }
 }

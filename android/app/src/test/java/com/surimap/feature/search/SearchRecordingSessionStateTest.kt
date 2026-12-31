@@ -1,5 +1,7 @@
 package com.surimap.feature.search
 
+import com.surimap.core.sync.HarnessSyncStatus
+import com.surimap.feature.search.data.SearchPathWriteResult
 import com.surimap.feature.search.data.SearchRecordingSessionState
 import com.surimap.feature.search.data.formatSearchElapsed
 import com.surimap.feature.search.ui.SearchLifecycleStatus
@@ -62,9 +64,42 @@ class SearchRecordingSessionStateTest {
     }
 
     @Test
+    fun savedPauseStopsGpsAndKeepsSearchPaused() {
+        val result = SearchPathWriteResult.Enqueued("operation-1", "outbox-1", HarnessSyncStatus.PENDING_SEND, "path-1")
+
+        val session = ACTIVE.afterPause(result, nowMs = 4_000L)
+
+        assertEquals(SearchLifecycleStatus.Paused, session.displayedLifecycle(SearchLifecycleStatus.Active, "path-1"))
+        assertFalse(session.shouldCollectGps("path-1"))
+    }
+
+    @Test
+    fun rejectedPauseInClosedIncidentStopsSearchAndGps() {
+        val session = ACTIVE.afterPause(SearchPathWriteResult.Rejected("outbox-1"), nowMs = 4_000L)
+
+        assertEquals(SearchLifecycleStatus.Stopped, session.displayedLifecycle(SearchLifecycleStatus.Active, "path-1"))
+        assertFalse(session.shouldCollectGps("path-1"))
+        assertEquals("00:03", session.elapsedLabel(nowMs = 9_000L))
+    }
+
+    @Test
+    fun unsavedPauseKeepsSearchActive() {
+        listOf(SearchPathWriteResult.Blocked, null).forEach { result ->
+            val session = ACTIVE.afterPause(result, nowMs = 4_000L)
+
+            assertEquals(ACTIVE, session)
+            assertTrue(session.shouldCollectGps("path-1"))
+        }
+    }
+
+    @Test
     fun elapsedFormatterSupportsHourBoundary() {
         assertEquals("00:00", formatSearchElapsed(0L))
         assertEquals("01:01", formatSearchElapsed(61_000L))
         assertEquals("01:02:03", formatSearchElapsed(3_723_000L))
+    }
+
+    private companion object {
+        val ACTIVE = SearchRecordingSessionState().start("path-1", nowMs = 1_000L)
     }
 }

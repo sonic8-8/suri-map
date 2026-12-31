@@ -4,7 +4,8 @@ import com.surimap.common.auth.Role;
 import com.surimap.common.auth.SuriMapAuthentication;
 import com.surimap.domain.path.SearchPathMapper;
 import com.surimap.dutyshift.DutyShiftMapper;
-import com.surimap.incident.domain.IncidentImportIdempotencyRecord;
+import com.surimap.global.error.BusinessException;
+import com.surimap.global.error.ErrorCode;
 import com.surimap.incident.domain.IncidentRecord;
 import com.surimap.incident.domain.IncidentStatus;
 import com.surimap.incident.event.IncidentClosedEvent;
@@ -12,6 +13,8 @@ import com.surimap.incident.event.IncidentEventPublisherPort;
 import com.surimap.incident.exception.IncidentApiException;
 import com.surimap.incident.lifecycle.IncidentLifecycleGuard;
 import com.surimap.incident.repository.IncidentMapper;
+import com.surimap.sync.idempotency.IdempotencyRecord;
+import com.surimap.sync.idempotency.IdempotencyRecordMapper;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -32,6 +35,7 @@ public class IncidentCloseService {
     private static final String WRITE_DISABLED_REASON = "incident_closed";
 
     private final IncidentMapper incidentMapper;
+    private final IdempotencyRecordMapper idempotencyRecordMapper;
     private final SearchPathMapper searchPathMapper;
     private final DutyShiftMapper dutyShiftMapper;
     private final IncidentLifecycleGuard incidentLifecycleGuard;
@@ -40,12 +44,14 @@ public class IncidentCloseService {
 
     public IncidentCloseService(
             IncidentMapper incidentMapper,
+            IdempotencyRecordMapper idempotencyRecordMapper,
             SearchPathMapper searchPathMapper,
             DutyShiftMapper dutyShiftMapper,
             IncidentLifecycleGuard incidentLifecycleGuard,
             IncidentEventPublisherPort incidentEventPublisher,
             Clock clock) {
         this.incidentMapper = incidentMapper;
+        this.idempotencyRecordMapper = idempotencyRecordMapper;
         this.searchPathMapper = searchPathMapper;
         this.dutyShiftMapper = dutyShiftMapper;
         this.incidentLifecycleGuard = incidentLifecycleGuard;
@@ -72,22 +78,25 @@ public class IncidentCloseService {
             return replay;
         }
 
-        IncidentImportIdempotencyRecord idempotencyRecord =
-                IncidentImportIdempotencyRecord.reserve(
+        IdempotencyRecord idempotencyRecord =
+                IdempotencyRecord.reserveWithoutRequesterAccount(
                         idempotencyRecordId(requestPath, command.idempotencyKey()),
                         command.idempotencyKey(),
                         requestBodyHash,
                         requestPath,
-                        CLOSE_REQUEST_METHOD);
-        incidentMapper.insertImportIdempotencyRecord(idempotencyRecord, now);
+                        CLOSE_REQUEST_METHOD,
+                        now);
+        if (idempotencyRecordMapper.insert(idempotencyRecord) == 0) {
+            throw new BusinessException(ErrorCode.WRITE_CONFLICT);
+        }
 
         IncidentCloseResult result =
                 closeOpenIncident(
                         command.incidentId(), closedByAccountId(command.authentication()), now);
 
-        idempotencyRecord.complete(result.id(), result.status(), result.version());
-        incidentMapper.completeImportIdempotencyRecord(
-                idempotencyRecord, 200, responseBodyJson(result), now);
+        idempotencyRecord.completeWithIncident(
+                result.id(), result.status(), result.version(), 200, responseBodyJson(result), now);
+        idempotencyRecordMapper.updateByIdempotencyKeyAndEndpoint(idempotencyRecord);
         return result;
     }
 
@@ -142,7 +151,7 @@ public class IncidentCloseService {
     private IncidentCloseResult replayIfCompleted(
             String idempotencyKey, String requestPath, String requestBodyHash) {
         var existing =
-                incidentMapper.findImportIdempotencyRecord(
+                idempotencyRecordMapper.findByIdempotencyKeyAndEndpoint(
                         idempotencyKey, requestPath, CLOSE_REQUEST_METHOD);
         if (existing.isEmpty()) {
             return null;
@@ -173,9 +182,8 @@ public class IncidentCloseService {
         throw new IncidentApiException("write_conflict", HttpStatus.CONFLICT);
     }
 
-    private void requireSameRequestBody(
-            IncidentImportIdempotencyRecord existing, String requestBodyHash) {
-        if (requestBodyHash.equals(existing.getRequestBodyHash())) {
+    private void requireSameRequestBody(IdempotencyRecord existing, String requestBodyHash) {
+        if (existing.hasBodyHash(requestBodyHash)) {
             return;
         }
         throw new IncidentApiException("idempotency_mismatch", HttpStatus.CONFLICT);

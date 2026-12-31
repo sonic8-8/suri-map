@@ -7,8 +7,8 @@ data class OutboxRequeueNetworkRequest(
     val incidentId: String,
     val reason: String,
     val clientTs: String,
-    val clockOffsetMs: Long,
-    val clockSyncedAt: String,
+    val clockOffsetMs: Long?,
+    val clockSyncedAt: String?,
     val attemptCount: Int? = null,
     val policePhoneId: String
 )
@@ -35,10 +35,10 @@ class SyncApiClient(
             "operationId" to jsonString(request.operationId),
             "incidentId" to jsonString(request.incidentId),
             "reason" to jsonString(request.reason),
-            "clientTs" to jsonString(request.clientTs),
-            "clockOffsetMs" to request.clockOffsetMs.toString(),
-            "clockSyncedAt" to jsonString(request.clockSyncedAt)
+            "clientTs" to jsonString(request.clientTs)
         )
+        request.clockOffsetMs?.let { fields += "clockOffsetMs" to it.toString() }
+        request.clockSyncedAt?.let { fields += "clockSyncedAt" to jsonString(it) }
         request.attemptCount?.let { fields += "attemptCount" to it.toString() }
 
         return apiClient.execute(

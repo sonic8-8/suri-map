@@ -46,26 +46,29 @@ class SearchAreaBoundaryAlertLocalRecorder(
                     clientTs = fix.capturedAt.takeIf { it != Instant.EPOCH } ?: now(),
                     clockOffsetMs = clockOffsetMs(),
                     clockSyncedAt = clockSyncedAt(),
-                    accountId = context.accountId?.takeIf(String::isNotBlank)
+                    accountId = valid.accountId
                 )
             )
-        return SearchPathWriteResult.Enqueued(
-            operationId = result.operationId,
-            outboxId = result.outboxId,
-            entityId = searchAreaId
-        )
+        return result.toSearchPathWriteResult(entityId = searchAreaId)
     }
 
     private fun SearchPathWriteContext.valid(): RequiredSearchPathContext? {
         val incidentId = incidentId?.takeIf(String::isNotBlank) ?: return null
         val opId = opId?.takeIf(String::isNotBlank) ?: return null
         val policePhoneId = policePhoneId?.takeIf(String::isNotBlank) ?: return null
+        val accountId = accountId?.takeIf(String::isNotBlank) ?: return null
         return RequiredSearchPathContext(
             incidentId = incidentId,
             opId = opId,
-            policePhoneId = policePhoneId
+            policePhoneId = policePhoneId,
+            accountId = accountId
         )
     }
 
-    private data class RequiredSearchPathContext(val incidentId: String, val opId: String, val policePhoneId: String)
+    private data class RequiredSearchPathContext(
+        val incidentId: String,
+        val opId: String,
+        val policePhoneId: String,
+        val accountId: String
+    )
 }

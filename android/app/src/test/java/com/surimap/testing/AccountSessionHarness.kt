@@ -154,7 +154,8 @@ class AccountSessionHarness(
                     sent += SentRecord(row.idempotencyKey, accessToken.accountIdClaim())
                     SendResult.ACKED
                 }
-            }
+            },
+            photoUploads = null
         ).flushPending(policePhoneId = policePhoneId, incidentId = incidentId)
     }
 

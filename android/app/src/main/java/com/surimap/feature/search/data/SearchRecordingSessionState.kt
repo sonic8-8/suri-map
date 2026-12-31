@@ -71,6 +71,12 @@ data class SearchRecordingSessionState(
         accumulatedElapsedMs = elapsedMs(nowMs)
     )
 
+    fun afterPause(result: SearchPathWriteResult?, nowMs: Long): SearchRecordingSessionState = when (result) {
+        is SearchPathWriteResult.Enqueued -> pause(nowMs)
+        is SearchPathWriteResult.Rejected -> stop(nowMs)
+        SearchPathWriteResult.Blocked, null -> this
+    }
+
     fun resume(nowMs: Long): SearchRecordingSessionState = copy(
         lifecycleOverride = SearchLifecycleStatus.Active,
         activeStartedAtMs = nowMs

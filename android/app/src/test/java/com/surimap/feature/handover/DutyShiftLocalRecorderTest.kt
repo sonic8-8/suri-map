@@ -107,7 +107,8 @@ class DutyShiftLocalRecorderTest {
                 incidentId = INCIDENT_ID,
                 opId = OP_ID,
                 dutyShiftId = DUTY_SHIFT_ID,
-                policePhoneId = POLICE_PHONE_ID
+                policePhoneId = POLICE_PHONE_ID,
+                accountId = "account-1"
             )
     }
 }

@@ -92,6 +92,36 @@ class SyncApiClientTest {
         )
     }
 
+    @Test
+    fun requeueWithoutClockCalibrationOmitsClockFields() = runBlocking {
+        // given
+        val callFactory = CapturingCallFactory(response = response(202))
+        val operationId = operationIdFixture("outbox-path-001")
+        val incidentId = incidentIdFixture("precinct-first-001")
+        val client = SyncApiClient(
+            apiClient = SuriMapApiClient(baseUrl = "https://suri-map.example.com", callFactory = callFactory)
+        )
+
+        // when
+        client.requeue(
+            OutboxRequeueNetworkRequest(
+                operationId = operationId,
+                incidentId = incidentId,
+                reason = "USER_RETRY",
+                clientTs = "2026-04-28T09:00:45+09:00",
+                clockOffsetMs = null,
+                clockSyncedAt = null,
+                policePhoneId = policePhoneIdFixture("precinct-car-01")
+            )
+        )
+
+        // then
+        assertEquals(
+            """{"operationId":"$operationId","incidentId":"$incidentId","reason":"USER_RETRY","clientTs":"2026-04-28T09:00:45+09:00"}""",
+            readRequestBody(callFactory.lastRequest!!)
+        )
+    }
+
     private class CapturingCallFactory(private val response: Response) : Call.Factory {
         var lastRequest: Request? = null
 

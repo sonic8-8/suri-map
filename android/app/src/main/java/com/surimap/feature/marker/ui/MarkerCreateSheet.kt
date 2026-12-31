@@ -73,6 +73,7 @@ enum class MarkerSaveStatus(val label: String) {
     Synced("전송 완료"),
     RetryableError("전송 실패, 재시도 대기"),
     FinalError("전송 실패"),
+    IncidentClosed("사건 종료로 전송 실패"),
     Failed("저장 실패")
 }
 
@@ -83,7 +84,9 @@ internal val MarkerSaveStatus.chipVariant: PoliChipVariant
             MarkerSaveStatus.Saving, MarkerSaveStatus.Syncing -> PoliChipVariant.Outbox
             MarkerSaveStatus.PendingSync, MarkerSaveStatus.RetryableError -> PoliChipVariant.Warn
             MarkerSaveStatus.Synced -> PoliChipVariant.Good
-            MarkerSaveStatus.FinalError, MarkerSaveStatus.Failed -> PoliChipVariant.Bad
+            MarkerSaveStatus.FinalError,
+            MarkerSaveStatus.IncidentClosed,
+            MarkerSaveStatus.Failed -> PoliChipVariant.Bad
         }
 
 enum class MarkerPhotoStage(val label: String) {
