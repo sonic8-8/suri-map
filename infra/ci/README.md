@@ -4,7 +4,7 @@ Hetzner Jenkins의 `수리맵` 작업은 다음 순서로 실행한다.
 
 `Checkout → Format Check CI → Select Tests CI → Backend Test CI → Frontend Test CI → Path Display Timing Checks CI → Sync → Build Images → Deploy Backend → Verify Backend → Deploy Web`
 
-`Select Tests CI`와 바뀐 테스트 단계는 아직 Jenkins 작업 설정에 저장하지 않았다(저장은 병합 뒤 한다).
+2026-12-31에 오케스트레이터가 `Select Tests CI`가 들어간 이 파일(`develop` 병합 커밋 `ad8e8697`)과 같은 스크립트를 Jenkins 작업 설정에 저장했다. 저장한 뒤 작업 설정을 다시 읽어 파일과 같은지 확인했다. 이어서 수동 빌드 [#192](https://jenkins.sonic8-8.com/job/%EC%88%98%EB%A6%AC%EB%A7%B5/192/)에서는 직전 성공 빌드의 커밋과 HEAD가 `ad8e8697`로 같아 고른 테스트가 없었다. 그래서 `Frontend Test CI`가 생략된 채 빌드가 성공했다. 새 스크립트를 저장한 뒤 PR #140 병합(`29c9851c`)으로 시작된 첫 푸시 빌드 [#193](https://jenkins.sonic8-8.com/job/%EC%88%98%EB%A6%AC%EB%A7%B5/193/)에서는 `Backend Test CI` 전체 테스트(5분 18초)와 `Frontend Test CI`에서 고른 테스트 파일 23개가 모두 통과했다. 그 뒤 배포까지 성공했다.
 
 `Format Check CI`는 Issue #80에서 추가한 단계다. 2026-12-18에 이 파일(`develop` 병합 커밋 `9b65f9cb`)과 같은 스크립트를 작업 설정에 저장했다. 포맷 커밋이 `develop`에 들어간 뒤에 저장했다. 먼저 저장하면 포맷되지 않은 `develop` 빌드가 모두 이 단계에서 멈추기 때문이다. 저장한 뒤 다시 조회해 스크립트가 일치하는지 확인했다. 스크립트 밖 설정이 그대로인 것도 확인했다. 이어서 [#154](https://jenkins.sonic8-8.com/job/%EC%88%98%EB%A6%AC%EB%A7%B5/154/)에서 Backend `spotlessCheck`(20초)와 Frontend `format:check`가 통과했다. 같은 빌드에서 웹 배포까지 끝났다. Backend 포맷은 [Backend Dockerfile](../../backend/Dockerfile)의 `source` 이미지에서 `spotlessCheck`로 확인한다. Frontend 포맷은 [Frontend Dockerfile](../../frontend/Dockerfile)의 `tester` 이미지에서 `npm run format:check`로 확인한다. ESLint는 #85에서 기존 위반을 고친 뒤 넣는다. Android ktlint는 Jenkins에서 실행하지 않고 커밋 훅에서만 확인한다.
 
@@ -63,7 +63,7 @@ Hetzner Jenkins의 `수리맵` 작업은 다음 순서로 실행한다.
 
 작업자는 컨테이너 밖에서 `c52e7353`부터 `36329b3d`까지 테스트를 골랐다. 로컬 Docker와 같은 결과가 나왔다. 이때는 45초가 걸렸다. `--self-check`도 통과했다.
 
-이 파일을 Jenkins 작업 설정에 저장하는 일은 아직 하지 않았다. 첫 빌드 확인도 아직 하지 않았다. Jenkins에서 `GIT_PREVIOUS_SUCCESSFUL_COMMIT` 값이 실제로 넘어오는지도 확인하지 않았다. GitHub Actions workflow는 아직 한 번도 돌려 보지 않았다.
+이 파일을 Jenkins 작업 설정에 저장한 사실과 빌드 결과는 이 문서 앞쪽에 적어 두었다. #192 로그에 `select-tests ad8e8697…`이 남아 Jenkins에서 `GIT_PREVIOUS_SUCCESSFUL_COMMIT` 값이 실제로 넘어오는 것을 확인했다. 하루 한 번 전체 테스트를 실행하는 GitHub Actions workflow(`.github/workflows/daily-full-tests.yml`)는 2026-12-31에 `workflow_dispatch`로 한 번 실행해 성공했다(커밋 `ad8e8697`). 2027-01-01에는 예약 실행도 성공했다(커밋 `29c9851c`).
 
 ### 하루 한 번 전체 테스트
 
