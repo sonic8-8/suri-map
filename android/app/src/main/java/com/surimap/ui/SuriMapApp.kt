@@ -1827,7 +1827,10 @@ private fun IncidentClosedEffect(
                             }
                         if (payload.incidentId == currentIncidentIdState) {
                             currentOnClosed(
-                                IncidentClosedOverlayState(hasDraft = purgeResult?.hasUnsavedRecords == true)
+                                IncidentClosedOverlayState(
+                                    hasDraft = purgeResult?.hasUnsavedRecords == true,
+                                    hasOnlyRecordsToSend = purgeResult?.hasOnlyRecordsToSend == true
+                                )
                             )
                         }
                     }
@@ -1887,7 +1890,9 @@ private fun createIncidentClosedPurgeHook(
         outboxDao = database.outboxDao(),
         localWriteDraftDao = database.localWriteDraftDao(),
         searchRecordingStateDao = database.searchRecordingStateDao(),
-        closeDrainReplay = outboxReplay
+        closeDrainReplay = outboxReplay,
+        scheduleReplay = OutboxReplayScheduler(WorkManager.getInstance(context))::schedule,
+        apiBaseUrl = policePhoneContext.apiBaseUrl
     )
 }
 

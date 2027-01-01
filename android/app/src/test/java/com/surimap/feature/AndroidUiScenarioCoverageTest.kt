@@ -78,11 +78,33 @@ class AndroidUiScenarioCoverageTest {
         assertFalse(handoverSummary.visibleText().any { it.contains("sourceReadiness") })
         assertTrue(handoverSummary.visibleText().contains("원본 확인"))
 
-        val terminalOverlay = AppOverlayState(incidentClosed = IncidentClosedOverlayState(hasDraft = true))
+        val terminalOverlay = AppOverlayState(
+            incidentClosed = IncidentClosedOverlayState(hasDraft = true, hasOnlyRecordsToSend = false)
+        )
         assertTrue(terminalOverlay.incidentClosed!!.hasDraft)
 
         val searchPathEndedOverlay = AppOverlayState(searchPathEnded = SearchPathEndedToastState(pendingSync = true))
         assertTrue(searchPathEndedOverlay.searchPathEnded!!.pendingSync)
+    }
+
+    @Test
+    fun incidentClosedDialogTellsWhetherRemainingRecordsWillBeSent() {
+        // given
+        val closedText = "종료된 사건에는 더 이상 입력할 수 없습니다."
+
+        // when & then
+        assertEquals(
+            "$closedText 사건 종료 전에 남긴 기록은 통신이 연결되면 서버로 보냅니다.",
+            IncidentClosedOverlayState(hasDraft = true, hasOnlyRecordsToSend = true).body
+        )
+        assertEquals(
+            "$closedText 작성 중인 내용은 종료된 사건에 저장되지 않습니다.",
+            IncidentClosedOverlayState(hasDraft = true, hasOnlyRecordsToSend = false).body
+        )
+        assertEquals(
+            closedText,
+            IncidentClosedOverlayState(hasDraft = false, hasOnlyRecordsToSend = false).body
+        )
     }
 
     @Test

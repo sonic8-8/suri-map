@@ -14,6 +14,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -30,6 +31,9 @@ class IncidentLocalCleanupPolicyTest {
     private lateinit var requeue: RoomOutboxRequeue
     private lateinit var sender: CapturingSender
     private lateinit var purgeHook: LocalSyncPurgeHook
+    private val scheduledReplays = mutableListOf<OutboxReplayWorkRequest>()
+    private var elapsedMs = 0L
+    private var loggedIn = true
 
     @Before
     fun setUp() {
@@ -39,13 +43,20 @@ class IncidentLocalCleanupPolicyTest {
         ).build()
         sender = CapturingSender()
         syncClient = RoomSyncClient(database)
-        replay = RoomOutboxReplay(database.outboxDao(), sender)
+        replay = RoomOutboxReplay(
+            outboxDao = database.outboxDao(),
+            sender = sender,
+            accessRepairAvailable = { loggedIn },
+            nowMillis = { System.currentTimeMillis() + elapsedMs }
+        )
         requeue = RoomOutboxRequeue(database.outboxDao())
         purgeHook = LocalSyncPurgeHookAdapter(
             outboxDao = database.outboxDao(),
             localWriteDraftDao = database.localWriteDraftDao(),
             searchRecordingStateDao = database.searchRecordingStateDao(),
-            closeDrainReplay = replay
+            closeDrainReplay = replay,
+            scheduleReplay = { scheduledReplays += it },
+            apiBaseUrl = API_BASE_URL
         )
     }
 
@@ -55,45 +66,189 @@ class IncidentLocalCleanupPolicyTest {
     }
 
     @Test
-    fun preCloseEligibleRowGetsOneCloseDrainThenManualRequeueIsBlocked() = runBlocking {
-        val closeCutoff = Instant.parse("2026-04-28T00:01:00Z")
-        val operation = sampleOperation(
-            operationId = operationIdFixture("pre-close-drain-001"),
-            idempotencyKey = "idem-pre-close-drain-001",
-            bodyHash = "sha256:pre-close-drain",
-            clientTs = closeCutoff.minusMillis(5_000)
-        )
-        val enqueue = syncClient.enqueue(operation)
+    fun recordMadeUntilCloseIsSentAgainAfterLastSendFails() = runBlocking {
+        // given
+        val operation = operationMadeAt(CLOSED_AT, "last-send-fails")
+        val outboxId = syncClient.enqueue(operation).outboxId
         sender.decisionByKey[operation.idempotencyKey] = SendResult.RETRYABLE_FAILURE
 
-        val closeReport = purgeHook.handleIncidentClosed(
-            incidentId = operation.incidentId,
-            policePhoneId = operation.policePhoneId,
-            closedAt = closeCutoff.toString(),
-            purgeRunId = "purge-run-pre-close-drain"
-        )
+        // when
+        val closeReport = closeIncident()
+        sender.decisionByKey.remove(operation.idempotencyKey)
+        val beforeNextAttempt = flush()
+        elapsedMs = 60_000L
+        flush()
 
+        // then
         assertEquals("WAITING_FOR_SYNC", closeReport.status)
-        assertEquals(1, sender.sendCountByKey(operation.idempotencyKey))
-        val retainedAfterDrain = database.outboxDao().findById(enqueue.outboxId)!!
-        assertEquals(OutboxStatus.FAILED_RETRYABLE.name, retainedAfterDrain.idempotencyStatus)
-        assertEquals("LOCAL_DELETE_PENDING", closeReport.retainedRows.single().localPurgeState)
-        assertNull(closeReport.errorCode)
+        assertEquals(0, beforeNextAttempt.attemptedCount)
+        assertTrue(beforeNextAttempt.shouldRetry)
+        assertEquals(2, sender.sendCountByKey(operation.idempotencyKey))
+        assertEquals(OutboxStatus.ACKED.name, database.outboxDao().findById(outboxId)!!.idempotencyStatus)
+    }
 
-        replay.flushPending(policePhoneId = operation.policePhoneId, incidentId = operation.incidentId)
-        assertEquals(1, sender.sendCountByKey(operation.idempotencyKey))
+    @Test
+    fun replayIsScheduledOnlyWhenLastSendLeavesRecordToSendAgain() = runBlocking {
+        // given
+        val operation = operationMadeAt(CLOSED_AT.minusSeconds(5), "schedule")
+        syncClient.enqueue(operation)
+        sender.decisionByKey[operation.idempotencyKey] = SendResult.RETRYABLE_FAILURE
 
-        requeue.requeue(operationId = operation.operationId, reason = "USER_RETRY_AFTER_CLOSE")
-        replay.flushPending(policePhoneId = operation.policePhoneId, incidentId = operation.incidentId)
+        // when
+        closeIncident()
+        val scheduledAfterFailure = scheduledReplays.toList()
+        scheduledReplays.clear()
+        sender.decisionByKey.remove(operation.idempotencyKey)
+        elapsedMs = 60_000L
+        closeIncident()
 
-        val rowAfterManualRequeue = database.outboxDao().findById(enqueue.outboxId)!!
-        assertEquals(OutboxStatus.FAILED_FINAL.name, rowAfterManualRequeue.idempotencyStatus)
-        assertEquals("post_close_requeue_rejected", rowAfterManualRequeue.lastError)
-        assertEquals(1, sender.sendCountByKey(operation.idempotencyKey))
+        // then
         assertEquals(
-            "CLOSED_NO_RETRY",
-            requeue.diagnosticsForOperation(operation.operationId)!!.userSafeFailureCategory
+            listOf(OutboxReplayWorkRequest(operation.incidentId, operation.policePhoneId, API_BASE_URL)),
+            scheduledAfterFailure
         )
+        assertTrue(scheduledReplays.isEmpty())
+    }
+
+    @Test
+    fun manualRequeueSendsRecordMadeBeforeCloseAgain() = runBlocking {
+        // given
+        val operation = operationMadeAt(CLOSED_AT.minusSeconds(5), "manual-requeue")
+        val outboxId = syncClient.enqueue(operation).outboxId
+        sender.decisionByKey[operation.idempotencyKey] = SendResult.RETRYABLE_FAILURE
+        closeIncident()
+        sender.decisionByKey.remove(operation.idempotencyKey)
+
+        // when
+        val result = requeue.requeue(operationId = operation.operationId, reason = "USER_RETRY")
+        flush()
+
+        // then
+        assertEquals(OutboxRequeueResult.REQUEUED, result)
+        assertEquals(OutboxStatus.ACKED.name, database.outboxDao().findById(outboxId)!!.idempotencyStatus)
+    }
+
+    @Test
+    fun searchPathStartWaitsInClosedIncidentUntilDutyShiftStartIsSentAgain() = runBlocking {
+        // given
+        val dutyStart = operationMadeAt(CLOSED_AT.minusSeconds(10), "duty-start").copy(
+            dependencyGroup = DependencyGroup.DUTY_SHIFT,
+            sequence = 601L,
+            endpoint = "/api/duty-shifts",
+            entityType = "duty_shift"
+        )
+        val pathStart = operationMadeAt(CLOSED_AT.minusSeconds(5), "path-start").copy(
+            sequence = 602L,
+            endpoint = "/api/search-paths"
+        )
+        syncClient.enqueue(dutyStart)
+        syncClient.enqueue(pathStart)
+        sender.decisionByKey[dutyStart.idempotencyKey] = SendResult.RETRYABLE_FAILURE
+
+        // when
+        closeIncident()
+        val pathStartSentWithLastSend = sender.sendCountByKey(pathStart.idempotencyKey)
+        sender.decisionByKey.remove(dutyStart.idempotencyKey)
+        elapsedMs = 60_000L
+        flush()
+
+        // then
+        assertEquals(0, pathStartSentWithLastSend)
+        assertEquals(2, sender.sendCountByKey(dutyStart.idempotencyKey))
+        assertEquals(1, sender.sendCountByKey(pathStart.idempotencyKey))
+    }
+
+    @Test
+    fun recordMadeBeforeCloseIsSentAgainAfterLoginWhenLastSendIsUnauthorized() = runBlocking {
+        // given
+        val operation = operationMadeAt(CLOSED_AT.minusSeconds(5), "unauthorized")
+        val outboxId = syncClient.enqueue(operation).outboxId
+        sender.decisionByKey[operation.idempotencyKey] = SendResult.RETRYABLE_FAILURE
+        sender.retryableFailureError = "http_401"
+        loggedIn = false
+        closeIncident()
+        sender.decisionByKey.remove(operation.idempotencyKey)
+
+        // when
+        flush()
+        val sentBeforeLogin = sender.sendCountByKey(operation.idempotencyKey)
+        loggedIn = true
+        flush()
+
+        // then
+        assertEquals(1, sentBeforeLogin)
+        assertEquals(2, sender.sendCountByKey(operation.idempotencyKey))
+        assertEquals(OutboxStatus.ACKED.name, database.outboxDao().findById(outboxId)!!.idempotencyStatus)
+    }
+
+    @Test
+    fun manualRequeueRejectsRecordMadeAfterClose() = runBlocking {
+        // given
+        val operation = operationMadeAt(CLOSED_AT.plusMillis(1), "manual-requeue-after-close")
+        val failed = enqueueFailedOperation(operation, OutboxStatus.FAILED_RETRYABLE, "network_unavailable")
+        database.outboxDao().upsert(failed.copy(incidentClosedAt = CLOSED_AT.toEpochMilli()))
+
+        // when
+        val result = requeue.requeue(operationId = operation.operationId, reason = "USER_RETRY")
+        flush()
+
+        // then
+        val row = database.outboxDao().findById(failed.outboxId)!!
+        assertEquals(OutboxRequeueResult.INCIDENT_CLOSED, result)
+        assertEquals(OutboxStatus.FAILED_FINAL.name, row.idempotencyStatus)
+        assertEquals("post_close_requeue_rejected", row.lastError)
+        assertEquals(0, sender.sendCountByKey(operation.idempotencyKey))
+    }
+
+    @Test
+    fun closeReportHasOnlyRecordsToSendWhenAllRemainingRecordsWereMadeUntilClose() = runBlocking {
+        // given
+        listOf(CLOSED_AT, CLOSED_AT.minusSeconds(5)).forEachIndexed { index, recordedAt ->
+            val operation = operationMadeAt(recordedAt, "until-close-$index")
+            syncClient.enqueue(operation)
+            sender.decisionByKey[operation.idempotencyKey] = SendResult.RETRYABLE_FAILURE
+        }
+
+        // when
+        val closeReport = closeIncident()
+
+        // then
+        assertEquals(2, closeReport.retainedCount)
+        assertTrue(closeReport.hasOnlyRecordsToSend)
+    }
+
+    @Test
+    fun closeReportDoesNotHaveOnlyRecordsToSendWhenAnyRemainingRecordWasMadeAfterClose() = runBlocking {
+        // given
+        val beforeClose = operationMadeAt(CLOSED_AT.minusSeconds(5), "before-close")
+        val afterClose = operationMadeAt(CLOSED_AT.plusMillis(1), "after-close")
+        syncClient.enqueue(beforeClose)
+        syncClient.enqueue(afterClose)
+        sender.decisionByKey[beforeClose.idempotencyKey] = SendResult.RETRYABLE_FAILURE
+
+        // when
+        val closeReport = closeIncident()
+
+        // then
+        assertEquals(2, closeReport.retainedCount)
+        assertTrue(closeReport.hasUnsavedRecords)
+        assertFalse(closeReport.hasOnlyRecordsToSend)
+    }
+
+    @Test
+    fun closeReportDoesNotHaveOnlyRecordsToSendWhenLastSendFailsFinally() = runBlocking {
+        // given
+        val operation = operationMadeAt(CLOSED_AT.minusSeconds(5), "final-failure")
+        syncClient.enqueue(operation)
+        sender.decisionByKey[operation.idempotencyKey] = SendResult.FINAL_FAILURE
+
+        // when
+        val closeReport = closeIncident()
+
+        // then
+        assertEquals(1, closeReport.retainedCount)
+        assertTrue(closeReport.hasUnsavedRecords)
+        assertFalse(closeReport.hasOnlyRecordsToSend)
     }
 
     @Test
@@ -366,6 +521,26 @@ class IncidentLocalCleanupPolicyTest {
         assertNull(database.searchRecordingStateDao().find(accountId, incidentId))
     }
 
+    private fun operationMadeAt(clientTs: Instant, key: String): LocalWriteOperation = sampleOperation(
+        operationId = operationIdFixture(key),
+        idempotencyKey = "idem-$key",
+        bodyHash = "sha256:$key",
+        incidentId = INCIDENT_WITHOUT_DELETED_RECORDS,
+        clientTs = clientTs
+    )
+
+    private suspend fun closeIncident(): LocalSyncPurgeResult = purgeHook.handleIncidentClosed(
+        incidentId = INCIDENT_WITHOUT_DELETED_RECORDS,
+        policePhoneId = policePhoneIdFixture("precinct-car-01"),
+        closedAt = CLOSED_AT.toString(),
+        purgeRunId = "purge-run-close"
+    )
+
+    private suspend fun flush(): OutboxReplayResult = replay.flushPending(
+        policePhoneId = policePhoneIdFixture("precinct-car-01"),
+        incidentId = INCIDENT_WITHOUT_DELETED_RECORDS
+    )
+
     private suspend fun enqueueAckedOperation(operation: LocalWriteOperation): OutboxEntity {
         val enqueue = syncClient.enqueue(operation)
         val row = database.outboxDao().findById(enqueue.outboxId)!!
@@ -422,6 +597,7 @@ class IncidentLocalCleanupPolicyTest {
 
     private class CapturingSender : OutboxSender {
         val decisionByKey: MutableMap<String, SendResult> = linkedMapOf()
+        var retryableFailureError: String? = null
         private val sentByKey: MutableMap<String, Int> = linkedMapOf()
 
         override suspend fun send(row: OutboxEntity): SendResult {
@@ -429,6 +605,14 @@ class IncidentLocalCleanupPolicyTest {
             return decisionByKey[row.idempotencyKey] ?: SendResult.ACKED
         }
 
+        override fun retryableFailureErrorCode(): String? = retryableFailureError
+
         fun sendCountByKey(idempotencyKey: String): Int = sentByKey[idempotencyKey] ?: 0
+    }
+
+    private companion object {
+        const val API_BASE_URL = "https://suri-map.example.com"
+        val INCIDENT_WITHOUT_DELETED_RECORDS = incidentIdFixture("without-deleted-records")
+        val CLOSED_AT: Instant = Instant.parse("2026-04-28T00:01:00Z")
     }
 }

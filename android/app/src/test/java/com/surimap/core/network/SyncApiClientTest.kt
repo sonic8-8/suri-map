@@ -72,6 +72,7 @@ class SyncApiClientTest {
                 incidentId = incidentId,
                 reason = "NETWORK_RESTORED",
                 clientTs = "2026-04-28T09:00:45+09:00",
+                recordedAt = "2026-04-28T09:00:20+09:00",
                 clockOffsetMs = 0,
                 clockSyncedAt = "2026-04-28T09:00:35+09:00",
                 attemptCount = 1,
@@ -87,7 +88,7 @@ class SyncApiClientTest {
         assertNull(request.header("X-Device-Id"))
         assertNull(request.header("Idempotency-Key"))
         assertEquals(
-            """{"operationId":"$operationId","incidentId":"$incidentId","reason":"NETWORK_RESTORED","clientTs":"2026-04-28T09:00:45+09:00","clockOffsetMs":0,"clockSyncedAt":"2026-04-28T09:00:35+09:00","attemptCount":1}""",
+            """{"operationId":"$operationId","incidentId":"$incidentId","reason":"NETWORK_RESTORED","clientTs":"2026-04-28T09:00:45+09:00","recordedAt":"2026-04-28T09:00:20+09:00","clockOffsetMs":0,"clockSyncedAt":"2026-04-28T09:00:35+09:00","attemptCount":1}""",
             readRequestBody(request)
         )
     }
@@ -109,6 +110,7 @@ class SyncApiClientTest {
                 incidentId = incidentId,
                 reason = "USER_RETRY",
                 clientTs = "2026-04-28T09:00:45+09:00",
+                recordedAt = "2026-04-28T09:00:20+09:00",
                 clockOffsetMs = null,
                 clockSyncedAt = null,
                 policePhoneId = policePhoneIdFixture("precinct-car-01")
@@ -117,7 +119,7 @@ class SyncApiClientTest {
 
         // then
         assertEquals(
-            """{"operationId":"$operationId","incidentId":"$incidentId","reason":"USER_RETRY","clientTs":"2026-04-28T09:00:45+09:00"}""",
+            """{"operationId":"$operationId","incidentId":"$incidentId","reason":"USER_RETRY","clientTs":"2026-04-28T09:00:45+09:00","recordedAt":"2026-04-28T09:00:20+09:00"}""",
             readRequestBody(callFactory.lastRequest!!)
         )
     }

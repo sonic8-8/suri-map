@@ -78,9 +78,14 @@ interface OutboxDao {
           AND idempotency_status = 'FAILED_RETRYABLE'
           AND local_mirror_status = 'FAILED'
           AND last_error IN ('police_phone_required', 'http_401')
-          AND incident_closed_at IS NULL
-          AND clock_synced_at > 0
-          AND client_requested_at - clock_synced_at <= :maxClockSyncAgeMs
+          AND (
+            (
+              incident_closed_at IS NULL
+              AND clock_synced_at > 0
+              AND client_requested_at - clock_synced_at <= :maxClockSyncAgeMs
+            )
+            OR client_requested_at <= incident_closed_at
+          )
         """
     )
     suspend fun requeueAccessRepairRequiredRows(
@@ -212,7 +217,6 @@ interface OutboxDao {
         sequence: Long
     ): Int
 
-    // 종료된 사건에서는 근무 요청의 재시도가 멈추므로 세지 않는다.
     @Query(
         """
         SELECT COUNT(*) FROM android_outbox_row
@@ -235,7 +239,6 @@ interface OutboxDao {
           AND author_account_id IS :authorAccountId
           AND sequence < :sequence
           AND dependency_group = 'DUTY_SHIFT'
-          AND incident_closed_at IS NULL
           AND idempotency_status NOT IN ('ACKED', 'FAILED_FINAL', 'PURGED')
         """
     )

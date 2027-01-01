@@ -28,6 +28,7 @@ public class AppOutboxRequeueService {
         if (incidentLifecycleQuery
                 .findByIncidentId(request.getIncidentId())
                 .filter(IncidentLifecycleSnapshot::isClosed)
+                .filter(closed -> !closed.closedAtOrAfter(request.getRecordedAt()))
                 .isPresent()) {
             throw new BusinessException(ErrorCode.INCIDENT_CLOSED);
         }

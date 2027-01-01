@@ -186,6 +186,21 @@ class BlockedOutboxRetryTest {
     }
 
     @Test
+    fun acceptedRetryInClosedIncidentRequeuesRecordMadeUntilClose() = runBlocking {
+        // given
+        saveFailedRow { it.copy(incidentClosedAt = it.clientRequestedAt) }
+
+        // when
+        val notice = retry()
+
+        // then
+        assertEquals(BlockedOutboxRetryNotice.Requeued, notice)
+        assertEquals(OutboxStatus.PENDING.name, row().idempotencyStatus)
+        assertEquals(listOf(INCIDENT_ID to POLICE_PHONE_ID), scheduledReplays)
+        assertEquals(row().clientRequestedAt, Instant.parse(requests.single().recordedAt).toEpochMilli())
+    }
+
+    @Test
     fun closedIncidentRejectionDeletesRowAndDraftWithoutSchedulingReplay() = runBlocking {
         // given
         saveFailedRow()

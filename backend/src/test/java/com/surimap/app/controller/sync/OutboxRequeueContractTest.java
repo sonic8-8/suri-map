@@ -192,6 +192,37 @@ class OutboxRequeueContractTest extends PostGisIntegrationTestSupport {
                 .andExpect(content().string(not(containsString("post_close_requeue_rejected"))));
     }
 
+    @ParameterizedTest(name = "기록 시각: {0}, 응답 상태: {1}")
+    @CsvSource({
+        "2026-04-28T11:59:59.999Z, 202",
+        "2026-04-28T12:00:00Z, 202",
+        "2026-04-28T12:00:00.001Z, 409"
+    })
+    @WithMockAccount(policePhoneId = OutboxRetryDiagnosticsFixtures.ASSIGNED_AUTH_POLICE_PHONE_ID)
+    @DisplayName("종료된 사건의 재요청은 기록 시각이 사건 종료 시각 이전이거나 같으면 접수되고 뒤이면 409로 거절된다")
+    void requeue_for_closed_incident_is_judged_by_recorded_time(String recordedAt, int status)
+            throws Exception {
+        // given
+        jdbcTemplate.update(
+                "UPDATE incident SET closed_at = '2026-04-28T12:00:00Z' WHERE id = ?::uuid",
+                OutboxRetryDiagnosticsFixtures.CLOSED_INCIDENT_ID);
+        String body =
+                OutboxRetryDiagnosticsFixtures.CLOSED_INCIDENT_REQUEUE
+                        .json()
+                        .replaceFirst("\\{", "{\"recordedAt\": \"" + recordedAt + "\",");
+
+        // when & then
+        mockMvc.perform(
+                        post(OutboxRetryDiagnosticsFixtures.API_PATH)
+                                .header(
+                                        OutboxRetryDiagnosticsFixtures.POLICE_PHONE_HEADER,
+                                        OutboxRetryDiagnosticsFixtures
+                                                .ASSIGNED_AUTH_POLICE_PHONE_ID)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(body))
+                .andExpect(status().is(status));
+    }
+
     @Test
     @WithMockAccount(
             channel = Channel.WEB,
