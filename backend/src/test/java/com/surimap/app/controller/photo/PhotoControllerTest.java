@@ -25,7 +25,7 @@ import com.surimap.app.service.photo.response.PhotoAttachServiceResponse;
 import com.surimap.app.service.photo.response.PhotoUploadUrlServiceResponse;
 import com.surimap.common.auth.Channel;
 import com.surimap.config.GuardConfig;
-import com.surimap.global.auth.SuriMapAuthentication;
+import com.surimap.global.auth.FieldWriteContext;
 import com.surimap.global.auth.SuriMapAuthenticationResolver;
 import com.surimap.global.error.BusinessException;
 import com.surimap.global.error.ErrorCode;
@@ -75,7 +75,7 @@ class PhotoControllerTest {
     @BeforeEach
     void setUp() {
         when(authenticationResolver.resolve(AUTHORIZATION, "APP"))
-                .thenReturn(new SuriMapAuthentication(ACCOUNT_ID, "APP", POLICE_PHONE_ID));
+                .thenReturn(new FieldWriteContext(ACCOUNT_ID, "APP", POLICE_PHONE_ID));
     }
 
     @ParameterizedTest(name = "파일 형식: {0}, 체크섬: {1}")
@@ -135,7 +135,7 @@ class PhotoControllerTest {
                                 .checksumSha256(checksumSha256)
                                 .context(
                                         new PhotoRequestContext(
-                                                new SuriMapAuthentication(
+                                                new FieldWriteContext(
                                                         ACCOUNT_ID, "APP", POLICE_PHONE_ID),
                                                 "idem-photo-upload-url-001"))
                                 .build());
@@ -396,7 +396,7 @@ class PhotoControllerTest {
                                 .height(480)
                                 .context(
                                         new PhotoRequestContext(
-                                                new SuriMapAuthentication(
+                                                new FieldWriteContext(
                                                         ACCOUNT_ID, "APP", POLICE_PHONE_ID),
                                                 "idem-photo-attach-001"))
                                 .build());
@@ -539,7 +539,7 @@ class PhotoControllerTest {
                                 .checksumSha256(checksumSha256)
                                 .context(
                                         new PhotoRequestContext(
-                                                new SuriMapAuthentication(
+                                                new FieldWriteContext(
                                                         ACCOUNT_ID, "APP", POLICE_PHONE_ID),
                                                 "idem-marker-create-photo-upload-001"))
                                 .build());

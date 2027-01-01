@@ -3,7 +3,7 @@ package com.surimap.api.controller.path.request;
 import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import com.surimap.api.service.path.request.SearchPathPageServiceRequest;
 import com.surimap.api.service.path.request.SearchPathPageServiceRequest.PathProgress;
-import com.surimap.common.auth.SuriMapAuthentication;
+import com.surimap.global.auth.SuriMapPrincipal;
 import com.surimap.global.error.BusinessException;
 import com.surimap.global.error.ErrorCode;
 import jakarta.validation.Valid;
@@ -25,7 +25,7 @@ public class SearchPathChangesQueryRequest {
     private UUID nextSearchPathId;
 
     public SearchPathPageServiceRequest toServiceRequest(
-            UUID incidentId, SuriMapAuthentication authentication) {
+            UUID incidentId, SuriMapPrincipal authentication) {
         return SearchPathPageServiceRequest.builder()
                 .incidentId(incidentId)
                 .authentication(authentication)

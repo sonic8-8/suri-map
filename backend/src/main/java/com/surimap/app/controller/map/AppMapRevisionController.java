@@ -4,8 +4,9 @@ import com.surimap.app.controller.map.response.AppMapRevisionResponse;
 import com.surimap.app.service.map.AppMapRevisionQueryService;
 import com.surimap.common.auth.Channel;
 import com.surimap.common.auth.RequireChannel;
-import com.surimap.common.auth.RequireIncidentAccess;
-import com.surimap.common.auth.SuriMapAuthentication;
+import com.surimap.global.auth.IncidentIdSource;
+import com.surimap.global.auth.RequireIncidentAccess;
+import com.surimap.global.auth.SuriMapPrincipal;
 import com.surimap.retention.purge.RecordLocationAccess;
 import java.util.UUID;
 import org.springframework.http.ResponseEntity;
@@ -28,7 +29,7 @@ public class AppMapRevisionController {
 
     @GetMapping
     @RequireChannel(Channel.APP)
-    @RequireIncidentAccess
+    @RequireIncidentAccess(IncidentIdSource.PATH)
     @RecordLocationAccess(accessPurpose = "MAP_REVISION_READ")
     public ResponseEntity<AppMapRevisionResponse> revisions(
             @PathVariable UUID incidentId,
@@ -43,7 +44,7 @@ public class AppMapRevisionController {
     // 계정 ID가 UUID가 아니면 배정된 구역이 있을 수 없으므로, 배정이 없는 revision이 계산된다.
     private static UUID currentAccountId() {
         if (SecurityContextHolder.getContext().getAuthentication()
-                instanceof SuriMapAuthentication authentication) {
+                instanceof SuriMapPrincipal authentication) {
             try {
                 return UUID.fromString(authentication.getAccountId());
             } catch (IllegalArgumentException exception) {

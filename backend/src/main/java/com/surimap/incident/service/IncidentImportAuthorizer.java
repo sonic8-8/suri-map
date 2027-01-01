@@ -4,7 +4,7 @@ import com.surimap.common.auth.AccountType;
 import com.surimap.common.auth.Channel;
 import com.surimap.common.auth.OrganizationType;
 import com.surimap.common.auth.Role;
-import com.surimap.common.auth.SuriMapAuthentication;
+import com.surimap.global.auth.SuriMapPrincipal;
 import com.surimap.incident.exception.IncidentApiException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
@@ -28,7 +28,7 @@ class IncidentImportAuthorizer {
         if (!"WEB".equals(clientChannel)) {
             throw new IncidentApiException("channel_not_allowed", HttpStatus.FORBIDDEN);
         }
-        if (!(authentication instanceof SuriMapAuthentication suriMapAuthentication)
+        if (!(authentication instanceof SuriMapPrincipal suriMapAuthentication)
                 || suriMapAuthentication.getChannel() != Channel.WEB) {
             throw new IncidentApiException("channel_not_allowed", HttpStatus.FORBIDDEN);
         }
@@ -39,17 +39,17 @@ class IncidentImportAuthorizer {
         throw new IncidentApiException("role_denied", HttpStatus.FORBIDDEN);
     }
 
-    private boolean isMissingTeamCommander(SuriMapAuthentication authentication) {
+    private boolean isMissingTeamCommander(SuriMapPrincipal authentication) {
         return hasAuthority(authentication, Role.MISSING_TEAM_COMMANDER);
     }
 
-    private boolean isPoliceSubstationFieldCommander(SuriMapAuthentication authentication) {
+    private boolean isPoliceSubstationFieldCommander(SuriMapPrincipal authentication) {
         return authentication.getAccountType() == AccountType.COMMAND
                 && authentication.getOrganizationType() == OrganizationType.POLICE_SUBSTATION
                 && hasAuthority(authentication, Role.FIELD_COMMANDER);
     }
 
-    private boolean hasAuthority(SuriMapAuthentication authentication, Role role) {
+    private boolean hasAuthority(SuriMapPrincipal authentication, Role role) {
         return authentication.getAuthorities().stream()
                 .anyMatch(authority -> role.name().equals(authority.getAuthority()));
     }

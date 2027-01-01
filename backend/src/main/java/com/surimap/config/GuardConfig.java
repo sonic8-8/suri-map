@@ -1,9 +1,8 @@
 package com.surimap.config;
 
 import com.surimap.common.auth.guard.GuardExceptionHandler;
-import com.surimap.common.auth.guard.GuardInterceptor;
-import com.surimap.common.auth.guard.IncidentAccessDeniedException;
-import com.surimap.common.auth.guard.IncidentAccessPort;
+import com.surimap.global.auth.GuardInterceptor;
+import com.surimap.global.auth.IncidentAccessPort;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
@@ -24,18 +23,11 @@ public class GuardConfig implements WebMvcConfigurer {
     private final IncidentAccessPort incidentAccessPort;
 
     public GuardConfig(ObjectProvider<IncidentAccessPort> incidentAccessPort) {
-        this.incidentAccessPort =
-                incidentAccessPort.getIfAvailable(GuardConfig::denyIncidentAccess);
+        this.incidentAccessPort = incidentAccessPort.getIfAvailable(IncidentAccessPort::denyAll);
     }
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
         registry.addInterceptor(new GuardInterceptor(incidentAccessPort));
-    }
-
-    private static IncidentAccessPort denyIncidentAccess() {
-        return auth -> {
-            throw new IncidentAccessDeniedException();
-        };
     }
 }

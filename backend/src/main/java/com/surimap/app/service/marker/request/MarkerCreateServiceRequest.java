@@ -3,7 +3,7 @@ package com.surimap.app.service.marker.request;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;
 import com.surimap.app.service.photo.request.MarkerCreatePhotoServiceRequest;
-import com.surimap.global.auth.SuriMapAuthentication;
+import com.surimap.global.auth.FieldWriteContext;
 import com.surimap.global.geometry.GeoJsonPoint;
 import java.time.Instant;
 import java.util.List;
@@ -40,7 +40,7 @@ public class MarkerCreateServiceRequest {
     private List<MarkerCreatePhotoServiceRequest> photos = List.of();
 
     // 인증 정보와 요청 키는 HTTP 본문이 아니므로 요청 내용 비교에서 제외한다.
-    @JsonIgnore private SuriMapAuthentication authentication;
+    @JsonIgnore private FieldWriteContext authentication;
     @JsonIgnore private String idempotencyKey;
 
     @Builder(toBuilder = true)
@@ -55,7 +55,7 @@ public class MarkerCreateServiceRequest {
             Instant clientTs,
             Long clockOffsetMs,
             List<MarkerCreatePhotoServiceRequest> photos,
-            SuriMapAuthentication authentication,
+            FieldWriteContext authentication,
             String idempotencyKey) {
         this.id = id;
         this.incidentId = incidentId;

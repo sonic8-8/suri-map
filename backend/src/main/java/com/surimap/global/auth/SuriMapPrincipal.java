@@ -1,11 +1,14 @@
-package com.surimap.common.auth;
+package com.surimap.global.auth;
 
+import com.surimap.common.auth.AccountType;
+import com.surimap.common.auth.Channel;
+import com.surimap.common.auth.OrganizationType;
 import java.util.Collection;
 import java.util.Objects;
 import org.springframework.security.authentication.AbstractAuthenticationToken;
 import org.springframework.security.core.GrantedAuthority;
 
-public class SuriMapAuthentication extends AbstractAuthenticationToken {
+public class SuriMapPrincipal extends AbstractAuthenticationToken {
 
     private final String accountId;
     private final AccountType accountType;
@@ -13,7 +16,7 @@ public class SuriMapAuthentication extends AbstractAuthenticationToken {
     private final Channel channel;
     private final String policePhoneId;
 
-    public SuriMapAuthentication(
+    public SuriMapPrincipal(
             String accountId,
             AccountType accountType,
             OrganizationType organizationType,

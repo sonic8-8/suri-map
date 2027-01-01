@@ -1,7 +1,7 @@
 package com.surimap.support.auth;
 
 import com.surimap.account.AccountIdentityCatalog;
-import com.surimap.common.auth.SuriMapAuthentication;
+import com.surimap.global.auth.SuriMapPrincipal;
 import java.util.Arrays;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContext;
@@ -21,7 +21,7 @@ public class WithMockAccountFactory implements WithSecurityContextFactory<WithMo
                 annotation.policePhoneId().isBlank() ? null : annotation.policePhoneId();
 
         var auth =
-                new SuriMapAuthentication(
+                new SuriMapPrincipal(
                         AccountIdentityCatalog.accountIdFromCodeOrUuid(annotation.accountId())
                                 .toString(),
                         annotation.accountType(),

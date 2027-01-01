@@ -1,7 +1,7 @@
 package com.surimap.api.controller.marker.request;
 
 import com.surimap.api.service.marker.request.MarkerUpdateServiceRequest;
-import com.surimap.global.auth.SuriMapAuthentication;
+import com.surimap.global.auth.FieldWriteContext;
 import com.surimap.global.geometry.GeoJsonPoint;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
@@ -28,7 +28,7 @@ public class MarkerUpdateRequest {
     }
 
     public MarkerUpdateServiceRequest toServiceRequest(
-            UUID markerId, SuriMapAuthentication authentication, String idempotencyKey) {
+            UUID markerId, FieldWriteContext authentication, String idempotencyKey) {
         return MarkerUpdateServiceRequest.builder()
                 .markerId(markerId)
                 .version(version)

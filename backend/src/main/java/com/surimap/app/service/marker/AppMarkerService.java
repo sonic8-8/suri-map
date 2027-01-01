@@ -20,7 +20,7 @@ import com.surimap.domain.marker.MarkerSupportRequestType;
 import com.surimap.domain.marker.MarkerType;
 import com.surimap.domain.marker.MarkerWriteAccessData;
 import com.surimap.domain.marker.MarkerWriteAccessValidator;
-import com.surimap.global.auth.SuriMapAuthentication;
+import com.surimap.global.auth.FieldWriteContext;
 import com.surimap.global.error.BusinessException;
 import com.surimap.global.error.ErrorCode;
 import com.surimap.global.geometry.GeoJsonPoint;
@@ -54,7 +54,7 @@ public class AppMarkerService {
     @Transactional
     public MarkerCreateServiceResponse create(MarkerCreateServiceRequest request) {
         validateCreateRequest(request);
-        SuriMapAuthentication authentication = request.getAuthentication();
+        FieldWriteContext authentication = request.getAuthentication();
         validateAppAuthentication(authentication);
         validateIdempotencyKey(request.getIdempotencyKey());
         return idempotentResponseCache.replayOrRun(
@@ -73,7 +73,7 @@ public class AppMarkerService {
     public MarkerMutationServiceResponse update(MarkerUpdateServiceRequest request) {
         requireMarkerId(request == null ? null : request.getMarkerId());
         requireRequestVersion(request.getVersion());
-        SuriMapAuthentication authentication = request.getAuthentication();
+        FieldWriteContext authentication = request.getAuthentication();
         validateAppAuthentication(authentication);
         validateIdempotencyKey(request.getIdempotencyKey());
         return idempotentResponseCache.replayOrRun(
@@ -98,7 +98,7 @@ public class AppMarkerService {
     public MarkerMutationServiceResponse delete(MarkerDeleteServiceRequest request) {
         requireMarkerId(request == null ? null : request.getMarkerId());
         requireRequestVersion(request.getVersion());
-        SuriMapAuthentication authentication = request.getAuthentication();
+        FieldWriteContext authentication = request.getAuthentication();
         validateAppAuthentication(authentication);
         validateIdempotencyKey(request.getIdempotencyKey());
         return idempotentResponseCache.replayOrRun(
@@ -129,7 +129,7 @@ public class AppMarkerService {
         }
     }
 
-    private void validateAppAuthentication(SuriMapAuthentication authentication) {
+    private void validateAppAuthentication(FieldWriteContext authentication) {
         if (authentication == null) {
             throw new BusinessException(ErrorCode.INCIDENT_ACCESS_DENIED);
         }
@@ -145,7 +145,7 @@ public class AppMarkerService {
     }
 
     private MarkerCreateServiceResponse createNewMarker(MarkerCreateServiceRequest request) {
-        SuriMapAuthentication authentication = request.getAuthentication();
+        FieldWriteContext authentication = request.getAuthentication();
         MarkerWriteAccessData accessData =
                 markerAccessMapper.findWriteAccessData(
                         request.getIncidentId(), request.getOpId(), authentication.accountId());

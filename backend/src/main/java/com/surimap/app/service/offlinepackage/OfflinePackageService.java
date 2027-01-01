@@ -1,8 +1,8 @@
 package com.surimap.app.service.offlinepackage;
 
 import com.surimap.app.service.offlinepackage.response.OfflinePackageManifestServiceResponse;
-import com.surimap.common.auth.SuriMapAuthentication;
 import com.surimap.global.auth.PolicePhoneIdFormat;
+import com.surimap.global.auth.SuriMapPrincipal;
 import com.surimap.global.error.BusinessException;
 import com.surimap.global.error.ErrorCode;
 import com.surimap.global.event.EventPublishRequest;
@@ -27,7 +27,7 @@ public class OfflinePackageService {
     // 사건 권한이 없는 계정이 응답 차이로 패키지 준비나 파기 상태를 알 수 없도록,
     // 사건 권한 확인과 업무폰 확인을 준비 전(409)과 파기(410) 확인보다 앞에 두었다.
     public OfflinePackageManifestServiceResponse manifestWithIncidentAccess(
-            String incidentId, String policePhoneId, SuriMapAuthentication authentication) {
+            String incidentId, String policePhoneId, SuriMapPrincipal authentication) {
         incidentAccessService.requireIncidentAccess(parseIncidentId(incidentId), authentication);
         if (policePhoneId != null) {
             requireUuidPolicePhoneId(policePhoneId);
@@ -81,7 +81,7 @@ public class OfflinePackageService {
     }
 
     // 계정 ID가 UUID가 아니면 배정된 구역이 있을 수 없으므로, 배정 구역이 빈 manifest가 내려간다.
-    private static UUID accountIdOf(SuriMapAuthentication authentication) {
+    private static UUID accountIdOf(SuriMapPrincipal authentication) {
         try {
             return UUID.fromString(authentication.getAccountId());
         } catch (IllegalArgumentException exception) {

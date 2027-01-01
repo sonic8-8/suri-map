@@ -11,8 +11,8 @@ import com.surimap.app.service.path.response.SearchPathStartServiceResponse;
 import com.surimap.app.service.path.response.SearchPathStatusUpdateServiceResponse;
 import com.surimap.common.auth.Channel;
 import com.surimap.common.auth.RequireChannel;
-import com.surimap.common.auth.SuriMapAuthentication;
 import com.surimap.domain.path.exception.SearchPathGuardException;
+import com.surimap.global.auth.SuriMapPrincipal;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -82,7 +82,7 @@ public class AppSearchPathController {
 
     private UUID currentAppAccountId() {
         var current = SecurityContextHolder.getContext().getAuthentication();
-        if (current instanceof SuriMapAuthentication authentication) {
+        if (current instanceof SuriMapPrincipal authentication) {
             if (authentication.getChannel() == Channel.WEB) {
                 throw new SearchPathGuardException("channel_not_allowed");
             }

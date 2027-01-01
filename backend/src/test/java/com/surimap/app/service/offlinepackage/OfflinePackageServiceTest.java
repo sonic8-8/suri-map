@@ -8,7 +8,7 @@ import com.surimap.app.service.offlinepackage.response.OfflinePackageManifestSer
 import com.surimap.common.auth.AccountType;
 import com.surimap.common.auth.Channel;
 import com.surimap.common.auth.OrganizationType;
-import com.surimap.common.auth.SuriMapAuthentication;
+import com.surimap.global.auth.SuriMapPrincipal;
 import com.surimap.maparea.support.PostGisIntegrationTestSupport;
 import com.surimap.offlinepackage.exception.OfflinePackageApiException;
 import java.sql.Timestamp;
@@ -259,8 +259,8 @@ class OfflinePackageServiceTest extends PostGisIntegrationTestSupport {
                 Timestamp.from(BASE_TS));
     }
 
-    private static SuriMapAuthentication appAuthentication(UUID accountId) {
-        return new SuriMapAuthentication(
+    private static SuriMapPrincipal appAuthentication(UUID accountId) {
+        return new SuriMapPrincipal(
                 accountId.toString(),
                 AccountType.TEAM,
                 OrganizationType.MISSING_TEAM,

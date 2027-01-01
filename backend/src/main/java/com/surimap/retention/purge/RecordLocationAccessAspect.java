@@ -1,7 +1,7 @@
 package com.surimap.retention.purge;
 
-import com.surimap.common.auth.SuriMapAuthentication;
 import com.surimap.common.auth.guard.ChannelNotAllowedException;
+import com.surimap.global.auth.SuriMapPrincipal;
 import java.time.Clock;
 import java.util.UUID;
 import org.aspectj.lang.ProceedingJoinPoint;
@@ -31,7 +31,7 @@ public class RecordLocationAccessAspect {
 
         MethodSignature signature = (MethodSignature) pjp.getSignature();
         UUID incidentId = extractIncidentId(signature.getParameterNames(), pjp.getArgs());
-        SuriMapAuthentication auth = currentAuthentication();
+        SuriMapPrincipal auth = currentAuthentication();
 
         recorder.record(
                 parseUuid(auth.getAccountId(), "accountId"),
@@ -44,9 +44,9 @@ public class RecordLocationAccessAspect {
         return result;
     }
 
-    private SuriMapAuthentication currentAuthentication() {
+    private SuriMapPrincipal currentAuthentication() {
         var authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (authentication instanceof SuriMapAuthentication suriMapAuthentication) {
+        if (authentication instanceof SuriMapPrincipal suriMapAuthentication) {
             return suriMapAuthentication;
         }
         throw new ChannelNotAllowedException();

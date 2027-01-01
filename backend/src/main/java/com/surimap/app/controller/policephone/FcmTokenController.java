@@ -5,9 +5,9 @@ import com.surimap.app.controller.policephone.response.FcmTokenResponse;
 import com.surimap.common.auth.Channel;
 import com.surimap.common.auth.RequireChannel;
 import com.surimap.common.auth.RequirePolicePhone;
-import com.surimap.common.auth.SuriMapAuthentication;
 import com.surimap.common.auth.guard.ChannelNotAllowedException;
 import com.surimap.common.auth.guard.PolicePhoneRequiredException;
+import com.surimap.global.auth.SuriMapPrincipal;
 import com.surimap.policephone.PolicePhonePersistenceService;
 import jakarta.validation.Valid;
 import java.util.UUID;
@@ -34,7 +34,7 @@ public class FcmTokenController {
     public ResponseEntity<FcmTokenResponse> register(
             @RequestHeader(value = "X-PolicePhone-Id", required = false) String policePhoneIdHeader,
             @Valid @RequestBody FcmTokenRequest request) {
-        SuriMapAuthentication auth = currentAuthentication();
+        SuriMapPrincipal auth = currentAuthentication();
         UUID policePhoneId = validatePolicePhoneBinding(policePhoneIdHeader, auth);
         return ResponseEntity.ok(
                 FcmTokenResponse.from(
@@ -52,23 +52,22 @@ public class FcmTokenController {
     public ResponseEntity<Void> revoke(
             @RequestHeader(value = "X-PolicePhone-Id", required = false)
                     String policePhoneIdHeader) {
-        SuriMapAuthentication auth = currentAuthentication();
+        SuriMapPrincipal auth = currentAuthentication();
         UUID policePhoneId = validatePolicePhoneBinding(policePhoneIdHeader, auth);
         policePhonePersistenceService.revokeActiveTokensForLogout(
                 policePhoneId, auth.getAccountId());
         return ResponseEntity.noContent().build();
     }
 
-    private SuriMapAuthentication currentAuthentication() {
+    private SuriMapPrincipal currentAuthentication() {
         var current = SecurityContextHolder.getContext().getAuthentication();
-        if (current instanceof SuriMapAuthentication auth) {
+        if (current instanceof SuriMapPrincipal auth) {
             return auth;
         }
         throw new ChannelNotAllowedException();
     }
 
-    private UUID validatePolicePhoneBinding(
-            String policePhoneIdHeader, SuriMapAuthentication auth) {
+    private UUID validatePolicePhoneBinding(String policePhoneIdHeader, SuriMapPrincipal auth) {
         if (policePhoneIdHeader == null || policePhoneIdHeader.isBlank()) {
             throw new PolicePhoneRequiredException();
         }

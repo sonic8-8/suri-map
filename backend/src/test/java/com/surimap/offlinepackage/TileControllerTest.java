@@ -19,7 +19,7 @@ import com.surimap.common.auth.AccountType;
 import com.surimap.common.auth.Channel;
 import com.surimap.common.auth.OrganizationType;
 import com.surimap.common.auth.Role;
-import com.surimap.common.auth.SuriMapAuthentication;
+import com.surimap.global.auth.SuriMapPrincipal;
 import com.surimap.offlinepackage.controller.TileController;
 import com.surimap.offlinepackage.dto.TileBlobResponse;
 import com.surimap.offlinepackage.dto.TileStyleResponse;
@@ -215,7 +215,7 @@ class TileControllerTest {
     }
 
     @Test
-    @DisplayName("SuriMapAuthentication이 아닌 basic principal은 channel_not_allowed로 거부한다")
+    @DisplayName("SuriMapPrincipal이 아닌 basic principal은 channel_not_allowed로 거부한다")
     void basicPrincipalRejected() throws Exception {
         var basicAuthentication =
                 new UsernamePasswordAuthenticationToken(
@@ -265,8 +265,8 @@ class TileControllerTest {
                 .andExpect(jsonPath("$.error", is("tile_unavailable")));
     }
 
-    private static SuriMapAuthentication authentication(Channel channel) {
-        return new SuriMapAuthentication(
+    private static SuriMapPrincipal authentication(Channel channel) {
+        return new SuriMapPrincipal(
                 ACCOUNT_ID,
                 accountType(channel),
                 organizationType(channel),

@@ -14,6 +14,7 @@ import com.surimap.app.service.path.request.SearchPathPointServiceRequest;
 import com.surimap.app.service.path.request.SearchPathPointsAppendServiceRequest;
 import com.surimap.app.service.path.response.SearchPathPointsAppendServiceResponse;
 import com.surimap.common.auth.*;
+import com.surimap.global.auth.SuriMapPrincipal;
 import com.surimap.global.error.BusinessException;
 import com.surimap.global.error.ErrorCode;
 import com.surimap.maparea.support.PostGisIntegrationTestSupport;
@@ -502,7 +503,7 @@ class SearchPathBoardServiceTest extends PostGisIntegrationTestSupport {
         SearchPathPageServiceRequest request =
                 request(List.of()).toBuilder()
                         .authentication(
-                                new SuriMapAuthentication(
+                                new SuriMapPrincipal(
                                         "63000000-0000-0000-0000-000000002621",
                                         AccountType.PATROL_CAR,
                                         OrganizationType.POLICE_SUBSTATION,
@@ -1099,7 +1100,7 @@ class SearchPathBoardServiceTest extends PostGisIntegrationTestSupport {
         return SearchPathPageServiceRequest.builder()
                 .incidentId(INCIDENT)
                 .authentication(
-                        new SuriMapAuthentication(
+                        new SuriMapPrincipal(
                                 ACCOUNT.toString(),
                                 AccountType.PATROL_CAR,
                                 OrganizationType.POLICE_SUBSTATION,

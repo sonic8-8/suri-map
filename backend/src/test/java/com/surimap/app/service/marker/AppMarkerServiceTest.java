@@ -47,7 +47,7 @@ import com.surimap.domain.marker.MarkerType;
 import com.surimap.domain.photo.MarkerPhoto;
 import com.surimap.domain.photo.PhotoMapper;
 import com.surimap.domain.photo.PhotoStatus;
-import com.surimap.global.auth.SuriMapAuthentication;
+import com.surimap.global.auth.FieldWriteContext;
 import com.surimap.global.error.BusinessException;
 import com.surimap.global.error.ErrorCode;
 import com.surimap.global.geometry.GeoJsonPoint;
@@ -119,7 +119,7 @@ class AppMarkerServiceTest extends PostGisIntegrationTestSupport {
     @Autowired private PolicePhonePersistenceService policePhonePersistenceService;
     @Autowired private PlatformTransactionManager transactionManager;
 
-    private SuriMapAuthentication authentication;
+    private FieldWriteContext authentication;
 
     @BeforeEach
     void setUp() {
@@ -198,8 +198,7 @@ class AppMarkerServiceTest extends PostGisIntegrationTestSupport {
                 OP1_ID,
                 memberAssignmentId,
                 PRECINCT_TEAM_ID);
-        authentication =
-                new SuriMapAuthentication(PRECINCT_TEAM_ID, "APP", ASSIGNED_POLICE_PHONE_ID);
+        authentication = new FieldWriteContext(PRECINCT_TEAM_ID, "APP", ASSIGNED_POLICE_PHONE_ID);
     }
 
     @Test
@@ -611,8 +610,8 @@ class AppMarkerServiceTest extends PostGisIntegrationTestSupport {
     @DisplayName("웹 채널에서 마커 생성을 요청하면, 요청을 거부하고 마커·이벤트를 저장하지 않는다")
     void createMarker_webChannel_rejectsWithoutSavingMarkerOrEvent() {
         // given: 앱이 아닌 웹 채널에서 단서 마커 생성을 요청한다.
-        SuriMapAuthentication webAuthentication =
-                new SuriMapAuthentication(PRECINCT_TEAM_ID, "WEB", ASSIGNED_POLICE_PHONE_ID);
+        FieldWriteContext webAuthentication =
+                new FieldWriteContext(PRECINCT_TEAM_ID, "WEB", ASSIGNED_POLICE_PHONE_ID);
         MarkerCreateServiceRequest request = createRequest("CLUE", null);
 
         // when: 웹 채널의 생성 요청을 처리한다.
@@ -1618,7 +1617,7 @@ class AppMarkerServiceTest extends PostGisIntegrationTestSupport {
         // given: 앱에서 기준 마커를 변경하도록 요청한다.
         jdbcTemplate.update("DELETE FROM marker WHERE id = ?", MUTATION_MARKER_ID);
         insertMarker(MarkerSource.MOCK_SEED);
-        SuriMapAuthentication requestAuthentication =
+        FieldWriteContext requestAuthentication =
                 createAuthentication("APP", ASSIGNED_POLICE_PHONE_ID);
 
         // when & then: 실제 DB의 마커 출처로 수정과 삭제 권한을 판단한다.
@@ -2091,7 +2090,7 @@ class AppMarkerServiceTest extends PostGisIntegrationTestSupport {
         // given: 앱에서 처리한 수정 응답이 있고, 같은 요청 키를 가진 웹 인증이 있다.
         insertMarker(MarkerSource.APP);
         appMarkerService.update(updateRequest());
-        SuriMapAuthentication webAuthentication = createAuthentication("WEB", null);
+        FieldWriteContext webAuthentication = createAuthentication("WEB", null);
 
         // when & then: 저장된 응답을 반환하기 전에 서비스의 채널 경계를 검사한다.
         assertThatThrownBy(
@@ -2144,8 +2143,8 @@ class AppMarkerServiceTest extends PostGisIntegrationTestSupport {
                 .containsExactly("COMPLETED");
     }
 
-    private SuriMapAuthentication createAuthentication(String channel, UUID policePhoneId) {
-        return new SuriMapAuthentication(PRECINCT_TEAM_ID, channel, policePhoneId);
+    private FieldWriteContext createAuthentication(String channel, UUID policePhoneId) {
+        return new FieldWriteContext(PRECINCT_TEAM_ID, channel, policePhoneId);
     }
 
     private MarkerUpdateServiceRequest updateRequest() {

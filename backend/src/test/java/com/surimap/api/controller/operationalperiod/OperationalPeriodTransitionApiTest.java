@@ -15,7 +15,7 @@ import com.surimap.common.auth.AccountType;
 import com.surimap.common.auth.Channel;
 import com.surimap.common.auth.OrganizationType;
 import com.surimap.common.auth.Role;
-import com.surimap.common.auth.SuriMapAuthentication;
+import com.surimap.global.auth.SuriMapPrincipal;
 import com.surimap.maparea.support.PostGisIntegrationTestSupport;
 import java.sql.Timestamp;
 import java.time.Instant;
@@ -697,7 +697,7 @@ class OperationalPeriodTransitionApiTest extends PostGisIntegrationTestSupport {
                 .header("Authorization", "Bearer app-token")
                 .header("Idempotency-Key", idempotencyKey);
         TestSecurityContextHolder.setAuthentication(
-                new SuriMapAuthentication(
+                new SuriMapPrincipal(
                         accountId.toString(),
                         AccountType.TEAM,
                         OrganizationType.MISSING_TEAM,

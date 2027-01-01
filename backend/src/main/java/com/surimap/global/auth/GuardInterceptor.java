@@ -1,23 +1,26 @@
-package com.surimap.common.auth.guard;
+package com.surimap.global.auth;
 
 import com.surimap.common.auth.Channel;
 import com.surimap.common.auth.RequireChannel;
 import com.surimap.common.auth.RequireDevice;
-import com.surimap.common.auth.RequireIncidentAccess;
 import com.surimap.common.auth.RequirePolicePhone;
 import com.surimap.common.auth.RequireRole;
 import com.surimap.common.auth.Role;
-import com.surimap.common.auth.SuriMapAuthentication;
-import com.surimap.global.auth.PolicePhoneIdFormat;
+import com.surimap.common.auth.guard.ChannelNotAllowedException;
+import com.surimap.common.auth.guard.DeviceRequiredException;
+import com.surimap.common.auth.guard.PolicePhoneRequiredException;
+import com.surimap.common.auth.guard.RoleDeniedException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.HandlerInterceptor;
+import org.springframework.web.servlet.HandlerMapping;
 
 /**
  * Intercepts requests and enforces guard annotations:
@@ -25,7 +28,6 @@ import org.springframework.web.servlet.HandlerInterceptor;
  * <ul>
  *   <li>{@link RequireChannel} — channel must be in the allowed set
  *   <li>{@link RequireRole} — account must have a non-MEMBER role
- *   <li>{@link RequireIncidentAccess} — account must be assigned to the active incident
  *   <li>{@link RequirePolicePhone} — policePhoneId must be a UUID present in session (APP only)
  * </ul>
  *
@@ -78,7 +80,7 @@ public class GuardInterceptor implements HandlerInterceptor {
 
         // 3. @RequireIncidentAccess
         if (requireIncidentAccess != null) {
-            incidentAccessPort.checkAccess(auth);
+            enforceIncidentAccessBeforeBodyRead(auth, requireIncidentAccess.value(), request);
         }
 
         // 4. Police-phone guards — skip entirely for WEB channel
@@ -97,22 +99,22 @@ public class GuardInterceptor implements HandlerInterceptor {
     // Private helpers
     // ---------------------------------------------------------------------------
 
-    private SuriMapAuthentication resolveAuthentication() {
+    static SuriMapPrincipal resolveAuthentication() {
         var principal = SecurityContextHolder.getContext().getAuthentication();
-        if (principal instanceof SuriMapAuthentication auth) {
+        if (principal instanceof SuriMapPrincipal auth) {
             return auth;
         }
         throw new ChannelNotAllowedException();
     }
 
-    private void enforceChannel(SuriMapAuthentication auth, Channel[] allowed) {
+    private void enforceChannel(SuriMapPrincipal auth, Channel[] allowed) {
         boolean channelAllowed = Arrays.asList(allowed).contains(auth.getChannel());
         if (!channelAllowed) {
             throw new ChannelNotAllowedException();
         }
     }
 
-    private void enforceRole(SuriMapAuthentication auth) {
+    private void enforceRole(SuriMapPrincipal auth) {
         Collection<? extends GrantedAuthority> authorities = auth.getAuthorities();
         boolean hasMemberOnly =
                 authorities.stream()
@@ -123,7 +125,40 @@ public class GuardInterceptor implements HandlerInterceptor {
         }
     }
 
-    private void enforcePolicePhonePresent(SuriMapAuthentication auth, boolean deviceAlias) {
+    private void enforceIncidentAccessBeforeBodyRead(
+            SuriMapPrincipal auth, IncidentIdSource source, HttpServletRequest request) {
+        switch (source) {
+            case PATH ->
+                    incidentAccessPort.checkAccess(
+                            auth, parseUuidOrNull(pathVariable(request, "incidentId")));
+            case QUERY ->
+                    incidentAccessPort.checkAccess(
+                            auth, parseUuidOrNull(request.getParameter("incidentId")));
+            case SEARCH_AREA_IN_PATH ->
+                    incidentAccessPort.checkIncidentAccessBySearchArea(
+                            auth, parseUuidOrNull(pathVariable(request, "searchAreaId")));
+            case BODY -> {}
+        }
+    }
+
+    private static String pathVariable(HttpServletRequest request, String name) {
+        var variables =
+                (Map<?, ?>) request.getAttribute(HandlerMapping.URI_TEMPLATE_VARIABLES_ATTRIBUTE);
+        return (String) variables.get(name);
+    }
+
+    private static UUID parseUuidOrNull(String value) {
+        if (value == null) {
+            return null;
+        }
+        try {
+            return UUID.fromString(value);
+        } catch (IllegalArgumentException exception) {
+            return null;
+        }
+    }
+
+    private void enforcePolicePhonePresent(SuriMapPrincipal auth, boolean deviceAlias) {
         if (auth.getPolicePhoneId() == null) {
             if (deviceAlias) {
                 throw new DeviceRequiredException();
@@ -132,7 +167,7 @@ public class GuardInterceptor implements HandlerInterceptor {
         }
     }
 
-    private UUID parsePolicePhoneId(SuriMapAuthentication auth, boolean deviceAlias) {
+    private UUID parsePolicePhoneId(SuriMapPrincipal auth, boolean deviceAlias) {
         return PolicePhoneIdFormat.parse(auth.getPolicePhoneId())
                 .orElseThrow(
                         () ->

@@ -65,7 +65,7 @@ Frontend는 처음에 worktree에 `node_modules`가 없어 typecheck가 실패�
 |---|---|---|
 | Backend | `B/config/`(SecurityConfig, GuardConfig, MyBatisConfig, GeometryConfig, ClockConfig 등) | 12파일, 약 760줄 |
 | Backend | `B/global/`(auth, error, event, geometry, sse) | 33파일, 약 2,370줄 |
-| Backend | `B/common/`(auth 29파일, health 2파일). guard 애너테이션과 `GuardInterceptor`가 여기 있다. | 31파일, 약 580줄 |
+| Backend | `B/common/`(auth 29파일, health 2파일). guard 애너테이션과 `GuardInterceptor`가 여기 있다. 2027-01-01 #89에서 `GuardInterceptor`, `RequireIncidentAccess`, `IncidentAccessPort`와 인증 정보 class(`SuriMapPrincipal`)를 `B/global/auth`로 옮겼다. 나머지 guard 애너테이션과 가드 예외는 `B/common/auth`에 남아 있다. | 31파일, 약 580줄 |
 | Backend | `B/sync/idempotency/`(IdempotentResponseCache, IdempotentWriteAspect 등) | 18파일, 약 1,020줄 |
 | Frontend | `F/app/`, `F/shared/`, `F/components/`, `F/test/` | 27, 61, 3, 2파일, 합계 약 1만 줄 |
 | Android | `A/core/`(network, database, map 등. 기능별 저장소도 섞여 있다) | 70파일, 약 8,300줄 |
@@ -97,7 +97,7 @@ Backend 최상위 패키지 중 `api`, `app`, `client`, `config`, `domain`, `glo
   - 이 판단은 기존 합의와 다르다. [이름 후보 문서의 마커와 알림 절](codebase-naming-candidates.md#마커알림--남은-확인)에 있는 Q18 항목은 "`PolicePhoneHeartbeatConfig`의 대체 등록이 있어 테스트 디렉터리로 바로 옮기거나 삭제하지 않는다"고 정했다. 대체 등록이 main에 있다는 사실은 지금도 맞다. 그러나 운영에서는 그 등록이 동작하지 않는다. 그래서 대체 등록을 지우고 `CapturingEventPublisher`를 테스트로 옮길지는 사용자가 다시 정한다. Q18 항목은 그 결정 뒤에 고친다.
 - **규칙 위반**: Service가 Controller 패키지의 DTO를 import하는 곳이 7곳이다(`OperationalPeriodApiService`, `SearchHistorySummaryApiService`, `HandoverTimelineApiService`, `HandoverMemoApiService`, `SearchAreaApiService`, `DutyShiftQueryService`, `OpComparisonApiService`, 직접 확인). [DTO / Layer](../../backend/AGENTS.md#dto--layer) 규칙 위반이다.
 - **규칙 위반**: 최상위 패키지 15개가 패키지 원칙 밖이다(위 표).
-- 빠진 후보: 1회차의 "`SuriMapAuthenticationResolver`는 구현이 하나뿐이라 불필요한 계층"은 뺐다. 운영 adapter는 `SecurityContextSuriMapAuthenticationResolver` 하나지만, `MarkerControllerTest:106` 등이 `@MockitoBean`으로 테스트 adapter를 끼우므로 real seam이다(직접 확인). 남는 문제는 같은 이름 `SuriMapAuthentication`의 class(`B/common/auth`)와 record(`B/global/auth`)가 함께 있다는 점이다. 호출하는 쪽이 어느 타입을 받는지 알아야 해서 locality가 떨어진다. 이 내용은 [인증과 접근 권한](#인증과-접근-권한)에 적었다.
+- 빠진 후보: 1회차의 "`SuriMapAuthenticationResolver`는 구현이 하나뿐이라 불필요한 계층"은 뺐다. 운영 adapter는 `SecurityContextSuriMapAuthenticationResolver` 하나지만, `MarkerControllerTest:106` 등이 `@MockitoBean`으로 테스트 adapter를 끼우므로 real seam이다(직접 확인). 남는 문제는 같은 이름 `SuriMapAuthentication`의 class(`B/common/auth`)와 record(`B/global/auth`)가 함께 있다는 점이다. 호출하는 쪽이 어느 타입을 받는지 알아야 해서 locality가 떨어진다. 이 내용은 [인증과 접근 권한](#인증과-접근-권한)에 적었다. 2027-01-01 #89에서 두 타입을 나눈 채로 이름을 바꿔 해소했다. 인증 정보 class는 `SuriMapPrincipal`, 마커와 사진 쓰기에 기록할 값을 담은 record는 `FieldWriteContext`다.
 
 ### 동작하지 않거나 연결되지 않은 곳
 
@@ -111,7 +111,7 @@ Backend 최상위 패키지 중 `api`, `app`, `client`, `config`, `domain`, `glo
 
 - 오류 응답 기본형 `{"error":"<code>"}`, 인증 실패 401 `unauthorized`(`SecurityConfig.java:66`), SSE 재조회가 필요할 때 409 `gone_refetch_required`
 - CORS 허용 헤더 `X-Client-Channel`, `X-PolicePhone-Id`, `Idempotency-Key`, `Last-Event-ID`(`SecurityConfig.java:104-113`)
-- guard 검사 순서. 채널, 역할, 사건 순서로 검사하고 WEB이면 업무폰 검사를 건너뛴다(`GuardInterceptor.java:85-127`).
+- guard 검사 순서. 채널, 역할, 사건 순서로 검사하고 WEB이면 업무폰 검사를 건너뛴다(`GuardInterceptor.java:85-127`). 2027-01-01 #89에서 `GuardInterceptor`를 `B/global/auth`로 옮겨 지금 검사 순서는 `global/auth/GuardInterceptor.java:69-93`에 있다.
 - Frontend API client는 `X-Client-Channel` 기본값 `WEB`, 오류 본문이 없을 때 `http_{status}` 코드, `Retry-After` 보존을 유지한다.
 - 공통 응답 wrapper는 두지 않는다.
 
@@ -132,14 +132,14 @@ Backend 최상위 패키지 중 `api`, `app`, `client`, `config`, `domain`, `glo
 
 | 플랫폼 | 위치 | 크기 |
 |---|---|---|
-| Backend | `B/account`, `B/common/auth`, `B/policephone`, `B/global/auth`, `B/app/{controller,service}/policephone`. 핵심은 `common/auth/guard/GuardInterceptor.java`(181줄), `policephone/PolicePhonePersistenceService.java`(232줄)다. | 약 65파일, 2,500줄 |
+| Backend | `B/account`, `B/common/auth`, `B/policephone`, `B/global/auth`, `B/app/{controller,service}/policephone`. 핵심은 `common/auth/guard/GuardInterceptor.java`(181줄), `policephone/PolicePhonePersistenceService.java`(232줄)다. 2027-01-01 #89에서 `GuardInterceptor`를 `global/auth/GuardInterceptor.java`로 옮겼다(지금 178줄). | 약 65파일, 2,500줄 |
 | Backend 테스트 | `BT/account`, `BT/auth`, `BT/policephone` | 약 31파일, 3,400줄 |
 | Frontend | `F/features/login`(5파일, 그중 `login.ts` 401줄), `F/shared/api/client.ts` | 약 660줄 |
 | Android | `A/feature/bootstrap`(5파일, 약 1,090줄), `A/core/fcm`(9파일, 약 830줄), `A/core/auth`, `A/core/network/AuthPhoneApiClient.kt` | 약 2,000줄 |
 
 ### 읽기 어려운 곳
 
-- **locality**: 인증 정보를 나타내는 타입이 `SuriMapAuthentication` 하나의 이름으로 class(`B/common/auth`)와 record(`B/global/auth`) 두 개다. record 쪽은 마커와 사진 22개 파일만 쓴다. 둘은 `SecurityContextSuriMapAuthenticationResolver:16-28`에서 이어진다. 이 파일에서는 두 타입을 구분하려고 패키지 전체 이름을 쓴다. 인증 정보의 필드나 규칙을 바꾸면 두 타입을 함께 고쳐야 한다.
+- **locality**: 인증 정보를 나타내는 타입이 `SuriMapAuthentication` 하나의 이름으로 class(`B/common/auth`)와 record(`B/global/auth`) 두 개다. record 쪽은 마커와 사진 22개 파일만 쓴다. 둘은 `SecurityContextSuriMapAuthenticationResolver:16-28`에서 이어진다. 이 파일에서는 두 타입을 구분하려고 패키지 전체 이름을 쓴다. 인증 정보의 필드나 규칙을 바꾸면 두 타입을 함께 고쳐야 한다. 2027-01-01 #89에서 `SuriMapPrincipal`과 `FieldWriteContext`로 이름을 나눠 해소했다. `SecurityContextSuriMapAuthenticationResolver`에서 패키지 전체 이름으로 타입을 구분하는 코드가 없어졌다.
 - **locality**: `currentAuthentication()`이 `FcmTokenController:46`, `PolicePhoneHeartbeatController:53`, `IncidentReadController:59`, `RecordLocationAccessAspect:47`에 복사되어 있다. 인증 정보를 꺼내는 규칙이 바뀌면 네 곳을 고쳐야 한다.
 - **locality**: 마커와 사진의 쓰기 요청에서 같은 검사가 guard를 포함해 세 곳에 있다(직접 확인).
   - `B/global/auth/MarkerAuthenticationResolver`를 운영에서 부르는 곳은 `MarkerController`와 `AppMarkerController` 두 곳이다. 이 module에서는 채널, 업무폰 ID 존재, `Idempotency-Key` 존재, `Authorization` 존재가 검사된다. 마지막으로 헤더의 업무폰 ID와 인증 정보의 업무폰 ID가 비교된다.
@@ -171,7 +171,7 @@ Backend 최상위 패키지 중 `api`, `app`, `client`, `config`, `domain`, `glo
 
 ### 정리 규모와 의존
 
-큼. guard 애너테이션을 29개 Controller가 쓴다. 모든 영역이 이 영역에 기댄다. `common` 이동을 먼저 끝내면 남는 일은 인증 타입 하나로 합치기, `currentAuthentication()` 모으기, 마커와 사진 쪽에서 guard와 겹치는 검사 덜기, heartbeat 주기 전송 연결이다. heartbeat 주기는 요구를 먼저 정해야 한다.
+큼. guard 애너테이션을 29개 Controller가 쓴다. 모든 영역이 이 영역에 기댄다. `common` 이동을 먼저 끝내면 남는 일은 인증 타입 하나로 합치기, `currentAuthentication()` 모으기, 마커와 사진 쪽에서 guard와 겹치는 검사 덜기, heartbeat 주기 전송 연결이다. heartbeat 주기는 요구를 먼저 정해야 한다. 2026-11 #53에서 앱의 30초 주기 heartbeat 전송을 연결해 해소했다. 2027-01-01 #89에서 인증 타입은 합치지 않고 나눈 채로 이름을 정리했다. `currentAuthentication()` 모으기, 마커와 사진 쪽에서 guard와 겹치는 검사 덜기는 아직 남아 있다.
 
 ## 사건 생명주기
 
@@ -198,7 +198,7 @@ Backend 최상위 패키지 중 `api`, `app`, `client`, `config`, `domain`, `glo
 
 ### 동작하지 않거나 확인되지 않은 곳
 
-- 사건 생명주기 기능 정의 문서의 차이는 지금도 맞다. 웹훅 `INCIDENT_READY`가 바로 가져오기를 실행한다. 외부 `markImported`를 트랜잭션 안에서 호출한다. 활성 배정이 하나라도 있으면 접근 검사를 통과한다(`IncidentAssignmentAccessGuard:25`). `SUPPORT_ASSIGNMENT` 알림은 신규 배정 여부를 보지 않는다. 배정 FCM을 트랜잭션 안에서 직접 호출한다(`IncidentAssignmentImportService:90`). 종료 때 `missing_person`을 지우지만 파기 조율자는 부르지 않는다(`IncidentCloseService:114,122`).
+- 사건 생명주기 기능 정의 문서의 차이는 지금도 맞다. 웹훅 `INCIDENT_READY`가 바로 가져오기를 실행한다. 외부 `markImported`를 트랜잭션 안에서 호출한다. 활성 배정이 하나라도 있으면 접근 검사를 통과한다(`IncidentAssignmentAccessGuard:25`). `SUPPORT_ASSIGNMENT` 알림은 신규 배정 여부를 보지 않는다. 배정 FCM을 트랜잭션 안에서 직접 호출한다(`IncidentAssignmentImportService:90`). 종료 때 `missing_person`을 지우지만 파기 조율자는 부르지 않는다(`IncidentCloseService:114,122`). 2027-01-01 #89에서 접근 검사 결함은 공통 가드에서 요청한 사건의 사건 권한을 확인하도록 고쳐 해소했다.
 - **미사용**: `F/features/incidentImport` 전체(`IncidentImportModal.tsx` 등)를 바깥에서 import하는 곳이 없다(직접 확인). `F/features/incidentClose/data/closeIncident.ts`, `F/features/incidents/data/getIncidents.ts`도 쓰이지 않는다. 공개 `POST /api/incidents/import`를 호출하는 화면이 없다. `IncidentListPage.test.tsx:76`에서는 수동 가져오기 버튼이 없는지 확인한다. 사건은 mock-112 웹훅으로만 들어온다는 공통 원칙과 맞으므로, 남은 화면 코드를 지울지 API를 남길지 정하면 된다.
 - **미사용**: `MissingPersonQueryService`는 테스트에서만 쓰인다.
 - 검증: 관련 Backend 테스트와 Frontend 테스트가 통과했다. 실패한 테스트는 없다.
@@ -631,7 +631,7 @@ SSE 클래스 이름과 배치는 2026-09에 한 번 정리했다([이름 후보
 | 영역 | 규모 | 한 줄 요약 | 주요 의존 |
 |---|---|---|---|
 | 공통 | 중간(이동), 큼(예외 모으기) | 오류 변환 규칙과 멱등성 해시 규칙의 locality가 낮다. `apiClient`는 shallow다. 미사용 가드가 4종(`@IdempotentWrite`, `@RequireDevice*` 3개)이다. 붙은 곳이 없는 가드도 2종(`@RequireOpenIncident`, `@RequireCurrentOp`) 있다. | 모든 영역이 기댄다 |
-| 인증과 접근 권한 | 큼 | 인증 타입 두 개와 복사된 인증 꺼내기의 locality가 낮다. 마커와 사진 쪽에는 같은 검사가 guard를 포함해 세 곳에 있다. heartbeat를 한 번만 보낸다. | 공통 |
+| 인증과 접근 권한 | 큼 | 인증 타입 두 개와 복사된 인증 꺼내기의 locality가 낮다. 마커와 사진 쪽에는 같은 검사가 guard를 포함해 세 곳에 있다. heartbeat를 한 번만 보낸다. 2027-01-01 #89에서 인증 타입 두 개는 `SuriMapPrincipal`과 `FieldWriteContext`로 나눠 이름을 정리해 해소했다. | 공통 |
 | 사건 생명주기 | 중간에서 큼 | `IncidentEventPublisher`는 `EventPublisher`와 겹친 seam이다. 웹 가져오기 화면 코드는 미사용이다. | 인증, 데이터 파기, 이벤트 전달 |
 | 데이터 보존과 파기 | 중간 | 패키지 파기 세 단계는 shallow다. 종료 뒤 파기가 연결되지 않았다. 사진 hook도 빈이 아니다. | 사건 생명주기, 마커와 사진, 오프라인 패키지, 상황판 |
 | 이벤트 전달 | 중간 | `EventPublisherPort`가 `EventPublisher`와 겹친 seam이다. 종료 상수와 FCM 전송 시점 규칙이 흩어졌다. | 마커, 사건, 인수인계. 상황판이 기댄다 |
@@ -661,7 +661,7 @@ codebase-design 기준으로 다시 보니, 영역마다 두 종류의 일이 �
 3. **마커와 사진.** api와 app 흐름 복제를 한 module로 모으는 일이 이 영역의 중심이다. 효과(locality)는 크고 범위는 한 기능 안에 있다. 3번에서는 `MarkerAuthenticationResolver`와 사진 쪽 검사를 그대로 둔다. guard와 겹치는 검사를 덜어 내는 일은 6번에서 인증 규칙과 함께 한다. 사진 파기 hook은 4번의 결정이 필요하므로, 4번과 묶거나 hook만 남겨 둔다.
 4. **사건 생명주기와 데이터 보존과 파기(함께).** 종료 뒤 무엇을 언제 지울지가 한 결정이라 따로 하면 범위가 정해지지 않는다. 파기 연결 방식(필수 hook, 사진 삭제, 실행 시점)은 사용자 결정이 먼저 필요하다. 미사용인 `BlockingIncidentEventPublisher`와 패키지 파기의 shallow 단계는 결정과 무관하게 지울 수 있다. 사건 생명주기의 권한 검사 위치 통일은 6번 인증의 결정에 기대므로, 4번에서는 지금의 검사 위치를 그대로 두고 6번으로 미룬다.
 5. **이벤트 전달.** 4번에서 종료 처리가 정해진 뒤 FCM 전송 시점 규칙을 한곳에 모은다. 겹친 seam(`EventPublisherPort`, `IncidentEventPublisher`)을 `EventPublisher`로 합칠지도 이때 정한다. 합치기로 하면 테스트 주입을 `CapturingEventPublisher`로 함께 옮긴다. 옮길 곳은 `IncidentEventPublisher`의 `@MockitoBean` 5곳, `InMemoryEventPublisher`를 쓰는 테스트, `OperationalPeriodApiContractTest`다.
-6. **인증과 접근 권한.** 범위는 가장 넓지만, 1번에서 패키지 이동이 끝나면 남는 일은 인증 타입 합치기, `currentAuthentication()` 모으기, 마커와 사진 쪽에서 guard와 겹치는 검사 덜기, heartbeat 연결이다. 4번에서 미룬 사건 권한 검사 위치 통일도 이때 한다. 1회차에 큰 일로 본 `PolicePhonePersistenceService`의 포트 4개는 real seam이라 손댈 필요가 줄었다. heartbeat 주기는 요구를 먼저 정해야 한다. 사용자는 업무폰 heartbeat를 이 단계에서 고치기로 했다(2026-11-15).
+6. **인증과 접근 권한.** 범위는 가장 넓지만, 1번에서 패키지 이동이 끝나면 남는 일은 인증 타입 합치기, `currentAuthentication()` 모으기, 마커와 사진 쪽에서 guard와 겹치는 검사 덜기, heartbeat 연결이다. 4번에서 미룬 사건 권한 검사 위치 통일도 이때 한다. 1회차에 큰 일로 본 `PolicePhonePersistenceService`의 포트 4개는 real seam이라 손댈 필요가 줄었다. heartbeat 주기는 요구를 먼저 정해야 한다. 사용자는 업무폰 heartbeat를 이 단계에서 고치기로 했다(2026-11-15). 2026-11 #53에서 앱의 30초 주기 heartbeat 전송을 연결해 해소했다. 2027-01-01 #89에서 인증 타입은 합치지 않고 나눈 채로 이름을 정리했다. 사건 권한 검사 위치 통일 가운데 공통 가드에서 요청한 사건의 사건 권한을 확인하는 부분은 2027-01-01 #89에서 고쳤다. `currentAuthentication()` 모으기, 마커와 사진 쪽에서 guard와 겹치는 검사 덜기, 나머지 사건 권한 검사 위치 통일은 아직 남아 있다.
 7. **인수인계와 수색 이력.** 운영 adapter가 없는 interface 묶음 삭제는 작다. 그러나 Service와 DB를 함께 거치는 테스트를 먼저 보강해야 하므로 준비가 많다. 수색 구역, 상황판, 오프라인 패키지가 차수 조회에 기대므로 그 셋보다 앞에 둔다. 수색 경로도 차수 조회에 기대지만, 2번에서 그 호출을 그대로 두었으므로 이 단계에서 함께 바꾼다.
 8. **수색 구역.** maparea 미사용 클래스 삭제는 운영 동작이 바뀌지 않으므로 순서와 무관하게 먼저 할 수 있다. 효과도 크다. 이 삭제를 하면 이벤트 전달 쪽 `SEARCH_AREA_CHANGED` 중복도 함께 줄어든다. Service의 메모리 경로 제거와 동시 수정 보호는, 7번의 차수 조회 위치와 실제 DB 테스트가 정해진 뒤가 안전하다.
 9. **오프라인 동기화.** 미사용 코드 제거와 전송기 조립 모으기는 작다. 응답 복구 연결은 `IdempotentResponseCache`를 쓰는 모든 서비스를 건드린다. 앞의 영역들에서 메모리 대체 경로와 따로 만든 해시 규칙을 걷어 낸 뒤가 낫다.

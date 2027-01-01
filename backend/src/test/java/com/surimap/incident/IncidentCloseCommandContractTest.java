@@ -65,7 +65,9 @@ import org.springframework.test.web.servlet.RequestBuilder;
             "DELETE FROM \"incident\"",
             "INSERT INTO \"incident\" (id, source_incident_id, title, status, opened_at, closed_at, closed_by_account_id, version, created_at, updated_at) VALUES ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaa0001', '00000000-0000-0000-0000-000000000001', '광주 무등산 실종 신고', 'OPEN', '2026-04-28T09:00:00+09:00', NULL, NULL, 1, '2026-04-28T09:00:00+09:00', '2026-04-28T09:00:00+09:00')",
             "INSERT INTO missing_person (incident_id, display_name, photo_object_key, appearance_text, last_seen_location_text, last_seen_at, imported_at) VALUES ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaa0001', '가상 실종자 001', 'mock-112/missing-person/mock-112-incident-001.jpg', '남색 점퍼, 회색 등산화', '무등산 서측 탐방로 입구', '2026-04-28T08:30:00+09:00', '2026-04-28T09:00:00+09:00')",
-            "INSERT INTO incident_assignment (id, incident_id, account_id, incident_role, assigned_at, revoked_at, created_at, updated_at) VALUES ('10000000-0000-4000-8000-000000000010', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaa0001', '11111111-1111-1111-1111-111111110010', 'INCIDENT_COMMANDER', '2026-04-28T09:00:00+09:00', NULL, '2026-04-28T09:00:00+09:00', '2026-04-28T09:00:00+09:00')"
+            "INSERT INTO incident_assignment (id, incident_id, account_id, incident_role, assigned_at, revoked_at, created_at, updated_at) VALUES ('10000000-0000-4000-8000-000000000010', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaa0001', '11111111-1111-1111-1111-111111110010', 'INCIDENT_COMMANDER', '2026-04-28T09:00:00+09:00', NULL, '2026-04-28T09:00:00+09:00', '2026-04-28T09:00:00+09:00')",
+            "MERGE INTO account (id, login_id, password_hash, display_name, account_type, organization_type, status) KEY(id) VALUES ('11111111-1111-1111-1111-111111110001', 'acct-precinct-cmd', '{noop}fixture', '종로 지구대 지휘', 'COMMAND', 'POLICE_SUBSTATION', 'ACTIVE')",
+            "INSERT INTO incident_assignment (id, incident_id, account_id, incident_role, assigned_at, revoked_at, created_at, updated_at) VALUES ('10000000-0000-4000-8000-000000000001', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaa0001', '11111111-1111-1111-1111-111111110001', 'FIELD_COMMANDER', '2026-04-28T09:00:00+09:00', NULL, '2026-04-28T09:00:00+09:00', '2026-04-28T09:00:00+09:00')"
         })
 @DisplayName("L1-T06 SC-12 사건 종료 command와 purge handoff 계약")
 class IncidentCloseCommandContractTest {
@@ -73,6 +75,7 @@ class IncidentCloseCommandContractTest {
     private static final UUID INCIDENT_ID = UUID.fromString("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaa0001");
     private static final String SOURCE_INCIDENT_ID = "00000000-0000-0000-0000-000000000001";
     private static final String COMMANDER_ACCOUNT_ID = "11111111-1111-1111-1111-111111110010";
+    private static final String FIELD_COMMANDER_ACCOUNT_ID = "11111111-1111-1111-1111-111111110001";
     private static final Instant CLOSED_AT = Instant.parse("2026-04-28T01:45:00Z");
     private static final String CLOSE_REQUEST_PATH = "/api/incidents/" + INCIDENT_ID + "/close";
 
@@ -164,7 +167,7 @@ class IncidentCloseCommandContractTest {
             accountType = AccountType.COMMAND,
             organizationType = OrganizationType.POLICE_SUBSTATION,
             channel = Channel.WEB,
-            accountId = COMMANDER_ACCOUNT_ID,
+            accountId = FIELD_COMMANDER_ACCOUNT_ID,
             roles = {Role.FIELD_COMMANDER})
     @DisplayName("실종팀 지휘 권한이 없는 FIELD_COMMANDER는 사건 종료 command를 호출할 수 없다")
     void fieldCommanderCannotCloseIncident() throws Exception {

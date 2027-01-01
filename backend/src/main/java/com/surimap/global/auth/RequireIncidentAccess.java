@@ -1,11 +1,13 @@
-package com.surimap.common.auth;
+package com.surimap.global.auth;
 
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
-/** Stub annotation — guard logic not yet implemented (L2-T02 RED). */
-@Target({ElementType.METHOD, ElementType.TYPE})
+@Target(ElementType.METHOD)
 @Retention(RetentionPolicy.RUNTIME)
-public @interface RequireIncidentAccess {}
+public @interface RequireIncidentAccess {
+
+    IncidentIdSource value();
+}

@@ -14,7 +14,7 @@ import com.surimap.domain.marker.MarkerMapper.AttachedPhotoRow;
 import com.surimap.domain.marker.MarkerMutationService;
 import com.surimap.domain.marker.MarkerStatus;
 import com.surimap.domain.marker.MarkerType;
-import com.surimap.global.auth.SuriMapAuthentication;
+import com.surimap.global.auth.FieldWriteContext;
 import com.surimap.global.error.BusinessException;
 import com.surimap.global.error.ErrorCode;
 import com.surimap.sync.idempotency.IdempotentResponseCache;
@@ -54,7 +54,7 @@ public class MarkerService {
     public MarkerMutationServiceResponse update(MarkerUpdateServiceRequest request) {
         requireMarkerId(request == null ? null : request.getMarkerId());
         requireRequestVersion(request.getVersion());
-        SuriMapAuthentication authentication = request.getAuthentication();
+        FieldWriteContext authentication = request.getAuthentication();
         requireWebAuthentication(authentication, request.getIdempotencyKey());
         return idempotentResponseCache.replayOrRun(
                 "PATCH /api/markers/" + request.getMarkerId(),
@@ -90,7 +90,7 @@ public class MarkerService {
     public MarkerMutationServiceResponse delete(MarkerDeleteServiceRequest request) {
         requireMarkerId(request == null ? null : request.getMarkerId());
         requireRequestVersion(request.getVersion());
-        SuriMapAuthentication authentication = request.getAuthentication();
+        FieldWriteContext authentication = request.getAuthentication();
         requireWebAuthentication(authentication, request.getIdempotencyKey());
         return idempotentResponseCache.replayOrRun(
                 "DELETE /api/markers/" + request.getMarkerId(),
@@ -127,8 +127,7 @@ public class MarkerService {
         }
     }
 
-    private void requireWebAuthentication(
-            SuriMapAuthentication authentication, String idempotencyKey) {
+    private void requireWebAuthentication(FieldWriteContext authentication, String idempotencyKey) {
         if (authentication == null) {
             throw new BusinessException(ErrorCode.INCIDENT_ACCESS_DENIED);
         }

@@ -6,10 +6,10 @@ import com.surimap.app.service.sync.AppSyncHeartbeatService;
 import com.surimap.common.auth.Channel;
 import com.surimap.common.auth.RequireChannel;
 import com.surimap.common.auth.RequirePolicePhone;
-import com.surimap.common.auth.SuriMapAuthentication;
 import com.surimap.common.auth.guard.ChannelNotAllowedException;
 import com.surimap.common.auth.guard.PolicePhoneRequiredException;
 import com.surimap.global.auth.PolicePhoneIdFormat;
+import com.surimap.global.auth.SuriMapPrincipal;
 import jakarta.validation.Valid;
 import java.util.UUID;
 import org.springframework.http.ResponseEntity;
@@ -32,7 +32,7 @@ public class SyncHeartbeatController {
     @RequirePolicePhone
     public ResponseEntity<SyncHeartbeatResponse> heartbeat(
             @Valid @RequestBody SyncHeartbeatRequest request) {
-        SuriMapAuthentication auth = currentAuthentication();
+        SuriMapPrincipal auth = currentAuthentication();
         UUID policePhoneId =
                 PolicePhoneIdFormat.parse(auth.getPolicePhoneId())
                         .orElseThrow(PolicePhoneRequiredException::new);
@@ -43,9 +43,9 @@ public class SyncHeartbeatController {
                                         UUID.fromString(auth.getAccountId()), policePhoneId))));
     }
 
-    private SuriMapAuthentication currentAuthentication() {
+    private SuriMapPrincipal currentAuthentication() {
         if (SecurityContextHolder.getContext().getAuthentication()
-                instanceof SuriMapAuthentication auth) {
+                instanceof SuriMapPrincipal auth) {
             return auth;
         }
         throw new ChannelNotAllowedException();

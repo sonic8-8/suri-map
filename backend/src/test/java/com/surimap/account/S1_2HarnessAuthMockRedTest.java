@@ -8,9 +8,9 @@ import com.surimap.common.auth.AccountType;
 import com.surimap.common.auth.Channel;
 import com.surimap.common.auth.OrganizationType;
 import com.surimap.common.auth.Role;
-import com.surimap.common.auth.SuriMapAuthentication;
 import com.surimap.common.health.HealthController;
 import com.surimap.config.SecurityConfig;
+import com.surimap.global.auth.SuriMapPrincipal;
 import com.surimap.support.auth.WithMockAccount;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
@@ -58,7 +58,7 @@ class S1_2HarnessAuthMockRedTest {
 
         @GetMapping("/api/s1-2-red/auth-context")
         AuthMockHarnessResponse context(Authentication authentication) {
-            var auth = (SuriMapAuthentication) authentication;
+            var auth = (SuriMapPrincipal) authentication;
             return new AuthMockHarnessResponse(
                     auth.getAccountId().toString(),
                     auth.getPolicePhoneId().toString(),

@@ -7,8 +7,9 @@ import com.surimap.app.controller.dutyshift.request.StartDutyShiftRequest;
 import com.surimap.app.service.dutyshift.AppDutyShiftCommandService;
 import com.surimap.common.auth.Channel;
 import com.surimap.common.auth.RequireChannel;
-import com.surimap.common.auth.RequireIncidentAccess;
-import com.surimap.common.auth.SuriMapAuthentication;
+import com.surimap.global.auth.IncidentIdSource;
+import com.surimap.global.auth.RequireIncidentAccess;
+import com.surimap.global.auth.SuriMapPrincipal;
 import jakarta.validation.Valid;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
@@ -32,7 +33,7 @@ public class AppDutyShiftController {
 
     @PostMapping("/api/duty-shifts")
     @RequireChannel(Channel.APP)
-    @RequireIncidentAccess
+    @RequireIncidentAccess(IncidentIdSource.BODY)
     public ResponseEntity<DutyShiftResponse> start(
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             @Valid @RequestBody StartDutyShiftRequest request) {
@@ -42,7 +43,7 @@ public class AppDutyShiftController {
 
     @PatchMapping("/api/duty-shifts/{dutyShiftId}")
     @RequireChannel(Channel.APP)
-    @RequireIncidentAccess
+    @RequireIncidentAccess(IncidentIdSource.BODY)
     public ResponseEntity<DutyShiftEndResponse> end(
             @PathVariable UUID dutyShiftId,
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
@@ -53,7 +54,7 @@ public class AppDutyShiftController {
 
     private UUID actorAccountId() {
         var authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (authentication instanceof SuriMapAuthentication suriMapAuthentication) {
+        if (authentication instanceof SuriMapPrincipal suriMapAuthentication) {
             try {
                 return UUID.fromString(suriMapAuthentication.getAccountId());
             } catch (IllegalArgumentException ignored) {

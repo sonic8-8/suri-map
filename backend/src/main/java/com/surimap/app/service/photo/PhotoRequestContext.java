@@ -1,6 +1,6 @@
 package com.surimap.app.service.photo;
 
-import com.surimap.global.auth.SuriMapAuthentication;
+import com.surimap.global.auth.FieldWriteContext;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -12,6 +12,6 @@ import lombok.NoArgsConstructor;
 @Builder
 public class PhotoRequestContext {
 
-    private SuriMapAuthentication authentication;
+    private FieldWriteContext authentication;
     private String idempotencyKey;
 }

@@ -2,7 +2,7 @@ package com.surimap.app.controller.offlinepackage;
 
 import com.surimap.app.controller.offlinepackage.response.OfflinePackageManifestResponse;
 import com.surimap.app.service.offlinepackage.OfflinePackageService;
-import com.surimap.common.auth.SuriMapAuthentication;
+import com.surimap.global.auth.SuriMapPrincipal;
 import com.surimap.global.error.BusinessException;
 import com.surimap.global.error.ErrorCode;
 import org.springframework.http.ResponseEntity;
@@ -33,9 +33,9 @@ public class OfflinePackageController {
                                 incidentId, policePhoneId, currentAuthentication())));
     }
 
-    private static SuriMapAuthentication currentAuthentication() {
+    private static SuriMapPrincipal currentAuthentication() {
         if (SecurityContextHolder.getContext().getAuthentication()
-                instanceof SuriMapAuthentication authentication) {
+                instanceof SuriMapPrincipal authentication) {
             return authentication;
         }
         throw new BusinessException(ErrorCode.INCIDENT_ACCESS_DENIED);

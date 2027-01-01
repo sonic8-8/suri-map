@@ -3,9 +3,9 @@ package com.surimap.account.harness;
 import com.surimap.common.auth.RequireChannel;
 import com.surimap.common.auth.RequirePolicePhone;
 import com.surimap.common.auth.RequireRole;
-import com.surimap.common.auth.SuriMapAuthentication;
 import com.surimap.common.auth.guard.GuardException;
-import com.surimap.common.auth.guard.GuardInterceptor;
+import com.surimap.global.auth.GuardInterceptor;
+import com.surimap.global.auth.SuriMapPrincipal;
 import java.lang.reflect.Method;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -21,7 +21,7 @@ public final class RealS1_2AuthPolicePhoneContract implements AuthPolicePhoneCon
     private final HandlerMethod webCommandHandler;
 
     public RealS1_2AuthPolicePhoneContract() {
-        this.guardInterceptor = new GuardInterceptor(auth -> {});
+        this.guardInterceptor = new GuardInterceptor((auth, incidentId) -> {});
         this.appPolicePhoneHandler = appPolicePhoneHandler();
         this.webCommandHandler = webCommandHandler();
     }
@@ -61,7 +61,7 @@ public final class RealS1_2AuthPolicePhoneContract implements AuthPolicePhoneCon
     private static void setSecurityContext(AuthPolicePhoneHarnessFixtures.HarnessContext context) {
         var authorities = context.authorities().stream().map(SimpleGrantedAuthority::new).toList();
         var authentication =
-                new SuriMapAuthentication(
+                new SuriMapPrincipal(
                         context.accountCode(),
                         context.accountType(),
                         context.organizationType(),

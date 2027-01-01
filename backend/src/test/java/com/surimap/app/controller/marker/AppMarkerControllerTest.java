@@ -28,8 +28,8 @@ import com.surimap.app.service.marker.response.MarkerMutationServiceResponse;
 import com.surimap.app.service.photo.response.PhotoAttachServiceResponse;
 import com.surimap.common.auth.Channel;
 import com.surimap.config.GuardConfig;
+import com.surimap.global.auth.FieldWriteContext;
 import com.surimap.global.auth.MarkerAuthenticationResolver;
-import com.surimap.global.auth.SuriMapAuthentication;
 import com.surimap.global.auth.SuriMapAuthenticationResolver;
 import com.surimap.global.error.BusinessException;
 import com.surimap.global.error.ErrorCode;
@@ -80,7 +80,7 @@ class AppMarkerControllerTest {
     @BeforeEach
     void setUp() {
         when(authenticationResolver.resolve(AUTHORIZATION, "APP"))
-                .thenReturn(new SuriMapAuthentication(ACCOUNT_ID, "APP", POLICE_PHONE_ID));
+                .thenReturn(new FieldWriteContext(ACCOUNT_ID, "APP", POLICE_PHONE_ID));
     }
 
     @Test
@@ -158,7 +158,7 @@ class AppMarkerControllerTest {
     void changeMarker_webPrincipalWithAppHeader_rejectsBeforeCallingService() throws Exception {
         // given: 헤더만 APP으로 바꿔도 인증된 계정의 채널은 WEB이다.
         when(authenticationResolver.resolve(AUTHORIZATION, "APP"))
-                .thenReturn(new SuriMapAuthentication(ACCOUNT_ID, "WEB", null));
+                .thenReturn(new FieldWriteContext(ACCOUNT_ID, "WEB", null));
 
         // when & then: 앱 Controller로 라우팅되더라도 인증 채널 불일치를 거부한다.
         for (MockHttpServletRequestBuilder request :
@@ -445,8 +445,7 @@ class AppMarkerControllerTest {
                                                 new BigDecimal("35.163400"))))
                         .memo("S3-2 detail panel memo")
                         .type("NOTE")
-                        .authentication(
-                                new SuriMapAuthentication(ACCOUNT_ID, "APP", POLICE_PHONE_ID))
+                        .authentication(new FieldWriteContext(ACCOUNT_ID, "APP", POLICE_PHONE_ID))
                         .idempotencyKey("idem-marker-update-001")
                         .build();
         MarkerMutationServiceResponse serviceResponse =

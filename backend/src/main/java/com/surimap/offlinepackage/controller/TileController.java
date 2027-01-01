@@ -1,7 +1,7 @@
 package com.surimap.offlinepackage.controller;
 
 import com.surimap.common.auth.Channel;
-import com.surimap.common.auth.SuriMapAuthentication;
+import com.surimap.global.auth.SuriMapPrincipal;
 import com.surimap.offlinepackage.dto.TileBlobResponse;
 import com.surimap.offlinepackage.dto.TileStyleResponse;
 import com.surimap.offlinepackage.exception.TileChannelNotAllowedException;
@@ -74,7 +74,7 @@ public class TileController {
     }
 
     private static void requirePublicSession(Authentication authentication) {
-        if (!(authentication instanceof SuriMapAuthentication suriMapAuthentication)
+        if (!(authentication instanceof SuriMapPrincipal suriMapAuthentication)
                 || !suriMapAuthentication.isAuthenticated()
                 || !isPublicChannel(suriMapAuthentication.getChannel())) {
             throw new TileChannelNotAllowedException();

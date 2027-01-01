@@ -7,8 +7,9 @@ import com.surimap.api.controller.path.response.SearchPathSegmentsQueryResponse;
 import com.surimap.api.service.path.SearchPathBoardService;
 import com.surimap.common.auth.Channel;
 import com.surimap.common.auth.RequireChannel;
-import com.surimap.common.auth.RequireIncidentAccess;
-import com.surimap.common.auth.SuriMapAuthentication;
+import com.surimap.global.auth.IncidentIdSource;
+import com.surimap.global.auth.RequireIncidentAccess;
+import com.surimap.global.auth.SuriMapPrincipal;
 import com.surimap.global.error.BusinessException;
 import com.surimap.global.error.ErrorCode;
 import com.surimap.retention.purge.RecordLocationAccess;
@@ -30,7 +31,7 @@ public class SearchPathBoardController {
 
     @PostMapping("/segments/query")
     @RequireChannel(Channel.WEB)
-    @RequireIncidentAccess
+    @RequireIncidentAccess(IncidentIdSource.PATH)
     @RecordLocationAccess(accessPurpose = "BOARD_VIEW")
     public ResponseEntity<SearchPathSegmentsQueryResponse> getSearchPathSegments(
             @PathVariable UUID incidentId,
@@ -43,7 +44,7 @@ public class SearchPathBoardController {
 
     @PostMapping("/changes/query")
     @RequireChannel(Channel.WEB)
-    @RequireIncidentAccess
+    @RequireIncidentAccess(IncidentIdSource.PATH)
     @RecordLocationAccess(accessPurpose = "BOARD_VIEW")
     public ResponseEntity<SearchPathChangesQueryResponse> getSearchPathChanges(
             @PathVariable UUID incidentId,
@@ -54,9 +55,9 @@ public class SearchPathBoardController {
                                 request.toServiceRequest(incidentId, currentAuthentication()))));
     }
 
-    private SuriMapAuthentication currentAuthentication() {
+    private SuriMapPrincipal currentAuthentication() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (authentication instanceof SuriMapAuthentication suriMapAuthentication) {
+        if (authentication instanceof SuriMapPrincipal suriMapAuthentication) {
             return suriMapAuthentication;
         }
         throw new BusinessException(ErrorCode.CHANNEL_NOT_ALLOWED);

@@ -10,7 +10,7 @@ import com.surimap.common.auth.AccountType;
 import com.surimap.common.auth.Channel;
 import com.surimap.common.auth.OrganizationType;
 import com.surimap.common.auth.Role;
-import com.surimap.common.auth.SuriMapAuthentication;
+import com.surimap.global.auth.SuriMapPrincipal;
 import com.surimap.maparea.support.PostGisIntegrationTestSupport;
 import java.sql.Timestamp;
 import java.time.Instant;
@@ -463,7 +463,7 @@ class StoredWriteResponseApiTest extends PostGisIntegrationTestSupport {
     private MockHttpServletResponse perform(Write write, String accountId) throws Exception {
         boolean app = write.channel() == Channel.APP;
         TestSecurityContextHolder.setAuthentication(
-                new SuriMapAuthentication(
+                new SuriMapPrincipal(
                         accountId,
                         app ? AccountType.TEAM : AccountType.COMMAND,
                         app ? OrganizationType.MISSING_TEAM : OrganizationType.POLICE_SUBSTATION,

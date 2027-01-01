@@ -1,7 +1,7 @@
 package com.surimap.app.controller.marker.request;
 
 import com.surimap.app.service.marker.request.MarkerDeleteServiceRequest;
-import com.surimap.global.auth.SuriMapAuthentication;
+import com.surimap.global.auth.FieldWriteContext;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import java.util.UUID;
@@ -23,7 +23,7 @@ public class MarkerDeleteRequest {
     }
 
     public MarkerDeleteServiceRequest toServiceRequest(
-            UUID markerId, SuriMapAuthentication authentication, String idempotencyKey) {
+            UUID markerId, FieldWriteContext authentication, String idempotencyKey) {
         return MarkerDeleteServiceRequest.builder()
                 .markerId(markerId)
                 .version(version)

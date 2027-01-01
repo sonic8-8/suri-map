@@ -10,8 +10,8 @@ import com.surimap.app.service.marker.response.MarkerCreateServiceResponse;
 import com.surimap.app.service.marker.response.MarkerMutationServiceResponse;
 import com.surimap.common.auth.Channel;
 import com.surimap.common.auth.RequireChannel;
+import com.surimap.global.auth.FieldWriteContext;
 import com.surimap.global.auth.MarkerAuthenticationResolver;
-import com.surimap.global.auth.SuriMapAuthentication;
 import com.surimap.global.error.BusinessException;
 import com.surimap.global.error.ErrorCode;
 import jakarta.validation.Valid;
@@ -50,7 +50,7 @@ public class AppMarkerController {
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             @Valid @RequestBody MarkerCreateRequest request,
             BindingResult validation) {
-        SuriMapAuthentication authentication =
+        FieldWriteContext authentication =
                 markerAuthenticationResolver.resolveForAppWrite(
                         authorization, channel, idempotencyKey);
         if (validation.hasErrors()) {
@@ -71,7 +71,7 @@ public class AppMarkerController {
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             @Valid @RequestBody(required = false) MarkerUpdateRequest request,
             BindingResult validation) {
-        SuriMapAuthentication authentication =
+        FieldWriteContext authentication =
                 markerAuthenticationResolver.resolveForAppOrWebWrite(
                         authorization, channel, idempotencyKey);
         if (request == null || validation.hasErrors()) {
@@ -92,7 +92,7 @@ public class AppMarkerController {
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             @Valid @RequestBody(required = false) MarkerDeleteRequest request,
             BindingResult validation) {
-        SuriMapAuthentication authentication =
+        FieldWriteContext authentication =
                 markerAuthenticationResolver.resolveForAppOrWebWrite(
                         authorization, channel, idempotencyKey);
         if (request == null || validation.hasErrors()) {

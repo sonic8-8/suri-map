@@ -27,7 +27,7 @@ import com.surimap.domain.marker.MarkerType;
 import com.surimap.domain.photo.MarkerPhoto;
 import com.surimap.domain.photo.PhotoMapper;
 import com.surimap.domain.photo.PhotoStatus;
-import com.surimap.global.auth.SuriMapAuthentication;
+import com.surimap.global.auth.FieldWriteContext;
 import com.surimap.global.error.BusinessException;
 import com.surimap.global.error.ErrorCode;
 import com.surimap.maparea.support.PostGisIntegrationTestSupport;
@@ -295,7 +295,7 @@ class PhotoServiceTest extends PostGisIntegrationTestSupport {
     @DisplayName("마커에 업로드 대기 사진이 10개 있으면, 11번째 사진의 업로드 주소 발급을 거부한다")
     void createUploadUrl_tenPendingPhotos_rejectsWithoutAddingPhoto() {
         // given: 서로 다른 요청 키로 사진 10개의 업로드 주소를 발급했다.
-        SuriMapAuthentication authentication =
+        FieldWriteContext authentication =
                 createContext(ASSIGNED_POLICE_PHONE_ID).getAuthentication();
         for (int index = 0; index < 10; index++) {
             photoService.createUploadUrl(
@@ -347,7 +347,7 @@ class PhotoServiceTest extends PostGisIntegrationTestSupport {
         objectStorage.simulateUpload(photo.getObjectKey());
         PhotoRequestContext attachContext =
                 new PhotoRequestContext(
-                        new SuriMapAuthentication(
+                        new FieldWriteContext(
                                 PRECINCT_TEAM_ID, "APP", OTHER_REGISTERED_POLICE_PHONE_ID),
                         ATTACH_IDEMPOTENCY_KEY);
 
@@ -540,8 +540,7 @@ class PhotoServiceTest extends PostGisIntegrationTestSupport {
         objectStorage.simulateUpload(photo.getObjectKey());
         PhotoRequestContext context =
                 new PhotoRequestContext(
-                        new SuriMapAuthentication(
-                                PRECINCT_TEAM_ID, "APP", ASSIGNED_POLICE_PHONE_ID),
+                        new FieldWriteContext(PRECINCT_TEAM_ID, "APP", ASSIGNED_POLICE_PHONE_ID),
                         ATTACH_IDEMPOTENCY_KEY);
         PhotoAttachServiceRequest request =
                 PhotoAttachServiceRequest.builder()
@@ -736,8 +735,7 @@ class PhotoServiceTest extends PostGisIntegrationTestSupport {
                 photo.getId());
         PhotoRequestContext context =
                 new PhotoRequestContext(
-                        new SuriMapAuthentication(
-                                PRECINCT_TEAM_ID, "APP", ASSIGNED_POLICE_PHONE_ID),
+                        new FieldWriteContext(PRECINCT_TEAM_ID, "APP", ASSIGNED_POLICE_PHONE_ID),
                         ATTACH_IDEMPOTENCY_KEY);
 
         // when: 만료된 사진을 첨부하려 한다.
@@ -1267,8 +1265,7 @@ class PhotoServiceTest extends PostGisIntegrationTestSupport {
                 INCIDENT_ID);
         PhotoRequestContext context =
                 new PhotoRequestContext(
-                        new SuriMapAuthentication(
-                                PRECINCT_TEAM_ID, "APP", ASSIGNED_POLICE_PHONE_ID),
+                        new FieldWriteContext(PRECINCT_TEAM_ID, "APP", ASSIGNED_POLICE_PHONE_ID),
                         ATTACH_IDEMPOTENCY_KEY);
         PhotoAttachServiceRequest request =
                 PhotoAttachServiceRequest.builder()
@@ -1505,7 +1502,7 @@ class PhotoServiceTest extends PostGisIntegrationTestSupport {
 
     private PhotoRequestContext createContext(UUID policePhoneId) {
         return new PhotoRequestContext(
-                new SuriMapAuthentication(PRECINCT_TEAM_ID, "APP", policePhoneId), IDEMPOTENCY_KEY);
+                new FieldWriteContext(PRECINCT_TEAM_ID, "APP", policePhoneId), IDEMPOTENCY_KEY);
     }
 
     @ParameterizedTest(name = "파일 형식: {0}, 크기: {1}")
@@ -1768,7 +1765,7 @@ class PhotoServiceTest extends PostGisIntegrationTestSupport {
 
     private PhotoRequestContext createUploadBeforeMarkerCreationContext() {
         return new PhotoRequestContext(
-                new SuriMapAuthentication(PRECINCT_TEAM_ID, "APP", ASSIGNED_POLICE_PHONE_ID),
+                new FieldWriteContext(PRECINCT_TEAM_ID, "APP", ASSIGNED_POLICE_PHONE_ID),
                 BEFORE_CREATION_IDEMPOTENCY_KEY);
     }
 }

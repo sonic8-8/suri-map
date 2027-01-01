@@ -6,25 +6,23 @@ import java.util.UUID;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 
-/** Bridges the shared bearer-session SecurityContext into the S5 marker/photo auth record. */
 @Component
 public class SecurityContextSuriMapAuthenticationResolver implements SuriMapAuthenticationResolver {
 
     @Override
-    public SuriMapAuthentication resolve(String authorization, String channel) {
-        var principal = SecurityContextHolder.getContext().getAuthentication();
-        if (!(principal instanceof com.surimap.common.auth.SuriMapAuthentication authentication)
-                || !authentication.isAuthenticated()) {
+    public FieldWriteContext resolve(String authorization, String channel) {
+        var authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (!(authentication instanceof SuriMapPrincipal principal)
+                || !principal.isAuthenticated()) {
             throw denied();
         }
 
         try {
-            UUID accountId = UUID.fromString(authentication.getAccountId());
+            UUID accountId = UUID.fromString(principal.getAccountId());
             // 업무폰 ID는 요청을 거절하는 근거가 아니다(ADR-0037). 형식이 틀린 값은 null로 둔다.
             UUID policePhoneId =
-                    PolicePhoneIdFormat.parse(authentication.getPolicePhoneId()).orElse(null);
-            return new SuriMapAuthentication(
-                    accountId, authentication.getChannel().name(), policePhoneId);
+                    PolicePhoneIdFormat.parse(principal.getPolicePhoneId()).orElse(null);
+            return new FieldWriteContext(accountId, principal.getChannel().name(), policePhoneId);
         } catch (IllegalArgumentException exception) {
             throw denied();
         }
