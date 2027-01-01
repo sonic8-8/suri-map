@@ -29,7 +29,7 @@ def code_state(repo, commit):
     """{path: content hash} of the files a map is made from (code and the extractors) that differ from commit in
     the working tree; None if commit is unknown"""
     git = lambda *a: subprocess.run(['git', '-C', repo, *a], capture_output=True, text=True)
-    diff = git('diff', '--name-only', commit)
+    diff = git('diff', '--name-only', '--no-renames', commit)
     if diff.returncode:
         return None
     paths = sorted(p for p in diff.stdout.split('\n') + git('ls-files', '--others', '--exclude-standard').stdout.split('\n')

@@ -268,6 +268,9 @@ with tempfile.TemporaryDirectory() as repo:
         f.write("api('GET', '/mock-112/incidents');")
     assert read.stale(con)[0] == ['A.java', 'B.kt', page]  # and the requests of mock-112's page
     os.remove(os.path.join(repo, page))
+    git('mv', 'A.java', 'C.java')
+    assert set(read.code_state(repo, 'HEAD')) == {'A.java', 'B.kt', 'C.java'}  # a moved file keeps its old path
+    git('mv', 'C.java', 'A.java')
     assert not build.is_current(os.path.join(repo, 'none.db'), repo)  # no map yet
     with sqlite3.connect(os.path.join(repo, 'm.db')) as m:
         m.execute('create table meta(key, value)')
