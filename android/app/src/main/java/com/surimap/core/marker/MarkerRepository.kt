@@ -45,7 +45,8 @@ data class CreateMarkerPhotoCommand(
     val contentType: String,
     val width: Int? = null,
     val height: Int? = null,
-    val checksumSha256: String? = null
+    val checksumSha256: String? = null,
+    val clientTs: Instant? = null
 )
 
 data class UpdateMarkerCommand(
@@ -164,7 +165,8 @@ class MarkerRepository(
             "version" to jsonNumber(command.version),
             "location" to markerLocation(command.lon, command.lat),
             "memo" to command.memo?.let(::jsonString),
-            "type" to command.type?.let(::jsonString)
+            "type" to command.type?.let(::jsonString),
+            "clientTs" to jsonInstant(command.clientTs)
         )
         return enqueue(
             command.toOperation(
@@ -178,7 +180,8 @@ class MarkerRepository(
     suspend fun deleteMarker(command: DeleteMarkerCommand): EnqueueResult {
         val payload = jsonObject(
             "version" to jsonNumber(command.version),
-            "reason" to command.reason?.let(::jsonString)
+            "reason" to command.reason?.let(::jsonString),
+            "clientTs" to jsonInstant(command.clientTs)
         )
         return enqueue(
             command.toOperation(
@@ -193,7 +196,8 @@ class MarkerRepository(
         val payload = jsonObject(
             "contentType" to jsonString(command.contentType),
             "sizeBytes" to jsonNumber(command.sizeBytes),
-            "checksumSha256" to command.checksumSha256?.let(::jsonString)
+            "checksumSha256" to command.checksumSha256?.let(::jsonString),
+            "clientTs" to jsonInstant(command.clientTs)
         )
         return enqueue(
             command.toOperation(
@@ -211,7 +215,8 @@ class MarkerRepository(
             "contentType" to jsonString(command.contentType),
             "width" to command.width?.let(::jsonNumber),
             "height" to command.height?.let(::jsonNumber),
-            "checksumSha256" to command.checksumSha256?.let(::jsonString)
+            "checksumSha256" to command.checksumSha256?.let(::jsonString),
+            "clientTs" to jsonInstant(command.clientTs)
         )
         return enqueue(
             command.toOperation(
@@ -388,7 +393,8 @@ private fun createMarkerPhotos(photos: List<CreateMarkerPhotoCommand>): String =
             "contentType" to jsonString(photo.contentType),
             "width" to photo.width?.let(::jsonNumber),
             "height" to photo.height?.let(::jsonNumber),
-            "checksumSha256" to photo.checksumSha256?.let(::jsonString)
+            "checksumSha256" to photo.checksumSha256?.let(::jsonString),
+            "clientTs" to photo.clientTs?.let(::jsonInstant)
         )
     }
 )

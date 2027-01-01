@@ -71,7 +71,7 @@ class OpComparisonApiServiceTest {
     @BeforeEach
     void setUp() {
         when(incidentLifecycleGuard.requireOpen(INCIDENT_ID))
-                .thenReturn(new IncidentLifecycleSnapshot(INCIDENT_ID, "OPEN", 1L));
+                .thenReturn(new IncidentLifecycleSnapshot(INCIDENT_ID, "OPEN", 1L, null));
         when(operationalPeriodMapper.findAllByIncidentOrderBySequence(INCIDENT_ID))
                 .thenReturn(List.of(op(OP1_ID, 1), op(OP2_ID, 2)));
         when(searchPathService.findAll()).thenReturn(List.of());

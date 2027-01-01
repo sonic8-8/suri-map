@@ -1,5 +1,6 @@
 package com.surimap.incident.lifecycle;
 
+import java.time.Instant;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
 
@@ -31,5 +32,13 @@ public class IncidentLifecycleGuard {
             throw IncidentLifecycleGuardException.incidentClosed();
         }
         throw IncidentLifecycleGuardException.incidentBootstrapping();
+    }
+
+    public IncidentLifecycleSnapshot requireOpenOrRecordedBeforeClose(
+            UUID incidentId, Instant recordedAt) {
+        return incidentLifecycleQuery
+                .findByIncidentId(incidentId)
+                .filter(snapshot -> snapshot.closedAtOrAfter(recordedAt))
+                .orElseGet(() -> requireOpen(incidentId));
     }
 }

@@ -1,5 +1,6 @@
 package com.surimap.domain.marker;
 
+import java.time.Instant;
 import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
@@ -15,10 +16,21 @@ import lombok.NoArgsConstructor;
 public class MarkerWriteAccessData {
 
     private String incidentStatus;
+    private Instant incidentClosedAt;
     private UUID currentOpId;
     private int activeAssignmentCount;
     private int activeIncidentAssignmentCount;
     private boolean requestedOpInIncident;
-    // 기록을 붙일 근무다. 이전 수색 차수에서는 끝난 근무일 수 있다.
     private UUID dutyShiftId;
+
+    public boolean isIncidentClosed() {
+        return "CLOSED".equals(incidentStatus);
+    }
+
+    public boolean isIncidentClosedAtOrAfter(Instant clientTs) {
+        return isIncidentClosed()
+                && incidentClosedAt != null
+                && clientTs != null
+                && !clientTs.isAfter(incidentClosedAt);
+    }
 }

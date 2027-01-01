@@ -8,7 +8,7 @@
     <insert id="insert" parameterType="com.surimap.handover.HandoverMemo">
         INSERT INTO handover_memo (
             id, operational_period_id, memo_target_type, memo_target_id, content,
-            created_by_account_id, duty_shift_id, status, version, created_at, updated_at
+            created_by_account_id, duty_shift_id, client_ts, status, version, created_at, updated_at
         ) VALUES (
             #{id,typeHandler=com.surimap.config.mybatis.UuidTypeHandler},
             #{opId,typeHandler=com.surimap.config.mybatis.UuidTypeHandler},
@@ -17,6 +17,7 @@
             #{content},
             #{createdByAccountId,typeHandler=com.surimap.config.mybatis.UuidTypeHandler},
             #{dutyShiftId,typeHandler=com.surimap.config.mybatis.UuidTypeHandler},
+            #{clientTs},
             #{status},
             #{version},
             #{createdAt},

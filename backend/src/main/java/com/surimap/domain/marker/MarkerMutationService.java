@@ -4,6 +4,7 @@ import com.surimap.global.error.BusinessException;
 import com.surimap.global.error.ErrorCode;
 import com.surimap.global.geometry.GeoJsonPoint;
 import java.time.Clock;
+import java.time.Instant;
 import java.util.UUID;
 import java.util.function.Predicate;
 import lombok.RequiredArgsConstructor;
@@ -28,29 +29,34 @@ public class MarkerMutationService {
             long version,
             String type,
             GeoJsonPoint requestedLocation,
-            String memo) {
-        Marker marker = requireChangeableMarker(markerId, accountId, changeable);
+            String memo,
+            Instant clientTs) {
+        Marker marker = requireChangeableMarker(markerId, accountId, changeable, clientTs);
         // 기존 오류 우선순위인 버전 → 유형 → 좌표 → 메모 순서를 유지한다.
         marker.requireVersion(version);
         Marker.validateType(type);
         GeoJsonPoint location = resolveUpdateLocation(marker, requestedLocation);
         marker.update(version, type, location.toPoint(), memo);
-        requireSingleRowUpdated(markerMapper.updateMarker(marker, version));
+        requireSingleRowUpdated(markerMapper.updateMarker(marker, version, clientTs));
         publish("MARKER_UPDATED", marker, marker.getMarkerType(), location);
         return marker;
     }
 
     public Marker delete(
-            UUID markerId, UUID accountId, Predicate<Marker> changeable, long version) {
-        Marker marker = requireChangeableMarker(markerId, accountId, changeable);
+            UUID markerId,
+            UUID accountId,
+            Predicate<Marker> changeable,
+            long version,
+            Instant clientTs) {
+        Marker marker = requireChangeableMarker(markerId, accountId, changeable, clientTs);
         marker.delete(version);
-        requireSingleRowUpdated(markerMapper.deleteMarker(marker, version));
+        requireSingleRowUpdated(markerMapper.deleteMarker(marker, version, clientTs));
         publish("MARKER_DELETED", marker, null, null);
         return marker;
     }
 
     private Marker requireChangeableMarker(
-            UUID markerId, UUID accountId, Predicate<Marker> changeable) {
+            UUID markerId, UUID accountId, Predicate<Marker> changeable, Instant clientTs) {
         Marker marker =
                 markerMapper
                         .findById(markerId)
@@ -58,7 +64,8 @@ public class MarkerMutationService {
                         .orElseThrow(() -> new BusinessException(ErrorCode.INCIDENT_ACCESS_DENIED));
         markerWriteAccessValidator.validateIncidentAccess(
                 markerAccessMapper.findWriteAccessData(
-                        marker.getIncidentId(), marker.getOperationalPeriodId(), accountId));
+                        marker.getIncidentId(), marker.getOperationalPeriodId(), accountId),
+                clientTs);
         if (!changeable.test(marker)) {
             throw new BusinessException(ErrorCode.INCIDENT_ACCESS_DENIED);
         }

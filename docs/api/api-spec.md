@@ -62,6 +62,7 @@ Spring REST Docs 전환 전까지 요청·응답 설명을 임시 보존한다. 
 ```
 
 Field validation 상세 노출 여부는 아직 확정하지 않는다. 아래 오류 목록도 실제 Controller·공통 예외 처리·소비자와 대조하며, 차이를 발견하면 필요한 동작을 합의한다.
+2027-01-01 #138부터 업무폰(`X-Client-Channel: APP`)에서 보낸 기록은 사건 종료 뒤에 도착해도 `clientTs`가 사건 종료 시각 이전이거나 같으면 저장된다. 대상은 마커 생성, 수정, 삭제, 사진 업로드 URL 발급 두 가지, 사진 첨부, 수색 경로 시작, 상태 변경, 좌표 묶음, 근무 시작과 종료, 인수인계 메모, 배정 구역 경계 알림이다. 종료된 사건에서 `clientTs`가 사건 종료 시각보다 뒤이거나 없으면 409 `incident_closed`로 거절된다. 상황판에서 보낸 요청과 그 밖의 쓰기는 사건이 종료되면 지금처럼 409 `incident_closed`로 거절된다. 사진 요청에서는 사진을 붙인 시각을 `clientTs`로 보낸다.
 
 ### 2.4 Query와 pagination
 
@@ -298,7 +299,7 @@ Field validation 상세 노출 여부는 아직 확정하지 않는다. 아래 �
 - Request: `action` (`PAUSE`, `RESUME`, `END`), `clientTs`, optional `clockOffsetMs`
 - Response: `200 {id, version, status}`
 - Errors: `channel_not_allowed`, `police_phone_not_assigned`, `incident_access_denied`, `team_not_assigned`, `incident_closed`, `idempotency_mismatch`, `write_conflict`, `op_required`, `op_mismatch`
-- Note: `PAUSE`는 `RECORDING -> PAUSED`, `RESUME`은 `PAUSED -> RECORDING`, `END`는 `RECORDING|PAUSED -> ENDED` 전이만 허용한다. 다만 이전 수색 차수의 끝난 수색 경로에 온 `PAUSE`, `RESUME`, `END`는 상태를 바꾸지 않고 성공으로 응답하며 이력만 남긴다(2026-12-02 #71). 모든 전이는 `search_path_lifecycle_event`에 `STARTED`/`PAUSED`/`RESUMED`/`ENDED` 감사 이력으로 남긴다.
+- Note: `PAUSE`는 `RECORDING -> PAUSED`, `RESUME`은 `PAUSED -> RECORDING`, `END`는 `RECORDING|PAUSED -> ENDED` 전이만 허용한다. 다만 이전 수색 차수의 끝난 수색 경로에 온 `PAUSE`, `RESUME`, `END`는 상태를 바꾸지 않고 성공으로 응답하며 이력만 남긴다(2026-12-02 #71). 2027-01-01 #138부터 종료된 사건의 끝난 수색 경로에 `clientTs`가 사건 종료 시각 이전이거나 같은 `PAUSE`, `RESUME`, `END`가 오면 같은 방식으로 처리된다. 모든 전이는 `search_path_lifecycle_event`에 `STARTED`/`PAUSED`/`RESUMED`/`ENDED` 감사 이력으로 남긴다.
 
 #### POST `/api/search-paths/batch`
 
@@ -310,7 +311,7 @@ Field validation 상세 노출 여부는 아직 확정하지 않는다. 아래 �
 - `points[]`: `pointId`, `lon`, `lat`, `clientTs`, optional `speedMps`, `horizontalAccuracyM`, `locationProvider`, `elapsedRealtimeNanos`
 - Request limit: `points` min 2, max 120
 - Response: `200 {id, dutyShiftId, opId, accountId, acceptedPointCount, excludedPointCount, excludedPoints[{pointId, reason, clientTs}], segments, version, status}`
-- Response scope: `excludedPoints`와 `segments`는 이번 요청에서 제외되거나 생성된 항목만 포함한다. 누적된 전체 경로 도형, 구간과 제외 좌표는 `GET /api/search-paths`로 조회한다.
+- Response scope: `excludedPoints`와 `segments`는 이번 요청에서 제외되거나 생성된 항목만 포함한다. 누적된 전체 경로 도형, 구간과 제외 좌표는 `GET /api/search-paths`로 조회한다. 2027-01-01 #138부터 종료된 사건에서 `clientTs`가 사건 종료 시각보다 뒤인 점은 저장되지 않고 `acceptedPointCount`, `excludedPointCount`, `excludedPoints`에도 포함되지 않는다.
 - `excludedPoints.reason`: `low_accuracy`, `clock_skew`, `invalid_speed`, `distance_jump`, `out_of_order`
 - Errors: `invalid_geometry`, `clock_skew_exceeded`, `channel_not_allowed`, `police_phone_not_assigned`, `incident_access_denied`, `team_not_assigned`, `incident_closed`, `idempotency_mismatch`, `write_conflict`, `op_required`, `op_mismatch`
 - Note: S6 Outbox `request_path`와 harness가 이 path를 기준으로 replay한다. 전체 수색구역과 담당 구역은 GPS batch 저장의 선행조건이 아니며, 구역 밖 좌표도 유효한 EPSG:4326 좌표이면 저장한다. `clientTs`는 원본 시각으로 보존하며 이 값이 뒤로 갔다는 이유만으로 batch 전체를 거부하지 않는다. `elapsedRealtimeNanos`가 있으면 이 값으로 수집 순서를 확인하고, 앞선 좌표보다 작거나 같은 좌표만 `out_of_order`로 제외한다. `invalid_geometry`는 좌표 누락/null, lon/lat 범위 오류, precision 초과, point 수나 pointId 중복처럼 좌표·batch 구조 자체가 잘못된 경우에 한정한다. `excludedPoints.reason`은 GPS 샘플의 신뢰도 문제만 표현하며, 구역 밖 좌표라는 이유로 `excludedPoints`에 넣지 않는다.
@@ -324,7 +325,7 @@ Field validation 상세 노출 여부는 아직 확정하지 않는다. 아래 �
 - Request: `incidentId`, `opId`, `searchAreaId`, `alertType` (`OUTSIDE_ASSIGNED_AREA`, `REENTERED_ASSIGNED_AREA`), `location {type:"Point", coordinates:[lon,lat]}`, `clientTs`, optional `pathId`, `clockOffsetMs`
 - Response: `201 {id, incidentId, opId, searchAreaId, policePhoneId, alertType, version, status}`
 - Errors: `invalid_geometry`, `channel_not_allowed`, `police_phone_required`, `police_phone_not_assigned`, `incident_access_denied`, `team_not_assigned`, `incident_closed`, `idempotency_mismatch`, `write_conflict`, `op_required`, `op_mismatch`
-- FCM: successful `OUTSIDE_ASSIGNED_AREA` write emits advisory data payload `type=SEARCH_AREA_BOUNDARY_EXITED`, `incidentId`, `opId`, `searchAreaId`, `policePhoneId`, `status`, `version`, `eventId`. Payload must not include missing-person PII.
+- FCM: successful `OUTSIDE_ASSIGNED_AREA` write emits advisory data payload `type=SEARCH_AREA_BOUNDARY_EXITED`, `incidentId`, `opId`, `searchAreaId`, `policePhoneId`, `status`, `version`, `eventId`. Payload must not include missing-person PII. 2027-01-01 #138부터 이 FCM은 열린 사건에서만 발송된다. 종료된 사건에서는 배정 구역 경계 알림만 저장된다.
 - Note: 이 API는 Android 로컬 경계 확인 안내를 서버 운영 참고/FCM 흐름에 반영하는 경로다. 앱의 즉시 진동/안내는 서버 응답을 기다리지 않는다. 좌표 자체의 유효성 검증과 assigned TEAM search_area 경계 확인 안내는 별도 정책이며, 이를 자동 위반 판단이나 다음 수색 구역 추천으로 사용하지 않는다.
 
 #### GET `/api/search-paths`
@@ -400,7 +401,7 @@ Field validation 상세 노출 여부는 아직 확정하지 않는다. 아래 �
 - Headers: `Authorization`, `Idempotency-Key`
 - Guard: `@RequireChannel(APP)`, incident access by `accountId`, current OP, idempotent write
 - Idempotency-Key: yes
-- Request: optional `id`, `incidentId`, `opId`, `type`, `location`, `clientTs`, optional `supportRequestType`, `memo`, `clockOffsetMs`, `photos:[{photoId, sizeBytes, contentType, optional width, height, checksumSha256}]`
+- Request: optional `id`, `incidentId`, `opId`, `type`, `location`, `clientTs`, optional `supportRequestType`, `memo`, `clockOffsetMs`, `photos:[{photoId, sizeBytes, contentType, optional width, height, checksumSha256, clientTs}]`
 - Response: `201 {id, incidentId, opId, status, version, photos:[{photoId, status, version, markerId, markerVersion}]}`
 - Errors: `invalid_geometry`, `invalid_photo_content_type`, `channel_not_allowed`, `police_phone_not_assigned`, `incident_access_denied`, `team_not_assigned`, `incident_closed`, `idempotency_mismatch`, `write_conflict`, `op_required`, `op_mismatch`
 - Photo validation: `photos[].contentType`은 `image/jpeg`, `image/png`, `image/webp`만 허용한다. 누락·null·빈 문자열·공백·미지원 형식은 `400 invalid_photo_content_type`으로 거부한다. 허용된 형식이더라도 기존 업로드 정보와 다르면 `409 write_conflict`를 유지한다.
@@ -412,7 +413,7 @@ Field validation 상세 노출 여부는 아직 확정하지 않는다. 아래 �
 - Headers: `Authorization`, `Idempotency-Key`
 - Guard: `field-or-web-write`, `incident-read`, `write-common`, S5 marker policy
 - Idempotency-Key: yes
-- Request: `version`, optional `location`, `memo`, `type`
+- Request: `version`, optional `location`, `memo`, `type`, `clientTs`
 - Response: `200 {id, status, version}`
 - Errors: `invalid_geometry`, `role_denied`, `channel_not_allowed`, `police_phone_not_assigned`, `incident_access_denied`, `team_not_assigned`, `incident_closed`, `idempotency_mismatch`, `write_conflict`
 
@@ -422,7 +423,7 @@ Field validation 상세 노출 여부는 아직 확정하지 않는다. 아래 �
 - Headers: `Authorization`, `Idempotency-Key`
 - Guard: `field-or-web-write`, `incident-read`, `write-common`, S5 marker policy
 - Idempotency-Key: yes
-- Request: `version`, optional `reason`
+- Request: `version`, optional `reason`, `clientTs`
 - Response: `200 {id, status, version}`
 - Errors: `role_denied`, `channel_not_allowed`, `police_phone_not_assigned`, `incident_access_denied`, `team_not_assigned`, `incident_closed`, `idempotency_mismatch`, `write_conflict`
 
@@ -432,7 +433,7 @@ Field validation 상세 노출 여부는 아직 확정하지 않는다. 아래 �
 - Headers: `Authorization`, `Idempotency-Key`
 - Guard: `@RequireChannel(APP)`, `incident-read`, `write-common`
 - Idempotency-Key: yes
-- Request: `contentType`, `sizeBytes`, optional `checksumSha256`
+- Request: `contentType`, `sizeBytes`, optional `checksumSha256`, `clientTs`
 - Response: `201 {photoId, uploadUrl, expiresAt, maxSizeBytes, version}`
 - Errors: `invalid_photo_content_type`, `photo_limit_exceeded`, `channel_not_allowed`, `police_phone_not_assigned`, `incident_access_denied`, `team_not_assigned`, `incident_closed`, `idempotency_mismatch`, `write_conflict`
 - 사진 형식 검증: 요청 본문의 `contentType`은 `image/jpeg`, `image/png`, `image/webp` 중 하나여야 한다. 누락/null, 빈 문자열·공백, 미지원 값은 `400 {"error":"invalid_photo_content_type"}`으로 거부한다. 형식과 크기가 모두 잘못되면 형식 오류를 먼저 반환한다. 이 규칙은 아래 마커 생성 전 업로드 주소 발급과 사진 첨부 API에도 적용한다. 저장된 사진·업로드 파일의 메타데이터 불일치 등 상태 충돌은 기존 `409 write_conflict`를 유지한다.
@@ -444,7 +445,7 @@ Field validation 상세 노출 여부는 아직 확정하지 않는다. 아래 �
 - Headers: `Authorization`, `Idempotency-Key`
 - Guard: `@RequireChannel(APP)`, incident access by `accountId`, current OP, idempotent write
 - Idempotency-Key: yes
-- Request: `markerId`, `incidentId`, `opId`, `contentType`, `sizeBytes`, optional `checksumSha256`
+- Request: `markerId`, `incidentId`, `opId`, `contentType`, `sizeBytes`, optional `checksumSha256`, `clientTs`
 - Response: `201 {photoId, uploadUrl, expiresAt, maxSizeBytes, version}`
 - Errors: `invalid_photo_content_type`, `photo_limit_exceeded`, `channel_not_allowed`, `police_phone_not_assigned`, `incident_access_denied`, `team_not_assigned`, `incident_closed`, `idempotency_mismatch`, `write_conflict`, `op_required`, `op_mismatch`
 - Note: 마커 생성 화면에서 사진을 먼저 업로드하기 위한 staged upload-url이다. 응답 photo row는 `PENDING_UPLOAD`이고, `POST /api/markers`의 `photos` 배열에 같은 `photoId`를 포함해야 `ATTACHED`로 확정된다.
@@ -455,7 +456,7 @@ Field validation 상세 노출 여부는 아직 확정하지 않는다. 아래 �
 - Headers: `Authorization`, `Idempotency-Key`
 - Guard: `@RequireChannel(APP)`, `incident-read`, `write-common`
 - Idempotency-Key: yes
-- Request: `sizeBytes`, `contentType`, optional `width`, `height`, `checksumSha256`
+- Request: `sizeBytes`, `contentType`, optional `width`, `height`, `checksumSha256`, `clientTs`
 - Response: `200 {photoId, status, version, markerId, markerVersion}`
 - Errors: `invalid_photo_content_type`, `photo_limit_exceeded`, `channel_not_allowed`, `police_phone_not_assigned`, `incident_access_denied`, `team_not_assigned`, `incident_closed`, `idempotency_mismatch`, `write_conflict`
 - Note: object storage 업로드 완료 후 photo row를 marker에 연결·확정하는 단계다. API endpoint 이름은 `finalize`가 아니라 `attach`로 둔다.

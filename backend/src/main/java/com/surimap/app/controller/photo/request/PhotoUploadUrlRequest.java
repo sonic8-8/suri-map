@@ -8,6 +8,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
+import java.time.Instant;
 import java.util.UUID;
 import lombok.Builder;
 import lombok.Getter;
@@ -26,12 +27,15 @@ public class PhotoUploadUrlRequest {
     private long sizeBytes;
 
     private String checksumSha256;
+    private Instant clientTs;
 
     @Builder
-    private PhotoUploadUrlRequest(String contentType, long sizeBytes, String checksumSha256) {
+    private PhotoUploadUrlRequest(
+            String contentType, long sizeBytes, String checksumSha256, Instant clientTs) {
         this.contentType = contentType;
         this.sizeBytes = sizeBytes;
         this.checksumSha256 = checksumSha256;
+        this.clientTs = clientTs;
     }
 
     public PhotoUploadUrlServiceRequest toServiceRequest(
@@ -42,6 +46,7 @@ public class PhotoUploadUrlRequest {
                 .contentType(contentType)
                 .sizeBytes(sizeBytes)
                 .checksumSha256(checksumSha256)
+                .clientTs(clientTs)
                 .build();
     }
 }

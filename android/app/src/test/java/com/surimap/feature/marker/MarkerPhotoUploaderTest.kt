@@ -40,6 +40,7 @@ import com.surimap.testing.policePhoneIdFixture
 import java.io.File
 import java.io.IOException
 import java.net.URI
+import java.time.Instant
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import okhttp3.Request
@@ -105,14 +106,76 @@ class MarkerPhotoUploaderTest {
         assertEquals("/api/markers/$MARKER_ID/photos/upload-url", request.url.encodedPath)
         assertEquals("Bearer token-1", request.header("Authorization"))
         assertNull(request.header("X-PolicePhone-Id"))
-        assertEquals("""{"contentType":"image/jpeg","sizeBytes":4}""", readRequestBody(request).decodeToString())
+        val attachedAt = Instant.ofEpochMilli(upload.createdAtMillis)
+        assertEquals(
+            """{"contentType":"image/jpeg","sizeBytes":4,"clientTs":"$attachedAt"}""",
+            readRequestBody(request).decodeToString()
+        )
         assertArrayEquals(PHOTO_BYTES, readRequestBody(putRequests.single()))
         val attach = outboxRows().single()
         assertEquals("/api/markers/$MARKER_ID/photos/${photoId(1)}/attach", attach.requestPath)
-        assertEquals("""{"sizeBytes":4,"contentType":"image/jpeg","width":1280,"height":960}""", attach.payloadJson)
+        assertEquals(
+            """{"sizeBytes":4,"contentType":"image/jpeg","width":1280,"height":960,"clientTs":"$attachedAt"}""",
+            attach.payloadJson
+        )
         assertEquals(ACCOUNT_ID, attach.authorAccountId)
         assertEquals(attach.outboxId, reload(upload).outboxId)
         assertTrue(File(upload.filePath).exists())
+    }
+
+    @Test
+    fun photoUploadedLaterKeepsTimeWhenOfficerAttachedIt() = runBlocking {
+        // given
+        val saved = store.save(CONTEXT, MarkerPhotoUploadPurpose.ATTACH, PAYLOAD)!!
+        val attachedAt = Instant.parse("2026-05-11T05:58:00Z")
+        val upload = saved.copy(createdAtMillis = attachedAt.toEpochMilli())
+        database.markerPhotoUploadDao().deleteById(upload.uploadId)
+        database.markerPhotoUploadDao().insert(upload)
+
+        // when
+        uploader().upload(upload.uploadId)
+
+        // then
+        val attach = outboxRows().single()
+        assertTrue(
+            readRequestBody(uploadUrlRequests.single()).decodeToString().contains("\"clientTs\":\"$attachedAt\"")
+        )
+        assertTrue(attach.payloadJson.contains("\"clientTs\":\"$attachedAt\""))
+        assertEquals(attachedAt.toEpochMilli(), attach.clientRequestedAt)
+    }
+
+    @Test
+    fun photoAttachedUntilIncidentCloseIsUploadedAndAttachedAfterClose() = runBlocking {
+        listOf(0L, 1_000L).forEach { closedAfterMillis ->
+            // given
+            createMarker("marker-closed-$closedAfterMillis", photos = emptyList())
+            val upload = store.save(CONTEXT, MarkerPhotoUploadPurpose.ATTACH, PAYLOAD)!!
+            closeIncident(upload.createdAtMillis + closedAfterMillis)
+
+            // when
+            uploader().upload(upload.uploadId)
+
+            // then
+            assertEquals("UPLOADED", reload(upload).status)
+            val attach = database.outboxDao().findById(reload(upload).outboxId!!)!!
+            assertEquals("PENDING", attach.idempotencyStatus)
+            assertEquals(upload.createdAtMillis, attach.clientRequestedAt)
+        }
+    }
+
+    @Test
+    fun photoAttachedAfterIncidentCloseIsNotUploaded() = runBlocking {
+        // given
+        createMarker(MARKER_ID, photos = emptyList())
+        val upload = store.save(CONTEXT, MarkerPhotoUploadPurpose.ATTACH, PAYLOAD)!!
+        closeIncident(upload.createdAtMillis - 1)
+
+        // when
+        uploader().upload(upload.uploadId)
+
+        // then
+        assertEquals("FAILED", reload(upload).status)
+        assertTrue(uploadUrlRequests.isEmpty())
     }
 
     @Test
@@ -220,13 +283,15 @@ class MarkerPhotoUploaderTest {
         assertEquals("/api/markers/photos/upload-url", request.url.encodedPath)
         assertEquals(
             """{"markerId":"$MARKER_ID","incidentId":"$INCIDENT_ID","opId":"$OP_ID",""" +
-                """"contentType":"image/jpeg","sizeBytes":4}""",
+                """"contentType":"image/jpeg","sizeBytes":4,""" +
+                """"clientTs":"${Instant.ofEpochMilli(upload.createdAtMillis)}"}""",
             readRequestBody(request).decodeToString()
         )
         assertTrue(outboxRows().isEmpty())
         val photo = createPhotos().single()
         assertEquals(photoId(1), photo.photoId)
         assertEquals(MarkerPhotoStage.Attach, photo.stage)
+        assertEquals(Instant.ofEpochMilli(upload.createdAtMillis), photo.clientTs)
 
         createMarker(MARKER_ID, photos = listOf(MarkerCreatePhotoInput(photoId(1), 4L, "image/jpeg")))
         store.deleteAcked()
@@ -402,6 +467,10 @@ class MarkerPhotoUploaderTest {
         database.markerPhotoUploadDao().findById(upload.uploadId)!!
 
     private suspend fun outboxRows(): List<OutboxEntity> = database.outboxDao().findByIncidentId(INCIDENT_ID)
+
+    private suspend fun closeIncident(closedAtMillis: Long) {
+        database.outboxDao().markIncidentClosed(INCIDENT_ID, CONTEXT.policePhoneId!!, closedAtMillis)
+    }
 
     private suspend fun setOutboxStatus(outboxId: String, status: String) {
         database.outboxDao().upsert(database.outboxDao().findById(outboxId)!!.copy(idempotencyStatus = status))

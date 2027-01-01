@@ -210,6 +210,7 @@
             memo = #{marker.memo},
             status = #{marker.status},
             version = #{marker.version},
+            updated_client_ts = #{clientTs},
             updated_at = NOW()
         WHERE id = #{marker.id, typeHandler=com.surimap.config.mybatis.UuidTypeHandler}
           AND version = #{expectedVersion}
@@ -232,6 +233,7 @@
         SET
             status = #{marker.status},
             version = #{marker.version},
+            updated_client_ts = #{clientTs},
             updated_at = NOW()
         WHERE id = #{marker.id, typeHandler=com.surimap.config.mybatis.UuidTypeHandler}
           AND version = #{expectedVersion}

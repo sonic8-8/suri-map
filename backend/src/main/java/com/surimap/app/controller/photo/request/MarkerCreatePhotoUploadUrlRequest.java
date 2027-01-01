@@ -8,6 +8,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
+import java.time.Instant;
 import java.util.UUID;
 import lombok.Builder;
 import lombok.Getter;
@@ -30,6 +31,7 @@ public class MarkerCreatePhotoUploadUrlRequest {
     private long sizeBytes;
 
     private String checksumSha256;
+    private Instant clientTs;
 
     @Builder(toBuilder = true)
     private MarkerCreatePhotoUploadUrlRequest(
@@ -38,13 +40,15 @@ public class MarkerCreatePhotoUploadUrlRequest {
             UUID opId,
             String contentType,
             long sizeBytes,
-            String checksumSha256) {
+            String checksumSha256,
+            Instant clientTs) {
         this.markerId = markerId;
         this.incidentId = incidentId;
         this.opId = opId;
         this.contentType = contentType;
         this.sizeBytes = sizeBytes;
         this.checksumSha256 = checksumSha256;
+        this.clientTs = clientTs;
     }
 
     public MarkerCreatePhotoUploadUrlServiceRequest toServiceRequest(PhotoRequestContext context) {
@@ -55,6 +59,7 @@ public class MarkerCreatePhotoUploadUrlRequest {
                 .contentType(contentType)
                 .sizeBytes(sizeBytes)
                 .checksumSha256(checksumSha256)
+                .clientTs(clientTs)
                 .context(context)
                 .build();
     }

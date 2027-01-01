@@ -23,8 +23,10 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class HandoverMemoApiService {
@@ -73,7 +75,17 @@ public class HandoverMemoApiService {
                 () -> {
                     requireActor(actorAccountId);
                     requireWritableOp(request.incidentId(), request.opId(), channel);
-                    incidentLifecycleGuard.requireOpen(request.incidentId());
+                    Instant clientTs =
+                            request.clientTs() == null ? null : request.clientTs().toInstant();
+                    if (channel == Channel.APP) {
+                        incidentLifecycleGuard.requireOpenOrRecordedBeforeClose(
+                                request.incidentId(), clientTs);
+                    } else {
+                        incidentLifecycleGuard.requireOpen(request.incidentId());
+                    }
+                    if (clientTs == null) {
+                        throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+                    }
                     String targetType = requireTargetType(request.memoTargetType());
                     UUID targetId = targetId(targetType, request.opId(), request.memoTargetId());
                     UUID dutyShiftId = DUTY_SHIFT.equals(targetType) ? targetId : null;
@@ -87,6 +99,7 @@ public class HandoverMemoApiService {
                                     request.content(),
                                     actorAccountId,
                                     dutyShiftId,
+                                    clientTs,
                                     ACTIVE,
                                     1L,
                                     now,

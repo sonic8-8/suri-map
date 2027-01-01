@@ -2,6 +2,7 @@ package com.surimap.domain.marker;
 
 import com.surimap.global.error.BusinessException;
 import com.surimap.global.error.ErrorCode;
+import java.time.Instant;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
 
@@ -9,39 +10,42 @@ import org.springframework.stereotype.Component;
 @Component
 public class MarkerWriteAccessValidator {
 
-    public void validateCreateAccess(MarkerWriteAccessData accessData, UUID requestedOpId) {
-        validateOpenIncident(accessData.getIncidentStatus());
+    public void validateCreateAccess(
+            MarkerWriteAccessData accessData, UUID requestedOpId, Instant clientTs) {
+        validateOpenIncident(accessData, clientTs);
         validateOpOfIncident(accessData, requestedOpId);
         validateAccountAssignment(accessData);
         validateDutyShift(accessData.getDutyShiftId());
     }
 
     public void validateUploadBeforeMarkerCreationAccess(
-            MarkerWriteAccessData accessData, UUID requestedOpId) {
+            MarkerWriteAccessData accessData, UUID requestedOpId, Instant clientTs) {
         // 생성 전 사진 업로드는 마커 생성과 달리, 수색 차수를 사건 상태보다 먼저 검사한다.
         validateOpOfIncident(accessData, requestedOpId);
-        validateOpenIncident(accessData.getIncidentStatus());
+        validateOpenIncident(accessData, clientTs);
         validateAccountAssignment(accessData);
         validateDutyShift(accessData.getDutyShiftId());
     }
 
-    public void validateIncidentAccess(MarkerWriteAccessData accessData) {
-        validateOpenIncident(accessData.getIncidentStatus());
+    public void validateIncidentAccess(MarkerWriteAccessData accessData, Instant clientTs) {
+        validateOpenIncident(accessData, clientTs);
         validateAccountAssignment(accessData);
     }
 
-    public void validatePhotoAccess(MarkerWriteAccessData accessData, UUID markerOpId) {
+    public void validatePhotoAccess(
+            MarkerWriteAccessData accessData, UUID markerOpId, Instant clientTs) {
         // 기존 마커의 사진은 생성과 달리, 배정 여부를 수색 차수보다 먼저 검사한다.
-        validateIncidentAccess(accessData);
+        validateIncidentAccess(accessData, clientTs);
         validateOpOfIncident(accessData, markerOpId);
         validateDutyShift(accessData.getDutyShiftId());
     }
 
-    private void validateOpenIncident(String status) {
-        if ("OPEN".equals(status)) {
+    private void validateOpenIncident(MarkerWriteAccessData accessData, Instant clientTs) {
+        if ("OPEN".equals(accessData.getIncidentStatus())
+                || accessData.isIncidentClosedAtOrAfter(clientTs)) {
             return;
         }
-        if ("CLOSED".equals(status)) {
+        if ("CLOSED".equals(accessData.getIncidentStatus())) {
             throw new BusinessException(ErrorCode.INCIDENT_CLOSED);
         }
         throw new BusinessException(ErrorCode.INCIDENT_ACCESS_DENIED);

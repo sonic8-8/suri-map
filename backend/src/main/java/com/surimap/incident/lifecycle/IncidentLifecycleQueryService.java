@@ -25,6 +25,6 @@ public class IncidentLifecycleQueryService implements IncidentLifecycleQuery {
 
     private IncidentLifecycleSnapshot toSnapshot(IncidentRecord record) {
         return new IncidentLifecycleSnapshot(
-                record.getId(), record.getStatus(), record.getVersion());
+                record.getId(), record.getStatus(), record.getVersion(), record.getClosedAt());
     }
 }

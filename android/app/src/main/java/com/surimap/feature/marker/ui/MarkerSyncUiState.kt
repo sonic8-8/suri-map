@@ -5,6 +5,7 @@ import com.surimap.core.database.MarkerPhotoUploadWithOutbox
 import com.surimap.core.database.OutboxDao
 import com.surimap.core.sync.OutboxStatus
 import com.surimap.feature.marker.data.MarkerWriteResult
+import java.time.Instant
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -71,6 +72,7 @@ fun List<MarkerPhotoUploadWithOutbox>.toCreatePhotoUiStates(): List<MarkerPhotoU
         sizeBytes = upload.sizeBytes,
         width = upload.width,
         height = upload.height,
+        clientTs = Instant.ofEpochMilli(upload.createdAtMillis),
         retryAvailable = upload.status == MarkerPhotoUploadStatus.FAILED.name
     )
 }

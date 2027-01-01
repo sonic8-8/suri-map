@@ -467,13 +467,16 @@ class OperationalPeriodTransitionApiTest extends PostGisIntegrationTestSupport {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("closedIncidentWrites")
-    @DisplayName("사건이 종료된 뒤 도착한 이전 수색 차수의 기록은 지금처럼 incident_closed로 거절된다")
+    @DisplayName("기록 시각이 사건 종료 시각보다 뒤인 이전 수색 차수의 기록은 incident_closed로 거절된다")
     void previous_op_write_after_incident_closed_is_rejected(
             String name, MockHttpServletRequestBuilder request) throws Exception {
-        // given: 새 수색 차수가 열린 뒤 사건이 종료됐다.
+        // given
         openNextOp();
-        jdbcTemplate.update("UPDATE incident SET status = 'CLOSED' WHERE id = ?", INCIDENT_ID);
+        jdbcTemplate.update(
+                "UPDATE incident SET status = 'CLOSED', closed_at = '2026-12-02T00:10:00Z' WHERE id = ?",
+                INCIDENT_ID);
 
+        // when & then
         perform(request).andExpect(jsonPath("$.error", is("incident_closed")));
     }
 

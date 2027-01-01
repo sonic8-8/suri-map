@@ -11,6 +11,7 @@ import com.surimap.core.network.SuriMapApiRequest
 import com.surimap.core.network.SuriMapNetworkException
 import com.surimap.core.network.sharedOkHttpClient
 import com.surimap.core.sync.SyncClient
+import com.surimap.core.sync.jsonInstant
 import com.surimap.core.sync.jsonNumber
 import com.surimap.core.sync.jsonObject
 import com.surimap.core.sync.jsonString
@@ -117,7 +118,8 @@ class MarkerPhotoUploader(
     }
 
     private suspend fun putFile(upload: MarkerPhotoUploadEntity): MarkerPhotoUploadOutcome {
-        if (outboxDao.findIncidentClosedAt(upload.incidentId, upload.policePhoneId) != null) {
+        val incidentClosedAt = outboxDao.findIncidentClosedAt(upload.incidentId, upload.policePhoneId)
+        if (incidentClosedAt != null && upload.createdAtMillis > incidentClosedAt) {
             return fail(upload)
         }
         val accessToken =
@@ -181,6 +183,7 @@ class MarkerPhotoUploader(
     private suspend fun attachPhoto(upload: MarkerPhotoUploadEntity, operationId: String): MarkerWriteResult =
         MarkerLocalRecorder(
             syncClient = syncClient,
+            now = { Instant.ofEpochMilli(upload.createdAtMillis) },
             clockOffsetMs = clockOffsetMs,
             clockSyncedAt = clockSyncedAt,
             idFactory = { operationId }
@@ -212,7 +215,8 @@ class MarkerPhotoUploader(
         val file =
             arrayOf(
                 "contentType" to jsonString(upload.contentType),
-                "sizeBytes" to jsonNumber(upload.sizeBytes)
+                "sizeBytes" to jsonNumber(upload.sizeBytes),
+                "clientTs" to jsonInstant(Instant.ofEpochMilli(upload.createdAtMillis))
             )
         val attach = upload.purpose == MarkerPhotoUploadPurpose.ATTACH.name
         return SuriMapApiRequest(

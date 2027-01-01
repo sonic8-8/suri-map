@@ -12,6 +12,7 @@ public class HandoverMemo {
     private String content;
     private UUID createdByAccountId;
     private UUID dutyShiftId;
+    private Instant clientTs;
     private String status;
     private long version;
     private Instant createdAt;
@@ -27,6 +28,7 @@ public class HandoverMemo {
             String content,
             UUID createdByAccountId,
             UUID dutyShiftId,
+            Instant clientTs,
             String status,
             long version,
             Instant createdAt,
@@ -38,6 +40,7 @@ public class HandoverMemo {
         this.content = content;
         this.createdByAccountId = createdByAccountId;
         this.dutyShiftId = dutyShiftId;
+        this.clientTs = clientTs;
         this.status = status;
         this.version = version;
         this.createdAt = createdAt;
@@ -98,6 +101,14 @@ public class HandoverMemo {
 
     public void setDutyShiftId(UUID dutyShiftId) {
         this.dutyShiftId = dutyShiftId;
+    }
+
+    public Instant getClientTs() {
+        return clientTs;
+    }
+
+    public void setClientTs(Instant clientTs) {
+        this.clientTs = clientTs;
     }
 
     public String getStatus() {

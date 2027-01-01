@@ -4901,7 +4901,8 @@ private fun MarkerCreateSheetUiState.toMarkerUpsertInput(): MarkerUpsertInput = 
             contentType = contentType,
             width = photo.width,
             height = photo.height,
-            checksumSha256 = photo.checksumSha256
+            checksumSha256 = photo.checksumSha256,
+            clientTs = photo.clientTs
         )
     }
 )

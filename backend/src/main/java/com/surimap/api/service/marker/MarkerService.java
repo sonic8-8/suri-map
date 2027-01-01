@@ -83,7 +83,8 @@ public class MarkerService {
                         request.getVersion(),
                         request.getType(),
                         request.getLocation(),
-                        request.getMemo()));
+                        request.getMemo(),
+                        null));
     }
 
     @Transactional
@@ -112,7 +113,8 @@ public class MarkerService {
                         request.getMarkerId(),
                         request.getAuthentication().accountId(),
                         Marker::isReferenceMarker,
-                        request.getVersion()));
+                        request.getVersion(),
+                        null));
     }
 
     private void requireMarkerId(UUID markerId) {

@@ -21,6 +21,7 @@ public class MarkerPhoto {
     private Instant uploadUrlExpiresAt;
     private PhotoStatus status;
     private Instant attachedAt;
+    private Instant clientTs;
     private Integer width;
     private Integer height;
     private long version;
@@ -33,7 +34,8 @@ public class MarkerPhoto {
             String contentType,
             long sizeBytes,
             String checksumSha256,
-            Instant uploadUrlExpiresAt) {
+            Instant uploadUrlExpiresAt,
+            Instant clientTs) {
         this.id = Objects.requireNonNull(id);
         this.markerId = Objects.requireNonNull(markerId);
         this.objectKey = Objects.requireNonNull(objectKey);
@@ -41,6 +43,7 @@ public class MarkerPhoto {
         this.sizeBytes = sizeBytes;
         this.checksumSha256 = checksumSha256;
         this.uploadUrlExpiresAt = Objects.requireNonNull(uploadUrlExpiresAt);
+        this.clientTs = clientTs;
         this.status = PhotoStatus.PENDING_UPLOAD;
         this.version = 1L;
     }
@@ -49,9 +52,10 @@ public class MarkerPhoto {
         return status == PhotoStatus.PENDING_UPLOAD;
     }
 
-    public void attach(Instant now, Integer width, Integer height) {
+    public void attach(Instant now, Instant clientTs, Integer width, Integer height) {
         status = PhotoStatus.ATTACHED;
         attachedAt = Objects.requireNonNull(now);
+        this.clientTs = clientTs;
         this.width = width;
         this.height = height;
         version++;

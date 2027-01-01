@@ -34,7 +34,10 @@ public interface DutyShiftMapper {
             @Param("id") UUID id,
             @Param("endedByAccountId") UUID endedByAccountId,
             @Param("endedAt") Instant endedAt,
+            @Param("endedClientTs") Instant endedClientTs,
             @Param("version") long version);
+
+    int recordEndedClientTs(@Param("id") UUID id, @Param("endedClientTs") Instant endedClientTs);
 
     void endActiveByIncident(
             @Param("incidentId") UUID incidentId,

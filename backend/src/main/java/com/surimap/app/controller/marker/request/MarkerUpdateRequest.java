@@ -5,6 +5,7 @@ import com.surimap.global.auth.FieldWriteContext;
 import com.surimap.global.geometry.GeoJsonPoint;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
+import java.time.Instant;
 import java.util.UUID;
 import lombok.Builder;
 import lombok.Getter;
@@ -18,13 +19,16 @@ public class MarkerUpdateRequest {
     private GeoJsonPoint location;
     private String memo;
     private String type;
+    private Instant clientTs;
 
     @Builder
-    private MarkerUpdateRequest(Long version, GeoJsonPoint location, String memo, String type) {
+    private MarkerUpdateRequest(
+            Long version, GeoJsonPoint location, String memo, String type, Instant clientTs) {
         this.version = version;
         this.location = location;
         this.memo = memo;
         this.type = type;
+        this.clientTs = clientTs;
     }
 
     public MarkerUpdateServiceRequest toServiceRequest(
@@ -35,6 +39,7 @@ public class MarkerUpdateRequest {
                 .location(location)
                 .memo(memo)
                 .type(type)
+                .clientTs(clientTs)
                 .authentication(authentication)
                 .idempotencyKey(idempotencyKey)
                 .build();
