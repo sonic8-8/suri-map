@@ -9,6 +9,7 @@ import com.surimap.domain.path.SearchPathMapper;
 import com.surimap.dutyshift.DutyShift;
 import com.surimap.dutyshift.DutyShiftMapper;
 import com.surimap.incident.lifecycle.IncidentLifecycleGuard;
+import com.surimap.incident.lifecycle.IncidentLifecycleSnapshot;
 import com.surimap.operationalperiod.OperationalPeriod;
 import com.surimap.operationalperiod.OperationalPeriodMapper;
 import com.surimap.summary.SearchHistorySummaryGenerationJob;
@@ -18,6 +19,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -25,8 +27,10 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class AppDutyShiftCommandService {
@@ -73,13 +77,18 @@ public class AppDutyShiftCommandService {
                     dutyShiftMapper.lockIncidentForRecord(request.opId());
                     OperationalPeriod op =
                             requireOpOfIncident(request.incidentId(), request.opId());
+                    Instant startedClientTs = toInstant(request.clientTs());
+                    IncidentLifecycleSnapshot incident =
+                            incidentLifecycleGuard.requireOpenOrRecordedBeforeClose(
+                                    request.incidentId(), startedClientTs);
+                    requireClientTs(startedClientTs);
                     boolean currentOp = ACTIVE.equals(op.getStatus());
-                    incidentLifecycleGuard.requireOpen(request.incidentId());
+                    boolean startsActive = currentOp && incident.isOpen();
                     UUID assignmentId =
                             dutyShiftMapper
                                     .findActiveAssignmentId(request.incidentId(), actorAccountId)
                                     .orElseThrow(HandoverApiException::writeConflict);
-                    if (currentOp
+                    if (startsActive
                             && dutyShiftMapper.hasActiveInOtherOpenIncident(
                                     request.incidentId(), actorAccountId)) {
                         throw HandoverApiException.writeConflict();
@@ -93,26 +102,32 @@ public class AppDutyShiftCommandService {
                                             request.incidentId(),
                                             request.opId(),
                                             actorAccountId,
-                                            currentOp ? ACTIVE : null)
+                                            startsActive ? ACTIVE : null)
                                     .stream()
+                                    .filter(
+                                            dutyShift ->
+                                                    incident.isOpen()
+                                                            || !dutyShift.hasEndRecordBefore(
+                                                                    startedClientTs))
                                     .findFirst();
                     if (existing.isPresent()) {
                         return DutyShiftResponse.from(existing.get());
                     }
                     Instant now = Instant.now();
-                    // 이전 수색 차수의 근무 시작이 늦게 도착하면 이전 수색 차수가 끝난 시각의 끝난 근무로 남긴다.
-                    Instant startedAt = currentOp ? now : op.getEndedAt();
+                    Instant endedAt = currentOp ? incident.closedAt() : op.getEndedAt();
                     DutyShift dutyShift =
                             new DutyShift(
                                     UUID.randomUUID(),
                                     request.incidentId(),
                                     request.opId(),
                                     assignmentId,
-                                    currentOp ? ACTIVE : ENDED,
+                                    startsActive ? ACTIVE : ENDED,
                                     actorAccountId,
-                                    currentOp ? null : actorAccountId,
-                                    startedAt,
-                                    currentOp ? null : startedAt,
+                                    startsActive ? null : actorAccountId,
+                                    startsActive ? now : endedAt,
+                                    startsActive ? null : endedAt,
+                                    startedClientTs,
+                                    null,
                                     1L,
                                     now,
                                     now);
@@ -151,16 +166,25 @@ public class AppDutyShiftCommandService {
                     }
                     requireDutyShiftActor(existing, actorAccountId);
                     requireOpOfIncident(request.incidentId(), request.opId());
-                    incidentLifecycleGuard.requireOpen(request.incidentId());
-                    // 새 수색 차수를 열 때 서버에서 이미 끝낸 근무다. 처음 끝난 시각을 그대로 두고 성공으로 처리한다.
+                    Instant endedClientTs = toInstant(request.clientTs());
+                    incidentLifecycleGuard.requireOpenOrRecordedBeforeClose(
+                            request.incidentId(), endedClientTs);
+                    requireClientTs(endedClientTs);
                     if (existing.isEnded()) {
+                        dutyShiftMapper.recordEndedClientTs(dutyShiftId, endedClientTs);
                         return DutyShiftEndResponse.from(existing);
                     }
                     Instant endedAt = Instant.now();
                     long nextVersion = existing.getVersion() + 1;
                     // 근무가 읽힌 뒤에 새 수색 차수가 열려 근무가 먼저 끝났으면 바뀐 행이 없다. 그때 응답에는 처음 끝난 근무가 담긴다.
-                    if (dutyShiftMapper.end(dutyShiftId, actorAccountId, endedAt, nextVersion)
+                    if (dutyShiftMapper.end(
+                                    dutyShiftId,
+                                    actorAccountId,
+                                    endedAt,
+                                    endedClientTs,
+                                    nextVersion)
                             == 0) {
+                        dutyShiftMapper.recordEndedClientTs(dutyShiftId, endedClientTs);
                         return DutyShiftEndResponse.from(
                                 dutyShiftMapper
                                         .findById(dutyShiftId)
@@ -179,6 +203,8 @@ public class AppDutyShiftCommandService {
                                     actorAccountId,
                                     existing.getStartedAt(),
                                     endedAt,
+                                    existing.getStartedClientTs(),
+                                    endedClientTs,
                                     nextVersion,
                                     existing.getCreatedAt(),
                                     endedAt);
@@ -200,6 +226,16 @@ public class AppDutyShiftCommandService {
                 .filter(op -> op.getId().equals(opId))
                 .findFirst()
                 .orElseThrow(HandoverApiException::opMismatch);
+    }
+
+    private static Instant toInstant(OffsetDateTime clientTs) {
+        return clientTs == null ? null : clientTs.toInstant();
+    }
+
+    private void requireClientTs(Instant clientTs) {
+        if (clientTs == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        }
     }
 
     private void requireActor(UUID actorAccountId) {

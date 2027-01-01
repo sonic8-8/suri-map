@@ -61,7 +61,7 @@ public class MarkerNotificationService {
         this.fcmDispatcher = Objects.requireNonNull(fcmDispatcher);
     }
 
-    public void publishIfNeeded(Marker marker) {
+    public void publishIfNeeded(Marker marker, boolean sendsFcm) {
         Objects.requireNonNull(marker, "marker must not be null");
         Objects.requireNonNull(marker.getId(), "markerId must not be null");
         Objects.requireNonNull(marker.getIncidentId(), "incidentId must not be null");
@@ -73,10 +73,13 @@ public class MarkerNotificationService {
             throw new IllegalArgumentException("markerVersion must be positive");
         }
         notificationTypeFor(MarkerType.valueOf(marker.getMarkerType()))
-                .ifPresent(notificationType -> publishMarkerNotification(marker, notificationType));
+                .ifPresent(
+                        notificationType ->
+                                publishMarkerNotification(marker, notificationType, sendsFcm));
     }
 
-    private void publishMarkerNotification(Marker marker, MarkerNotificationType notificationType) {
+    private void publishMarkerNotification(
+            Marker marker, MarkerNotificationType notificationType, boolean sendsFcm) {
         NotificationTargets recipients =
                 incidentAssignmentView.notificationTargets(
                         marker.getIncidentId(), notificationType.getRecipientPolicy());
@@ -108,7 +111,9 @@ public class MarkerNotificationService {
             return;
         }
         markerEventPublisher.publish(notificationType.name(), payload);
-        sendFcmAfterCommit(notificationType.name(), payload);
+        if (sendsFcm) {
+            sendFcmAfterCommit(notificationType.name(), payload);
+        }
     }
 
     private MarkerNotificationPayload createNotificationPayload(

@@ -7,6 +7,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.surimap.global.error.BusinessException;
 import com.surimap.global.error.ErrorCode;
+import java.time.Instant;
 import java.util.UUID;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
@@ -17,6 +18,8 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 class MarkerWriteAccessValidatorTest {
 
+    private static final Instant RECORDED_AT = Instant.parse("2026-12-20T03:00:00Z");
+
     private final MarkerWriteAccessValidator validator = new MarkerWriteAccessValidator();
 
     @Test
@@ -26,13 +29,16 @@ class MarkerWriteAccessValidatorTest {
         MarkerWriteAccessData accessData = createAllowedAccessData();
 
         // when & then: 같은 조회 값으로 생성, 수정, 사진과 생성 전 사진 업로드의 조건을 검사한다.
-        assertThatCode(() -> validator.validateCreateAccess(accessData, OP1_ID))
+        assertThatCode(() -> validator.validateCreateAccess(accessData, OP1_ID, RECORDED_AT))
                 .doesNotThrowAnyException();
-        assertThatCode(() -> validator.validateUploadBeforeMarkerCreationAccess(accessData, OP1_ID))
+        assertThatCode(
+                        () ->
+                                validator.validateUploadBeforeMarkerCreationAccess(
+                                        accessData, OP1_ID, RECORDED_AT))
                 .doesNotThrowAnyException();
-        assertThatCode(() -> validator.validateIncidentAccess(accessData))
+        assertThatCode(() -> validator.validateIncidentAccess(accessData, RECORDED_AT))
                 .doesNotThrowAnyException();
-        assertThatCode(() -> validator.validatePhotoAccess(accessData, OP1_ID))
+        assertThatCode(() -> validator.validatePhotoAccess(accessData, OP1_ID, RECORDED_AT))
                 .doesNotThrowAnyException();
     }
 
@@ -43,14 +49,14 @@ class MarkerWriteAccessValidatorTest {
             String condition, MarkerWriteAccessData accessData, ErrorCode expectedError) {
         // given: 사건, 수색 차수, 배정, 근무 가운데 한 조건을 충족하지 못한다.
         // when & then: DB 조회 없이 전달받은 값으로 거부 사유를 판단한다.
-        assertThatThrownBy(() -> validator.validateCreateAccess(accessData, OP1_ID))
+        assertThatThrownBy(() -> validator.validateCreateAccess(accessData, OP1_ID, RECORDED_AT))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode")
                 .isEqualTo(expectedError);
         assertThatThrownBy(
                         () ->
                                 validator.validateUploadBeforeMarkerCreationAccess(
-                                        accessData, OP1_ID))
+                                        accessData, OP1_ID, RECORDED_AT))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode")
                 .isEqualTo(expectedError);
@@ -64,14 +70,14 @@ class MarkerWriteAccessValidatorTest {
                 MarkerWriteAccessData.builder().incidentStatus("CLOSED").build();
 
         // when & then: 마커 생성과 생성 전 사진 업로드의 서로 다른 검사 순서를 유지한다.
-        assertThatThrownBy(() -> validator.validateCreateAccess(accessData, OP1_ID))
+        assertThatThrownBy(() -> validator.validateCreateAccess(accessData, OP1_ID, RECORDED_AT))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.INCIDENT_CLOSED);
         assertThatThrownBy(
                         () ->
                                 validator.validateUploadBeforeMarkerCreationAccess(
-                                        accessData, OP1_ID))
+                                        accessData, OP1_ID, RECORDED_AT))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.OP_REQUIRED);
@@ -85,11 +91,14 @@ class MarkerWriteAccessValidatorTest {
                 createAllowedAccessData().toBuilder().currentOpId(OP2_ID).build();
 
         // when & then: 수색 차수가 바뀐 줄 모르고 남긴 기록을 거부하지 않는다.
-        assertThatCode(() -> validator.validateCreateAccess(accessData, OP1_ID))
+        assertThatCode(() -> validator.validateCreateAccess(accessData, OP1_ID, RECORDED_AT))
                 .doesNotThrowAnyException();
-        assertThatCode(() -> validator.validateUploadBeforeMarkerCreationAccess(accessData, OP1_ID))
+        assertThatCode(
+                        () ->
+                                validator.validateUploadBeforeMarkerCreationAccess(
+                                        accessData, OP1_ID, RECORDED_AT))
                 .doesNotThrowAnyException();
-        assertThatCode(() -> validator.validatePhotoAccess(accessData, OP1_ID))
+        assertThatCode(() -> validator.validatePhotoAccess(accessData, OP1_ID, RECORDED_AT))
                 .doesNotThrowAnyException();
     }
 
@@ -107,7 +116,7 @@ class MarkerWriteAccessValidatorTest {
         assertThatThrownBy(
                         () ->
                                 validator.validateUploadBeforeMarkerCreationAccess(
-                                        accessData, OP1_ID))
+                                        accessData, OP1_ID, RECORDED_AT))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.OP_MISMATCH);
@@ -120,12 +129,14 @@ class MarkerWriteAccessValidatorTest {
         MarkerWriteAccessData accessData = createAllowedAccessData();
 
         // when & then: 별도 조회 없이 기존 수색 차수 필수 조건을 검사한다.
-        assertThatThrownBy(() -> validator.validateCreateAccess(accessData, null))
+        assertThatThrownBy(() -> validator.validateCreateAccess(accessData, null, RECORDED_AT))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.OP_REQUIRED);
         assertThatThrownBy(
-                        () -> validator.validateUploadBeforeMarkerCreationAccess(accessData, null))
+                        () ->
+                                validator.validateUploadBeforeMarkerCreationAccess(
+                                        accessData, null, RECORDED_AT))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.OP_REQUIRED);
@@ -143,11 +154,11 @@ class MarkerWriteAccessValidatorTest {
                         .build();
 
         // when & then: 생성과 기존 마커의 사진 기록에서 각각 기존 오류 순서를 지킨다.
-        assertThatThrownBy(() -> validator.validateCreateAccess(accessData, OP1_ID))
+        assertThatThrownBy(() -> validator.validateCreateAccess(accessData, OP1_ID, RECORDED_AT))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.OP_MISMATCH);
-        assertThatThrownBy(() -> validator.validatePhotoAccess(accessData, OP1_ID))
+        assertThatThrownBy(() -> validator.validatePhotoAccess(accessData, OP1_ID, RECORDED_AT))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.TEAM_NOT_ASSIGNED);
@@ -161,8 +172,49 @@ class MarkerWriteAccessValidatorTest {
                 createAllowedAccessData().toBuilder().currentOpId(null).dutyShiftId(null).build();
 
         // when & then: 생성에만 필요한 조건을 기존 마커의 수정과 삭제 검사에 추가하지 않는다.
-        assertThatCode(() -> validator.validateIncidentAccess(accessData))
+        assertThatCode(() -> validator.validateIncidentAccess(accessData, RECORDED_AT))
                 .doesNotThrowAnyException();
+    }
+
+    @Test
+    @DisplayName("사건이 기록 시각과 같은 시각에 종료됐으면, 마커 생성과 수정, 사진 기록을 허용한다")
+    void validateAccess_incidentClosedAtRecordedTime_allowsWrites() {
+        // given
+        MarkerWriteAccessData accessData =
+                createAllowedAccessData().toBuilder()
+                        .incidentStatus("CLOSED")
+                        .incidentClosedAt(RECORDED_AT)
+                        .build();
+
+        // when & then
+        assertThatCode(() -> validator.validateCreateAccess(accessData, OP1_ID, RECORDED_AT))
+                .doesNotThrowAnyException();
+        assertThatCode(
+                        () ->
+                                validator.validateUploadBeforeMarkerCreationAccess(
+                                        accessData, OP1_ID, RECORDED_AT))
+                .doesNotThrowAnyException();
+        assertThatCode(() -> validator.validateIncidentAccess(accessData, RECORDED_AT))
+                .doesNotThrowAnyException();
+        assertThatCode(() -> validator.validatePhotoAccess(accessData, OP1_ID, RECORDED_AT))
+                .doesNotThrowAnyException();
+    }
+
+    @Test
+    @DisplayName("종료된 사건에서 기록 시각이 없으면, 마커 수정과 삭제를 사건 종료 오류로 거부한다")
+    void validateIncidentAccess_closedIncidentWithoutRecordedTime_rejects() {
+        // given
+        MarkerWriteAccessData accessData =
+                createAllowedAccessData().toBuilder()
+                        .incidentStatus("CLOSED")
+                        .incidentClosedAt(RECORDED_AT)
+                        .build();
+
+        // when & then
+        assertThatThrownBy(() -> validator.validateIncidentAccess(accessData, null))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.INCIDENT_CLOSED);
     }
 
     private static Stream<Arguments> createDeniedAccessData() {
@@ -177,8 +229,11 @@ class MarkerWriteAccessValidatorTest {
                         allowed.toBuilder().incidentStatus("BOOTSTRAPPING").build(),
                         ErrorCode.INCIDENT_ACCESS_DENIED),
                 Arguments.of(
-                        "종료된 사건",
-                        allowed.toBuilder().incidentStatus("CLOSED").build(),
+                        "기록 시각보다 먼저 종료된 사건",
+                        allowed.toBuilder()
+                                .incidentStatus("CLOSED")
+                                .incidentClosedAt(RECORDED_AT.minusMillis(1))
+                                .build(),
                         ErrorCode.INCIDENT_CLOSED),
                 Arguments.of(
                         "현재 수색 차수 부재",

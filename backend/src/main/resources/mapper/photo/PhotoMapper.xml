@@ -10,6 +10,7 @@
         <result property="objectKey" column="object_key"/>
         <result property="status" column="status"/>
         <result property="attachedAt" column="attached_at"/>
+        <result property="clientTs" column="client_ts"/>
         <result property="contentType" column="content_type"/>
         <result property="sizeBytes" column="size_bytes"/>
         <result property="width" column="width"/>
@@ -26,6 +27,7 @@
             object_key,
             status,
             attached_at,
+            client_ts,
             content_type,
             size_bytes,
             width,
@@ -42,6 +44,7 @@
             #{photo.objectKey},
             #{photo.status},
             #{photo.attachedAt},
+            #{photo.clientTs},
             #{photo.contentType},
             #{photo.sizeBytes},
             #{photo.width},
@@ -55,6 +58,7 @@
         ON CONFLICT (id) DO UPDATE SET
             status = EXCLUDED.status,
             attached_at = EXCLUDED.attached_at,
+            client_ts = EXCLUDED.client_ts,
             width = EXCLUDED.width,
             height = EXCLUDED.height,
             version = EXCLUDED.version,
@@ -72,6 +76,7 @@
     <update id="attachPendingPhoto">
         UPDATE photo
         SET status = 'ATTACHED', attached_at = #{photo.attachedAt},
+            client_ts = #{photo.clientTs},
             width = #{photo.width}, height = #{photo.height},
             version = version + 1, updated_at = NOW()
         WHERE id = #{photo.id, typeHandler=com.surimap.config.mybatis.UuidTypeHandler}
@@ -86,6 +91,7 @@
             object_key,
             status,
             attached_at,
+            client_ts,
             content_type,
             size_bytes,
             width,

@@ -10,5 +10,5 @@ public record EndDutyShiftRequest(
         @NotNull UUID opId,
         @NotNull String action,
         String memo,
-        @NotNull OffsetDateTime clientTs)
+        OffsetDateTime clientTs)
         implements IncidentTargetRequest {}

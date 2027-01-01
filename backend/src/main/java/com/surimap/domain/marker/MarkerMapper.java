@@ -19,7 +19,9 @@ public interface MarkerMapper {
     List<Marker> findByIds(@Param("markerIds") List<UUID> markerIds);
 
     int updateMarker(
-            @Param("marker") Marker marker, @Param("expectedVersion") long expectedVersion);
+            @Param("marker") Marker marker,
+            @Param("expectedVersion") long expectedVersion,
+            @Param("clientTs") Instant clientTs);
 
     int updateMarkerStatusVersion(
             @Param("markerId") UUID markerId,
@@ -28,7 +30,9 @@ public interface MarkerMapper {
             @Param("version") long version);
 
     int deleteMarker(
-            @Param("marker") Marker marker, @Param("expectedVersion") long expectedVersion);
+            @Param("marker") Marker marker,
+            @Param("expectedVersion") long expectedVersion,
+            @Param("clientTs") Instant clientTs);
 
     List<Marker> findByIncident(
             @Param("incidentId") UUID incidentId,

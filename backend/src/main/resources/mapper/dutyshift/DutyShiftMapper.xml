@@ -17,6 +17,8 @@
         <result property="endedByAccountId" column="ended_by_account_id" typeHandler="com.surimap.config.mybatis.UuidTypeHandler"/>
         <result property="startedAt" column="started_at"/>
         <result property="endedAt" column="ended_at"/>
+        <result property="startedClientTs" column="started_client_ts"/>
+        <result property="endedClientTs" column="ended_client_ts"/>
         <result property="version" column="version"/>
         <result property="createdAt" column="created_at"/>
         <result property="updatedAt" column="updated_at"/>
@@ -25,7 +27,8 @@
     <insert id="insert" parameterType="com.surimap.dutyshift.DutyShift">
         INSERT INTO duty_shift (
             id, operational_period_id, incident_assignment_id, status,
-            started_by_account_id, ended_by_account_id, started_at, ended_at, version,
+            started_by_account_id, ended_by_account_id, started_at, ended_at,
+            started_client_ts, ended_client_ts, version,
             created_at, updated_at
         ) VALUES (
             #{id,typeHandler=com.surimap.config.mybatis.UuidTypeHandler},
@@ -36,6 +39,8 @@
             #{endedByAccountId,typeHandler=com.surimap.config.mybatis.UuidTypeHandler},
             #{startedAt},
             #{endedAt},
+            #{startedClientTs},
+            #{endedClientTs},
             #{version},
             #{createdAt},
             #{updatedAt}
@@ -92,13 +97,15 @@
         FOR SHARE OF i
     </select>
 
-    <!-- 현장 기록을 붙일 근무다. 현재 수색 차수에서는 진행 중인 근무만 찾는다. 이전 수색 차수에서는 끝난 근무도 찾는다. -->
+    <!-- 현장 기록을 붙일 근무다. 현재 수색 차수에서는 진행 중인 근무만 찾는다. 이전 수색 차수나 종료된 사건에서는 끝난 근무도 찾는다. -->
     <select id="findForRecord" resultMap="dutyShiftResultMap">
         <include refid="dutyShiftColumns"/>
         WHERE ds.operational_period_id = #{opId,typeHandler=com.surimap.config.mybatis.UuidTypeHandler}
           AND ia.account_id = #{accountId,typeHandler=com.surimap.config.mybatis.UuidTypeHandler}
           AND ia.revoked_at IS NULL
-          AND (ds.status = 'ACTIVE' OR op.status &lt;&gt; 'ACTIVE')
+          AND (ds.status = 'ACTIVE'
+               OR op.status &lt;&gt; 'ACTIVE'
+               OR EXISTS (SELECT 1 FROM incident i WHERE i.id = op.incident_id AND i.status = 'CLOSED'))
         ORDER BY ds.started_at DESC, ds.id ASC
         LIMIT 1
     </select>
@@ -123,10 +130,20 @@
         SET status = 'ENDED',
             ended_by_account_id = #{endedByAccountId,typeHandler=com.surimap.config.mybatis.UuidTypeHandler},
             ended_at = #{endedAt},
+            ended_client_ts = #{endedClientTs},
             version = #{version},
             updated_at = #{endedAt}
         WHERE id = #{id,typeHandler=com.surimap.config.mybatis.UuidTypeHandler}
           AND status = 'ACTIVE'
+    </update>
+
+    <!-- 수색 차수 전환이나 사건 종료로 먼저 끝난 근무에 근무 종료 요청이 늦게 도착하면 기록 시각만 남기고 처음 끝난 시각은 그대로 둔다. -->
+    <update id="recordEndedClientTs">
+        UPDATE duty_shift
+        SET ended_client_ts = #{endedClientTs}
+        WHERE id = #{id,typeHandler=com.surimap.config.mybatis.UuidTypeHandler}
+          AND status = 'ENDED'
+          AND ended_client_ts IS NULL
     </update>
 
     <!-- 112 연동으로 종료된 사건에는 종료한 계정이 없어 ended_by_account_id가 비어 있을 수 있다. -->

@@ -120,8 +120,7 @@ public class AppMarkerService {
                 || request.getIncidentId() == null
                 || request.getOpId() == null
                 || request.getType() == null
-                || request.getLocation() == null
-                || request.getClientTs() == null) {
+                || request.getLocation() == null) {
             throw new BusinessException(ErrorCode.WRITE_CONFLICT);
         }
         if (!request.getPhotos().isEmpty() && request.getId() == null) {
@@ -149,7 +148,11 @@ public class AppMarkerService {
         MarkerWriteAccessData accessData =
                 markerAccessMapper.findWriteAccessData(
                         request.getIncidentId(), request.getOpId(), authentication.accountId());
-        markerWriteAccessValidator.validateCreateAccess(accessData, request.getOpId());
+        markerWriteAccessValidator.validateCreateAccess(
+                accessData, request.getOpId(), request.getClientTs());
+        if (request.getClientTs() == null) {
+            throw new BusinessException(ErrorCode.WRITE_CONFLICT);
+        }
         UUID dutyShiftId = accessData.getDutyShiftId();
 
         UUID opId = request.getOpId();
@@ -205,7 +208,7 @@ public class AppMarkerService {
                         .version(marker.getVersion())
                         .photos(photos)
                         .build();
-        markerNotificationService.publishIfNeeded(marker);
+        markerNotificationService.publishIfNeeded(marker, !accessData.isIncidentClosed());
         return response;
     }
 
@@ -239,7 +242,8 @@ public class AppMarkerService {
                         request.getVersion(),
                         request.getType(),
                         request.getLocation(),
-                        request.getMemo()));
+                        request.getMemo(),
+                        request.getClientTs()));
     }
 
     private ResponseMetadata metadataFor(MarkerMutationServiceResponse response) {
@@ -257,7 +261,8 @@ public class AppMarkerService {
                         request.getMarkerId(),
                         accountId,
                         marker -> marker.isFieldMarkerCreatedBy(accountId),
-                        request.getVersion()));
+                        request.getVersion(),
+                        request.getClientTs()));
     }
 
     private MarkerType parseMarkerType(String value) {

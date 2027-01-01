@@ -56,6 +56,7 @@ import com.surimap.marker.domain.fixture.MarkerGeometryFixtures;
 import com.surimap.policephone.PolicePhonePersistenceService;
 import com.surimap.sync.idempotency.IdempotencyMismatchException;
 import java.math.BigDecimal;
+import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
@@ -1733,12 +1734,13 @@ class AppMarkerServiceTest extends PostGisIntegrationTestSupport {
 
     @ParameterizedTest(name = "마커 유형: {0}")
     @CsvSource({"CLUE,", "SUPPORT_REQUEST,DRONE"})
-    @DisplayName("종료된 사건에 마커 생성을 요청하면, 마커·알림·이벤트를 저장하지 않고 거부한다")
+    @DisplayName("사건 종료 시각보다 뒤에 남긴 마커의 생성을 요청하면, 마커, 알림, 이벤트를 저장하지 않고 거부한다")
     void createMarker_closedIncident_rejectsWithoutSavingMarkerNotificationOrEvent(
             String markerType, String supportRequestType) {
         // given: 사건이 종료되었고 단서 또는 지원 요청 마커를 새로 기록하려 한다.
         jdbcTemplate.update(
-                "UPDATE incident SET status = 'CLOSED', closed_at = NOW() WHERE id = ?",
+                "UPDATE incident SET status = 'CLOSED', closed_at = ? WHERE id = ?",
+                Timestamp.from(CLIENT_TS.minusMillis(1)),
                 INCIDENT_ID);
         MarkerCreateServiceRequest request =
                 createRequest(markerType, supportRequestType).toBuilder().id(MARKER_ID).build();
@@ -1830,7 +1832,8 @@ class AppMarkerServiceTest extends PostGisIntegrationTestSupport {
     void createMarker_closedIncidentWithoutCurrentOp_rejectsIncidentBeforeOp() {
         // given: 사건이 종료되었고 활성 수색 차수도 없다.
         jdbcTemplate.update(
-                "UPDATE incident SET status = 'CLOSED', closed_at = NOW() WHERE id = ?",
+                "UPDATE incident SET status = 'CLOSED', closed_at = ? WHERE id = ?",
+                Timestamp.from(CLIENT_TS.minusMillis(1)),
                 INCIDENT_ID);
         jdbcTemplate.update(
                 "UPDATE operational_period SET status = 'ENDED', ended_at = NOW() WHERE incident_id = ?",

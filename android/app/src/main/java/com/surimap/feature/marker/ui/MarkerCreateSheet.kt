@@ -47,6 +47,7 @@ import com.surimap.ui.theme.PoliPrimaryBorder
 import com.surimap.ui.theme.PoliPrimaryFillSoft
 import com.surimap.ui.theme.PoliWarning
 import com.surimap.ui.theme.SuriMapTheme
+import java.time.Instant
 import java.util.Locale
 import java.util.UUID
 
@@ -107,6 +108,7 @@ data class MarkerPhotoUiState(
     val width: Int? = null,
     val height: Int? = null,
     val checksumSha256: String? = null,
+    val clientTs: Instant? = null,
     val retryAvailable: Boolean = false
 )
 

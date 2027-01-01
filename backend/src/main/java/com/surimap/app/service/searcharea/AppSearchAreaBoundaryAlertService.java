@@ -5,6 +5,7 @@ import com.surimap.client.fcm.FcmDispatcherPort;
 import com.surimap.global.event.EventPublishRequest;
 import com.surimap.global.event.EventPublisher;
 import com.surimap.incident.lifecycle.IncidentLifecycleGuard;
+import com.surimap.incident.lifecycle.IncidentLifecycleSnapshot;
 import com.surimap.maparea.boundary.SearchAreaBoundaryAlertContextRow;
 import com.surimap.maparea.boundary.SearchAreaBoundaryAlertMapper;
 import com.surimap.maparea.boundary.SearchAreaBoundaryAlertPersistenceRecord;
@@ -102,7 +103,9 @@ public class AppSearchAreaBoundaryAlertService {
 
     private SearchAreaBoundaryAlertResult createNew(SearchAreaBoundaryAlertServiceRequest request) {
         validateRequest(request);
-        incidentLifecycleGuard.requireOpen(request.incidentId());
+        IncidentLifecycleSnapshot incident =
+                incidentLifecycleGuard.requireOpenOrRecordedBeforeClose(
+                        request.incidentId(), request.clientTs());
         var currentOp =
                 operationalPeriodQuery
                         .current(request.incidentId())
@@ -158,7 +161,7 @@ public class AppSearchAreaBoundaryAlertService {
                         1L,
                         STATUS_RECORDED);
         publishEvent(result);
-        if (ALERT_TYPE_OUTSIDE.equals(request.alertType())) {
+        if (incident.isOpen() && ALERT_TYPE_OUTSIDE.equals(request.alertType())) {
             dispatchFcm(result);
         }
         return result;

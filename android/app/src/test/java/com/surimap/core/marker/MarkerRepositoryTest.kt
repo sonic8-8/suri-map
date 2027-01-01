@@ -57,7 +57,8 @@ class MarkerRepositoryTest {
                         contentType = "image/jpeg",
                         width = 1280,
                         height = 960,
-                        checksumSha256 = "sha256-local-photo"
+                        checksumSha256 = "sha256-local-photo",
+                        clientTs = PHOTO_CLIENT_TS
                     )
                 ),
                 clientTs = CLIENT_TS,
@@ -74,7 +75,7 @@ class MarkerRepositoryTest {
         assertEquals("idem-marker-create-001", operation.idempotencyKey)
         assertEquals(POLICE_PHONE_ID, operation.policePhoneId)
         assertEquals(
-            """{"id":"$MARKER_ID","incidentId":"$INCIDENT_ID","opId":"$OP_ID","type":"SUPPORT_REQUEST","location":{"type":"Point","coordinates":[126.970123,37.580123]},"supportRequestType":"DRONE","memo":"계곡 북측 확인 요청","clientTs":"2026-05-11T06:00:00Z","clockOffsetMs":90,"photos":[{"photoId":"$PHOTO_ID","sizeBytes":512000,"contentType":"image/jpeg","width":1280,"height":960,"checksumSha256":"sha256-local-photo"}]}""",
+            """{"id":"$MARKER_ID","incidentId":"$INCIDENT_ID","opId":"$OP_ID","type":"SUPPORT_REQUEST","location":{"type":"Point","coordinates":[126.970123,37.580123]},"supportRequestType":"DRONE","memo":"계곡 북측 확인 요청","clientTs":"2026-05-11T06:00:00Z","clockOffsetMs":90,"photos":[{"photoId":"$PHOTO_ID","sizeBytes":512000,"contentType":"image/jpeg","width":1280,"height":960,"checksumSha256":"sha256-local-photo","clientTs":"2026-05-11T05:58:00Z"}]}""",
             operation.payload
         )
         assertTrue(operation.bodyHash.startsWith("sha256:"))
@@ -109,7 +110,7 @@ class MarkerRepositoryTest {
         assertEquals("/api/markers/$MARKER_ID", operation.endpoint)
         assertEquals(MARKER_ID, operation.entityId)
         assertEquals(
-            """{"version":3,"location":{"type":"Point","coordinates":[126.970223,37.580223]},"memo":"메모 수정","type":"NOTE"}""",
+            """{"version":3,"location":{"type":"Point","coordinates":[126.970223,37.580223]},"memo":"메모 수정","type":"NOTE","clientTs":"2026-05-11T06:00:00Z"}""",
             operation.payload
         )
 
@@ -133,7 +134,7 @@ class MarkerRepositoryTest {
         assertEquals("DELETE", operation.method)
         assertEquals("/api/markers/$MARKER_ID", operation.endpoint)
         assertEquals(
-            """{"version":4,"reason":"duplicated"}""",
+            """{"version":4,"reason":"duplicated","clientTs":"2026-05-11T06:00:00Z"}""",
             operation.payload
         )
     }
@@ -165,7 +166,7 @@ class MarkerRepositoryTest {
         assertEquals("POST", operation.method)
         assertEquals("/api/markers/$MARKER_ID/photos/upload-url", operation.endpoint)
         assertEquals(
-            """{"contentType":"image/jpeg","sizeBytes":512000,"checksumSha256":"sha256-local-photo"}""",
+            """{"contentType":"image/jpeg","sizeBytes":512000,"checksumSha256":"sha256-local-photo","clientTs":"2026-05-11T06:00:00Z"}""",
             operation.payload
         )
 
@@ -196,7 +197,7 @@ class MarkerRepositoryTest {
         assertEquals(PHOTO_ID, operation.entityId)
         assertEquals(operationIdFixture("photo-upload-url-001"), operation.parentOperationId)
         assertEquals(
-            """{"sizeBytes":512000,"contentType":"image/jpeg","width":1280,"height":960,"checksumSha256":"sha256-local-photo"}""",
+            """{"sizeBytes":512000,"contentType":"image/jpeg","width":1280,"height":960,"checksumSha256":"sha256-local-photo","clientTs":"2026-05-11T06:00:00Z"}""",
             operation.payload
         )
     }
@@ -285,6 +286,7 @@ class MarkerRepositoryTest {
         val MARKER_ID = markerIdFixture("precinct-clue-001")
         val PHOTO_ID = photoIdFixture("precinct-clue-001")
         val POLICE_PHONE_ID = policePhoneIdFixture("precinct-001")
+        val PHOTO_CLIENT_TS = Instant.parse("2026-05-11T05:58:00Z")
         val CLIENT_TS: Instant = Instant.parse("2026-05-11T06:00:00Z")
         val CLOCK_SYNCED_AT: Instant = Instant.parse("2026-05-11T05:59:30Z")
     }

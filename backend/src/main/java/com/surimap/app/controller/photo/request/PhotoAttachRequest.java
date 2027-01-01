@@ -8,6 +8,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
+import java.time.Instant;
 import java.util.UUID;
 import lombok.Builder;
 import lombok.Getter;
@@ -28,6 +29,7 @@ public class PhotoAttachRequest {
     private Integer width;
     private Integer height;
     private String checksumSha256;
+    private Instant clientTs;
 
     @Builder(toBuilder = true)
     private PhotoAttachRequest(
@@ -35,12 +37,14 @@ public class PhotoAttachRequest {
             String contentType,
             Integer width,
             Integer height,
-            String checksumSha256) {
+            String checksumSha256,
+            Instant clientTs) {
         this.sizeBytes = sizeBytes;
         this.contentType = contentType;
         this.width = width;
         this.height = height;
         this.checksumSha256 = checksumSha256;
+        this.clientTs = clientTs;
     }
 
     public PhotoAttachServiceRequest toServiceRequest(
@@ -51,6 +55,7 @@ public class PhotoAttachRequest {
                 .width(width)
                 .height(height)
                 .checksumSha256(checksumSha256)
+                .clientTs(clientTs)
                 .markerId(markerId)
                 .photoId(photoId)
                 .context(context)

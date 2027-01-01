@@ -29,6 +29,7 @@ import com.surimap.domain.path.validation.GpsPointValidator;
 import com.surimap.dutyshift.DutyShift;
 import com.surimap.dutyshift.DutyShiftMapper;
 import com.surimap.incident.lifecycle.IncidentLifecycleGuard;
+import com.surimap.incident.lifecycle.IncidentLifecycleSnapshot;
 import com.surimap.operationalperiod.query.CurrentOpResult;
 import com.surimap.operationalperiod.query.OperationalPeriodQuery;
 import com.surimap.sync.idempotency.IdempotentResponseCache;
@@ -37,6 +38,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
@@ -166,7 +168,8 @@ public class AppSearchPathService {
                         .noneMatch(op -> op.opId().equals(request.getOpId()))) {
             throw new SearchPathGuardException("op_mismatch");
         }
-        incidentLifecycleGuard.requireOpen(request.getIncidentId());
+        incidentLifecycleGuard.requireOpenOrRecordedBeforeClose(
+                request.getIncidentId(), request.getStartedAt());
 
         SearchPath path =
                 persistStartedPath(
@@ -199,8 +202,11 @@ public class AppSearchPathService {
                 && !current.getAccountId().equals(request.getAccountId())) {
             throw new SearchPathGuardException("write_conflict");
         }
-        // 이전 수색 차수의 수색 경로는 새 수색 차수를 열 때 이미 끝났다. 늦게 도착한 상태 변경은 수색 경로 이력에만 남긴다.
-        if (current.getStatus() == SearchPathStatus.ENDED && isPreviousOp(current)) {
+        IncidentLifecycleSnapshot incident =
+                incidentLifecycleGuard.requireOpenOrRecordedBeforeClose(
+                        current.getIncidentId(), request.getClientTs());
+        if (current.getStatus() == SearchPathStatus.ENDED
+                && (incident.isClosed() || isPreviousOp(current))) {
             return recordLatePreviousOpAction(current, request);
         }
         return transition(current, request);
@@ -210,7 +216,8 @@ public class AppSearchPathService {
     private SearchPath recordLatePreviousOpAction(
             SearchPath current, SearchPathStatusUpdateServiceRequest request) {
         dutyShiftMapper.lockIncidentForRecord(current.getOpId());
-        incidentLifecycleGuard.requireOpen(current.getIncidentId());
+        incidentLifecycleGuard.requireOpenOrRecordedBeforeClose(
+                current.getIncidentId(), request.getClientTs());
         dutyShiftMapper
                 .findForRecord(current.getOpId(), request.getAccountId())
                 .orElseThrow(() -> new SearchPathGuardException("police_phone_not_assigned"));
@@ -371,16 +378,28 @@ public class AppSearchPathService {
     private SearchPathPointsAppendServiceResponse appendPointsOnce(
             SearchPathPointsAppendServiceRequest request) {
         UUID accountId = request.getAccountId();
+        dutyShiftMapper.lockIncidentForRecord(request.getOpId());
+        IncidentLifecycleSnapshot incident =
+                incidentLifecycleGuard.requireOpenOrRecordedBeforeClose(
+                        request.getIncidentId(), earliestClientTs(request.getPoints()));
         GpsPointValidationResult validationResult =
                 gpsPointValidator.validate(
                         toValidatorPoints(request.getPoints()),
                         request.getPoints().get(0).getClientTs().plusSeconds(20));
 
-        List<GpsPoint> acceptedPoints = validationResult.getAcceptedPoints();
+        List<GpsPoint> acceptedPoints =
+                validationResult.getAcceptedPoints().stream()
+                        .filter(point -> isRecordable(point, incident))
+                        .toList();
         List<SearchPathExcludedPoint> excludedPoints =
-                toExcludedPoints(validationResult.getExcludedPoints());
+                toExcludedPoints(
+                        validationResult.getExcludedPoints().stream()
+                                .filter(excluded -> isRecordable(excluded.getPoint(), incident))
+                                .toList());
         DutyShift dutyShift =
-                requireRecordDutyShift(request.getIncidentId(), request.getOpId(), accountId);
+                dutyShiftMapper
+                        .findForRecord(request.getOpId(), accountId)
+                        .orElseThrow(() -> new SearchPathApiException("police_phone_not_assigned"));
 
         SearchPath path =
                 searchPathMapper
@@ -401,7 +420,6 @@ public class AppSearchPathService {
         if (path.getAccountId() != null && !accountId.equals(path.getAccountId())) {
             throw new SearchPathApiException("write_conflict");
         }
-        // 이전 수색 차수의 수색 경로는 끝났어도 늦게 도착한 GPS를 저장한다. 수색 경로는 끝난 상태로 남는다.
         if (!dutyShift.isEnded() && path.getStatus() != SearchPathStatus.RECORDING) {
             throw new SearchPathApiException("write_conflict");
         }
@@ -453,8 +471,8 @@ public class AppSearchPathService {
                 .dutyShiftId(path.getDutyShiftId())
                 .opId(path.getOpId())
                 .accountId(path.getAccountId())
-                .acceptedPointCount(validationResult.getAcceptedPoints().size())
-                .excludedPointCount(validationResult.getExcludedPoints().size())
+                .acceptedPointCount(acceptedPoints.size())
+                .excludedPointCount(excludedPoints.size())
                 .excludedPoints(
                         excludedPoints.stream()
                                 .map(SearchPathExcludedPointServiceResponse::from)
@@ -466,6 +484,16 @@ public class AppSearchPathService {
                 .version(path.getVersion())
                 .status(path.getStatus())
                 .build();
+    }
+
+    private Instant earliestClientTs(List<SearchPathPointServiceRequest> points) {
+        if (points.stream().anyMatch(point -> point.getClientTs() == null)) {
+            return null;
+        }
+        return points.stream()
+                .map(point -> point.getClientTs().toInstant())
+                .min(Comparator.naturalOrder())
+                .orElse(null);
     }
 
     private List<GpsPoint> toValidatorPoints(List<SearchPathPointServiceRequest> points) {
@@ -483,6 +511,10 @@ public class AppSearchPathService {
                                         .elapsedRealtimeNanos(p.getElapsedRealtimeNanos())
                                         .build())
                 .toList();
+    }
+
+    private boolean isRecordable(GpsPoint point, IncidentLifecycleSnapshot incident) {
+        return incident.isOpen() || incident.closedAtOrAfter(point.getClientTs().toInstant());
     }
 
     private List<SearchPathExcludedPoint> toExcludedPoints(
@@ -514,14 +546,6 @@ public class AppSearchPathService {
             case DISTANCE_JUMP -> "distance_jump";
             case OUT_OF_ORDER -> "out_of_order";
         };
-    }
-
-    private DutyShift requireRecordDutyShift(UUID incidentId, UUID opId, UUID accountId) {
-        dutyShiftMapper.lockIncidentForRecord(opId);
-        incidentLifecycleGuard.requireOpen(incidentId);
-        return dutyShiftMapper
-                .findForRecord(opId, accountId)
-                .orElseThrow(() -> new SearchPathApiException("police_phone_not_assigned"));
     }
 
     private SearchPath createPath(SearchPath path, DutyShift dutyShift) {

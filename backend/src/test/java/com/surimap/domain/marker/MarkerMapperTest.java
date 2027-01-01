@@ -150,8 +150,8 @@ class MarkerMapperTest extends PostGisIntegrationTestSupport {
         second.update(1L, "CLUE", null, "늦게 저장한 메모");
 
         // when: 두 요청이 각각 예상 버전 1로 저장을 시도한다.
-        int firstUpdated = markerMapper.updateMarker(first, 1L);
-        int secondUpdated = markerMapper.updateMarker(second, 1L);
+        int firstUpdated = markerMapper.updateMarker(first, 1L, null);
+        int secondUpdated = markerMapper.updateMarker(second, 1L, null);
 
         // then: SQL의 버전 조건이 뒤늦은 요청을 거부한다.
         assertThat(firstUpdated).isEqualTo(1);
@@ -175,7 +175,7 @@ class MarkerMapperTest extends PostGisIntegrationTestSupport {
         marker.delete(1L);
 
         // when: 현재 버전으로 삭제 상태를 저장한다.
-        int deleted = markerMapper.deleteMarker(marker, 1L);
+        int deleted = markerMapper.deleteMarker(marker, 1L, null);
 
         // then: 행과 기존 내용은 남고, SQL도 삭제한 행의 변경을 차단한다.
         assertThat(deleted).isEqualTo(1);
@@ -184,8 +184,8 @@ class MarkerMapperTest extends PostGisIntegrationTestSupport {
         assertThat(saved.getVersion()).isEqualTo(2L);
         assertThat(saved.getMemo()).isEqualTo("S14P31C106-71 field clue");
         assertThat(saved.getLocation().getX()).isEqualTo(126.913400);
-        assertThat(markerMapper.deleteMarker(marker, 2L)).isZero();
-        assertThat(markerMapper.updateMarker(marker, 2L)).isZero();
+        assertThat(markerMapper.deleteMarker(marker, 2L, null)).isZero();
+        assertThat(markerMapper.updateMarker(marker, 2L, null)).isZero();
     }
 
     @Test

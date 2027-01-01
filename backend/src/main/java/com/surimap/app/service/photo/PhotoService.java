@@ -132,13 +132,14 @@ public class PhotoService {
                                     request.getOpId(),
                                     context.getAuthentication().accountId());
                     markerWriteAccessValidator.validateUploadBeforeMarkerCreationAccess(
-                            accessData, request.getOpId());
+                            accessData, request.getOpId(), request.getClientTs());
                     return createPendingUploadUrl(
                             request.getIncidentId(),
                             request.getMarkerId(),
                             request.getContentType(),
                             request.getSizeBytes(),
-                            request.getChecksumSha256());
+                            request.getChecksumSha256(),
+                            request.getClientTs());
                 },
                 this::metadataForUpload);
     }
@@ -163,7 +164,10 @@ public class PhotoService {
                 () -> formatLegacyAttachRequestBody(markerId, photoId, request),
                 200,
                 PhotoAttachServiceResponse.class,
-                () -> attachPhotoToExistingMarker(requirePhotoAccess(markerId, context), request),
+                () ->
+                        attachPhotoToExistingMarker(
+                                requirePhotoAccess(markerId, context, request.getClientTs()),
+                                request),
                 this::metadataForAttach);
     }
 
@@ -226,13 +230,14 @@ public class PhotoService {
 
     private PhotoUploadUrlServiceResponse createNewUploadUrl(PhotoUploadUrlServiceRequest request) {
         UUID markerId = request.getMarkerId();
-        Marker marker = requirePhotoAccess(markerId, request.getContext());
+        Marker marker = requirePhotoAccess(markerId, request.getContext(), request.getClientTs());
         return createPendingUploadUrl(
                 marker.getIncidentId(),
                 markerId,
                 request.getContentType(),
                 request.getSizeBytes(),
-                request.getChecksumSha256());
+                request.getChecksumSha256(),
+                request.getClientTs());
     }
 
     private ResponseMetadata metadataForUpload(PhotoUploadUrlServiceResponse response) {
@@ -271,7 +276,8 @@ public class PhotoService {
             UUID markerId,
             String contentType,
             long sizeBytes,
-            String checksumSha256) {
+            String checksumSha256,
+            Instant clientTs) {
         requirePhotoSlot(markerId);
 
         UUID photoId = UUID.randomUUID();
@@ -291,6 +297,7 @@ public class PhotoService {
                         .sizeBytes(sizeBytes)
                         .checksumSha256(checksumSha256)
                         .uploadUrlExpiresAt(expiresAt)
+                        .clientTs(clientTs)
                         .build();
         photoMapper.upsert(photo);
 
@@ -318,7 +325,8 @@ public class PhotoService {
                         request.getChecksumSha256());
     }
 
-    private Marker requirePhotoAccess(UUID markerId, PhotoRequestContext context) {
+    private Marker requirePhotoAccess(
+            UUID markerId, PhotoRequestContext context, Instant clientTs) {
         requireAppContext(context);
         Marker marker = findActiveMarker(markerId);
         UUID accountId = context.getAuthentication().accountId();
@@ -326,7 +334,8 @@ public class PhotoService {
         MarkerWriteAccessData accessData =
                 markerAccessMapper.findWriteAccessData(
                         marker.getIncidentId(), marker.getOperationalPeriodId(), accountId);
-        markerWriteAccessValidator.validatePhotoAccess(accessData, marker.getOperationalPeriodId());
+        markerWriteAccessValidator.validatePhotoAccess(
+                accessData, marker.getOperationalPeriodId(), clientTs);
         requireAppOwnFieldMarker(marker, accountId);
 
         return marker;
@@ -382,7 +391,8 @@ public class PhotoService {
         requireMatchingMetadata(photo, request, objectMetadata);
 
         long expectedPhotoVersion = photo.getVersion();
-        photo.attach(clock.instant(), request.getWidth(), request.getHeight());
+        photo.attach(
+                clock.instant(), request.getClientTs(), request.getWidth(), request.getHeight());
         if (photoMapper.attachPendingPhoto(photo, expectedPhotoVersion) != 1) {
             throw conflict();
         }

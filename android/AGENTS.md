@@ -67,7 +67,7 @@ app/src/main/java/com/surimap/
 - 서버 ack 전에는 로컬 원본을 유지한다. 단, 409 `incident_closed`로 거절된 기록만 예외로 삭제한다.
 - WorkManager는 네트워크 복구, retry, purge cleanup을 담당한다.
 - Partial success를 표현하고 성공 항목만 ack 처리한다.
-- 사건 종료 처리에서는 사건 종료 전 미전송 기록을 한 번 flush한다. acked 기록은 purge한다. 409 `incident_closed`로 거절된 기록은 삭제한다. 단, 사건 종료 뒤 남긴 새 기록은 전송하지 않는다.
+- 사건 종료 처리에서는 사건 종료 전 미전송 기록을 한 번 flush한다. acked 기록은 purge한다. 409 `incident_closed`로 거절된 기록은 삭제한다. 단, 사건 종료 뒤 남긴 새 기록은 전송하지 않는다. 기록 시각이 사건 종료 시각 이전이거나 같은 기록은 사건 종료 뒤에도 저장된다. 사건 종료 시각까지 붙인 사진은 사건 종료 뒤에도 업로드하고 첨부 요청을 보낸다.
 
 Outbox 상태와 전이 조건은 `app/src/main/java/com/surimap/core/sync/OutboxStateMachine.kt`와 관련 테스트에서 확인한다.
 

@@ -69,7 +69,7 @@ class OperationalPeriodApiContractTest {
         when(mapper.findActiveByIncident(INCIDENT_ID)).thenReturn(Optional.of(op1()));
         when(mapper.findAllByIncidentOrderBySequence(INCIDENT_ID)).thenReturn(List.of(op1()));
         when(incidentLifecycleGuard.requireOpen(INCIDENT_ID))
-                .thenReturn(new IncidentLifecycleSnapshot(INCIDENT_ID, "OPEN", 1L));
+                .thenReturn(new IncidentLifecycleSnapshot(INCIDENT_ID, "OPEN", 1L, null));
     }
 
     @Test

@@ -41,7 +41,8 @@ data class MarkerCreatePhotoInput(
     val contentType: String?,
     val width: Int? = null,
     val height: Int? = null,
-    val checksumSha256: String? = null
+    val checksumSha256: String? = null,
+    val clientTs: Instant? = null
 )
 
 data class MarkerPhotoUploadUrlInput(
@@ -336,7 +337,8 @@ class MarkerLocalRecorder(
                 contentType = contentType,
                 width = photo.width,
                 height = photo.height,
-                checksumSha256 = photo.checksumSha256?.takeIf(String::isNotBlank)
+                checksumSha256 = photo.checksumSha256?.takeIf(String::isNotBlank),
+                clientTs = photo.clientTs
             )
         }
     }

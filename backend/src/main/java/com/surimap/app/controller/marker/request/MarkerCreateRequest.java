@@ -24,7 +24,7 @@ public class MarkerCreateRequest {
     @NotNull private GeoJsonPoint location;
     private String supportRequestType;
     private String memo;
-    @NotNull private Instant clientTs;
+    private Instant clientTs;
     private Long clockOffsetMs;
 
     @JsonSetter(nulls = Nulls.AS_EMPTY, contentNulls = Nulls.FAIL)

@@ -5,6 +5,7 @@
 <mapper namespace="com.surimap.domain.marker.MarkerAccessMapper">
     <resultMap id="writeAccessData" type="com.surimap.domain.marker.MarkerWriteAccessData">
         <result property="incidentStatus" column="incident_status"/>
+        <result property="incidentClosedAt" column="incident_closed_at"/>
         <result property="currentOpId" column="current_op_id" typeHandler="com.surimap.config.mybatis.UuidTypeHandler"/>
         <result property="activeAssignmentCount" column="active_assignment_count"/>
         <result property="activeIncidentAssignmentCount" column="active_incident_assignment_count"/>
@@ -19,6 +20,10 @@
              FROM incident
              WHERE id = #{incidentId,typeHandler=com.surimap.config.mybatis.UuidTypeHandler}
              LIMIT 1) AS incident_status,
+            (SELECT closed_at
+             FROM incident
+             WHERE id = #{incidentId,typeHandler=com.surimap.config.mybatis.UuidTypeHandler}
+             LIMIT 1) AS incident_closed_at,
             (SELECT id
              FROM operational_period
              WHERE incident_id = #{incidentId,typeHandler=com.surimap.config.mybatis.UuidTypeHandler}
@@ -38,7 +43,7 @@
                     WHERE id = #{opId,typeHandler=com.surimap.config.mybatis.UuidTypeHandler}
                       AND incident_id = #{incidentId,typeHandler=com.surimap.config.mybatis.UuidTypeHandler}
             ) AS requested_op_in_incident,
-            <!-- 현재 수색 차수에서는 진행 중인 근무만 찾는다. 이전 수색 차수에서는 끝난 근무도 찾는다. -->
+            <!-- 현재 수색 차수에서는 진행 중인 근무만 찾는다. 이전 수색 차수나 종료된 사건에서는 끝난 근무도 찾는다. -->
             (SELECT ds.id
              FROM duty_shift ds
              JOIN operational_period op ON op.id = ds.operational_period_id
@@ -46,7 +51,9 @@
              WHERE ds.operational_period_id = #{opId,typeHandler=com.surimap.config.mybatis.UuidTypeHandler}
                AND ia.account_id = #{accountId,typeHandler=com.surimap.config.mybatis.UuidTypeHandler}
                AND ia.revoked_at IS NULL
-               AND (ds.status = 'ACTIVE' OR op.status &lt;&gt; 'ACTIVE')
+               AND (ds.status = 'ACTIVE'
+                    OR op.status &lt;&gt; 'ACTIVE'
+                    OR EXISTS (SELECT 1 FROM incident i WHERE i.id = op.incident_id AND i.status = 'CLOSED'))
              ORDER BY ds.started_at DESC, ds.id ASC
              LIMIT 1) AS duty_shift_id
     </select>

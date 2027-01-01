@@ -238,6 +238,7 @@ public class OperationalPeriodApiService {
                         request.handoverMemo(),
                         actorAccountId,
                         null,
+                        null,
                         ACTIVE,
                         1L,
                         occurredAt,

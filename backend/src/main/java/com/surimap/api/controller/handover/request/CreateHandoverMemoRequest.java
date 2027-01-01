@@ -12,5 +12,5 @@ public record CreateHandoverMemoRequest(
         @NotNull String memoTargetType,
         UUID memoTargetId,
         @NotBlank String content,
-        @NotNull OffsetDateTime clientTs)
+        OffsetDateTime clientTs)
         implements IncidentTargetRequest {}

@@ -8,6 +8,9 @@ import com.surimap.core.database.OutboxEntity
 import com.surimap.core.database.SuriMapDatabase
 import com.surimap.core.network.HttpOutboxSender
 import com.surimap.core.network.SuriMapApiClient
+import com.surimap.core.path.AppendPathBatchCommand
+import com.surimap.core.path.PathPoint
+import com.surimap.core.path.SearchPathRepository
 import com.surimap.feature.marker.data.MarkerLocalRecorder
 import com.surimap.feature.marker.data.MarkerLocation
 import com.surimap.feature.marker.data.MarkerPhotoUploadPayload
@@ -469,6 +472,40 @@ class ClosedIncidentReplayDeletionTest {
         assertFalse(result.hasUnsavedRecords)
     }
 
+    @Test
+    fun lastSendDeliversRecordAndGpsBatchStartedUntilIncidentClose() = runBlocking {
+        // given
+        val context = contextOf("close-recorded-before")
+        val marker = createMarker("marker-at-close", context)
+        val closedAt = Instant.ofEpochMilli(row(marker).clientRequestedAt)
+        val gpsBatch = appendGpsBatch(context, closedAt.minusSeconds(5), closedAt.plusSeconds(5))
+        val sent = mutableListOf<String>()
+        val sender = answeringSender("unused") { row ->
+            sent += row.outboxId
+            SendResult.ACKED
+        }
+
+        // when
+        val result = handleIncidentClosed(sender, context, closedAt = closedAt)
+
+        // then
+        assertEquals(setOf(marker, gpsBatch), sent.toSet())
+        assertFalse(result.hasUnsavedRecords)
+    }
+
+    @Test
+    fun closedIncidentAnswerDeletesWholeGpsBatch() = runBlocking {
+        // given
+        val gpsBatch = appendGpsBatch(CONTEXT, Instant.now(), Instant.now().plusSeconds(5))
+
+        // when
+        replay(httpSender(409, "incident_closed"))
+
+        // then
+        assertNull(database.outboxDao().findById(gpsBatch))
+        assertNull(database.localWriteDraftDao().findById(gpsBatch))
+    }
+
     private suspend fun replay(
         sender: OutboxSender,
         context: MarkerWriteContext = CONTEXT,
@@ -485,7 +522,8 @@ class ClosedIncidentReplayDeletionTest {
     private suspend fun handleIncidentClosed(
         sender: OutboxSender?,
         context: MarkerWriteContext,
-        outboxDao: OutboxDao = database.outboxDao()
+        outboxDao: OutboxDao = database.outboxDao(),
+        closedAt: Instant = Instant.now().plusSeconds(60)
     ): LocalSyncPurgeResult = LocalSyncPurgeHookAdapter(
         outboxDao = outboxDao,
         localWriteDraftDao = database.localWriteDraftDao(),
@@ -494,7 +532,7 @@ class ClosedIncidentReplayDeletionTest {
     ).handleIncidentClosed(
         incidentId = context.incidentId!!,
         policePhoneId = context.policePhoneId!!,
-        closedAt = Instant.now().plusSeconds(60).toString(),
+        closedAt = closedAt.toString(),
         purgeRunId = "purge-run-${context.incidentId}"
     )
 
@@ -544,6 +582,25 @@ class ClosedIncidentReplayDeletionTest {
                 )
         return (result as MarkerWriteResult.Enqueued).outboxId
     }
+
+    private suspend fun appendGpsBatch(context: MarkerWriteContext, vararg pointTimes: Instant): String =
+        SearchPathRepository(syncClient = RoomSyncClient(database)).appendPathBatch(
+            AppendPathBatchCommand(
+                operationId = "operation-gps-${context.incidentId}",
+                incidentId = context.incidentId!!,
+                opId = context.opId!!,
+                accountId = context.accountId!!,
+                searchPathId = "search-path-1",
+                policePhoneId = context.policePhoneId!!,
+                idempotencyKey = "idem-gps-${context.incidentId}",
+                sequence = 1_000,
+                points = pointTimes.mapIndexed { index, clientTs ->
+                    PathPoint(pointId = "point-$index", lon = 126.9134, lat = 35.1631, clientTs = clientTs)
+                },
+                clockOffsetMs = 0L,
+                clockSyncedAt = Instant.now()
+            )
+        ).outboxId
 
     private suspend fun savePhoto(
         purpose: MarkerPhotoUploadPurpose,

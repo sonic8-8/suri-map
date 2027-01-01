@@ -17,6 +17,8 @@ public class DutyShift {
     private UUID endedByAccountId;
     private Instant startedAt;
     private Instant endedAt;
+    private Instant startedClientTs;
+    private Instant endedClientTs;
     private long version;
     private Instant createdAt;
     private Instant updatedAt;
@@ -33,6 +35,8 @@ public class DutyShift {
             UUID endedByAccountId,
             Instant startedAt,
             Instant endedAt,
+            Instant startedClientTs,
+            Instant endedClientTs,
             long version,
             Instant createdAt,
             Instant updatedAt) {
@@ -45,6 +49,8 @@ public class DutyShift {
         this.endedByAccountId = endedByAccountId;
         this.startedAt = startedAt;
         this.endedAt = endedAt;
+        this.startedClientTs = startedClientTs;
+        this.endedClientTs = endedClientTs;
         this.version = version;
         this.createdAt = createdAt;
         this.updatedAt = updatedAt;
@@ -107,6 +113,10 @@ public class DutyShift {
         return "ENDED".equals(status);
     }
 
+    public boolean hasEndRecordBefore(Instant clientTs) {
+        return endedClientTs != null && endedClientTs.isBefore(clientTs);
+    }
+
     public void setStatus(String status) {
         this.status = status;
     }
@@ -141,6 +151,22 @@ public class DutyShift {
 
     public void setEndedAt(Instant endedAt) {
         this.endedAt = endedAt;
+    }
+
+    public Instant getStartedClientTs() {
+        return startedClientTs;
+    }
+
+    public void setStartedClientTs(Instant startedClientTs) {
+        this.startedClientTs = startedClientTs;
+    }
+
+    public Instant getEndedClientTs() {
+        return endedClientTs;
+    }
+
+    public void setEndedClientTs(Instant endedClientTs) {
+        this.endedClientTs = endedClientTs;
     }
 
     public long getVersion() {

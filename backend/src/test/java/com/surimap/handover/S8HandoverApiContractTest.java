@@ -112,13 +112,20 @@ class S8HandoverApiContractTest {
         when(operationalPeriodMapper.findActiveByIncident(INCIDENT_ID))
                 .thenReturn(Optional.of(op()));
         when(incidentLifecycleGuard.requireOpen(INCIDENT_ID))
-                .thenReturn(new IncidentLifecycleSnapshot(INCIDENT_ID, "OPEN", 1L));
+                .thenReturn(new IncidentLifecycleSnapshot(INCIDENT_ID, "OPEN", 1L, null));
+        when(incidentLifecycleGuard.requireOpenOrRecordedBeforeClose(eq(INCIDENT_ID), any()))
+                .thenReturn(new IncidentLifecycleSnapshot(INCIDENT_ID, "OPEN", 1L, null));
         when(dutyShiftMapper.findActiveAssignmentId(INCIDENT_ID, ACCOUNT_ID))
                 .thenReturn(Optional.of(INCIDENT_ASSIGNMENT_ID));
         when(dutyShiftMapper.findActiveAssignmentId(INCIDENT_ID, OTHER_ACCOUNT_ID))
                 .thenReturn(Optional.of(OTHER_INCIDENT_ASSIGNMENT_ID));
         when(dutyShiftMapper.findById(DUTY_SHIFT_ID)).thenReturn(Optional.of(activeDutyShift()));
-        when(dutyShiftMapper.end(any(UUID.class), any(UUID.class), any(Instant.class), anyLong()))
+        when(dutyShiftMapper.end(
+                        any(UUID.class),
+                        any(UUID.class),
+                        any(Instant.class),
+                        any(Instant.class),
+                        anyLong()))
                 .thenReturn(1);
         when(dutyShiftMapper.findByFilters(INCIDENT_ID, OP_ID, null, "ACTIVE"))
                 .thenReturn(List.of(activeDutyShift()));
@@ -269,7 +276,13 @@ class S8HandoverApiContractTest {
                 .andExpect(jsonPath("$.version", is(2)))
                 .andExpect(jsonPath("$.endedAt", notNullValue()));
 
-        verify(dutyShiftMapper).end(eq(DUTY_SHIFT_ID), eq(ACCOUNT_ID), any(Instant.class), eq(2L));
+        verify(dutyShiftMapper)
+                .end(
+                        eq(DUTY_SHIFT_ID),
+                        eq(ACCOUNT_ID),
+                        any(Instant.class),
+                        any(Instant.class),
+                        eq(2L));
         verify(searchHistorySummaryGenerationJob)
                 .enqueueForDutyShiftEnd(
                         org.mockito.ArgumentMatchers.<DutyShift>argThat(
@@ -311,7 +324,13 @@ class S8HandoverApiContractTest {
                 .andExpect(jsonPath("$.status", is("ENDED")))
                 .andExpect(jsonPath("$.version", is(2)));
 
-        verify(dutyShiftMapper).end(eq(DUTY_SHIFT_ID), eq(ACCOUNT_ID), any(Instant.class), eq(2L));
+        verify(dutyShiftMapper)
+                .end(
+                        eq(DUTY_SHIFT_ID),
+                        eq(ACCOUNT_ID),
+                        any(Instant.class),
+                        any(Instant.class),
+                        eq(2L));
     }
 
     @Test
@@ -344,7 +363,12 @@ class S8HandoverApiContractTest {
                 .andExpect(jsonPath("$.error", is("write_conflict")));
 
         verify(dutyShiftMapper, never())
-                .end(any(UUID.class), any(UUID.class), any(Instant.class), anyLong());
+                .end(
+                        any(UUID.class),
+                        any(UUID.class),
+                        any(Instant.class),
+                        any(Instant.class),
+                        anyLong());
         verify(searchHistorySummaryGenerationJob, never())
                 .enqueueForDutyShiftEnd(any(DutyShift.class), any(UUID.class));
     }
@@ -538,6 +562,8 @@ class S8HandoverApiContractTest {
                         ACCOUNT_ID,
                         null,
                         NOW,
+                        null,
+                        null,
                         null,
                         1L,
                         NOW,
