@@ -9,7 +9,7 @@ import com.surimap.common.auth.AccountType;
 import com.surimap.common.auth.Channel;
 import com.surimap.common.auth.OrganizationType;
 import com.surimap.common.auth.Role;
-import com.surimap.common.auth.SuriMapAuthentication;
+import com.surimap.global.auth.SuriMapPrincipal;
 import com.surimap.maparea.support.PostGisIntegrationTestSupport;
 import java.sql.Timestamp;
 import java.time.Instant;
@@ -246,7 +246,7 @@ class MarkerNotificationRecipientApiTest extends PostGisIntegrationTestSupport {
                 .header("Idempotency-Key", "idem-" + UUID.randomUUID())
                 .header("X-PolicePhone-Id", policePhoneId.toString());
         TestSecurityContextHolder.setAuthentication(
-                new SuriMapAuthentication(
+                new SuriMapPrincipal(
                         accountId.toString(),
                         AccountType.TEAM,
                         OrganizationType.MISSING_TEAM,

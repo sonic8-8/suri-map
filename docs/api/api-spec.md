@@ -251,6 +251,7 @@ Field validation 상세 노출 여부는 아직 확정하지 않는다. 아래 �
 - Request for geometry/memo update: `opId?`, `geometry`, optional `memo`, `expectedVersion`, `clientTs`
 - Response: `200 {id, incidentId?, opId?, areaLevel?, colorToken, status, historyCount?, version, geometry?}`
 - Errors: `invalid_geometry`, `overall_search_area_required`, `channel_not_allowed`, `role_denied`, `incident_access_denied`, `team_not_assigned`, `incident_closed`, `idempotency_mismatch`, `write_conflict`
+- Note (2027-01-01 #89): 없는 수색 구역이면 `403 incident_access_denied`가 돌아온다. 전에는 `409 write_conflict`였다.
 - Note (2026-12-18 #81): 수색 구역 수정 요청에서는 도형과 변경 메모만 바꾼다. 요청 본문에 옛 `nextStatus` 필드를 함께 보내도 거절되지 않고 무시되어 `200` 응답이 돌아온다. 수색 구역 상태는 분할 요청에서만 바뀐다. `/state`와 `/status` endpoint는 canonical에서 제외한다.
 
 #### POST `/api/search-areas/{searchAreaId}/split`
@@ -261,7 +262,8 @@ Field validation 상세 노출 여부는 아직 확정하지 않는다. 아래 �
 - Idempotency-Key: yes
 - Request: `opId`, `children`, `expectedVersion`, `clientTs`, optional `memo`
 - Response: `200 {parentAreaId, parent, createdAreaIds, children}`
-- Errors: `invalid_geometry`, `overall_search_area_required`, `area_state_conflict`, `channel_not_allowed`, `role_denied`, `incident_access_denied`, `team_not_assigned`, `incident_closed`, `idempotency_mismatch`, `write_conflict`
+- Errors: `invalid_geometry`, `overall_search_area_required`, `channel_not_allowed`, `role_denied`, `incident_access_denied`, `team_not_assigned`, `incident_closed`, `idempotency_mismatch`, `write_conflict`
+- Note (2027-01-01 #89): 없는 수색 구역이면 `403 incident_access_denied`가 돌아온다. 전에는 `409 write_conflict`였다. 전체 수색 구역을 분할할 때 `opId`가 같은 사건의 수색 차수가 아니면 `409 write_conflict`가 돌아온다. `area_state_conflict`는 분할에서 나오지 않고 수색 구역 생성에서만 나온다.
 
 #### POST `/api/search-areas/{searchAreaId}/assignments`
 
@@ -272,6 +274,7 @@ Field validation 상세 노출 여부는 아직 확정하지 않는다. 아래 �
 - Request: `opId`, assignee account list, `clientTs`
 - Response: `201 {assignmentIds, searchAreaId, opId, version}`
 - Errors: use S2 write-common errors: `channel_not_allowed`, `role_denied`, `incident_access_denied`, `team_not_assigned`, `incident_closed`, `idempotency_mismatch`, `write_conflict`
+- Note (2027-01-01 #89): 없는 수색 구역이면 `403 incident_access_denied`가 돌아온다. 전에는 `409 write_conflict`였다.
 
 ### 4.4 Search Path
 
@@ -350,6 +353,7 @@ Field validation 상세 노출 여부는 아직 확정하지 않는다. 아래 �
 - Response: `200 {incidentId, boardResponseVersion, serverTs, activeOpId, selectedOpIds, slots, sourceVersions, geometryHash, sourceHashes, slotSources, lastSseSequence}`
 - `lastSseSequence`: number. The incident's last committed SSE sequence, or `0` when the incident has no events. It is read before the board source data is read, so every change whose event has a sequence at or below this value is in this response. An event above this sequence may still be for a change already in this response; in that case the board is reloaded once more. The value is per incident and means the same for any `opIds` and `includeSlots`. It does not change the meaning of `boardResponseVersion` or `sinceVersion`.
 - Errors: `channel_not_allowed`, `incident_access_denied`, `team_not_assigned`
+- Note (2027-01-01 #89): 다른 사건의 수색 차수 ID를 `opIds`에 넣어도 오류는 나지 않는다. 응답에는 요청한 사건의 수색 구역만 나온다. `selectedOpIds`에는 요청한 값이 그대로 나온다.
 - Note: `gone_refetch_required` is emitted by the event stream replay path; clients recover by reloading this full board snapshot and replacing the requested slot state. The web map update connection is then reopened with that response's `lastSseSequence` as `Last-Event-ID`.
 
 #### GET `/api/incidents/{incidentId}/events`

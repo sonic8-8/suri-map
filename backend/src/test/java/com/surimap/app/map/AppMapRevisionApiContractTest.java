@@ -14,7 +14,7 @@ import com.surimap.app.service.map.response.AppMapRevisionServiceResponse;
 import com.surimap.app.service.map.response.AppMapRevisionServiceResponse.SourceRevision;
 import com.surimap.common.auth.Channel;
 import com.surimap.common.auth.Role;
-import com.surimap.common.auth.guard.IncidentAccessPort;
+import com.surimap.global.auth.IncidentAccessPort;
 import com.surimap.retention.purge.LocationAccessRecorder;
 import com.surimap.support.auth.WithMockAccount;
 import java.nio.file.Files;
@@ -88,7 +88,7 @@ class AppMapRevisionApiContractTest {
                 .andExpect(jsonPath("$.sources[0].revision").value("1:1:1000:incident"))
                 .andExpect(jsonPath("$.sources[1].source").value("search_paths"));
 
-        verify(incidentAccessPort).checkAccess(any());
+        verify(incidentAccessPort).checkAccess(any(), eq(INCIDENT_ID));
         verify(service).revisions(INCIDENT_ID, OP_ID, ACCOUNT_ID);
         verify(locationAccessRecorder)
                 .record(

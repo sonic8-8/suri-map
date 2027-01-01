@@ -17,9 +17,9 @@ import com.surimap.api.service.sse.ServerSentEventSubscriptionService;
 import com.surimap.common.auth.AccountType;
 import com.surimap.common.auth.Channel;
 import com.surimap.common.auth.OrganizationType;
-import com.surimap.common.auth.SuriMapAuthentication;
 import com.surimap.config.SecurityConfig;
 import com.surimap.config.ServerSentEventConfig;
+import com.surimap.global.auth.SuriMapPrincipal;
 import com.surimap.global.event.EventPublishRequest;
 import jakarta.servlet.AsyncContext;
 import jakarta.servlet.DispatcherType;
@@ -588,7 +588,7 @@ class ServerSentEventStreamTest {
         OidcIdentityAuthenticationConverter authenticationConverter() {
             return (jwt, channel, phone) ->
                     Optional.of(
-                            new SuriMapAuthentication(
+                            new SuriMapPrincipal(
                                     UUID.randomUUID().toString(),
                                     AccountType.COMMAND,
                                     OrganizationType.MISSING_TEAM,

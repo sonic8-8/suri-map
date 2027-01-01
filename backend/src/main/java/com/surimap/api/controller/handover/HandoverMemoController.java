@@ -6,8 +6,9 @@ import com.surimap.api.controller.handover.response.HandoverMemoResponse;
 import com.surimap.api.service.handover.HandoverMemoApiService;
 import com.surimap.common.auth.Channel;
 import com.surimap.common.auth.RequireChannel;
-import com.surimap.common.auth.RequireIncidentAccess;
-import com.surimap.common.auth.SuriMapAuthentication;
+import com.surimap.global.auth.IncidentIdSource;
+import com.surimap.global.auth.RequireIncidentAccess;
+import com.surimap.global.auth.SuriMapPrincipal;
 import jakarta.validation.Valid;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
@@ -31,7 +32,7 @@ public class HandoverMemoController {
 
     @PostMapping("/api/handover-memos")
     @RequireChannel({Channel.APP, Channel.WEB})
-    @RequireIncidentAccess
+    @RequireIncidentAccess(IncidentIdSource.BODY)
     public ResponseEntity<HandoverMemoResponse> create(
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             @Valid @RequestBody CreateHandoverMemoRequest request) {
@@ -41,7 +42,7 @@ public class HandoverMemoController {
 
     @GetMapping("/api/handover-memos")
     @RequireChannel({Channel.APP, Channel.WEB})
-    @RequireIncidentAccess
+    @RequireIncidentAccess(IncidentIdSource.QUERY)
     public ResponseEntity<HandoverMemoListResponse> list(
             @RequestParam UUID incidentId,
             @RequestParam(required = false) UUID opId,
@@ -52,7 +53,7 @@ public class HandoverMemoController {
 
     private UUID actorAccountId() {
         var authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (authentication instanceof SuriMapAuthentication suriMapAuthentication) {
+        if (authentication instanceof SuriMapPrincipal suriMapAuthentication) {
             try {
                 return UUID.fromString(suriMapAuthentication.getAccountId());
             } catch (IllegalArgumentException ignored) {
@@ -64,7 +65,7 @@ public class HandoverMemoController {
 
     private Channel channel() {
         var authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (authentication instanceof SuriMapAuthentication suriMapAuthentication) {
+        if (authentication instanceof SuriMapPrincipal suriMapAuthentication) {
             return suriMapAuthentication.getChannel();
         }
         return null;

@@ -5,9 +5,10 @@ import com.surimap.api.controller.opcomparison.response.OpComparisonResponse;
 import com.surimap.api.service.opcomparison.OpComparisonApiService;
 import com.surimap.common.auth.Channel;
 import com.surimap.common.auth.RequireChannel;
-import com.surimap.common.auth.RequireIncidentAccess;
 import com.surimap.common.auth.RequireRole;
-import com.surimap.common.auth.SuriMapAuthentication;
+import com.surimap.global.auth.IncidentIdSource;
+import com.surimap.global.auth.RequireIncidentAccess;
+import com.surimap.global.auth.SuriMapPrincipal;
 import jakarta.validation.Valid;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
@@ -30,7 +31,7 @@ public class OpComparisonController {
     @PostMapping("/api/operational-periods/comparisons")
     @RequireChannel(Channel.WEB)
     @RequireRole
-    @RequireIncidentAccess
+    @RequireIncidentAccess(IncidentIdSource.BODY)
     public ResponseEntity<OpComparisonResponse> create(
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             @Valid @RequestBody CreateOpComparisonRequest request) {
@@ -40,7 +41,7 @@ public class OpComparisonController {
 
     private UUID actorAccountId() {
         var authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (authentication instanceof SuriMapAuthentication suriMapAuthentication) {
+        if (authentication instanceof SuriMapPrincipal suriMapAuthentication) {
             try {
                 return UUID.fromString(suriMapAuthentication.getAccountId());
             } catch (IllegalArgumentException ignored) {

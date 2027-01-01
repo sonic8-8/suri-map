@@ -9,7 +9,7 @@ import com.surimap.common.auth.AccountType;
 import com.surimap.common.auth.Channel;
 import com.surimap.common.auth.OrganizationType;
 import com.surimap.common.auth.Role;
-import com.surimap.common.auth.SuriMapAuthentication;
+import com.surimap.global.auth.SuriMapPrincipal;
 import com.surimap.maparea.support.PostGisIntegrationTestSupport;
 import java.util.List;
 import java.util.UUID;
@@ -205,7 +205,7 @@ class AppSearchPathWriteConflictApiTest extends PostGisIntegrationTestSupport {
 
         // when: 실종팀 지휘관이 다른 사건을 종료한다.
         TestSecurityContextHolder.setAuthentication(
-                new SuriMapAuthentication(
+                new SuriMapPrincipal(
                         "63000000-0000-0000-0000-000000002621",
                         AccountType.TEAM,
                         OrganizationType.MISSING_TEAM,
@@ -346,7 +346,7 @@ class AppSearchPathWriteConflictApiTest extends PostGisIntegrationTestSupport {
             MockHttpServletRequestBuilder request, String idempotencyKey, String body)
             throws Exception {
         TestSecurityContextHolder.setAuthentication(
-                new SuriMapAuthentication(
+                new SuriMapPrincipal(
                         ACCOUNT_ID.toString(),
                         AccountType.PATROL_CAR,
                         OrganizationType.POLICE_SUBSTATION,

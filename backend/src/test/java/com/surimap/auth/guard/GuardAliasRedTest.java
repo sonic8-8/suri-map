@@ -9,11 +9,12 @@ import com.surimap.common.auth.AccountType;
 import com.surimap.common.auth.Channel;
 import com.surimap.common.auth.OrganizationType;
 import com.surimap.common.auth.RequireChannel;
-import com.surimap.common.auth.RequireIncidentAccess;
 import com.surimap.common.auth.RequirePolicePhone;
 import com.surimap.common.auth.RequireRole;
 import com.surimap.common.auth.Role;
 import com.surimap.config.SecurityConfig;
+import com.surimap.global.auth.IncidentIdSource;
+import com.surimap.global.auth.RequireIncidentAccess;
 import com.surimap.support.auth.GuardPortTestStubs;
 import com.surimap.support.auth.WithMockAccount;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -504,7 +505,7 @@ class GuardAliasRedTest {
 
         /** incident-read: account must be in incident_assignment. */
         @PostMapping("/api/guard-harness/incident-read")
-        @RequireIncidentAccess
+        @RequireIncidentAccess(IncidentIdSource.QUERY)
         ResponseEntity<Void> incidentRead() {
             writeCounter.incrementAndGet();
             return ResponseEntity.ok().build();

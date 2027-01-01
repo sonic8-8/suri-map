@@ -1,7 +1,7 @@
 package com.surimap.app.controller.photo;
 
 import com.surimap.app.service.photo.PhotoRequestContext;
-import com.surimap.global.auth.SuriMapAuthentication;
+import com.surimap.global.auth.FieldWriteContext;
 import com.surimap.global.auth.SuriMapAuthenticationResolver;
 import com.surimap.global.error.BusinessException;
 import com.surimap.global.error.ErrorCode;
@@ -22,8 +22,7 @@ public class PhotoRequestContextResolver {
         requireIdempotencyKey(idempotencyKey);
         requireAuthorization(authorization);
 
-        SuriMapAuthentication authentication =
-                authenticationResolver.resolve(authorization, channel);
+        FieldWriteContext authentication = authenticationResolver.resolve(authorization, channel);
         requireAppChannel(authentication.channel());
 
         return new PhotoRequestContext(authentication, idempotencyKey);

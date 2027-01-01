@@ -10,7 +10,7 @@ import com.surimap.api.service.searcharea.SearchAreaApiService;
 import com.surimap.common.auth.AccountType;
 import com.surimap.common.auth.Channel;
 import com.surimap.common.auth.OrganizationType;
-import com.surimap.common.auth.SuriMapAuthentication;
+import com.surimap.global.auth.SuriMapPrincipal;
 import com.surimap.maparea.query.SearchAreaAssignmentQuery;
 import com.surimap.maparea.query.SearchAreaAssignmentRow;
 import com.surimap.maparea.support.PostGisIntegrationTestSupport;
@@ -455,7 +455,7 @@ class SearchAreaAssignmentPersistenceRedTest extends PostGisIntegrationTestSuppo
     private static void authenticateAs(UUID accountId) {
         SecurityContextHolder.getContext()
                 .setAuthentication(
-                        new SuriMapAuthentication(
+                        new SuriMapPrincipal(
                                 accountId.toString(),
                                 AccountType.COMMAND,
                                 OrganizationType.POLICE_SUBSTATION,

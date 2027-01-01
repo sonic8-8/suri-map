@@ -5,8 +5,8 @@
 ## 원본을 바꾸지 않는 조회
 
 - 상황판은 사건·구역·경로·마커·업무폰·오프라인 패키지·차수·인수인계 정보를 모아 보여준다. 차수 비교, 필터, 단순 지도, 현재 계정·이동 유형 강조는 표시만 바꾼다. 원본 좌표·상태·버전을 수정하거나 다음 수색 구역·누락·위험도를 자동 판단하지 않는다. 마커 수정·삭제는 해당 기능의 API를 호출한다.
-- [Controller](../../backend/src/main/java/com/surimap/api/controller/board/IncidentBoardController.java)는 `/api/incidents/{incidentId}/board`에서 웹 채널, 사건 접근, 위치 조회 기록을 요구한다. [조회 서비스](../../backend/src/main/java/com/surimap/api/service/board/IncidentBoardQueryService.java) → [데이터 수집](../../backend/src/main/java/com/surimap/api/service/board/DefaultIncidentBoardSourceRowCollector.java) → [응답 조립](../../backend/src/main/java/com/surimap/api/service/board/BoardAssembler.java) 순서다. 애노테이션 선언만으로 사건별 권한 검사까지 완료됐다고 판단하지 않으며 [인증의 차이](authentication.md)를 함께 확인한다.
-- `opIds`·`includeSlots`로 조회 범위를 지정한다. `sinceVersion`은 상황판 전체 응답의 이전 버전이지 각 원본 행의 증분 조회 기준이 아니다. 현재 수집기는 이 값으로 원본 행을 걸러내지 않는다. 서로 다른 원본의 버전을 하나의 순번처럼 비교하지 않는다.
+- [Controller](../../backend/src/main/java/com/surimap/api/controller/board/IncidentBoardController.java)는 `/api/incidents/{incidentId}/board`에서 웹 채널, 사건 접근, 위치 조회 기록을 요구한다. [조회 서비스](../../backend/src/main/java/com/surimap/api/service/board/IncidentBoardQueryService.java) → [데이터 수집](../../backend/src/main/java/com/surimap/api/service/board/DefaultIncidentBoardSourceRowCollector.java) → [응답 조립](../../backend/src/main/java/com/surimap/api/service/board/BoardAssembler.java) 순서다. 2027-01-01 #89부터 공통 가드에서 경로의 사건 ID로 사건 권한을 확인한다. 상황판 조회 Service에는 사건 권한을 따로 확인하는 코드가 없다.
+- `opIds`와 `includeSlots`로 조회 범위를 지정한다. 다른 사건의 수색 차수 ID를 `opIds`에 넣어도 오류는 나지 않는다. 응답에는 요청한 사건의 수색 구역만 나온다. `selectedOpIds`에는 요청한 값이 그대로 나온다. `sinceVersion`은 상황판 전체 응답의 이전 버전이지 각 원본 행의 증분 조회 기준이 아니다. 현재 수집기는 이 값으로 원본 행을 걸러내지 않는다. 서로 다른 원본의 버전을 하나의 순번처럼 비교하지 않는다.
 
 ## 경로 변경분 조회 설계
 

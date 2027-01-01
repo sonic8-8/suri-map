@@ -3,7 +3,7 @@ package com.surimap.app.controller.marker.request;
 import com.fasterxml.jackson.annotation.JsonSetter;
 import com.fasterxml.jackson.annotation.Nulls;
 import com.surimap.app.service.marker.request.MarkerCreateServiceRequest;
-import com.surimap.global.auth.SuriMapAuthentication;
+import com.surimap.global.auth.FieldWriteContext;
 import com.surimap.global.geometry.GeoJsonPoint;
 import jakarta.validation.constraints.NotNull;
 import java.time.Instant;
@@ -55,7 +55,7 @@ public class MarkerCreateRequest {
     }
 
     public MarkerCreateServiceRequest toServiceRequest(
-            SuriMapAuthentication authentication, String idempotencyKey) {
+            FieldWriteContext authentication, String idempotencyKey) {
         return MarkerCreateServiceRequest.builder()
                 .id(id)
                 .incidentId(incidentId)

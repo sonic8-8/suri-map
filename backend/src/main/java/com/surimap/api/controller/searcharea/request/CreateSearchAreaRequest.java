@@ -1,5 +1,6 @@
 package com.surimap.api.controller.searcharea.request;
 
+import com.surimap.global.auth.IncidentTargetRequest;
 import com.surimap.maparea.geometry.geojson.GeoJsonPolygon;
 import jakarta.validation.constraints.NotNull;
 import java.time.OffsetDateTime;
@@ -11,4 +12,5 @@ public record CreateSearchAreaRequest(
         @NotNull String areaLevel,
         @NotNull GeoJsonPolygon geometry,
         String memo,
-        @NotNull OffsetDateTime clientTs) {}
+        @NotNull OffsetDateTime clientTs)
+        implements IncidentTargetRequest {}

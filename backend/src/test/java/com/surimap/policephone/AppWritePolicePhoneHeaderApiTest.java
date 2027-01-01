@@ -13,7 +13,7 @@ import com.surimap.common.auth.AccountType;
 import com.surimap.common.auth.Channel;
 import com.surimap.common.auth.OrganizationType;
 import com.surimap.common.auth.Role;
-import com.surimap.common.auth.SuriMapAuthentication;
+import com.surimap.global.auth.SuriMapPrincipal;
 import com.surimap.maparea.support.PostGisIntegrationTestSupport;
 import java.sql.Timestamp;
 import java.time.Instant;
@@ -531,8 +531,8 @@ class AppWritePolicePhoneHeaderApiTest extends PostGisIntegrationTestSupport {
         return mockMvc.perform(request);
     }
 
-    private static SuriMapAuthentication appAuthentication(UUID accountId, String policePhoneId) {
-        return new SuriMapAuthentication(
+    private static SuriMapPrincipal appAuthentication(UUID accountId, String policePhoneId) {
+        return new SuriMapPrincipal(
                 accountId.toString(),
                 AccountType.TEAM,
                 OrganizationType.MISSING_TEAM,

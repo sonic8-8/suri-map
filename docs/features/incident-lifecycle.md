@@ -16,7 +16,7 @@
 
 - **기존 요구**: 실종팀 인계·지원 부대 추가 시 기존 참여 계정과 OP1의 경로·마커·메모를 보존한다. 외부 계정 코드는 내부 계정 UUID로 변환한다. 개인·공유 계정의 세부 선택은 [PRD의 계정·권한 미정 항목](../prd.md#사건상황판)과 함께 확인하며, 옛 팀 계정 가정을 현재 구현 기준으로 자동 채택하지 않는다.
 - **현재 차이**: [배정 반영 Service](../../backend/src/main/java/com/surimap/incident/service/IncidentAssignmentImportService.java)와 [SQL](../../backend/src/main/resources/mapper/incident/IncidentMapper.xml)은 활성 배정이 없는 계정만 추가한다. 기존 배정의 역할 변경이나 철회는 처리하지 않으므로, 원문의 포괄적인 “배정 갱신”과 구분한다. 종료된 사건의 비어 있지 않은 배정 변경은 거부한다.
-- **조회 범위의 차이**: [조회 Service](../../backend/src/main/java/com/surimap/incident/service/IncidentReadQueryService.java)는 일반 계정에는 계정별 배정, 웹 지휘 계정에는 조직 **종류** 기준 조회를 사용한다. 개별 조직 ID 기준이 아니다. [공용 접근 검사](../../backend/src/main/java/com/surimap/incident/service/IncidentAssignmentAccessGuard.java)는 해당 계정의 활성 배정이 하나라도 있는지만 확인하므로, 조회·종료 등 각 호출부의 사건별 권한 검사를 함께 확인한다. “배정된 사건만 접근”이라는 기존 요구의 충족 여부를 애너테이션 존재만으로 판단하지 않는다.
+- **조회 범위의 차이**: [조회 Service](../../backend/src/main/java/com/surimap/incident/service/IncidentReadQueryService.java)는 일반 계정에는 계정별 배정, 웹 지휘 계정에는 조직 **종류** 기준 조회를 사용한다. 개별 조직 ID 기준이 아니다. 2027-01-01 #89부터 [공용 접근 검사](../../backend/src/main/java/com/surimap/incident/service/IncidentAssignmentAccessGuard.java)에서 요청한 사건의 사건 권한을 확인한다. 사건 권한의 기준은 `IncidentAccessService`에 있다. “배정된 사건만 접근”이라는 기존 요구의 충족 여부를 애너테이션 존재만으로 판단하지 않는다.
 - 목록은 현재 `OPEN` 사건만 조회하며 종료된 상세는 별도로 제공한다. 원문 목록의 `OPEN/CLOSED` 필터 설명과 소비 화면의 기대를 후속 작업에서 맞춘다.
 
 ## 배정 알림과 수신자

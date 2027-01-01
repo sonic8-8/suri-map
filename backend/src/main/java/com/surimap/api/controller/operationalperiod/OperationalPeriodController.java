@@ -6,9 +6,10 @@ import com.surimap.api.controller.operationalperiod.response.OperationalPeriodRe
 import com.surimap.api.service.operationalperiod.OperationalPeriodApiService;
 import com.surimap.common.auth.Channel;
 import com.surimap.common.auth.RequireChannel;
-import com.surimap.common.auth.RequireIncidentAccess;
 import com.surimap.common.auth.RequireRole;
-import com.surimap.common.auth.SuriMapAuthentication;
+import com.surimap.global.auth.IncidentIdSource;
+import com.surimap.global.auth.RequireIncidentAccess;
+import com.surimap.global.auth.SuriMapPrincipal;
 import jakarta.validation.Valid;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
@@ -33,7 +34,7 @@ public class OperationalPeriodController {
     @PostMapping("/api/operational-periods")
     @RequireChannel(Channel.WEB)
     @RequireRole
-    @RequireIncidentAccess
+    @RequireIncidentAccess(IncidentIdSource.BODY)
     public ResponseEntity<OperationalPeriodResponse> create(
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             @Valid @RequestBody CreateOperationalPeriodRequest request) {
@@ -45,14 +46,14 @@ public class OperationalPeriodController {
 
     @GetMapping("/api/incidents/{incidentId}/operational-periods")
     @RequireChannel({Channel.APP, Channel.WEB})
-    @RequireIncidentAccess
+    @RequireIncidentAccess(IncidentIdSource.PATH)
     public ResponseEntity<OperationalPeriodListResponse> list(@PathVariable UUID incidentId) {
         return ResponseEntity.ok(operationalPeriodApiService.list(incidentId));
     }
 
     private UUID actorAccountId() {
         var authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (authentication instanceof SuriMapAuthentication suriMapAuthentication) {
+        if (authentication instanceof SuriMapPrincipal suriMapAuthentication) {
             try {
                 return UUID.fromString(suriMapAuthentication.getAccountId());
             } catch (IllegalArgumentException ignored) {

@@ -18,8 +18,8 @@ import com.surimap.common.auth.AccountType;
 import com.surimap.common.auth.Channel;
 import com.surimap.common.auth.OrganizationType;
 import com.surimap.common.auth.Role;
-import com.surimap.common.auth.guard.IncidentAccessPort;
 import com.surimap.common.auth.guard.TeamNotAssignedException;
+import com.surimap.global.auth.IncidentAccessPort;
 import com.surimap.incident.repository.IncidentMapper;
 import com.surimap.retention.purge.LocationAccessRecorder;
 import com.surimap.support.auth.WithMockAccount;
@@ -145,7 +145,9 @@ class IncidentBoardApiContractTest {
             roles = Role.MISSING_TEAM_COMMANDER)
     @DisplayName("WEB board API keeps incident assignment guard")
     void webWithoutIncidentAssignmentCannotReadIncidentBoard() throws Exception {
-        doThrow(new TeamNotAssignedException()).when(incidentAccessPort).checkAccess(any());
+        doThrow(new TeamNotAssignedException())
+                .when(incidentAccessPort)
+                .checkAccess(any(), eq(INCIDENT_ID));
 
         mockMvc.perform(get("/api/incidents/{incidentId}/board", INCIDENT_ID))
                 .andExpect(status().isForbidden())

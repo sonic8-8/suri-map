@@ -4,7 +4,8 @@ import com.surimap.api.controller.handover.response.HandoverTimelineResponse;
 import com.surimap.api.service.handover.HandoverTimelineApiService;
 import com.surimap.common.auth.Channel;
 import com.surimap.common.auth.RequireChannel;
-import com.surimap.common.auth.RequireIncidentAccess;
+import com.surimap.global.auth.IncidentIdSource;
+import com.surimap.global.auth.RequireIncidentAccess;
 import java.time.Instant;
 import java.util.UUID;
 import org.springframework.http.ResponseEntity;
@@ -24,7 +25,7 @@ public class HandoverTimelineController {
 
     @GetMapping("/api/operational-periods/{operationalPeriodId}/handover-timeline")
     @RequireChannel({Channel.APP, Channel.WEB})
-    @RequireIncidentAccess
+    @RequireIncidentAccess(IncidentIdSource.QUERY)
     public ResponseEntity<HandoverTimelineResponse> get(
             @PathVariable UUID operationalPeriodId,
             @RequestParam UUID incidentId,

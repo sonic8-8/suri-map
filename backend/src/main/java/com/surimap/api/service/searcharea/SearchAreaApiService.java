@@ -9,7 +9,7 @@ import com.surimap.api.controller.searcharea.response.SearchAreaCollectionRespon
 import com.surimap.api.controller.searcharea.response.SearchAreaReadResponse;
 import com.surimap.api.controller.searcharea.response.SearchAreaResponse;
 import com.surimap.api.controller.searcharea.response.SearchAreaSplitResponse;
-import com.surimap.common.auth.SuriMapAuthentication;
+import com.surimap.global.auth.SuriMapPrincipal;
 import com.surimap.global.event.EventPublishRequest;
 import com.surimap.global.event.EventPublisher;
 import com.surimap.maparea.SearchAreaAssignmentMapper;
@@ -905,7 +905,14 @@ public class SearchAreaApiService implements SearchAreaQuery {
 
         SearchAreaReadRecord parent = parentOptional.orElseThrow();
         boolean overallParent = OVERALL.equals(parent.areaLevel());
-        if (!overallParent && !Objects.equals(parent.operationalPeriodId(), request.opId())) {
+        boolean splitAllowedInRequestedOp =
+                overallParent
+                        ? operationalPeriodMapper
+                                .findAllByIncidentOrderBySequence(parent.incidentId())
+                                .stream()
+                                .anyMatch(op -> op.getId().equals(request.opId()))
+                        : Objects.equals(parent.operationalPeriodId(), request.opId());
+        if (!splitAllowedInRequestedOp) {
             throw SearchAreaApiException.writeConflict();
         }
         if (request.expectedVersion() == null || parent.version() != request.expectedVersion()) {
@@ -1332,7 +1339,7 @@ public class SearchAreaApiService implements SearchAreaQuery {
 
     private Optional<UUID> actorAccountId() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (authentication instanceof SuriMapAuthentication suriMapAuthentication) {
+        if (authentication instanceof SuriMapPrincipal suriMapAuthentication) {
             try {
                 return Optional.of(UUID.fromString(suriMapAuthentication.getAccountId()));
             } catch (IllegalArgumentException ignored) {

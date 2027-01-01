@@ -4,7 +4,8 @@ import com.surimap.api.controller.summary.response.SearchHistorySummaryListRespo
 import com.surimap.api.service.summary.SearchHistorySummaryApiService;
 import com.surimap.common.auth.Channel;
 import com.surimap.common.auth.RequireChannel;
-import com.surimap.common.auth.RequireIncidentAccess;
+import com.surimap.global.auth.IncidentIdSource;
+import com.surimap.global.auth.RequireIncidentAccess;
 import java.util.UUID;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -23,7 +24,7 @@ public class SearchHistorySummaryController {
 
     @GetMapping("/api/operational-periods/{operationalPeriodId}/search-history-summaries")
     @RequireChannel({Channel.APP, Channel.WEB})
-    @RequireIncidentAccess
+    @RequireIncidentAccess(IncidentIdSource.QUERY)
     public ResponseEntity<SearchHistorySummaryListResponse> list(
             @PathVariable UUID operationalPeriodId,
             @RequestParam UUID incidentId,

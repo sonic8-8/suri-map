@@ -1,6 +1,6 @@
 package com.surimap.account.security;
 
-import com.surimap.common.auth.SuriMapAuthentication;
+import com.surimap.global.auth.SuriMapPrincipal;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -86,7 +86,7 @@ public class OidcBearerAuthenticationFilter extends OncePerRequestFilter {
         return accessToken.chars().filter(character -> character == '.').count() == 2;
     }
 
-    private Optional<SuriMapAuthentication> authenticate(
+    private Optional<SuriMapPrincipal> authenticate(
             String accessToken, String channelHeader, String policePhoneHeader) {
         try {
             return authenticationConverter.convert(

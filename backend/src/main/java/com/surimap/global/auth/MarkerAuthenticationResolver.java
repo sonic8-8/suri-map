@@ -13,27 +13,25 @@ public class MarkerAuthenticationResolver {
         this.authenticationResolver = authenticationResolver;
     }
 
-    public SuriMapAuthentication resolveForAppWrite(
+    public FieldWriteContext resolveForAppWrite(
             String authorization, String channel, String idempotencyKey) {
         requireAppChannel(channel);
         requireIdempotencyKey(idempotencyKey);
         requireAuthorization(authorization);
 
-        SuriMapAuthentication authentication =
-                authenticationResolver.resolve(authorization, channel);
+        FieldWriteContext authentication = authenticationResolver.resolve(authorization, channel);
         requireMatchingChannel(authentication, channel);
 
         return authentication;
     }
 
-    public SuriMapAuthentication resolveForAppOrWebWrite(
+    public FieldWriteContext resolveForAppOrWebWrite(
             String authorization, String channel, String idempotencyKey) {
         requireAppOrWebChannel(channel);
         requireIdempotencyKey(idempotencyKey);
         requireAuthorization(authorization);
 
-        SuriMapAuthentication authentication =
-                authenticationResolver.resolve(authorization, channel);
+        FieldWriteContext authentication = authenticationResolver.resolve(authorization, channel);
         requireMatchingChannel(authentication, channel);
 
         return authentication;
@@ -67,7 +65,7 @@ public class MarkerAuthenticationResolver {
         throw new BusinessException(ErrorCode.INCIDENT_ACCESS_DENIED);
     }
 
-    private void requireMatchingChannel(SuriMapAuthentication authentication, String channel) {
+    private void requireMatchingChannel(FieldWriteContext authentication, String channel) {
         if (channel.equals(authentication.channel())) {
             return;
         }

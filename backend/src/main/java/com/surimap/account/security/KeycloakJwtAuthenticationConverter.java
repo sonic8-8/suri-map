@@ -4,7 +4,7 @@ import com.surimap.common.auth.AccountType;
 import com.surimap.common.auth.Channel;
 import com.surimap.common.auth.OrganizationType;
 import com.surimap.common.auth.Role;
-import com.surimap.common.auth.SuriMapAuthentication;
+import com.surimap.global.auth.SuriMapPrincipal;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -16,7 +16,7 @@ import org.springframework.stereotype.Component;
 public class KeycloakJwtAuthenticationConverter implements OidcIdentityAuthenticationConverter {
 
     @Override
-    public Optional<SuriMapAuthentication> convert(
+    public Optional<SuriMapPrincipal> convert(
             Jwt jwt, String channelHeader, String policePhoneHeader) {
         Optional<Channel> channel = parseEnum(Channel.class, channelHeader);
         Optional<String> accountId = requiredString(jwt, "accountId");
@@ -40,7 +40,7 @@ public class KeycloakJwtAuthenticationConverter implements OidcIdentityAuthentic
                         .toList();
 
         return Optional.of(
-                new SuriMapAuthentication(
+                new SuriMapPrincipal(
                         accountId.orElseThrow(),
                         accountType.orElseThrow(),
                         organizationType.orElseThrow(),

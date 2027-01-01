@@ -2,7 +2,7 @@ package com.surimap.config;
 
 import com.surimap.account.security.OidcBearerAuthenticationFilter;
 import com.surimap.account.security.OidcIdentityAuthenticationConverter;
-import com.surimap.common.auth.SuriMapAuthentication;
+import com.surimap.global.auth.SuriMapPrincipal;
 import jakarta.servlet.DispatcherType;
 import java.util.Arrays;
 import java.util.List;
@@ -133,6 +133,6 @@ public class SecurityConfig {
             Supplier<Authentication> authentication, RequestAuthorizationContext context) {
         var current = authentication.get();
         return new AuthorizationDecision(
-                current instanceof SuriMapAuthentication && current.isAuthenticated());
+                current instanceof SuriMapPrincipal && current.isAuthenticated());
     }
 }

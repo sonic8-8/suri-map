@@ -1,6 +1,6 @@
 package com.surimap.api.service.path.request;
 
-import com.surimap.common.auth.SuriMapAuthentication;
+import com.surimap.global.auth.SuriMapPrincipal;
 import java.util.List;
 import java.util.UUID;
 import lombok.AllArgsConstructor;
@@ -14,7 +14,7 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class SearchPathPageServiceRequest {
     private UUID incidentId;
-    private SuriMapAuthentication authentication;
+    private SuriMapPrincipal authentication;
     private List<UUID> opIds;
     private List<PathProgress> paths;
     private UUID nextSearchPathId;

@@ -23,7 +23,7 @@ import com.surimap.domain.marker.MarkerSource;
 import com.surimap.domain.marker.MarkerStatus;
 import com.surimap.domain.marker.MarkerSupportRequestType;
 import com.surimap.domain.marker.MarkerType;
-import com.surimap.global.auth.SuriMapAuthentication;
+import com.surimap.global.auth.FieldWriteContext;
 import com.surimap.global.error.BusinessException;
 import com.surimap.global.error.ErrorCode;
 import com.surimap.global.geometry.GeoJsonPoint;
@@ -66,7 +66,7 @@ class MarkerServiceTest extends PostGisIntegrationTestSupport {
     @Autowired private MarkerService markerService;
     @Autowired private MarkerMapper markerMapper;
     @Autowired private ObjectMapper objectMapper;
-    private SuriMapAuthentication mutationAuthentication;
+    private FieldWriteContext mutationAuthentication;
     private static final UUID MUTATION_MARKER_ID =
             UUID.fromString("55555555-5555-5555-5555-555555550072");
     private static final UUID MUTATION_INCIDENT_ID = MarkerGeometryFixtures.INCIDENT_ID;
@@ -383,7 +383,7 @@ class MarkerServiceTest extends PostGisIntegrationTestSupport {
         // given: 웹에서 현장 마커를 변경하도록 요청한다.
         jdbcTemplate.update("DELETE FROM marker WHERE id = ?", MUTATION_MARKER_ID);
         insertMarker(MarkerSource.APP);
-        SuriMapAuthentication requestAuthentication =
+        FieldWriteContext requestAuthentication =
                 createAuthentication("WEB", ASSIGNED_POLICE_PHONE_ID);
 
         // when & then: 실제 DB의 마커 출처로 수정과 삭제 권한을 판단한다.
@@ -560,8 +560,7 @@ class MarkerServiceTest extends PostGisIntegrationTestSupport {
         // given: 웹에서 처리한 수정 응답이 있고, 같은 요청 키를 가진 앱 인증이 있다.
         prepareMarkerMutation();
         markerService.update(updateRequest());
-        SuriMapAuthentication appAuthentication =
-                createAuthentication("APP", ASSIGNED_POLICE_PHONE_ID);
+        FieldWriteContext appAuthentication = createAuthentication("APP", ASSIGNED_POLICE_PHONE_ID);
 
         // when & then: 저장된 응답을 반환하기 전에 서비스의 채널 경계를 검사한다.
         assertThatThrownBy(
@@ -621,8 +620,8 @@ class MarkerServiceTest extends PostGisIntegrationTestSupport {
         insertMarker(MarkerSource.MOCK_SEED);
     }
 
-    private SuriMapAuthentication createAuthentication(String channel, UUID policePhoneId) {
-        return new SuriMapAuthentication(PRECINCT_TEAM_ID, channel, policePhoneId);
+    private FieldWriteContext createAuthentication(String channel, UUID policePhoneId) {
+        return new FieldWriteContext(PRECINCT_TEAM_ID, channel, policePhoneId);
     }
 
     private MarkerUpdateServiceRequest updateRequest() {

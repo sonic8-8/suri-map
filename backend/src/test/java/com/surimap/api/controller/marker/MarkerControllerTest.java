@@ -31,14 +31,14 @@ import com.surimap.app.service.marker.AppMarkerService;
 import com.surimap.common.auth.Channel;
 import com.surimap.common.auth.Role;
 import com.surimap.common.auth.guard.IncidentAccessDeniedException;
-import com.surimap.common.auth.guard.IncidentAccessPort;
 import com.surimap.config.ClockConfig;
 import com.surimap.config.GuardConfig;
 import com.surimap.domain.marker.MarkerSource;
 import com.surimap.domain.marker.MarkerStatus;
 import com.surimap.domain.marker.MarkerType;
+import com.surimap.global.auth.FieldWriteContext;
+import com.surimap.global.auth.IncidentAccessPort;
 import com.surimap.global.auth.MarkerAuthenticationResolver;
-import com.surimap.global.auth.SuriMapAuthentication;
 import com.surimap.global.auth.SuriMapAuthenticationResolver;
 import com.surimap.global.error.BusinessException;
 import com.surimap.global.error.ErrorCode;
@@ -109,9 +109,9 @@ class MarkerControllerTest {
     @BeforeEach
     void setUp() {
         when(authenticationResolver.resolve(AUTHORIZATION, "APP"))
-                .thenReturn(new SuriMapAuthentication(ACCOUNT_ID, "APP", POLICE_PHONE_ID));
+                .thenReturn(new FieldWriteContext(ACCOUNT_ID, "APP", POLICE_PHONE_ID));
         when(authenticationResolver.resolve(AUTHORIZATION, "WEB"))
-                .thenReturn(new SuriMapAuthentication(ACCOUNT_ID, "WEB", null));
+                .thenReturn(new FieldWriteContext(ACCOUNT_ID, "WEB", null));
     }
 
     @Test
@@ -171,7 +171,7 @@ class MarkerControllerTest {
     void changeMarker_appPrincipalWithWebHeader_rejectsBeforeCallingService() throws Exception {
         // given: 헤더만 WEB으로 바꿔도 인증된 계정의 채널은 APP이다.
         when(authenticationResolver.resolve(AUTHORIZATION, "WEB"))
-                .thenReturn(new SuriMapAuthentication(ACCOUNT_ID, "APP", POLICE_PHONE_ID));
+                .thenReturn(new FieldWriteContext(ACCOUNT_ID, "APP", POLICE_PHONE_ID));
 
         // when & then: 웹 Controller로 라우팅되더라도 인증 채널 불일치를 거부한다.
         for (MockHttpServletRequestBuilder request :
@@ -297,7 +297,7 @@ class MarkerControllerTest {
                 .containsExactly("126.913400", "35.163100");
 
         // then: 사건 접근 권한을 확인하고 요청자의 위치 조회 기록을 남긴다.
-        verify(incidentAccessPort).checkAccess(any());
+        verify(incidentAccessPort).checkAccess(any(), eq(INCIDENT_ID));
         verify(markerService).list(INCIDENT_ID, OP_ID, "CLUE", null);
         verify(locationAccessRecorder)
                 .record(
@@ -329,7 +329,7 @@ class MarkerControllerTest {
                 .andExpect(jsonPath("$.markers").isEmpty());
 
         // then: 사건 접근 권한을 확인하고 업무폰 정보 없이 웹 조회를 기록한다.
-        verify(incidentAccessPort).checkAccess(any());
+        verify(incidentAccessPort).checkAccess(any(), eq(INCIDENT_ID));
         verify(locationAccessRecorder)
                 .record(
                         eq(READ_ACCOUNT_ID),
@@ -344,7 +344,9 @@ class MarkerControllerTest {
     @DisplayName("사건 접근 권한이 없으면, 마커를 조회하거나 위치 조회 기록을 남기지 않고 거부한다")
     void listMarkers_incidentAccessDenied_rejectsBeforeCallingService() throws Exception {
         // given: 요청자에게 해당 사건의 접근 권한이 없다.
-        doThrow(new IncidentAccessDeniedException()).when(incidentAccessPort).checkAccess(any());
+        doThrow(new IncidentAccessDeniedException())
+                .when(incidentAccessPort)
+                .checkAccess(any(), eq(INCIDENT_ID));
 
         // when & then: 서비스 조회 전에 기존 권한 오류로 거부한다.
         mockMvc.perform(get("/api/markers").param("incidentId", INCIDENT_ID.toString()))
@@ -382,7 +384,7 @@ class MarkerControllerTest {
                         .markerId(MARKER_ID)
                         .version(2L)
                         .reason("board cleanup")
-                        .authentication(new SuriMapAuthentication(ACCOUNT_ID, "WEB", null))
+                        .authentication(new FieldWriteContext(ACCOUNT_ID, "WEB", null))
                         .idempotencyKey("idem-marker-delete-001")
                         .build();
         MarkerMutationServiceResponse serviceResponse =
@@ -430,7 +432,7 @@ class MarkerControllerTest {
                                                 new BigDecimal("35.163400"))))
                         .memo("S3-2 detail panel memo")
                         .type("NOTE")
-                        .authentication(new SuriMapAuthentication(ACCOUNT_ID, "WEB", null))
+                        .authentication(new FieldWriteContext(ACCOUNT_ID, "WEB", null))
                         .idempotencyKey("idem-marker-update-001")
                         .build();
         MarkerMutationServiceResponse serviceResponse =

@@ -2,8 +2,8 @@ package com.surimap.incident.service;
 
 import com.surimap.common.auth.AccountType;
 import com.surimap.common.auth.Channel;
-import com.surimap.common.auth.SuriMapAuthentication;
 import com.surimap.common.auth.guard.IncidentAccessDeniedException;
+import com.surimap.global.auth.SuriMapPrincipal;
 import com.surimap.incident.repository.IncidentReadMapper;
 import com.surimap.incident.repository.IncidentReadRows.AssignmentRow;
 import com.surimap.incident.repository.IncidentReadRows.DetailRow;
@@ -31,12 +31,12 @@ public class IncidentReadQueryService {
     }
 
     @Transactional(readOnly = true)
-    public ListResult findActiveIncidents(SuriMapAuthentication auth, String status) {
+    public ListResult findActiveIncidents(SuriMapPrincipal auth, String status) {
         return new ListResult(activeListRows(auth, status).stream().map(this::toListItem).toList());
     }
 
     @Transactional(readOnly = true)
-    public Optional<Detail> findIncidentDetail(UUID incidentId, SuriMapAuthentication auth) {
+    public Optional<Detail> findIncidentDetail(UUID incidentId, SuriMapPrincipal auth) {
         var detail =
                 webCommandScope(auth)
                         ? incidentReadMapper.findActiveDetailByIncidentIdAndOrganizationType(
@@ -65,7 +65,7 @@ public class IncidentReadQueryService {
         return Optional.empty();
     }
 
-    private java.util.List<ListRow> activeListRows(SuriMapAuthentication auth, String status) {
+    private java.util.List<ListRow> activeListRows(SuriMapPrincipal auth, String status) {
         if (webCommandScope(auth)) {
             return incidentReadMapper.findActiveListByOrganizationType(
                     auth.getOrganizationType().name(), status);
@@ -74,7 +74,7 @@ public class IncidentReadQueryService {
                 UUID.fromString(auth.getAccountId()), status);
     }
 
-    private boolean webCommandScope(SuriMapAuthentication auth) {
+    private boolean webCommandScope(SuriMapPrincipal auth) {
         return auth.getChannel() == Channel.WEB && auth.getAccountType() == AccountType.COMMAND;
     }
 

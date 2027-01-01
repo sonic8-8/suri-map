@@ -25,9 +25,9 @@ import com.surimap.common.auth.AccountType;
 import com.surimap.common.auth.Channel;
 import com.surimap.common.auth.OrganizationType;
 import com.surimap.common.auth.Role;
-import com.surimap.common.auth.SuriMapAuthentication;
 import com.surimap.common.health.HealthController;
 import com.surimap.config.SecurityConfig;
+import com.surimap.global.auth.SuriMapPrincipal;
 import com.surimap.support.auth.WithMockAccount;
 import jakarta.servlet.DispatcherType;
 import java.net.InetSocketAddress;
@@ -574,7 +574,7 @@ class SecurityConfigTest {
 
         @GetMapping("/api/auth-harness/context")
         AuthenticationResponse context(Authentication authentication) {
-            var auth = (SuriMapAuthentication) authentication;
+            var auth = (SuriMapPrincipal) authentication;
             return new AuthenticationResponse(
                     auth.getAccountId(),
                     auth.getAccountType(),
@@ -586,7 +586,7 @@ class SecurityConfigTest {
 
         @GetMapping("/api/auth-harness/field-command")
         @PreAuthorize(
-                "authentication instanceof T(com.surimap.common.auth.SuriMapAuthentication) "
+                "authentication instanceof T(com.surimap.global.auth.SuriMapPrincipal) "
                         + "and authentication.channel == T(com.surimap.common.auth.Channel).WEB "
                         + "and authentication.accountType == T(com.surimap.common.auth.AccountType).COMMAND "
                         + "and authentication.organizationType == "

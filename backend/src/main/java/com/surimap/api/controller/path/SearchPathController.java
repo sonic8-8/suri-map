@@ -3,7 +3,7 @@ package com.surimap.api.controller.path;
 import com.surimap.api.controller.path.response.SearchPathQueryResponse;
 import com.surimap.api.service.path.SearchPathService;
 import com.surimap.api.service.path.request.SearchPathQueryServiceRequest;
-import com.surimap.common.auth.SuriMapAuthentication;
+import com.surimap.global.auth.SuriMapPrincipal;
 import com.surimap.global.error.BusinessException;
 import com.surimap.global.error.ErrorCode;
 import com.surimap.retention.purge.RecordLocationAccess;
@@ -40,9 +40,9 @@ public class SearchPathController {
                                         .build())));
     }
 
-    private SuriMapAuthentication currentAuthentication() {
+    private SuriMapPrincipal currentAuthentication() {
         if (SecurityContextHolder.getContext().getAuthentication()
-                instanceof SuriMapAuthentication authentication) {
+                instanceof SuriMapPrincipal authentication) {
             return authentication;
         }
         throw new BusinessException(ErrorCode.CHANNEL_NOT_ALLOWED);

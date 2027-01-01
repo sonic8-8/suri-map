@@ -2,8 +2,9 @@ package com.surimap.api.controller.sse;
 
 import com.surimap.api.service.sse.ServerSentEventSubscriptionService;
 import com.surimap.common.auth.Channel;
-import com.surimap.common.auth.RequireIncidentAccess;
-import com.surimap.common.auth.SuriMapAuthentication;
+import com.surimap.global.auth.IncidentIdSource;
+import com.surimap.global.auth.RequireIncidentAccess;
+import com.surimap.global.auth.SuriMapPrincipal;
 import com.surimap.global.sse.ServerSentEventStream;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -43,7 +44,7 @@ public class ServerSentEventController {
     @GetMapping(
             value = "/api/incidents/{incidentId}/events",
             produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    @RequireIncidentAccess
+    @RequireIncidentAccess(IncidentIdSource.PATH)
     public Object subscribeToIncidentEvents(
             @PathVariable UUID incidentId,
             @RequestHeader(value = "Last-Event-ID", required = false) String lastEventId,
@@ -57,9 +58,9 @@ public class ServerSentEventController {
                 streamService.openIncidentStream(incidentId, lastEventId), request, response);
     }
 
-    private SuriMapAuthentication currentWebAuthenticationOrNull() {
+    private SuriMapPrincipal currentWebAuthenticationOrNull() {
         if (SecurityContextHolder.getContext().getAuthentication()
-                        instanceof SuriMapAuthentication authentication
+                        instanceof SuriMapPrincipal authentication
                 && authentication.getChannel() == Channel.WEB) {
             return authentication;
         }

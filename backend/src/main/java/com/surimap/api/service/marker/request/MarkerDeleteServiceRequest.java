@@ -2,7 +2,7 @@ package com.surimap.api.service.marker.request;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;
-import com.surimap.global.auth.SuriMapAuthentication;
+import com.surimap.global.auth.FieldWriteContext;
 import java.util.UUID;
 import lombok.Builder;
 import lombok.Getter;
@@ -15,7 +15,7 @@ public class MarkerDeleteServiceRequest {
 
     // URL의 마커 ID, 인증 정보, 요청 키는 JSON 본문 비교에서 제외한다.
     @JsonIgnore private UUID markerId;
-    @JsonIgnore private SuriMapAuthentication authentication;
+    @JsonIgnore private FieldWriteContext authentication;
     @JsonIgnore private String idempotencyKey;
     private Long version;
     private String reason;
@@ -23,7 +23,7 @@ public class MarkerDeleteServiceRequest {
     @Builder(toBuilder = true)
     private MarkerDeleteServiceRequest(
             UUID markerId,
-            SuriMapAuthentication authentication,
+            FieldWriteContext authentication,
             String idempotencyKey,
             Long version,
             String reason) {

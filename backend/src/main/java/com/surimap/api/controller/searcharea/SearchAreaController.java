@@ -11,8 +11,9 @@ import com.surimap.api.controller.searcharea.response.SearchAreaSplitResponse;
 import com.surimap.api.service.searcharea.SearchAreaApiService;
 import com.surimap.common.auth.Channel;
 import com.surimap.common.auth.RequireChannel;
-import com.surimap.common.auth.RequireIncidentAccess;
 import com.surimap.common.auth.RequireRole;
+import com.surimap.global.auth.IncidentIdSource;
+import com.surimap.global.auth.RequireIncidentAccess;
 import jakarta.validation.Valid;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
@@ -40,7 +41,7 @@ public class SearchAreaController {
     @PostMapping
     @RequireChannel(Channel.WEB)
     @RequireRole
-    @RequireIncidentAccess
+    @RequireIncidentAccess(IncidentIdSource.BODY)
     public ResponseEntity<SearchAreaResponse> create(
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             @Valid @RequestBody CreateSearchAreaRequest request) {
@@ -50,7 +51,7 @@ public class SearchAreaController {
 
     @GetMapping
     @RequireChannel({Channel.APP, Channel.WEB})
-    @RequireIncidentAccess
+    @RequireIncidentAccess(IncidentIdSource.QUERY)
     public ResponseEntity<SearchAreaReadResponse> list(
             @RequestParam UUID incidentId,
             @RequestParam(required = false) UUID opId,
@@ -62,7 +63,7 @@ public class SearchAreaController {
     @PatchMapping("/{searchAreaId}")
     @RequireChannel(Channel.WEB)
     @RequireRole
-    @RequireIncidentAccess
+    @RequireIncidentAccess(IncidentIdSource.SEARCH_AREA_IN_PATH)
     public ResponseEntity<SearchAreaResponse> patch(
             @PathVariable UUID searchAreaId,
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
@@ -73,7 +74,7 @@ public class SearchAreaController {
     @PostMapping("/{searchAreaId}/split")
     @RequireChannel(Channel.WEB)
     @RequireRole
-    @RequireIncidentAccess
+    @RequireIncidentAccess(IncidentIdSource.SEARCH_AREA_IN_PATH)
     public ResponseEntity<SearchAreaSplitResponse> split(
             @PathVariable UUID searchAreaId,
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
@@ -84,7 +85,7 @@ public class SearchAreaController {
     @PostMapping("/{searchAreaId}/assignments")
     @RequireChannel(Channel.WEB)
     @RequireRole
-    @RequireIncidentAccess
+    @RequireIncidentAccess(IncidentIdSource.SEARCH_AREA_IN_PATH)
     public ResponseEntity<SearchAreaAssignmentResponse> assign(
             @PathVariable UUID searchAreaId,
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,

@@ -6,7 +6,7 @@ import com.surimap.common.auth.AccountType;
 import com.surimap.common.auth.Channel;
 import com.surimap.common.auth.OrganizationType;
 import com.surimap.common.auth.Role;
-import com.surimap.common.auth.SuriMapAuthentication;
+import com.surimap.global.auth.SuriMapPrincipal;
 import com.surimap.support.auth.WithMockAccount;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -29,8 +29,8 @@ class WithMockAccountFixtureContractTest {
     void withMockAccount_maps_harness_login_codes_to_uuid_account_ids() {
         var authentication = SecurityContextHolder.getContext().getAuthentication();
 
-        assertThat(authentication).isInstanceOf(SuriMapAuthentication.class);
-        var suriMapAuthentication = (SuriMapAuthentication) authentication;
+        assertThat(authentication).isInstanceOf(SuriMapPrincipal.class);
+        var suriMapAuthentication = (SuriMapPrincipal) authentication;
         assertThat(suriMapAuthentication.getAccountId())
                 .isEqualTo(AccountIdentityCatalog.PRECINCT_TEAM_ID.toString());
         assertThat(suriMapAuthentication.getPolicePhoneId()).isEqualTo("dev-precinct-phone-01");
@@ -54,7 +54,7 @@ class WithMockAccountFixtureContractTest {
     @DisplayName("missing team commander fixture carries both commander authorities")
     void missing_team_commander_fixture_carries_both_commander_authorities() {
         var authentication =
-                (SuriMapAuthentication) SecurityContextHolder.getContext().getAuthentication();
+                (SuriMapPrincipal) SecurityContextHolder.getContext().getAuthentication();
 
         assertThat(authentication.getAccountId())
                 .isEqualTo(AccountIdentityCatalog.ALPHA_COMMANDER_ID.toString());

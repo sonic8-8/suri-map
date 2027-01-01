@@ -4,8 +4,9 @@ import com.surimap.api.controller.incident.request.CloseIncidentRequest;
 import com.surimap.api.controller.incident.response.CloseIncidentResponse;
 import com.surimap.common.auth.Channel;
 import com.surimap.common.auth.RequireChannel;
-import com.surimap.common.auth.RequireIncidentAccess;
 import com.surimap.common.auth.RequireRole;
+import com.surimap.global.auth.IncidentIdSource;
+import com.surimap.global.auth.RequireIncidentAccess;
 import com.surimap.incident.service.IncidentCloseCommand;
 import com.surimap.incident.service.IncidentCloseService;
 import jakarta.validation.Valid;
@@ -32,7 +33,7 @@ public class IncidentCloseController {
     @PostMapping("/{incidentId}/close")
     @RequireChannel({Channel.WEB})
     @RequireRole
-    @RequireIncidentAccess
+    @RequireIncidentAccess(IncidentIdSource.PATH)
     public ResponseEntity<CloseIncidentResponse> closeIncident(
             @PathVariable UUID incidentId,
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,

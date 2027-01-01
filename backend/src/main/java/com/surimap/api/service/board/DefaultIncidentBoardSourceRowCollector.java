@@ -225,6 +225,7 @@ public class DefaultIncidentBoardSourceRowCollector implements IncidentBoardSour
                             Map<UUID, List<SearchAreaAssignmentRow>> assignmentsByAreaId =
                                     assignmentsByAreaId(List.of(opId));
                             areaRows.stream()
+                                    .filter(row -> context.incidentId().equals(row.incidentId()))
                                     .filter(row -> !"OVERALL".equals(row.areaLevel()))
                                     .map(
                                             row ->

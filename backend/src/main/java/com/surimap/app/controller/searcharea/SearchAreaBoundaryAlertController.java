@@ -7,7 +7,7 @@ import com.surimap.app.service.searcharea.SearchAreaBoundaryAlertException;
 import com.surimap.common.auth.Channel;
 import com.surimap.common.auth.RequireChannel;
 import com.surimap.common.auth.RequirePolicePhone;
-import com.surimap.common.auth.SuriMapAuthentication;
+import com.surimap.global.auth.SuriMapPrincipal;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -63,7 +63,7 @@ public class SearchAreaBoundaryAlertController {
 
     private UUID currentAppAccountId(UUID policePhoneId) {
         var current = SecurityContextHolder.getContext().getAuthentication();
-        if (current instanceof SuriMapAuthentication authentication) {
+        if (current instanceof SuriMapPrincipal authentication) {
             if (authentication.getChannel() != Channel.APP) {
                 throw new SearchAreaBoundaryAlertException("channel_not_allowed");
             }
@@ -73,8 +73,7 @@ public class SearchAreaBoundaryAlertController {
         throw new SearchAreaBoundaryAlertException("channel_not_allowed");
     }
 
-    private void validatePolicePhoneBinding(
-            UUID policePhoneId, SuriMapAuthentication authentication) {
+    private void validatePolicePhoneBinding(UUID policePhoneId, SuriMapPrincipal authentication) {
         try {
             if (policePhoneId.equals(UUID.fromString(authentication.getPolicePhoneId()))) {
                 return;

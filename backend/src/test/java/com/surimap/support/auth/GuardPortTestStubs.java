@@ -1,10 +1,11 @@
 package com.surimap.support.auth;
 
 import com.surimap.common.auth.OrganizationType;
-import com.surimap.common.auth.SuriMapAuthentication;
 import com.surimap.common.auth.guard.IncidentAccessDeniedException;
-import com.surimap.common.auth.guard.IncidentAccessPort;
 import com.surimap.common.auth.guard.TeamNotAssignedException;
+import com.surimap.global.auth.IncidentAccessPort;
+import com.surimap.global.auth.SuriMapPrincipal;
+import java.util.UUID;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -48,7 +49,13 @@ public class GuardPortTestStubs {
                 "00000000-0000-0000-0000-000000000098";
 
         @Override
-        public void checkAccess(SuriMapAuthentication auth) {
+        public void checkIncidentAccessBySearchArea(
+                SuriMapPrincipal auth, UUID searchAreaIdOrNull) {
+            checkAccess(auth, null);
+        }
+
+        @Override
+        public void checkAccess(SuriMapPrincipal auth, UUID incidentIdOrNull) {
             if (auth.getOrganizationType() != OrganizationType.MISSING_TEAM) {
                 throw new IncidentAccessDeniedException();
             }

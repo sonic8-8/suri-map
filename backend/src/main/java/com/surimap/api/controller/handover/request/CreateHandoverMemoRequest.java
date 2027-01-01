@@ -1,5 +1,6 @@
 package com.surimap.api.controller.handover.request;
 
+import com.surimap.global.auth.IncidentTargetRequest;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import java.time.OffsetDateTime;
@@ -11,4 +12,5 @@ public record CreateHandoverMemoRequest(
         @NotNull String memoTargetType,
         UUID memoTargetId,
         @NotBlank String content,
-        @NotNull OffsetDateTime clientTs) {}
+        @NotNull OffsetDateTime clientTs)
+        implements IncidentTargetRequest {}

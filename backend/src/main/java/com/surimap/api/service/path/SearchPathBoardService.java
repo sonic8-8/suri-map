@@ -7,7 +7,6 @@ import com.surimap.api.service.path.response.SearchPathPageServiceResponse.Path;
 import com.surimap.api.service.path.response.SearchPathPageServiceResponse.Segment;
 import com.surimap.common.auth.AccountType;
 import com.surimap.common.auth.Channel;
-import com.surimap.common.auth.SuriMapAuthentication;
 import com.surimap.domain.path.SearchPath;
 import com.surimap.domain.path.SearchPathBoardPointRanges;
 import com.surimap.domain.path.SearchPathBoardPointRun;
@@ -16,6 +15,7 @@ import com.surimap.domain.path.SearchPathBoardSegmentTime;
 import com.surimap.domain.path.SearchPathMapper;
 import com.surimap.domain.path.SearchPathSegment;
 import com.surimap.domain.path.validation.GpsPointValidationCriteria;
+import com.surimap.global.auth.SuriMapPrincipal;
 import com.surimap.global.error.BusinessException;
 import com.surimap.global.error.ErrorCode;
 import com.surimap.incident.repository.IncidentReadMapper;
@@ -102,7 +102,7 @@ public class SearchPathBoardService {
                 || request.getAuthentication().getChannel() != Channel.WEB) {
             throw new BusinessException(ErrorCode.CHANNEL_NOT_ALLOWED);
         }
-        SuriMapAuthentication authentication = request.getAuthentication();
+        SuriMapPrincipal authentication = request.getAuthentication();
         UUID incidentId = request.getIncidentId();
         boolean commandAccount = authentication.getAccountType() == AccountType.COMMAND;
         boolean active;

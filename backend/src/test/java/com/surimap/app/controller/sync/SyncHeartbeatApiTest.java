@@ -16,7 +16,7 @@ import com.surimap.common.auth.AccountType;
 import com.surimap.common.auth.Channel;
 import com.surimap.common.auth.OrganizationType;
 import com.surimap.common.auth.Role;
-import com.surimap.common.auth.SuriMapAuthentication;
+import com.surimap.global.auth.SuriMapPrincipal;
 import com.surimap.global.sse.ServerSentEventConnectionRegistry;
 import com.surimap.global.sse.ServerSentEventMessage;
 import com.surimap.maparea.support.PostGisIntegrationTestSupport;
@@ -325,8 +325,8 @@ class SyncHeartbeatApiTest extends PostGisIntegrationTestSupport {
     }
 
     // 한 테스트에서 앱 계정과 지휘 계정을 번갈아 쓰므로, 요청마다 인증 정보를 직접 넣는다.
-    private ResultActions performAs(
-            SuriMapAuthentication auth, MockHttpServletRequestBuilder request) throws Exception {
+    private ResultActions performAs(SuriMapPrincipal auth, MockHttpServletRequestBuilder request)
+            throws Exception {
         SecurityContextHolder.getContext().setAuthentication(auth);
         try {
             return mockMvc.perform(request);
@@ -335,8 +335,8 @@ class SyncHeartbeatApiTest extends PostGisIntegrationTestSupport {
         }
     }
 
-    private static SuriMapAuthentication appAccount(String accountId, String policePhoneId) {
-        return new SuriMapAuthentication(
+    private static SuriMapPrincipal appAccount(String accountId, String policePhoneId) {
+        return new SuriMapPrincipal(
                 accountId,
                 AccountType.TEAM,
                 OrganizationType.POLICE_SUBSTATION,
@@ -345,8 +345,8 @@ class SyncHeartbeatApiTest extends PostGisIntegrationTestSupport {
                 List.of(new SimpleGrantedAuthority(Role.MEMBER.name())));
     }
 
-    private static SuriMapAuthentication commander() {
-        return new SuriMapAuthentication(
+    private static SuriMapPrincipal commander() {
+        return new SuriMapPrincipal(
                 COMMANDER,
                 AccountType.COMMAND,
                 OrganizationType.POLICE_SUBSTATION,

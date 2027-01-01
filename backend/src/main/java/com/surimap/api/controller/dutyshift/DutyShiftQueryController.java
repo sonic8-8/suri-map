@@ -4,7 +4,8 @@ import com.surimap.api.controller.dutyshift.response.DutyShiftListResponse;
 import com.surimap.api.service.dutyshift.DutyShiftQueryService;
 import com.surimap.common.auth.Channel;
 import com.surimap.common.auth.RequireChannel;
-import com.surimap.common.auth.RequireIncidentAccess;
+import com.surimap.global.auth.IncidentIdSource;
+import com.surimap.global.auth.RequireIncidentAccess;
 import java.util.UUID;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -22,7 +23,7 @@ public class DutyShiftQueryController {
 
     @GetMapping("/api/duty-shifts")
     @RequireChannel({Channel.APP, Channel.WEB})
-    @RequireIncidentAccess
+    @RequireIncidentAccess(IncidentIdSource.QUERY)
     public ResponseEntity<DutyShiftListResponse> list(
             @RequestParam UUID incidentId,
             @RequestParam(required = false) UUID opId,

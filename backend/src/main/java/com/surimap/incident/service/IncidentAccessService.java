@@ -2,7 +2,7 @@ package com.surimap.incident.service;
 
 import com.surimap.common.auth.AccountType;
 import com.surimap.common.auth.Channel;
-import com.surimap.common.auth.SuriMapAuthentication;
+import com.surimap.global.auth.SuriMapPrincipal;
 import com.surimap.global.error.BusinessException;
 import com.surimap.global.error.ErrorCode;
 import com.surimap.incident.repository.IncidentReadMapper;
@@ -21,7 +21,7 @@ public class IncidentAccessService {
 
     // 사건 권한의 범위는 사건 조회와 같다. 사건 권한은 배정으로 정해지므로 종료된 사건에도 같은 기준이 적용된다.
     // 사건 권한이 있을 때 반환값은 사건이 열려 있는지(OPEN)다. 쓰기 요청에서 이 값이 거짓이면 incident_closed로 거절된다.
-    public boolean requireIncidentAccess(UUID incidentId, SuriMapAuthentication authentication) {
+    public boolean requireIncidentAccess(UUID incidentId, SuriMapPrincipal authentication) {
         boolean webCommand =
                 authentication.getChannel() == Channel.WEB
                         && authentication.getAccountType() == AccountType.COMMAND;

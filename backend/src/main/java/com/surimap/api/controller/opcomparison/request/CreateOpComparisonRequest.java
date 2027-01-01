@@ -1,12 +1,13 @@
 package com.surimap.api.controller.opcomparison.request;
 
+import com.surimap.global.auth.IncidentTargetRequest;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.util.List;
 import java.util.UUID;
 
-public class CreateOpComparisonRequest {
+public class CreateOpComparisonRequest implements IncidentTargetRequest {
 
     @NotNull private UUID incidentId;
 
@@ -14,6 +15,7 @@ public class CreateOpComparisonRequest {
     @Size(min = 2)
     private List<@NotNull UUID> operationalPeriodIds;
 
+    @Override
     public UUID incidentId() {
         return incidentId;
     }

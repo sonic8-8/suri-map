@@ -23,6 +23,7 @@ public class GlobalExceptionHandler {
             BusinessException exception) {
         ErrorCode errorCode = exception.getErrorCode();
         return ResponseEntity.status(errorCode.getStatus())
+                .contentType(MediaType.APPLICATION_JSON)
                 .body(Map.of("error", errorCode.getError()));
     }
 }

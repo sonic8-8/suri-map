@@ -1,9 +1,9 @@
 package com.surimap.incident.service;
 
 import com.surimap.common.auth.Role;
-import com.surimap.common.auth.SuriMapAuthentication;
 import com.surimap.domain.path.SearchPathMapper;
 import com.surimap.dutyshift.DutyShiftMapper;
+import com.surimap.global.auth.SuriMapPrincipal;
 import com.surimap.global.error.BusinessException;
 import com.surimap.global.error.ErrorCode;
 import com.surimap.incident.domain.IncidentRecord;
@@ -190,7 +190,7 @@ public class IncidentCloseService {
     }
 
     private void requireMissingTeamCommander(Authentication authentication) {
-        if (!(authentication instanceof SuriMapAuthentication auth)) {
+        if (!(authentication instanceof SuriMapPrincipal auth)) {
             throw new IncidentApiException("channel_not_allowed", HttpStatus.FORBIDDEN);
         }
         boolean allowed =
@@ -216,7 +216,7 @@ public class IncidentCloseService {
     }
 
     private UUID closedByAccountId(Authentication authentication) {
-        if (!(authentication instanceof SuriMapAuthentication auth)) {
+        if (!(authentication instanceof SuriMapPrincipal auth)) {
             throw new IncidentApiException("channel_not_allowed", HttpStatus.FORBIDDEN);
         }
         try {

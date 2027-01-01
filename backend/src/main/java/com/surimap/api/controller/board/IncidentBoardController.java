@@ -5,7 +5,8 @@ import com.surimap.api.service.board.BoardDTO;
 import com.surimap.api.service.board.IncidentBoardQueryService;
 import com.surimap.common.auth.Channel;
 import com.surimap.common.auth.RequireChannel;
-import com.surimap.common.auth.RequireIncidentAccess;
+import com.surimap.global.auth.IncidentIdSource;
+import com.surimap.global.auth.RequireIncidentAccess;
 import com.surimap.retention.purge.RecordLocationAccess;
 import java.util.List;
 import java.util.UUID;
@@ -28,7 +29,7 @@ public class IncidentBoardController {
 
     @GetMapping
     @RequireChannel({Channel.WEB})
-    @RequireIncidentAccess
+    @RequireIncidentAccess(IncidentIdSource.PATH)
     @RecordLocationAccess(accessPurpose = "BOARD_VIEW")
     public ResponseEntity<IncidentBoardResponse> getBoard(
             @PathVariable UUID incidentId,

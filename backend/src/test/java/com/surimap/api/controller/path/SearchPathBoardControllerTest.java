@@ -9,9 +9,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.surimap.api.service.path.SearchPathBoardService;
 import com.surimap.api.service.path.response.SearchPathPageServiceResponse;
 import com.surimap.common.auth.Channel;
-import com.surimap.common.auth.guard.IncidentAccessPort;
 import com.surimap.config.ClockConfig;
 import com.surimap.config.GuardConfig;
+import com.surimap.global.auth.IncidentAccessPort;
 import com.surimap.global.error.GlobalExceptionHandler;
 import com.surimap.global.error.SearchPathQueryExceptionHandler;
 import com.surimap.retention.purge.LocationAccessRecorder;

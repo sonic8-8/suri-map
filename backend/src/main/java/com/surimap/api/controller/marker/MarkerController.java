@@ -8,9 +8,10 @@ import com.surimap.api.service.marker.MarkerService;
 import com.surimap.api.service.marker.response.MarkerMutationServiceResponse;
 import com.surimap.common.auth.Channel;
 import com.surimap.common.auth.RequireChannel;
-import com.surimap.common.auth.RequireIncidentAccess;
+import com.surimap.global.auth.FieldWriteContext;
+import com.surimap.global.auth.IncidentIdSource;
 import com.surimap.global.auth.MarkerAuthenticationResolver;
-import com.surimap.global.auth.SuriMapAuthentication;
+import com.surimap.global.auth.RequireIncidentAccess;
 import com.surimap.global.error.BusinessException;
 import com.surimap.global.error.ErrorCode;
 import com.surimap.retention.purge.RecordLocationAccess;
@@ -44,7 +45,7 @@ public class MarkerController {
 
     @GetMapping
     @RequireChannel({Channel.APP, Channel.WEB})
-    @RequireIncidentAccess
+    @RequireIncidentAccess(IncidentIdSource.QUERY)
     @RecordLocationAccess(accessPurpose = "MARKER_READ")
     public ResponseEntity<MarkersResponse> list(
             @RequestParam UUID incidentId,
@@ -65,7 +66,7 @@ public class MarkerController {
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             @Valid @RequestBody(required = false) MarkerUpdateRequest request,
             BindingResult validation) {
-        SuriMapAuthentication authentication =
+        FieldWriteContext authentication =
                 markerAuthenticationResolver.resolveForAppOrWebWrite(
                         authorization, channel, idempotencyKey);
         if (request == null || validation.hasErrors()) {
@@ -86,7 +87,7 @@ public class MarkerController {
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             @Valid @RequestBody(required = false) MarkerDeleteRequest request,
             BindingResult validation) {
-        SuriMapAuthentication authentication =
+        FieldWriteContext authentication =
                 markerAuthenticationResolver.resolveForAppOrWebWrite(
                         authorization, channel, idempotencyKey);
         if (request == null || validation.hasErrors()) {
