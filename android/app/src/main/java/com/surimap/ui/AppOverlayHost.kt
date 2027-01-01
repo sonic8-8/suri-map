@@ -33,7 +33,15 @@ data class AppOverlayState(
     val operationalPeriodTransitioned: Boolean = false
 )
 
-data class IncidentClosedOverlayState(val hasDraft: Boolean)
+data class IncidentClosedOverlayState(val hasDraft: Boolean, val hasOnlyRecordsToSend: Boolean) {
+    val body: String
+        get() = "종료된 사건에는 더 이상 입력할 수 없습니다." +
+            when {
+                hasOnlyRecordsToSend -> " 사건 종료 전에 남긴 기록은 통신이 연결되면 서버로 보냅니다."
+                hasDraft -> " 작성 중인 내용은 종료된 사건에 저장되지 않습니다."
+                else -> ""
+            }
+}
 
 data class BlockedQueueToastState(val blockedCount: Int)
 
@@ -106,15 +114,9 @@ fun AppOverlayHost(
         }
 
         state.incidentClosed?.let { closed ->
-            val draftText =
-                if (closed.hasDraft) {
-                    " 작성 중인 내용은 종료된 사건에 저장되지 않습니다."
-                } else {
-                    ""
-                }
             PoliDialog(
                 title = "사건이 종료되었습니다",
-                body = "종료된 사건에는 더 이상 입력할 수 없습니다.$draftText",
+                body = closed.body,
                 primaryText = "확인",
                 onPrimary = onDismissIncidentClosed,
                 modifier = Modifier.fillMaxSize(),

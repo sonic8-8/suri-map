@@ -35,6 +35,7 @@ class BlockedOutboxRetry(
                         incidentId = incidentId,
                         reason = USER_RETRY,
                         clientTs = Instant.now().toString(),
+                        recordedAt = Instant.ofEpochMilli(row.clientRequestedAt).toString(),
                         clockOffsetMs = calibration?.clockOffsetMs,
                         clockSyncedAt = calibration?.clockSyncedAt?.toString(),
                         attemptCount = row.attemptCount,

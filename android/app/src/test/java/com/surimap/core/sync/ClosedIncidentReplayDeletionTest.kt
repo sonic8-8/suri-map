@@ -528,7 +528,9 @@ class ClosedIncidentReplayDeletionTest {
         outboxDao = outboxDao,
         localWriteDraftDao = database.localWriteDraftDao(),
         searchRecordingStateDao = database.searchRecordingStateDao(),
-        closeDrainReplay = outboxReplay(sender, outboxDao)
+        closeDrainReplay = outboxReplay(sender, outboxDao),
+        scheduleReplay = {},
+        apiBaseUrl = "https://suri-map.example.com"
     ).handleIncidentClosed(
         incidentId = context.incidentId!!,
         policePhoneId = context.policePhoneId!!,

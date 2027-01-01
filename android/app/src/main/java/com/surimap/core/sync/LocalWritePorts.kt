@@ -64,6 +64,11 @@ data class LocalSyncPurgeResult(
 ) {
     val hasUnsavedRecords: Boolean
         get() = retainedCount > 0 || hasDeletedRecords || status == "FAILED_RETRYABLE"
+
+    val hasOnlyRecordsToSend: Boolean
+        get() = retainedRows.isNotEmpty() &&
+            !hasDeletedRecords &&
+            retainedRows.none { it.idempotencyStatus == OutboxStatus.FAILED_FINAL.name }
 }
 
 data class LocalSyncRetainedRow(

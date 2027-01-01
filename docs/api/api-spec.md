@@ -480,11 +480,11 @@ Field validation 상세 노출 여부는 아직 확정하지 않는다. 아래 �
 - Headers: `Authorization`, `X-PolicePhone-Id`
 - Guard: `@RequireChannel(APP)`, `X-PolicePhone-Id` UUID
 - Idempotency-Key: no. S6 local operation uses `operationId` instead.
-- Request: `operationId`, `incidentId`, `reason`, `clientTs`, optional `clockOffsetMs`, `clockSyncedAt`, `attemptCount`
+- Request: `operationId`, `incidentId`, `reason`, `clientTs`, optional `clockOffsetMs`, `clockSyncedAt`, `attemptCount`, `recordedAt`(기록 시각, 2027-01-02 #139)
 - Response: `202 {operationId, accepted, serverTs, outboxStatus, retryable, diagnosticState, userSafeFailureCategory}`. 시각 보정 값이 없으면 `202`에 `accepted=false`가 반환된다.
 - Errors: `channel_not_allowed`, `police_phone_required`, `incident_closed`
 - 400: `operationId`, `incidentId`, `reason`, `clientTs`가 비었거나 사건 ID나 시각 형식이 틀리면 400으로 거절된다. 전용 오류 코드는 없다.
-- 409 `incident_closed`: 실제 사건 상태로 판정된다. 응답 본문에 `outboxStatus: FAILED_FINAL`이 함께 들어 있다.
+- 409 `incident_closed`: 실제 사건 상태로 판정된다. 2027-01-02 #139부터 종료된 사건에서 `recordedAt`이 사건 종료 시각보다 뒤이거나 없을 때만 나온다. 409 응답 본문에는 `outboxStatus: FAILED_FINAL`이 함께 들어 있다. `recordedAt`이 사건 종료 시각 이전이거나 같으면 진행 중인 사건과 같은 `202`로 응답된다.
 
 #### GET `/api/incidents/{incidentId}/offline-package/manifest`
 

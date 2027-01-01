@@ -201,7 +201,7 @@ class ConcurrentOutboxReplayTest {
             listOf(
                 { it },
                 { it.copy(clockSyncedAt = 0L) },
-                { it.copy(incidentClosedAt = it.clientRequestedAt + 1_000L) }
+                { it.copy(incidentClosedAt = it.clientRequestedAt - 1_000L) }
             )
         changes.forEachIndexed { index, change ->
             // given

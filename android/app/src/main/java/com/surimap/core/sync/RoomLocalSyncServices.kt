@@ -380,11 +380,7 @@ class RoomOutboxReplay(
                                     status = OutboxStatus.FAILED_RETRYABLE,
                                     lastError = retryableError,
                                     now = now,
-                                    nextAttemptAt = if (sending.incidentClosedAt == null) {
-                                        now + retryDelayMs(sending, sender.retryAfterDelayMs())
-                                    } else {
-                                        null
-                                    }
+                                    nextAttemptAt = now + retryDelayMs(sending, sender.retryAfterDelayMs())
                                 )
                                 retryableFailureCount += 1
                             }
@@ -604,14 +600,17 @@ class RoomOutboxRequeue(private val outboxDao: OutboxDao) : OutboxRequeue {
         return row.clockSyncedAt <= 0L || (referenceTs - row.clockSyncedAt) > staleClockSyncAfterMs
     }
 
-    private fun isPostCloseRow(row: OutboxEntity): Boolean = row.incidentClosedAt != null
+    private fun isPostCloseRow(row: OutboxEntity): Boolean =
+        row.incidentClosedAt != null && row.clientRequestedAt > row.incidentClosedAt
 }
 
 class LocalSyncPurgeHookAdapter(
     private val outboxDao: OutboxDao,
     private val localWriteDraftDao: LocalWriteDraftDao,
     private val searchRecordingStateDao: SearchRecordingStateDao,
-    private val closeDrainReplay: OutboxReplay
+    private val closeDrainReplay: OutboxReplay,
+    private val scheduleReplay: (OutboxReplayWorkRequest) -> Unit,
+    private val apiBaseUrl: String
 ) : LocalSyncPurgeHook {
 
     override suspend fun purgeIncidentLocalSync(
@@ -669,7 +668,10 @@ class LocalSyncPurgeHookAdapter(
         )
         searchRecordingStateDao.deleteByIncidentId(incidentId)
         outboxDao.rejectPostCloseRows(incidentId, policePhoneId)
-        closeDrainReplay.flushPending(policePhoneId = policePhoneId, incidentId = incidentId)
+        val lastSend = closeDrainReplay.flushPending(policePhoneId = policePhoneId, incidentId = incidentId)
+        if (lastSend.shouldRetry) {
+            scheduleReplay(OutboxReplayWorkRequest(incidentId, policePhoneId, apiBaseUrl))
+        }
         outboxDao.rejectPostCloseRows(incidentId, policePhoneId)
         return purgeIncidentLocalSync(
             incidentId = incidentId,

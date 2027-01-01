@@ -1,12 +1,14 @@
 package com.surimap.core.fcm
 
 import android.content.Intent
+import androidx.work.WorkManager
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
 import com.surimap.SuriMapApplication
 import com.surimap.core.auth.OidcAccessTokenProvider
 import com.surimap.core.database.SuriMapDatabaseProvider
 import com.surimap.core.sync.LocalSyncPurgeHookAdapter
+import com.surimap.core.sync.OutboxReplayScheduler
 import com.surimap.core.sync.createAuthorAwareOutboxReplay
 import com.surimap.feature.search.data.SearchPathLocationService
 import com.surimap.ui.session.SuriMapSessionSnapshotStore
@@ -89,7 +91,9 @@ class SuriMapFirebaseMessagingService : FirebaseMessagingService() {
                 outboxDao = database.outboxDao(),
                 localWriteDraftDao = database.localWriteDraftDao(),
                 searchRecordingStateDao = database.searchRecordingStateDao(),
-                closeDrainReplay = outboxReplay
+                closeDrainReplay = outboxReplay,
+                scheduleReplay = OutboxReplayScheduler(WorkManager.getInstance(applicationContext))::schedule,
+                apiBaseUrl = policePhoneContext.apiBaseUrl
             ).handleIncidentClosed(
                 incidentId = payload.incidentId,
                 policePhoneId = policePhoneContext.policePhoneId,
