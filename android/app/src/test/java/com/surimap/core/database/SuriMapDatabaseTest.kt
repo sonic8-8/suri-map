@@ -106,8 +106,6 @@ class SuriMapDatabaseTest {
                 ColumnSpec("first_attempt_at", nullable = true),
                 ColumnSpec("next_attempt_at", nullable = true),
                 ColumnSpec("client_requested_at", nullable = false),
-                ColumnSpec("clock_offset_ms", nullable = false),
-                ColumnSpec("clock_synced_at", nullable = false),
                 ColumnSpec("server_ack_ts", nullable = true),
                 ColumnSpec("incident_closed_at", nullable = true),
                 ColumnSpec("last_error", nullable = true),
@@ -702,7 +700,8 @@ class SuriMapDatabaseTest {
                 SuriMapDatabaseProvider.MIGRATION_8_9,
                 SuriMapDatabaseProvider.MIGRATION_9_10,
                 SuriMapDatabaseProvider.MIGRATION_10_11,
-                SuriMapDatabaseProvider.MIGRATION_11_12
+                SuriMapDatabaseProvider.MIGRATION_11_12,
+                SuriMapDatabaseProvider.MIGRATION_12_13
             )
             .allowMainThreadQueries()
             .build()
@@ -787,7 +786,8 @@ class SuriMapDatabaseTest {
                 SuriMapDatabaseProvider.MIGRATION_8_9,
                 SuriMapDatabaseProvider.MIGRATION_9_10,
                 SuriMapDatabaseProvider.MIGRATION_10_11,
-                SuriMapDatabaseProvider.MIGRATION_11_12
+                SuriMapDatabaseProvider.MIGRATION_11_12,
+                SuriMapDatabaseProvider.MIGRATION_12_13
             )
             .allowMainThreadQueries()
             .build()
@@ -924,7 +924,8 @@ class SuriMapDatabaseTest {
                 SuriMapDatabaseProvider.MIGRATION_8_9,
                 SuriMapDatabaseProvider.MIGRATION_9_10,
                 SuriMapDatabaseProvider.MIGRATION_10_11,
-                SuriMapDatabaseProvider.MIGRATION_11_12
+                SuriMapDatabaseProvider.MIGRATION_11_12,
+                SuriMapDatabaseProvider.MIGRATION_12_13
             )
             .allowMainThreadQueries()
             .build()
@@ -1000,7 +1001,8 @@ class SuriMapDatabaseTest {
             .addMigrations(
                 SuriMapDatabaseProvider.MIGRATION_9_10,
                 SuriMapDatabaseProvider.MIGRATION_10_11,
-                SuriMapDatabaseProvider.MIGRATION_11_12
+                SuriMapDatabaseProvider.MIGRATION_11_12,
+                SuriMapDatabaseProvider.MIGRATION_12_13
             )
             .allowMainThreadQueries()
             .build()
@@ -1084,7 +1086,11 @@ class SuriMapDatabaseTest {
             SuriMapDatabase::class.java,
             MIGRATION_DATABASE_NAME
         )
-            .addMigrations(SuriMapDatabaseProvider.MIGRATION_10_11, SuriMapDatabaseProvider.MIGRATION_11_12)
+            .addMigrations(
+                SuriMapDatabaseProvider.MIGRATION_10_11,
+                SuriMapDatabaseProvider.MIGRATION_11_12,
+                SuriMapDatabaseProvider.MIGRATION_12_13
+            )
             .allowMainThreadQueries()
             .build()
 
@@ -1130,7 +1136,7 @@ class SuriMapDatabaseTest {
             SuriMapDatabase::class.java,
             MIGRATION_DATABASE_NAME
         )
-            .addMigrations(SuriMapDatabaseProvider.MIGRATION_11_12)
+            .addMigrations(SuriMapDatabaseProvider.MIGRATION_11_12, SuriMapDatabaseProvider.MIGRATION_12_13)
             .allowMainThreadQueries()
             .build()
         val upload =
@@ -1153,6 +1159,88 @@ class SuriMapDatabaseTest {
 
         assertEquals(unsent, migrated.outboxDao().findById("outbox-unsent"))
         assertEquals(upload, migrated.markerPhotoUploadDao().findById("upload-1"))
+        migrated.close()
+        context.deleteDatabase(MIGRATION_DATABASE_NAME)
+    }
+
+    @Test
+    fun migration12To13KeepsUnsentRowWithoutClockColumns() = runBlocking<Unit> {
+        // given
+        val context = RuntimeEnvironment.getApplication()
+        context.deleteDatabase(MIGRATION_DATABASE_NAME)
+        val version12Database = Room.databaseBuilder(
+            context,
+            SuriMapDatabase::class.java,
+            MIGRATION_DATABASE_NAME
+        ).allowMainThreadQueries().build()
+        val unsent =
+            markerOutboxEntity(
+                outboxId = "outbox-unsent",
+                operationId = "operation-unsent",
+                idempotencyStatus = "FAILED_RETRYABLE",
+                localMirrorStatus = "FAILED"
+            ).copy(
+                parentOperationId = "operation-parent",
+                attemptCount = 2,
+                firstAttemptAt = 2_000L,
+                nextAttemptAt = 3_000L,
+                serverAckTs = 4_000L,
+                incidentClosedAt = 5_000L,
+                lastError = "http_503",
+                authorAccountId = ACCOUNT_A
+            )
+        val writableDatabase = version12Database.openHelper.writableDatabase
+        recreateVersion7OutboxTable(writableDatabase)
+        SuriMapDatabaseProvider.MIGRATION_7_8.migrate(writableDatabase)
+        val outboxValues = ContentValues().apply {
+            put("outbox_id", unsent.outboxId)
+            put("client_operation_id", unsent.operationId)
+            put("incident_id", unsent.incidentId)
+            put("op_id", unsent.opId)
+            put("police_phone_id", unsent.policePhoneId)
+            put("dependency_group", unsent.dependencyGroup)
+            put("parent_client_operation_id", unsent.parentOperationId)
+            put("sequence", unsent.sequence)
+            put("request_method", unsent.requestMethod)
+            put("request_path", unsent.requestPath)
+            put("payload_json", unsent.payloadJson)
+            put("request_body_hash", unsent.requestBodyHash)
+            put("idempotency_key", unsent.idempotencyKey)
+            put("idempotency_status", unsent.idempotencyStatus)
+            put("local_mirror_status", unsent.localMirrorStatus)
+            put("attempt_count", unsent.attemptCount)
+            put("first_attempt_at", unsent.firstAttemptAt)
+            put("next_attempt_at", unsent.nextAttemptAt)
+            put("client_requested_at", unsent.clientRequestedAt)
+            put("clock_offset_ms", 0L)
+            put("clock_synced_at", 1_000L)
+            put("server_ack_ts", unsent.serverAckTs)
+            put("incident_closed_at", unsent.incidentClosedAt)
+            put("last_error", unsent.lastError)
+            put("author_account_id", unsent.authorAccountId)
+        }
+        writableDatabase.insert("android_outbox_row", SQLiteDatabase.CONFLICT_ABORT, outboxValues)
+        writableDatabase.execSQL(
+            "UPDATE room_master_table SET identity_hash = '$VERSION_12_IDENTITY_HASH' WHERE id = 42"
+        )
+        writableDatabase.version = 12
+        version12Database.close()
+
+        // when
+        val migrated = Room.databaseBuilder(
+            context,
+            SuriMapDatabase::class.java,
+            MIGRATION_DATABASE_NAME
+        )
+            .addMigrations(SuriMapDatabaseProvider.MIGRATION_12_13)
+            .allowMainThreadQueries()
+            .build()
+
+        // then
+        assertEquals(unsent, migrated.outboxDao().findById(unsent.outboxId))
+        migrated.openHelper.readableDatabase.query("SELECT * FROM android_outbox_row").use { cursor ->
+            assertFalse(cursor.columnNames.any { it.startsWith("clock_") })
+        }
         migrated.close()
         context.deleteDatabase(MIGRATION_DATABASE_NAME)
     }
@@ -1251,9 +1339,7 @@ class SuriMapDatabaseTest {
         localMirrorStatus = localMirrorStatus,
         attemptCount = 0,
         nextAttemptAt = 1_000L,
-        clientRequestedAt = 1_000L,
-        clockOffsetMs = 0L,
-        clockSyncedAt = 1_000L
+        clientRequestedAt = 1_000L
     )
 
     // 현재 스키마로 만든 파일에서 outbox 테이블만 버전 7 모양으로 되돌린다. 버전 7에는 작성 계정 열이 없다.
@@ -1317,6 +1403,7 @@ class SuriMapDatabaseTest {
         const val VERSION_7_IDENTITY_HASH = "86e415134ff39d215eb3edbbd1537b61"
         const val VERSION_8_IDENTITY_HASH = "344b60aa665de74c31b1bde031e71117"
         const val VERSION_9_IDENTITY_HASH = "19f649b8a7387cfa2ed73cba80ec9166"
+        const val VERSION_12_IDENTITY_HASH = "854f350ddc306550a3b55d0114e4d8ae"
         const val GPS_OUTBOX_ID = "gps-outbox-001"
         const val GPS_OPERATION_ID = "22222222-2222-4222-8222-222222222010"
         const val GPS_DRAFT_ID = "gps-draft-001"

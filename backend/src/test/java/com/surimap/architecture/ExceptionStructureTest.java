@@ -60,7 +60,6 @@ class ExceptionStructureTest {
                     "SearchAreaBoundaryAlertException",
                     "SearchPathApiException",
                     "SearchPathGuardException",
-                    "SyncClockApiException",
                     "TeamNotAssignedException",
                     "TileChannelNotAllowedException",
                     "WriteConflictException");
@@ -79,7 +78,6 @@ class ExceptionStructureTest {
                     "SearchAreaExceptionHandler",
                     "SearchPathExceptionHandler",
                     "SearchPathQueryExceptionHandler",
-                    "SyncClockExceptionHandler",
                     "TileExceptionHandler");
 
     @Test

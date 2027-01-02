@@ -218,35 +218,17 @@ class RoomLocalSyncServicesTest {
     }
 
     @Test
-    fun staleClockRowStaysFailedRetryableUntilResynced() = runBlocking {
-        val operation = sampleOperation(
-            operationId = operationIdFixture("stale-001"),
-            idempotencyKey = "idem-stale-001",
-            bodyHash = "sha256:stale"
-        )
-        val enqueue = syncClient.enqueue(operation)
-        val current = database.outboxDao().findById(enqueue.outboxId)!!
-        database.outboxDao().upsert(
-            current.copy(
-                idempotencyStatus = OutboxStatus.FAILED_RETRYABLE.name,
-                localMirrorStatus = HarnessSyncStatus.FAILED.name,
-                clockSyncedAt = Instant.parse("2026-04-28T00:00:35Z").toEpochMilli(),
-                lastError = "network_unavailable"
-            )
-        )
-
-        requeue.requeue(operationId = operation.operationId, reason = "USER_RETRY")
-
-        val row = database.outboxDao().findById(enqueue.outboxId)!!
-        assertEquals(OutboxStatus.FAILED_RETRYABLE.name, row.idempotencyStatus)
-        assertEquals(HarnessSyncStatus.FAILED.name, row.localMirrorStatus)
-        assertEquals("clock_skew_exceeded_after_resync", row.lastError)
-    }
-
-    @Test
-    fun pendingLocalRowIsNotReplayedUntilPromotedToPendingSend() = runBlocking {
-        val localOnly = LocalWriteOperation(
-            operationId = operationIdFixture("local-only-001"),
+    fun recordSavedOfflineAfterAppRestartIsSentByWorkerOnReconnection() = runBlocking {
+        // given
+        val context = RuntimeEnvironment.getApplication()
+        context.deleteDatabase(RESTART_DATABASE_NAME)
+        openRestartDatabase().apply {
+            openHelper.writableDatabase
+            close()
+        }
+        val restarted = openRestartDatabase()
+        val operation = LocalWriteOperation(
+            operationId = operationIdFixture("offline-restart-001"),
             incidentId = incidentIdFixture("precinct-first-001"),
             policePhoneId = policePhoneIdFixture("precinct-car-01"),
             dependencyGroup = DependencyGroup.PATH,
@@ -254,22 +236,31 @@ class RoomLocalSyncServicesTest {
             method = "POST",
             endpoint = "/api/search-paths/batch",
             payload = """{"points":[{"lat":37.0,"lng":127.0}]}""",
-            bodyHash = "sha256:local-only",
-            idempotencyKey = "idem-local-only-001",
-            clientTs = Instant.parse("2026-04-28T00:00:40Z"),
-            clockOffsetMs = null,
-            clockSyncedAt = null,
+            bodyHash = "sha256:offline-restart",
+            idempotencyKey = "idem-offline-restart-001",
+            clientTs = Instant.now().minusSeconds(3_600),
             entityType = "search_path"
         )
+        val scheduled = mutableListOf<OutboxReplayWorkRequest>()
+        SchedulingSyncClient(RoomSyncClient(restarted), scheduled::add, "https://api.example.test/").enqueue(operation)
 
-        val enqueue = syncClient.enqueue(localOnly)
-        assertEquals(HarnessSyncStatus.PENDING_LOCAL, enqueue.harnessStatus)
+        // when
+        LocalSyncRuntime.outboxReplay = RoomOutboxReplay(restarted.outboxDao(), sender)
+        val result = androidx.work.testing.TestListenableWorkerBuilder<OutboxWorker>(context)
+            .setInputData(scheduled.single().toWorkRequest().workSpec.input)
+            .build()
+            .doWork()
 
-        replay.flushPending(policePhoneId = localOnly.policePhoneId, incidentId = localOnly.incidentId)
-        val row = database.outboxDao().findById(enqueue.outboxId)!!
-        assertEquals(OutboxStatus.PENDING.name, row.idempotencyStatus)
-        assertEquals(HarnessSyncStatus.PENDING_LOCAL.name, row.localMirrorStatus)
-        assertEquals(0, sender.sendCountByKey(localOnly.idempotencyKey))
+        // then
+        assertEquals(androidx.work.ListenableWorker.Result.success(), result)
+        assertEquals(1, sender.sendCountByKey(operation.idempotencyKey))
+        assertEquals(
+            OutboxStatus.ACKED.name,
+            restarted.outboxDao().findByIdempotencyKey(operation.idempotencyKey)?.idempotencyStatus
+        )
+        restarted.close()
+        context.deleteDatabase(RESTART_DATABASE_NAME)
+        Unit
     }
 
     @Test
@@ -301,18 +292,16 @@ class RoomLocalSyncServicesTest {
     }
 
     @Test
-    fun offlineRowCreatedWithFreshClockIsReplayedAfterLongOfflinePeriod() = runBlocking {
+    fun offlineRowIsReplayedAfterLongOfflinePeriod() = runBlocking {
         val operation = sampleOperation(
-            operationId = operationIdFixture("offline-clock-fresh-001"),
-            idempotencyKey = "idem-offline-clock-fresh-001",
-            bodyHash = "sha256:offline-clock-fresh"
+            operationId = operationIdFixture("offline-long-001"),
+            idempotencyKey = "idem-offline-long-001",
+            bodyHash = "sha256:offline-long"
         )
         val enqueue = syncClient.enqueue(operation)
-        val clientRequestedAt = System.currentTimeMillis() - 1_800_000L
         database.outboxDao().upsert(
             database.outboxDao().findById(enqueue.outboxId)!!.copy(
-                clientRequestedAt = clientRequestedAt,
-                clockSyncedAt = clientRequestedAt - 5_000L
+                clientRequestedAt = System.currentTimeMillis() - 1_800_000L
             )
         )
 
@@ -321,53 +310,6 @@ class RoomLocalSyncServicesTest {
         val row = database.outboxDao().findById(enqueue.outboxId)!!
         assertEquals(OutboxStatus.ACKED.name, row.idempotencyStatus)
         assertEquals(1, sender.sendCountByKey(operation.idempotencyKey))
-    }
-
-    @Test
-    fun offlineRowIsReplayedWhenClockIsSyncedAfterItWasRecorded() = runBlocking {
-        val operation = sampleOperation(
-            operationId = operationIdFixture("offline-clock-resynced-001"),
-            idempotencyKey = "idem-offline-clock-resynced-001",
-            bodyHash = "sha256:offline-clock-resynced"
-        )
-        val enqueue = syncClient.enqueue(operation)
-        val clientRequestedAt = System.currentTimeMillis() - 600_000L
-        database.outboxDao().upsert(
-            database.outboxDao().findById(enqueue.outboxId)!!.copy(
-                clientRequestedAt = clientRequestedAt,
-                clockSyncedAt = clientRequestedAt + 600_000L
-            )
-        )
-
-        replay.flushPending(policePhoneId = operation.policePhoneId, incidentId = operation.incidentId)
-
-        val row = database.outboxDao().findById(enqueue.outboxId)!!
-        assertEquals(OutboxStatus.ACKED.name, row.idempotencyStatus)
-        assertEquals(1, sender.sendCountByKey(operation.idempotencyKey))
-    }
-
-    @Test
-    fun rowCreatedWithStaleClockIsNotReplayedUntilResync() = runBlocking {
-        val operation = sampleOperation(
-            operationId = operationIdFixture("offline-clock-stale-001"),
-            idempotencyKey = "idem-offline-clock-stale-001",
-            bodyHash = "sha256:offline-clock-stale"
-        )
-        val enqueue = syncClient.enqueue(operation)
-        val clientRequestedAt = System.currentTimeMillis()
-        database.outboxDao().upsert(
-            database.outboxDao().findById(enqueue.outboxId)!!.copy(
-                clientRequestedAt = clientRequestedAt,
-                clockSyncedAt = clientRequestedAt - 600_000L
-            )
-        )
-
-        replay.flushPending(policePhoneId = operation.policePhoneId, incidentId = operation.incidentId)
-
-        val row = database.outboxDao().findById(enqueue.outboxId)!!
-        assertEquals(OutboxStatus.PENDING.name, row.idempotencyStatus)
-        assertEquals(HarnessSyncStatus.PENDING_SEND.name, row.localMirrorStatus)
-        assertEquals(0, sender.sendCountByKey(operation.idempotencyKey))
     }
 
     @Test
@@ -406,9 +348,7 @@ class RoomLocalSyncServicesTest {
             bodyHash = "sha256:path-before-duty-end"
         ).copy(
             opId = dutyOpId,
-            sequence = 502L,
-            clockOffsetMs = null,
-            clockSyncedAt = null
+            sequence = 502L
         )
         val dutyEnd = sampleOperation(
             operationId = operationIdFixture("duty-end-boundary-001"),
@@ -427,6 +367,7 @@ class RoomLocalSyncServicesTest {
 
         val blockerEnqueue = syncClient.enqueue(blocker)
         syncClient.enqueue(dutyEnd)
+        sender.decisionByKey[blocker.idempotencyKey] = SendResult.RETRYABLE_FAILURE
 
         replay.flushPending(policePhoneId = dutyEnd.policePhoneId, incidentId = dutyEnd.incidentId)
 
@@ -574,7 +515,7 @@ class RoomLocalSyncServicesTest {
     }
 
     @Test
-    fun replayRequeuesAccessRepairRowsWhenAuthenticationAndClockAreRestored() = runBlocking {
+    fun replayRequeuesAccessRepairRowsWhenAuthenticationIsRestored() = runBlocking {
         val retryableOp = sampleOperation(
             operationId = operationIdFixture("retryable-auth-repair-001"),
             idempotencyKey = "idem-retryable-auth-repair-001",
@@ -589,13 +530,6 @@ class RoomLocalSyncServicesTest {
         assertEquals(OutboxStatus.FAILED_RETRYABLE.name, blockedRow.idempotencyStatus)
         assertNull(blockedRow.nextAttemptAt)
         assertEquals("http_401", blockedRow.lastError)
-        val clockSyncedAt = System.currentTimeMillis()
-        database.outboxDao().upsert(
-            blockedRow.copy(
-                clientRequestedAt = clockSyncedAt - 600_000L,
-                clockSyncedAt = clockSyncedAt
-            )
-        )
 
         sender.decisionByKey.remove(retryableOp.idempotencyKey)
         sender.retryableFailureErrorByKey.remove(retryableOp.idempotencyKey)
@@ -777,29 +711,30 @@ class RoomLocalSyncServicesTest {
         assertEquals("incident_access_denied", row.lastError)
     }
 
+    private fun openRestartDatabase(): SuriMapDatabase = Room.databaseBuilder(
+        RuntimeEnvironment.getApplication(),
+        SuriMapDatabase::class.java,
+        RESTART_DATABASE_NAME
+    ).build()
+
     private fun sampleOperation(
         operationId: String = operationIdFixture("outbox-path-001"),
         idempotencyKey: String,
         bodyHash: String
-    ): LocalWriteOperation {
-        val clockSyncedAt = Instant.ofEpochMilli(System.currentTimeMillis())
-        return LocalWriteOperation(
-            operationId = operationId,
-            incidentId = incidentIdFixture("precinct-first-001"),
-            policePhoneId = policePhoneIdFixture("precinct-car-01"),
-            dependencyGroup = DependencyGroup.PATH,
-            sequence = 502L,
-            method = "POST",
-            endpoint = "/api/search-paths/batch",
-            payload = """{"points":[{"lat":37.0,"lng":127.0}]}""",
-            bodyHash = bodyHash,
-            idempotencyKey = idempotencyKey,
-            clientTs = clockSyncedAt.minusSeconds(5),
-            clockOffsetMs = 0L,
-            clockSyncedAt = clockSyncedAt,
-            entityType = "search_path"
-        )
-    }
+    ): LocalWriteOperation = LocalWriteOperation(
+        operationId = operationId,
+        incidentId = incidentIdFixture("precinct-first-001"),
+        policePhoneId = policePhoneIdFixture("precinct-car-01"),
+        dependencyGroup = DependencyGroup.PATH,
+        sequence = 502L,
+        method = "POST",
+        endpoint = "/api/search-paths/batch",
+        payload = """{"points":[{"lat":37.0,"lng":127.0}]}""",
+        bodyHash = bodyHash,
+        idempotencyKey = idempotencyKey,
+        clientTs = Instant.ofEpochMilli(System.currentTimeMillis()).minusSeconds(5),
+        entityType = "search_path"
+    )
 
     private fun assertDelayInRange(actualNextAttemptAt: Long, before: Long, after: Long, delayMs: Long) {
         assertTrue(actualNextAttemptAt >= before + delayMs)
@@ -838,5 +773,9 @@ class RoomLocalSyncServicesTest {
         override fun finalFailureErrorCode(): String? = lastFailureError
 
         fun sendCountByKey(idempotencyKey: String): Int = sentByKey[idempotencyKey] ?: 0
+    }
+
+    private companion object {
+        const val RESTART_DATABASE_NAME = "suri-map-restart-test.db"
     }
 }

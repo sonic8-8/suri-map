@@ -57,7 +57,6 @@ API 문서와 이 표는 Spring REST Docs 전환 전까지 임시 보존한다. 
 | `POST /api/markers/photos/upload-url` | S5 | 구현 |
 | `POST /api/markers/{markerId}/photos/upload-url` | S5 | 구현 |
 | `POST /api/markers/{markerId}/photos/{photoId}/attach` | S5 | 구현 |
-| `POST /api/sync/clock` | S6 | 구현 |
 | `POST /api/sync/outbox/requeue` | S6 | 구현 |
 | `GET /api/incidents/{incidentId}/offline-package/manifest` | S7 | 구현 |
 | `POST /api/operational-periods` | S8 | 부분 |

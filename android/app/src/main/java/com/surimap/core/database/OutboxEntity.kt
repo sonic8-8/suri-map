@@ -66,10 +66,6 @@ data class OutboxEntity(
     val nextAttemptAt: Long? = null,
     @ColumnInfo(name = "client_requested_at")
     val clientRequestedAt: Long,
-    @ColumnInfo(name = "clock_offset_ms")
-    val clockOffsetMs: Long,
-    @ColumnInfo(name = "clock_synced_at")
-    val clockSyncedAt: Long,
     @ColumnInfo(name = "server_ack_ts")
     val serverAckTs: Long? = null,
     @ColumnInfo(name = "incident_closed_at")

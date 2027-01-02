@@ -126,9 +126,7 @@ public final class HandoverMemoFixtures {
                 OP2_ID,
                 MEMO_ID,
                 "handover_memo",
-                CREATED_AT,
-                0L, // clockOffsetMs
-                CREATED_AT); // clockSyncedAt
+                CREATED_AT);
     }
 
     /**
@@ -186,7 +184,5 @@ public final class HandoverMemoFixtures {
             UUID opId,
             UUID entityId,
             String entityType,
-            Instant clientTs,
-            long clockOffsetMs,
-            Instant clockSyncedAt) {}
+            Instant clientTs) {}
 }

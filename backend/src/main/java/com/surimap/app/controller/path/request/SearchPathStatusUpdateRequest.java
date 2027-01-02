@@ -16,13 +16,11 @@ public class SearchPathStatusUpdateRequest {
 
     private String action;
     private Instant clientTs;
-    private Integer clockOffsetMs;
 
     @Builder
-    private SearchPathStatusUpdateRequest(String action, Instant clientTs, Integer clockOffsetMs) {
+    private SearchPathStatusUpdateRequest(String action, Instant clientTs) {
         this.action = action;
         this.clientTs = clientTs;
-        this.clockOffsetMs = clockOffsetMs;
     }
 
     public SearchPathStatusUpdateServiceRequest toServiceRequest(
@@ -32,7 +30,6 @@ public class SearchPathStatusUpdateRequest {
                 .accountId(accountId)
                 .action(parseAction())
                 .clientTs(clientTs)
-                .clockOffsetMs(clockOffsetMs)
                 .idempotencyKey(idempotencyKey)
                 .build();
     }

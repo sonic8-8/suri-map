@@ -73,7 +73,7 @@ class SearchPathLocalRecorderRoomTest {
         assertEquals(POLICE_PHONE_ID, row.policePhoneId)
         assertEquals(OP_ID, row.opId)
         assertEquals(
-            """{"searchPathId":"$PATH_ID","incidentId":"$INCIDENT_ID","opId":"$OP_ID","clientTs":"2026-05-11T06:00:00Z","clockOffsetMs":0}""",
+            """{"searchPathId":"$PATH_ID","incidentId":"$INCIDENT_ID","opId":"$OP_ID","clientTs":"2026-05-11T06:00:00Z"}""",
             row.payloadJson
         )
         checkNotNull(recoveryState)

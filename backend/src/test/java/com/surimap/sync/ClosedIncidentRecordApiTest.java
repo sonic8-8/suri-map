@@ -654,7 +654,7 @@ class ClosedIncidentRecordApiTest extends PostGisIntegrationTestSupport {
                 {
                   "id": "%s", "incidentId": "%s", "opId": "%s", "type": "%s",
                   "location": { "type": "Point", "coordinates": [126.913400, 35.163100] },
-                  "memo": "통신이 끊긴 동안 남긴 마커", "clientTs": %%s, "clockOffsetMs": 0,
+                  "memo": "통신이 끊긴 동안 남긴 마커", "clientTs": %%s,
                   "photos": %s
                 }
                 """
@@ -686,7 +686,7 @@ class ClosedIncidentRecordApiTest extends PostGisIntegrationTestSupport {
                 """
                 {
                   "searchPathId": "%s", "incidentId": "%s", "opId": "%s",
-                  "clientTs": %%s, "clockOffsetMs": 0
+                  "clientTs": %%s
                 }
                 """
                         .formatted(NEW_SEARCH_PATH_ID, INCIDENT_ID, OP_ID));
@@ -746,7 +746,7 @@ class ClosedIncidentRecordApiTest extends PostGisIntegrationTestSupport {
                   "incidentId": "%s", "opId": "%s", "searchAreaId": "%s",
                   "alertType": "OUTSIDE_ASSIGNED_AREA",
                   "location": { "type": "Point", "coordinates": [126.920000, 35.168000] },
-                  "clientTs": %%s, "clockOffsetMs": 0
+                  "clientTs": %%s
                 }
                 """
                         .formatted(INCIDENT_ID, OP_ID, SEARCH_AREA_ID));

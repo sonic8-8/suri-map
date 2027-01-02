@@ -32,8 +32,6 @@ sealed interface HandoverWriteResult {
 class HandoverMemoLocalRecorder(
     syncClient: SyncClient,
     private val now: () -> Instant = { Instant.now() },
-    private val clockOffsetMs: () -> Long? = { 0L },
-    private val clockSyncedAt: () -> Instant? = { now() },
     private val sequenceSource: () -> Long = OutboxSequence::next,
     private val idFactory: (String) -> String = { _ -> UUID.randomUUID().toString() }
 ) {
@@ -61,8 +59,6 @@ class HandoverMemoLocalRecorder(
                     memoTargetId = input.memoTargetId?.takeIf(String::isNotBlank),
                     content = content,
                     clientTs = clientTs,
-                    clockOffsetMs = clockOffsetMs(),
-                    clockSyncedAt = clockSyncedAt(),
                     accountId = valid.accountId
                 )
             )

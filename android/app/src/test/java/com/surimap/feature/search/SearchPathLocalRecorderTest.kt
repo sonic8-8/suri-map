@@ -54,9 +54,9 @@ class SearchPathLocalRecorderTest {
             listOf(
                 null,
                 null,
-                """{"action":"PAUSE","clientTs":"2026-05-11T06:00:00Z","clockOffsetMs":0}""",
-                """{"action":"RESUME","clientTs":"2026-05-11T06:00:00Z","clockOffsetMs":0}""",
-                """{"action":"END","clientTs":"2026-05-11T06:00:00Z","clockOffsetMs":0}"""
+                """{"action":"PAUSE","clientTs":"2026-05-11T06:00:00Z"}""",
+                """{"action":"RESUME","clientTs":"2026-05-11T06:00:00Z"}""",
+                """{"action":"END","clientTs":"2026-05-11T06:00:00Z"}"""
             ),
             syncClient.operations.map { operation ->
                 operation.payload.takeIf { it.contains(""""action":""") }

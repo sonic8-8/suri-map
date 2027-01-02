@@ -61,7 +61,6 @@ class MarkerLocalRecorderRoomTest {
                 syncClient = RoomSyncClient(database),
                 localMarkerDao = database.localMarkerDao(),
                 now = { replayEligibleTs },
-                clockSyncedAt = { replayEligibleTs },
                 sequenceSource = sequenceSource(50),
                 idFactory = idFactory()
             )

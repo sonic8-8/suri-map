@@ -61,9 +61,7 @@ class MarkerRepositoryTest {
                         clientTs = PHOTO_CLIENT_TS
                     )
                 ),
-                clientTs = CLIENT_TS,
-                clockOffsetMs = 90,
-                clockSyncedAt = CLOCK_SYNCED_AT
+                clientTs = CLIENT_TS
             )
         )
 
@@ -75,7 +73,7 @@ class MarkerRepositoryTest {
         assertEquals("idem-marker-create-001", operation.idempotencyKey)
         assertEquals(POLICE_PHONE_ID, operation.policePhoneId)
         assertEquals(
-            """{"id":"$MARKER_ID","incidentId":"$INCIDENT_ID","opId":"$OP_ID","type":"SUPPORT_REQUEST","location":{"type":"Point","coordinates":[126.970123,37.580123]},"supportRequestType":"DRONE","memo":"계곡 북측 확인 요청","clientTs":"2026-05-11T06:00:00Z","clockOffsetMs":90,"photos":[{"photoId":"$PHOTO_ID","sizeBytes":512000,"contentType":"image/jpeg","width":1280,"height":960,"checksumSha256":"sha256-local-photo","clientTs":"2026-05-11T05:58:00Z"}]}""",
+            """{"id":"$MARKER_ID","incidentId":"$INCIDENT_ID","opId":"$OP_ID","type":"SUPPORT_REQUEST","location":{"type":"Point","coordinates":[126.970123,37.580123]},"supportRequestType":"DRONE","memo":"계곡 북측 확인 요청","clientTs":"2026-05-11T06:00:00Z","photos":[{"photoId":"$PHOTO_ID","sizeBytes":512000,"contentType":"image/jpeg","width":1280,"height":960,"checksumSha256":"sha256-local-photo","clientTs":"2026-05-11T05:58:00Z"}]}""",
             operation.payload
         )
         assertTrue(operation.bodyHash.startsWith("sha256:"))
@@ -100,8 +98,7 @@ class MarkerRepositoryTest {
                 memo = "메모 수정",
                 lon = 126.970223,
                 lat = 37.580223,
-                clientTs = CLIENT_TS,
-                clockSyncedAt = CLOCK_SYNCED_AT
+                clientTs = CLIENT_TS
             )
         )
 
@@ -125,8 +122,7 @@ class MarkerRepositoryTest {
                 sequence = 22,
                 version = 4,
                 reason = "duplicated",
-                clientTs = CLIENT_TS,
-                clockSyncedAt = CLOCK_SYNCED_AT
+                clientTs = CLIENT_TS
             )
         )
 
@@ -156,8 +152,7 @@ class MarkerRepositoryTest {
                 contentType = "image/jpeg",
                 sizeBytes = 512_000,
                 checksumSha256 = "sha256-local-photo",
-                clientTs = CLIENT_TS,
-                clockSyncedAt = CLOCK_SYNCED_AT
+                clientTs = CLIENT_TS
             )
         )
 
@@ -186,7 +181,6 @@ class MarkerRepositoryTest {
                 height = 960,
                 checksumSha256 = "sha256-local-photo",
                 clientTs = CLIENT_TS,
-                clockSyncedAt = CLOCK_SYNCED_AT,
                 parentOperationId = operationIdFixture("photo-upload-url-001")
             )
         )
@@ -288,6 +282,5 @@ class MarkerRepositoryTest {
         val POLICE_PHONE_ID = policePhoneIdFixture("precinct-001")
         val PHOTO_CLIENT_TS = Instant.parse("2026-05-11T05:58:00Z")
         val CLIENT_TS: Instant = Instant.parse("2026-05-11T06:00:00Z")
-        val CLOCK_SYNCED_AT: Instant = Instant.parse("2026-05-11T05:59:30Z")
     }
 }

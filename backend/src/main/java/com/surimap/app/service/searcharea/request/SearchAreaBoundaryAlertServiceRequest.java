@@ -13,7 +13,6 @@ public record SearchAreaBoundaryAlertServiceRequest(
         BigDecimal lat,
         Instant clientTs,
         UUID searchPathId,
-        Integer clockOffsetMs,
         UUID policePhoneId,
         UUID accountId,
         String idempotencyKey) {}

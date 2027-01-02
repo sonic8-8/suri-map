@@ -9,7 +9,6 @@ import com.surimap.core.location.GpsLocationFix
 import com.surimap.core.network.AuthPhoneApiClient
 import com.surimap.core.network.SuriMapApiClient
 import com.surimap.core.sync.AccountHeartbeatScheduler
-import com.surimap.core.sync.ClockSyncState
 import com.surimap.core.sync.OutboxReplayScheduler
 import com.surimap.core.sync.RoomSyncClient
 import com.surimap.core.sync.SchedulingSyncClient
@@ -26,8 +25,6 @@ import kotlinx.coroutines.flow.asSharedFlow
 import okhttp3.OkHttpClient
 
 class SuriMapApplication : Application() {
-    val clockSyncState = ClockSyncState()
-
     private val searchPathLocationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val _searchPathLocationFixes = MutableSharedFlow<GpsLocationFix>(extraBufferCapacity = 1)
     val searchPathLocationFixes = _searchPathLocationFixes.asSharedFlow()
@@ -77,9 +74,7 @@ class SuriMapApplication : Application() {
                 delegate = RoomSyncClient(database),
                 scheduleReplay = replayScheduler::schedule,
                 apiBaseUrl = { searchRecordingApiBaseUrl }
-            ),
-            clockOffsetMs = clockSyncState::clockOffsetMs,
-            clockSyncedAt = clockSyncState::clockSyncedAt
+            )
         )
     }
 

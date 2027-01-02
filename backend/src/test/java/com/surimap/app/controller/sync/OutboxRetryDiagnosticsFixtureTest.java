@@ -19,13 +19,7 @@ class OutboxRetryDiagnosticsFixtureTest {
                 .isEqualTo("POST /api/sync/outbox/requeue");
 
         assertThat(OutboxRetryDiagnosticsFixtures.REQUIRED_REQUEST_FIELDS)
-                .containsExactly(
-                        "operationId",
-                        "incidentId",
-                        "reason",
-                        "clientTs",
-                        "clockOffsetMs",
-                        "clockSyncedAt");
+                .containsExactly("operationId", "incidentId", "reason", "clientTs");
         assertThat(OutboxRetryDiagnosticsFixtures.REQUEUE_REASONS)
                 .containsExactly(
                         "NETWORK_RESTORED",
@@ -55,16 +49,6 @@ class OutboxRetryDiagnosticsFixtureTest {
     }
 
     @Test
-    void commonFixtureClockRulesKeepStaleClockRowsOutOfSending() {
-        var clockRules = commonFixtureOutboxSharedRules().get("clockRules");
-
-        assertThat(clockRules.get("maxAllowedSkewMs").asInt()).isEqualTo(30_000);
-        assertThat(clockRules.get("staleClockSyncAfterMs").asInt())
-                .isEqualTo(OutboxRetryDiagnosticsFixtures.STALE_CLOCK_SYNC_AFTER_MS);
-        assertThat(clockRules.get("enqueueRule").asText()).contains("/api/sync/clock", "SENDING");
-    }
-
-    @Test
     void commonFixtureFailureRowsMatchUserSafeCategoriesAndRetryability() {
         var failureRows =
                 CommonFixtureJson.required(
@@ -90,11 +74,7 @@ class OutboxRetryDiagnosticsFixtureTest {
     @Test
     void retryableAndTerminalErrorsStaySeparatedBeforeDiagnosticImplementation() {
         assertThat(OutboxRetryDiagnosticsFixtures.RETRYABLE_ERRORS)
-                .contains(
-                        "network_unavailable",
-                        "low_connectivity_timeout",
-                        "http_503",
-                        "clock_skew_exceeded_after_resync")
+                .contains("network_unavailable", "low_connectivity_timeout", "http_503")
                 .doesNotContain("idempotency_mismatch", "post_close_requeue_rejected");
         assertThat(OutboxRetryDiagnosticsFixtures.FINAL_ERRORS)
                 .contains(

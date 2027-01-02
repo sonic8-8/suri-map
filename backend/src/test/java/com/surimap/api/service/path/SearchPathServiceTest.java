@@ -331,8 +331,9 @@ class SearchPathServiceTest extends PostGisIntegrationTestSupport {
     void batch_append_rejects_same_idempotency_key_with_changed_request() {
         String idempotencyKey = "idem-path-batch-mismatch";
         appSearchPathService.appendPoints(batchRequest(idempotencyKey));
+        SearchPathPointsAppendServiceRequest original = batchRequest(idempotencyKey);
         SearchPathPointsAppendServiceRequest changed =
-                batchRequest(idempotencyKey).toBuilder().clockOffsetMs(1L).build();
+                original.toBuilder().points(original.getPoints().subList(1, 3)).build();
 
         assertThatThrownBy(() -> appSearchPathService.appendPoints(changed))
                 .isInstanceOf(IdempotencyMismatchException.class);
@@ -972,7 +973,6 @@ class SearchPathServiceTest extends PostGisIntegrationTestSupport {
                         .opId(OP_ID)
                         .accountId(ACCOUNT_ID)
                         .startedAt(TRACK_STARTED_AT.toInstant())
-                        .clockOffsetMs(0)
                         .idempotencyKey("resume-start")
                         .build());
         appSearchPathService.appendPoints(trackBatch("resume-first", 0, 6, FOOT_SPEED));
@@ -1124,7 +1124,6 @@ class SearchPathServiceTest extends PostGisIntegrationTestSupport {
                 .accountId(ACCOUNT_ID)
                 .action(action)
                 .clientTs(TRACK_STARTED_AT.toInstant().plusSeconds(secondsAfterStart))
-                .clockOffsetMs(0)
                 .idempotencyKey("status-" + action)
                 .build();
     }
@@ -1370,7 +1369,6 @@ class SearchPathServiceTest extends PostGisIntegrationTestSupport {
                 .opId(OP_ID)
                 .pathId(PATH_ID)
                 .points(points)
-                .clockOffsetMs(0L)
                 .accountId(ACCOUNT_ID)
                 .idempotencyKey(idempotencyKey)
                 .build();

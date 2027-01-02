@@ -21,9 +21,7 @@ import kotlinx.coroutines.CancellationException
 data class OfflinePackageWorkerInstallRequest(
     val incidentId: String,
     val policePhoneId: String,
-    val apiBaseUrl: String = BuildConfig.SURI_MAP_API_BASE_URL,
-    val clockOffsetMs: Long? = null,
-    val clockSyncedAt: String? = null
+    val apiBaseUrl: String = BuildConfig.SURI_MAP_API_BASE_URL
 )
 
 enum class OfflinePackageInstallResult {
@@ -49,8 +47,6 @@ class OfflinePackageDownloadWorker(appContext: Context, workerParameters: Worker
         val apiBaseUrl = inputData.getString(KEY_API_BASE_URL)
             ?.takeIf(String::isNotBlank)
             ?: BuildConfig.SURI_MAP_API_BASE_URL
-        val clockOffsetMs = inputData.keyValueMap[KEY_CLOCK_OFFSET_MS] as? Long
-        val clockSyncedAt = inputData.getString(KEY_CLOCK_SYNCED_AT)?.takeIf(String::isNotBlank)
         if (incidentId == null || policePhoneId == null) {
             return Result.failure()
         }
@@ -60,9 +56,7 @@ class OfflinePackageDownloadWorker(appContext: Context, workerParameters: Worker
             OfflinePackageWorkerInstallRequest(
                 incidentId = incidentId,
                 policePhoneId = policePhoneId,
-                apiBaseUrl = apiBaseUrl,
-                clockOffsetMs = clockOffsetMs,
-                clockSyncedAt = clockSyncedAt
+                apiBaseUrl = apiBaseUrl
             )
         val installer = OfflinePackageDownloadRuntime.installer
             ?: RoomOfflinePackageWorkerInstaller.fromContext(
@@ -129,7 +123,5 @@ class OfflinePackageDownloadWorker(appContext: Context, workerParameters: Worker
         const val KEY_INCIDENT_ID = "incidentId"
         const val KEY_POLICE_PHONE_ID = "policePhoneId"
         const val KEY_API_BASE_URL = "apiBaseUrl"
-        const val KEY_CLOCK_OFFSET_MS = "clockOffsetMs"
-        const val KEY_CLOCK_SYNCED_AT = "clockSyncedAt"
     }
 }

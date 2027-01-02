@@ -87,7 +87,6 @@ class BlockedOutboxStateLoader(
     }
 
     private fun String.toReason(): BlockedOutboxReason = when (this) {
-        "CLOCK_RESYNC_REQUIRED" -> BlockedOutboxReason.ClockResyncRequired
         "RETRYABLE_NETWORK" -> BlockedOutboxReason.RetryableNetwork
         "CLOSED_NO_RETRY" -> BlockedOutboxReason.IncidentClosed
         "POLICE_PHONE_ACCESS_REQUIRED" -> BlockedOutboxReason.PolicePhoneAccessRequired

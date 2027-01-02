@@ -12,8 +12,6 @@ import java.util.UUID
 class SearchAreaBoundaryAlertLocalRecorder(
     syncClient: SyncClient,
     private val now: () -> Instant = { Instant.now() },
-    private val clockOffsetMs: () -> Long? = { 0L },
-    private val clockSyncedAt: () -> Instant? = { now() },
     private val sequenceSource: () -> Long = OutboxSequence::next,
     private val idFactory: (String) -> String = { _ -> UUID.randomUUID().toString() }
 ) {
@@ -44,8 +42,6 @@ class SearchAreaBoundaryAlertLocalRecorder(
                     idempotencyKey = "idem-$operationId",
                     sequence = sequenceSource(),
                     clientTs = fix.capturedAt.takeIf { it != Instant.EPOCH } ?: now(),
-                    clockOffsetMs = clockOffsetMs(),
-                    clockSyncedAt = clockSyncedAt(),
                     accountId = valid.accountId
                 )
             )

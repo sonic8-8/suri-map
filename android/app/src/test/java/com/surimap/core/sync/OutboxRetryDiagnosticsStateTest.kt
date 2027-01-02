@@ -12,12 +12,8 @@ class OutboxRetryDiagnosticsStateTest {
 
     @Test
     fun classifyFailureCategoriesWithSafePublicFieldsOnly() {
-        val base = sampleRow(lastError = "clock_skew_exceeded", status = OutboxStatus.FAILED_RETRYABLE)
-        val clock = OutboxDiagnosticsClassifier.classify(base)
-        assertEquals("CLOCK_RESYNC_REQUIRED", clock.userSafeFailureCategory)
-        assertEquals(true, clock.retryable)
-
-        val network = OutboxDiagnosticsClassifier.classify(base.copy(lastError = "low_connectivity_timeout"))
+        val base = sampleRow(lastError = "low_connectivity_timeout", status = OutboxStatus.FAILED_RETRYABLE)
+        val network = OutboxDiagnosticsClassifier.classify(base)
         assertEquals("RETRYABLE_NETWORK", network.userSafeFailureCategory)
         assertEquals(true, network.retryable)
 
@@ -93,8 +89,6 @@ class OutboxRetryDiagnosticsStateTest {
         firstAttemptAt = 1_000L,
         nextAttemptAt = 2_000L,
         clientRequestedAt = 1_500L,
-        clockOffsetMs = 0L,
-        clockSyncedAt = 1_000L,
         lastError = lastError
     )
 }

@@ -24,8 +24,6 @@ class DutyShiftLocalRecorderTest {
             DutyShiftLocalRecorder(
                 syncClient = syncClient,
                 now = { CLIENT_TS },
-                clockOffsetMs = { 75L },
-                clockSyncedAt = { CLOCK_SYNCED_AT },
                 sequenceSource = sequenceSource(40),
                 idFactory = idFactory()
             )
@@ -39,8 +37,6 @@ class DutyShiftLocalRecorderTest {
         assertEquals(OP_END_ID, end.operationId)
         assertTrue(syncClient.operations.all { it.dependencyGroup == DependencyGroup.DUTY_SHIFT })
         assertEquals(listOf(40L, 41L), syncClient.operations.map { it.sequence })
-        assertEquals(75L, startOperation.clockOffsetMs)
-        assertEquals(CLOCK_SYNCED_AT, startOperation.clockSyncedAt)
         assertEquals("POST", startOperation.method)
         assertEquals("/api/duty-shifts", startOperation.endpoint)
         assertEquals(
@@ -101,7 +97,6 @@ class DutyShiftLocalRecorderTest {
         const val OP_START_ID = "33333333-3333-4333-8333-333333333010"
         const val OP_END_ID = "33333333-3333-4333-8333-333333333011"
         val CLIENT_TS: Instant = Instant.parse("2026-05-11T06:00:00Z")
-        val CLOCK_SYNCED_AT: Instant = Instant.parse("2026-05-11T06:00:00.075Z")
         val CONTEXT =
             DutyShiftWriteContext(
                 incidentId = INCIDENT_ID,

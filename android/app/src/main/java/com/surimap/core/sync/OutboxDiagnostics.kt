@@ -28,9 +28,6 @@ object OutboxDiagnosticsClassifier {
     private fun classifyCategory(row: OutboxEntity): Pair<String, Boolean> {
         val lastError = row.lastError ?: ""
         return when {
-            lastError in setOf("clock_skew_exceeded", "clock_skew_exceeded_after_resync") ->
-                "CLOCK_RESYNC_REQUIRED" to true
-
             lastError in setOf(
                 "network_unavailable",
                 "low_connectivity_timeout",

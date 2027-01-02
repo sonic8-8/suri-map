@@ -308,7 +308,7 @@ class StoredWriteResponseApiTest extends PostGisIntegrationTestSupport {
                         """
             {"incidentId": "%s", "opId": "%s", "type": "CLUE",
              "location": {"type": "Point", "coordinates": [126.913400, 35.163100]},
-             "memo": "현장 마커", "clientTs": "2026-12-02T09:05:00+09:00", "clockOffsetMs": 0}
+             "memo": "현장 마커", "clientTs": "2026-12-02T09:05:00+09:00"}
             """
                                 .formatted(INCIDENT_ID, OP_ID)),
                 app(
@@ -513,7 +513,7 @@ class StoredWriteResponseApiTest extends PostGisIntegrationTestSupport {
                 () -> post("/api/search-paths"),
                 """
         {"searchPathId": "%s", "incidentId": "%s", "opId": "%s",
-         "clientTs": "2026-12-02T00:10:00Z", "clockOffsetMs": 0}
+         "clientTs": "2026-12-02T00:10:00Z"}
         """
                         .formatted(UUID.randomUUID(), INCIDENT_ID, OP_ID),
                 "UPDATE search_path SET status = 'ENDED', ended_at = NOW()");
@@ -523,7 +523,7 @@ class StoredWriteResponseApiTest extends PostGisIntegrationTestSupport {
         return app(
                 "수색 경로 상태 변경",
                 () -> patch("/api/search-paths/{id}", SEARCH_PATH_ID),
-                "{\"action\": \"PAUSE\", \"clientTs\": \"2026-12-02T00:20:00Z\", \"clockOffsetMs\": 0}");
+                "{\"action\": \"PAUSE\", \"clientTs\": \"2026-12-02T00:20:00Z\"}");
     }
 
     private static Write searchPathPointsAppend() {
@@ -531,7 +531,7 @@ class StoredWriteResponseApiTest extends PostGisIntegrationTestSupport {
                 "좌표 묶음 저장",
                 () -> post("/api/search-paths/batch"),
                 """
-        {"incidentId": "%s", "opId": "%s", "pathId": "%s", "clockOffsetMs": 0, "points": [
+        {"incidentId": "%s", "opId": "%s", "pathId": "%s", "points": [
           {"pointId": "p1", "lon": 126.9130, "lat": 35.1630, "speedMps": 1.2,
            "horizontalAccuracyM": 5, "clientTs": "2026-12-02T09:10:00+09:00",
            "locationProvider": "gps", "elapsedRealtimeNanos": 1000000000},

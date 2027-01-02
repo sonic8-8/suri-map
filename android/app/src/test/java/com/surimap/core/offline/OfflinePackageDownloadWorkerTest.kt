@@ -56,8 +56,6 @@ class OfflinePackageDownloadWorkerTest {
                     Data.Builder()
                         .putString("incidentId", INCIDENT_ID)
                         .putString("policePhoneId", POLICE_PHONE_ID)
-                        .putLong("clockOffsetMs", 120L)
-                        .putString("clockSyncedAt", "2026-05-11T06:00:00.120Z")
                         .build()
                 )
                 .build()
@@ -68,9 +66,7 @@ class OfflinePackageDownloadWorkerTest {
         assertEquals(
             OfflinePackageWorkerInstallRequest(
                 incidentId = INCIDENT_ID,
-                policePhoneId = POLICE_PHONE_ID,
-                clockOffsetMs = 120L,
-                clockSyncedAt = "2026-05-11T06:00:00.120Z"
+                policePhoneId = POLICE_PHONE_ID
             ),
             installs.single()
         )

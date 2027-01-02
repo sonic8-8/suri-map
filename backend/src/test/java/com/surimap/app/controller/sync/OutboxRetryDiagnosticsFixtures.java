@@ -14,16 +14,9 @@ final class OutboxRetryDiagnosticsFixtures {
     static final String UNASSIGNED_AUTH_POLICE_PHONE_ID = "00000000-0000-0000-0000-000000000301";
     static final String INCIDENT_ID = "b5fdbad6-57ce-4d64-a6f2-82b1d3e16699";
     static final String CLOSED_INCIDENT_ID = "10000000-0000-0000-0000-000000009302";
-    static final int STALE_CLOCK_SYNC_AFTER_MS = 300_000;
 
     static final List<String> REQUIRED_REQUEST_FIELDS =
-            List.of(
-                    "operationId",
-                    "incidentId",
-                    "reason",
-                    "clientTs",
-                    "clockOffsetMs",
-                    "clockSyncedAt");
+            List.of("operationId", "incidentId", "reason", "clientTs");
 
     static final List<String> REQUEUE_REASONS =
             List.of(
@@ -42,8 +35,7 @@ final class OutboxRetryDiagnosticsFixtures {
                     "http_500",
                     "http_502",
                     "http_503",
-                    "http_504",
-                    "clock_skew_exceeded_after_resync");
+                    "http_504");
 
     static final List<String> FINAL_ERRORS =
             List.of(
@@ -76,11 +68,6 @@ final class OutboxRetryDiagnosticsFixtures {
     static final List<FailureCategoryFixture> FAILURE_CATEGORY_ROWS =
             List.of(
                     new FailureCategoryFixture(
-                            "66666666-0000-4000-8000-000000001701",
-                            "clock_skew_exceeded",
-                            "CLOCK_RESYNC_REQUIRED",
-                            true),
-                    new FailureCategoryFixture(
                             "66666666-0000-4000-8000-000000001702",
                             "idempotency_mismatch",
                             "NON_RETRYABLE_CONFLICT",
@@ -107,8 +94,6 @@ final class OutboxRetryDiagnosticsFixtures {
                     INCIDENT_ID,
                     "NETWORK_RESTORED",
                     Instant.parse("2026-04-28T00:00:45Z"),
-                    0,
-                    Instant.parse("2026-04-28T00:00:35Z"),
                     1);
 
     static final RequeueRequestFixture PARTIAL_FAILURE_REQUEUE =
@@ -117,19 +102,7 @@ final class OutboxRetryDiagnosticsFixtures {
                     INCIDENT_ID,
                     "PARTIAL_FAILURE",
                     Instant.parse("2026-04-28T00:00:45Z"),
-                    0,
-                    Instant.parse("2026-04-28T00:00:35Z"),
                     2);
-
-    static final RequeueRequestFixture STALE_CLOCK_REQUEUE =
-            new RequeueRequestFixture(
-                    "66666666-0000-4000-8000-000000001701",
-                    INCIDENT_ID,
-                    "USER_RETRY",
-                    Instant.parse("2026-04-28T00:10:45Z"),
-                    0,
-                    Instant.parse("2026-04-28T00:00:35Z"),
-                    3);
 
     static final RequeueRequestFixture CLOSED_INCIDENT_REQUEUE =
             new RequeueRequestFixture(
@@ -137,8 +110,6 @@ final class OutboxRetryDiagnosticsFixtures {
                     CLOSED_INCIDENT_ID,
                     "USER_RETRY",
                     Instant.parse("2026-04-28T12:00:45Z"),
-                    0,
-                    Instant.parse("2026-04-28T12:00:35Z"),
                     1);
 
     private OutboxRetryDiagnosticsFixtures() {}
@@ -156,8 +127,6 @@ final class OutboxRetryDiagnosticsFixtures {
             String incidentId,
             String reason,
             Instant clientTs,
-            int clockOffsetMs,
-            Instant clockSyncedAt,
             int attemptCount) {
 
         String json() {
@@ -167,19 +136,10 @@ final class OutboxRetryDiagnosticsFixtures {
             "incidentId": "%s",
             "reason": "%s",
             "clientTs": "%s",
-            "clockOffsetMs": %d,
-            "clockSyncedAt": "%s",
             "attemptCount": %d
           }
           """
-                    .formatted(
-                            operationId,
-                            incidentId,
-                            reason,
-                            clientTs,
-                            clockOffsetMs,
-                            clockSyncedAt,
-                            attemptCount);
+                    .formatted(operationId, incidentId, reason, clientTs, attemptCount);
         }
     }
 }

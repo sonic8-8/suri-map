@@ -18,7 +18,7 @@ import androidx.room.RoomDatabase
         SearchRecordingStateEntity::class,
         MarkerPhotoUploadEntity::class
     ],
-    version = 12,
+    version = 13,
     exportSchema = true
 )
 abstract class SuriMapDatabase : RoomDatabase() {

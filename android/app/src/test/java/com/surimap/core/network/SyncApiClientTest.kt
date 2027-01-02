@@ -19,41 +19,6 @@ import org.junit.Test
 class SyncApiClientTest {
 
     @Test
-    fun syncClockUsesPolicePhoneHeaderAndCanonicalPath() = runBlocking {
-        val callFactory = CapturingCallFactory(response = response(200))
-        val incidentId = incidentIdFixture("precinct-first-001")
-        val policePhoneId = policePhoneIdFixture("precinct-car-01")
-        val client = SyncApiClient(
-            apiClient = SuriMapApiClient(
-                baseUrl = "https://suri-map.example.com",
-                callFactory = callFactory
-            ),
-            accessTokenProvider = AccessTokenProvider { "token-1" }
-        )
-
-        client.syncClock(
-            SyncClockNetworkRequest(
-                incidentId = incidentId,
-                policePhoneId = policePhoneId,
-                clientTs = "2026-04-28T09:00:40+09:00"
-            )
-        )
-
-        val request = callFactory.lastRequest!!
-        assertEquals("POST", request.method)
-        assertEquals("https://suri-map.example.com/api/sync/clock", request.url.toString())
-        assertEquals("APP", request.header("X-Client-Channel"))
-        assertEquals("Bearer token-1", request.header("Authorization"))
-        assertEquals(policePhoneId, request.header("X-PolicePhone-Id"))
-        assertNull(request.header("X-Device-Id"))
-        assertNull(request.header("Idempotency-Key"))
-        assertEquals(
-            """{"incidentId":"$incidentId","clientTs":"2026-04-28T09:00:40+09:00"}""",
-            readRequestBody(request)
-        )
-    }
-
-    @Test
     fun requeueUsesPolicePhoneHeaderAndOperationPayload() = runBlocking {
         val callFactory = CapturingCallFactory(response = response(202))
         val operationId = operationIdFixture("outbox-path-001")
@@ -73,8 +38,6 @@ class SyncApiClientTest {
                 reason = "NETWORK_RESTORED",
                 clientTs = "2026-04-28T09:00:45+09:00",
                 recordedAt = "2026-04-28T09:00:20+09:00",
-                clockOffsetMs = 0,
-                clockSyncedAt = "2026-04-28T09:00:35+09:00",
                 attemptCount = 1,
                 policePhoneId = policePhoneId
             )
@@ -88,13 +51,13 @@ class SyncApiClientTest {
         assertNull(request.header("X-Device-Id"))
         assertNull(request.header("Idempotency-Key"))
         assertEquals(
-            """{"operationId":"$operationId","incidentId":"$incidentId","reason":"NETWORK_RESTORED","clientTs":"2026-04-28T09:00:45+09:00","recordedAt":"2026-04-28T09:00:20+09:00","clockOffsetMs":0,"clockSyncedAt":"2026-04-28T09:00:35+09:00","attemptCount":1}""",
+            """{"operationId":"$operationId","incidentId":"$incidentId","reason":"NETWORK_RESTORED","clientTs":"2026-04-28T09:00:45+09:00","recordedAt":"2026-04-28T09:00:20+09:00","attemptCount":1}""",
             readRequestBody(request)
         )
     }
 
     @Test
-    fun requeueWithoutClockCalibrationOmitsClockFields() = runBlocking {
+    fun requeueWithoutAttemptCountOmitsAttemptCount() = runBlocking {
         // given
         val callFactory = CapturingCallFactory(response = response(202))
         val operationId = operationIdFixture("outbox-path-001")
@@ -111,8 +74,6 @@ class SyncApiClientTest {
                 reason = "USER_RETRY",
                 clientTs = "2026-04-28T09:00:45+09:00",
                 recordedAt = "2026-04-28T09:00:20+09:00",
-                clockOffsetMs = null,
-                clockSyncedAt = null,
                 policePhoneId = policePhoneIdFixture("precinct-car-01")
             )
         )

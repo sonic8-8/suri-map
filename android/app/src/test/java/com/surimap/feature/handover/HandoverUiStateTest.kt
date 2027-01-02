@@ -389,9 +389,6 @@ class HandoverUiStateTest {
         assertTrue(source.contains("DutyShiftLocalRecorder"))
         assertTrue(source.contains("searchDuty.endDuty"))
         assertTrue(source.contains("HandoverMemoLocalRecorder"))
-        assertTrue(source.contains("clockOffsetMs = clockSyncState::clockOffsetMs"))
-        assertTrue(source.contains("clockSyncedAt = clockSyncState::clockSyncedAt"))
-        assertTrue(source.contains("clockSyncState.syncClockForIncident"))
         assertTrue(source.contains("HandoverMemoRepository"))
         assertTrue(source.contains("HandoverTimelineReadRepository"))
         assertTrue(source.contains("SearchHistorySummaryReadRepository"))
@@ -454,41 +451,5 @@ class HandoverUiStateTest {
         assertTrue(routeIndex >= 0)
         assertTrue(selectedRecordIndex > routeIndex)
         assertTrue(onSelectRecordIndex > selectedRecordIndex)
-    }
-
-    @Test
-    fun handoverMemoSaveRefreshesClockBeforeOutboxWrite() {
-        val source = File("src/main/java/com/surimap/ui/SuriMapApp.kt").readText()
-
-        val routeIndex = source.indexOf("private fun HandoverMemoRoute")
-        val createMemoIndex = source.indexOf("recorder.createMemo", routeIndex)
-        val clockSyncIndex =
-            source.indexOf(
-                "clockSyncState.syncClockForIncident(sessionContext.incidentId, policePhoneContext)",
-                source.indexOf("onSave =", routeIndex)
-            )
-
-        assertTrue(routeIndex >= 0)
-        assertTrue(createMemoIndex >= 0)
-        assertTrue(clockSyncIndex >= 0)
-        assertTrue(clockSyncIndex < createMemoIndex)
-    }
-
-    @Test
-    fun dutyShiftEndRefreshesClockBeforeOutboxWrite() {
-        val source = File("src/main/java/com/surimap/ui/SuriMapApp.kt").readText()
-
-        val routeIndex = source.indexOf("private fun HandoverSummaryRoute")
-        val endIndex = source.indexOf("searchDuty.endDuty", routeIndex)
-        val clockSyncIndex =
-            source.indexOf(
-                "clockSyncState.syncClockForIncident(sessionContext.incidentId, policePhoneContext)",
-                source.indexOf("onEndDutyShift =", routeIndex)
-            )
-
-        assertTrue(routeIndex >= 0)
-        assertTrue(endIndex >= 0)
-        assertTrue(clockSyncIndex >= 0)
-        assertTrue(clockSyncIndex < endIndex)
     }
 }

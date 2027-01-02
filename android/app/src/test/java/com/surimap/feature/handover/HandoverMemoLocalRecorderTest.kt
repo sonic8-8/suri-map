@@ -48,8 +48,6 @@ class HandoverMemoLocalRecorderTest {
         assertEquals("handover_memo", operation.entityType)
         assertEquals("idem-$OP_MEMO_CREATE_ID", operation.idempotencyKey)
         assertEquals(70L, operation.sequence)
-        assertEquals(0L, operation.clockOffsetMs)
-        assertEquals(CLIENT_TS, operation.clockSyncedAt)
         assertEquals(
             """{"incidentId":"$INCIDENT_ID","opId":"$OP_ID","memoTargetType":"OPERATIONAL_PERIOD","memoTargetId":"$OP_ID","content":"OP 인수인계","clientTs":"2026-05-11T06:00:00Z"}""",
             operation.payload

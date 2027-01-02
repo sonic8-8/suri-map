@@ -88,8 +88,6 @@ class OutboxHarnessIntegrationTest {
                 bodyHash = "sha256:path-normal-001",
                 idempotencyKey = "idem-path-001",
                 clientTs = now.minusSeconds(5),
-                clockOffsetMs = 0L,
-                clockSyncedAt = now,
                 opId = opIdFixture("precinct-001-op1"),
                 entityType = "search_path"
             )
@@ -153,8 +151,6 @@ class OutboxHarnessIntegrationTest {
                 bodyHash = "sha256:app-write-header-guard",
                 idempotencyKey = "idem-app-write-header-guard-001",
                 clientTs = now.minusSeconds(2),
-                clockOffsetMs = 0L,
-                clockSyncedAt = now,
                 opId = opId,
                 entityType = "handover_memo"
             )

@@ -25,22 +25,16 @@ class MarkerDetailRouteWiringTest {
     }
 
     @Test
-    fun markerDetailRouteStoresPhotoThenRefreshesClockThenSchedulesUpload() {
+    fun markerDetailRouteStoresPhotoThenSchedulesUpload() {
         val source = java.io.File("src/main/java/com/surimap/ui/SuriMapApp.kt").readText()
 
         val beginPhotoUploadIndex = source.indexOf("fun beginPhotoUpload")
         val saveIndex = source.indexOf("photoUploadStore.save(", beginPhotoUploadIndex)
-        val clockSyncIndex =
-            source.indexOf(
-                "clockSyncState.syncClockForIncident(sessionContext.incidentId, policePhoneContext)",
-                beginPhotoUploadIndex
-            )
         val scheduleIndex = source.indexOf("photoUploadScheduler.schedule(", beginPhotoUploadIndex)
 
         assertTrue(beginPhotoUploadIndex >= 0)
         assertTrue(saveIndex > beginPhotoUploadIndex)
-        assertTrue(clockSyncIndex > saveIndex)
-        assertTrue(scheduleIndex > clockSyncIndex)
+        assertTrue(scheduleIndex > saveIndex)
     }
 
     @Test

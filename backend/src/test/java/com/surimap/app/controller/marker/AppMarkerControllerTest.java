@@ -248,8 +248,7 @@ class AppMarkerControllerTest {
                                                 + "\"location\":{\"type\":\"Point\","
                                                 + "\"coordinates\":[126.913400,35.163100]},"
                                                 + "\"memo\":\"S14P31C106-71 field clue\","
-                                                + "\"clientTs\":\"2026-04-28T00:05:00Z\","
-                                                + "\"clockOffsetMs\":0}"))
+                                                + "\"clientTs\":\"2026-04-28T00:05:00Z\"}"))
                 // then: 생성된 마커의 식별자, 상태, 버전을 HTTP 201 응답으로 반환한다.
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id", is(MARKER_ID.toString())))
@@ -269,7 +268,6 @@ class AppMarkerControllerTest {
         assertThat(captured.getType()).isEqualTo("CLUE");
         assertThat(captured.getMemo()).isEqualTo("S14P31C106-71 field clue");
         assertThat(captured.getClientTs()).isEqualTo(CLIENT_TS);
-        assertThat(captured.getClockOffsetMs()).isZero();
         assertThat(captured.getLocation().getType()).isEqualTo("Point");
         assertThat(captured.getLocation().getCoordinates())
                 .containsExactly(new BigDecimal("126.913400"), new BigDecimal("35.163100"));

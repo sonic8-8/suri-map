@@ -9,7 +9,6 @@ import com.surimap.core.database.SuriMapDatabase
 import com.surimap.core.network.OutboxRequeueNetworkRequest
 import com.surimap.core.network.SuriMapApiResponse
 import com.surimap.core.network.SuriMapNetworkException
-import com.surimap.core.sync.ClockSyncSnapshot
 import com.surimap.core.sync.DependencyGroup
 import com.surimap.core.sync.HarnessSyncStatus
 import com.surimap.core.sync.LocalWriteOperation
@@ -53,9 +52,7 @@ class BlockedOutboxRetryTest {
     private val requests = mutableListOf<OutboxRequeueNetworkRequest>()
     private val scheduledReplays = mutableListOf<Pair<String, String>>()
     private var sessionExpiredCount = 0
-    private var clockSynced = true
-    private val calibratedAt = Instant.ofEpochMilli(System.currentTimeMillis())
-    private var serverAnswer: suspend () -> SuriMapApiResponse = { accepted(true) }
+    private var serverAnswer: suspend () -> SuriMapApiResponse = { accepted() }
 
     @Before
     fun setUp() {
@@ -80,15 +77,12 @@ class BlockedOutboxRetryTest {
         assertEquals(BlockedOutboxRetryNotice.Requeued, notice)
         assertEquals(OutboxStatus.PENDING.name, row().idempotencyStatus)
         assertEquals(listOf(INCIDENT_ID to POLICE_PHONE_ID), scheduledReplays)
-        assertEquals(CALIBRATED_OFFSET_MS, requests.single().clockOffsetMs)
-        assertEquals(calibratedAt.toString(), requests.single().clockSyncedAt)
     }
 
     @Test
     fun networkFailureRequeuesRowAndSchedulesReplayForReconnection() = runBlocking {
         // given
         saveFailedRow()
-        clockSynced = false
         serverAnswer = { throw SuriMapNetworkException(IOException("offline")) }
 
         // when
@@ -121,24 +115,6 @@ class BlockedOutboxRetryTest {
         // given
         saveFailedRow()
         val before = row()
-        serverAnswer = { response(401, null) }
-
-        // when
-        val notice = retry()
-
-        // then
-        assertEquals(BlockedOutboxRetryNotice.LoginRequired, notice)
-        assertEquals(before, row())
-        assertTrue(scheduledReplays.isEmpty())
-        assertEquals(1, sessionExpiredCount)
-    }
-
-    @Test
-    fun unauthorizedAnswerForClockBlockedRowRequestsLogin() = runBlocking {
-        // given
-        saveFailedRow(::blockedByClock)
-        val before = row()
-        clockSynced = false
         serverAnswer = { response(401, null) }
 
         // when
@@ -311,89 +287,10 @@ class BlockedOutboxRetryTest {
         assertTrue(File(photo.filePath).exists())
     }
 
-    @Test
-    fun clockResyncAnswerKeepsRowAndDoesNotScheduleReplay() = runBlocking {
-        // given
-        saveFailedRow()
-        val before = row()
-        serverAnswer = { accepted(false) }
-
-        // when
-        val notice = retry()
-
-        // then
-        assertEquals(BlockedOutboxRetryNotice.ClockResyncRequired, notice)
-        assertEquals(before, row())
-        assertTrue(scheduledReplays.isEmpty())
-    }
-
-    @Test
-    fun retryWithoutCalibrationSendsNoClockValues() = runBlocking {
-        // given
-        saveFailedRow()
-        clockSynced = false
-        serverAnswer = { accepted(false) }
-
-        // when
-        retry()
-
-        // then
-        assertNull(requests.single().clockOffsetMs)
-        assertNull(requests.single().clockSyncedAt)
-    }
-
-    @Test
-    fun acceptedRetryStoresNewCalibrationAndReleasesClockBlockedRow() = runBlocking {
-        // given
-        saveFailedRow(::blockedByClock)
-
-        // when
-        val notice = retry()
-
-        // then
-        assertEquals(BlockedOutboxRetryNotice.Requeued, notice)
-        assertEquals(OutboxStatus.PENDING.name, row().idempotencyStatus)
-        assertEquals(CALIBRATED_OFFSET_MS, row().clockOffsetMs)
-        assertEquals(calibratedAt.toEpochMilli(), row().clockSyncedAt)
-        assertEquals("USER_RETRY", row().lastError)
-        val candidates =
-            database.outboxDao().findReplayCandidates(
-                incidentId = INCIDENT_ID,
-                policePhoneId = POLICE_PHONE_ID,
-                now = System.currentTimeMillis(),
-                maxClockSyncAgeMs = 300_000L
-            )
-        assertEquals(listOf(OPERATION_ID), candidates.map { it.operationId })
-    }
-
-    @Test
-    fun networkFailureKeepsClockBlockedRowAndAsksForClockResync() = runBlocking {
-        // given
-        saveFailedRow(::blockedByClock)
-        clockSynced = false
-        serverAnswer = { throw SuriMapNetworkException(IOException("offline")) }
-
-        // when
-        val notice = retry()
-
-        // then
-        assertEquals(BlockedOutboxRetryNotice.ClockResyncRequired, notice)
-        assertEquals(OutboxStatus.FAILED_RETRYABLE.name, row().idempotencyStatus)
-        assertTrue(scheduledReplays.isEmpty())
-    }
-
     private suspend fun retry(): BlockedOutboxRetryNotice = BlockedOutboxRetry(
         outboxDao = database.outboxDao(),
         outboxRequeue = RoomOutboxRequeue(database.outboxDao()),
         photoUploads = photoStore(),
-        syncClock = { clockSynced },
-        clockSnapshot = {
-            if (clockSynced) {
-                ClockSyncSnapshot(clockOffsetMs = CALIBRATED_OFFSET_MS, clockSyncedAt = calibratedAt)
-            } else {
-                ClockSyncSnapshot(clockOffsetMs = 0L, clockSyncedAt = Instant.now())
-            }
-        },
         requestRequeue = { request ->
             requests += request
             serverAnswer()
@@ -416,9 +313,7 @@ class BlockedOutboxRetryTest {
                 payload = "{}",
                 bodyHash = "sha256:manual-retry",
                 idempotencyKey = "idem-manual-retry",
-                clientTs = now,
-                clockOffsetMs = 0L,
-                clockSyncedAt = now
+                clientTs = now
             )
         )
         database.outboxDao().upsert(
@@ -470,14 +365,9 @@ class BlockedOutboxRetryTest {
         )
     }
 
-    private fun blockedByClock(row: OutboxEntity): OutboxEntity = row.copy(
-        clockSyncedAt = row.clientRequestedAt - 600_000L,
-        lastError = "clock_skew_exceeded_after_resync"
-    )
-
     private suspend fun row(): OutboxEntity = database.outboxDao().findByOperationId(OPERATION_ID)!!
 
-    private fun accepted(accepted: Boolean): SuriMapApiResponse = response(202, """{"accepted":$accepted}""")
+    private fun accepted(): SuriMapApiResponse = response(202, """{"accepted":true}""")
 
     private fun incidentClosed(): SuriMapApiResponse =
         response(409, """{"error":"incident_closed","outboxStatus":"FAILED_FINAL"}""", "incident_closed")
@@ -486,7 +376,6 @@ class BlockedOutboxRetryTest {
         SuriMapApiResponse(statusCode = statusCode, body = body, errorCode = errorCode)
 
     private companion object {
-        const val CALIBRATED_OFFSET_MS = 150L
         val OPERATION_ID = operationIdFixture("manual-retry-001")
         val INCIDENT_ID = incidentIdFixture("precinct-first-001")
         val POLICE_PHONE_ID = policePhoneIdFixture("precinct-car-01")

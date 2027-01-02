@@ -156,8 +156,6 @@ class OutboxReplaySchedulerTest {
         bodyHash = "sha256:marker",
         idempotencyKey = "idem-op-marker-create-1",
         clientTs = Instant.EPOCH,
-        clockOffsetMs = 0L,
-        clockSyncedAt = Instant.EPOCH,
         opId = "op-1",
         entityType = "marker"
     )

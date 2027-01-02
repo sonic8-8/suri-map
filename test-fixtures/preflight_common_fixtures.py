@@ -115,7 +115,6 @@ STATE_VALUES = {
 ERROR_VALUES = {
     "invalid_geometry",
     "gone_refetch_required",
-    "clock_skew_exceeded",
     "idempotency_mismatch",
     "invalid_payload",
     "request_body_hash_mismatch",
@@ -134,7 +133,6 @@ ERROR_VALUES = {
     "http_502",
     "http_503",
     "http_504",
-    "clock_skew_exceeded_after_resync",
 }
 
 UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
@@ -171,7 +169,6 @@ DB_ALIAS_TO_UUID = {
     "op-outbox-support-001": "66666666-0000-4000-8000-000000000801",
     "op-outbox-preclose-path-001": "66666666-0000-4000-8000-000000001201",
     "op-outbox-postclose-marker-001": "66666666-0000-4000-8000-000000001202",
-    "op-fail-clock-001": "66666666-0000-4000-8000-000000001701",
     "op-fail-idem-001": "66666666-0000-4000-8000-000000001702",
     "op-fail-PolicePhone-001": "66666666-0000-4000-8000-000000001703",
     "op-fail-closed-001": "66666666-0000-4000-8000-000000001704",
@@ -291,11 +288,6 @@ FAILURE_KEYS = {
 }
 
 S6_REQUIRED_FAILURE_ROWS = {
-    "op-fail-clock-001": {
-        "lastError": "clock_skew_exceeded",
-        "userSafeFailureCategory": "CLOCK_RESYNC_REQUIRED",
-        "retryable": True,
-    },
     "op-fail-idem-001": {
         "lastError": "idempotency_mismatch",
         "userSafeFailureCategory": "NON_RETRYABLE_CONFLICT",

@@ -14,7 +14,6 @@ public class SearchPathStatusUpdateServiceRequest {
     private UUID accountId;
     private SearchPathLifecycleAction action;
     private Instant clientTs;
-    private Integer clockOffsetMs;
     private String idempotencyKey;
 
     @Builder(toBuilder = true)
@@ -23,13 +22,11 @@ public class SearchPathStatusUpdateServiceRequest {
             UUID accountId,
             SearchPathLifecycleAction action,
             Instant clientTs,
-            Integer clockOffsetMs,
             String idempotencyKey) {
         this.searchPathId = searchPathId;
         this.accountId = accountId;
         this.action = action;
         this.clientTs = clientTs;
-        this.clockOffsetMs = clockOffsetMs;
         this.idempotencyKey = idempotencyKey;
     }
 }

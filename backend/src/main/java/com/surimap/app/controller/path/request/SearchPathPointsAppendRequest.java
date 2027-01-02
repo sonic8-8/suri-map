@@ -15,20 +15,14 @@ public class SearchPathPointsAppendRequest {
     private UUID opId;
     private UUID pathId;
     private List<SearchPathPointRequest> points;
-    private Long clockOffsetMs;
 
     @Builder
     private SearchPathPointsAppendRequest(
-            UUID incidentId,
-            UUID opId,
-            UUID pathId,
-            List<SearchPathPointRequest> points,
-            Long clockOffsetMs) {
+            UUID incidentId, UUID opId, UUID pathId, List<SearchPathPointRequest> points) {
         this.incidentId = incidentId;
         this.opId = opId;
         this.pathId = pathId;
         this.points = points;
-        this.clockOffsetMs = clockOffsetMs;
     }
 
     public SearchPathPointsAppendServiceRequest toServiceRequest(
@@ -43,7 +37,6 @@ public class SearchPathPointsAppendRequest {
                                 : points.stream()
                                         .map(SearchPathPointRequest::toServiceRequest)
                                         .toList())
-                .clockOffsetMs(clockOffsetMs)
                 .accountId(accountId)
                 .idempotencyKey(idempotencyKey)
                 .build();

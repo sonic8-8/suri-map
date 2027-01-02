@@ -13,33 +13,27 @@ import java.util.concurrent.TimeUnit
 data class OfflinePackageDownloadWorkRequest(
     val incidentId: String,
     val policePhoneId: String,
-    val apiBaseUrl: String,
-    val clockOffsetMs: Long? = null,
-    val clockSyncedAt: String? = null
+    val apiBaseUrl: String
 ) {
     // 받는 도중에 버전이 또 올라도 같은 작업에서 최신 manifest를 이어 받도록, 이름에 manifest ID를 넣지 않는다.
     val uniqueWorkName: String =
         "offline-package-download-$incidentId-$policePhoneId"
 
-    fun toWorkRequest(): OneTimeWorkRequest {
-        val input =
-            mutableListOf<Pair<String, Any?>>(
+    fun toWorkRequest(): OneTimeWorkRequest = OneTimeWorkRequestBuilder<OfflinePackageDownloadWorker>()
+        .setInputData(
+            workDataOf(
                 OfflinePackageDownloadWorker.KEY_INCIDENT_ID to incidentId,
                 OfflinePackageDownloadWorker.KEY_POLICE_PHONE_ID to policePhoneId,
                 OfflinePackageDownloadWorker.KEY_API_BASE_URL to apiBaseUrl
             )
-        clockOffsetMs?.let { input += OfflinePackageDownloadWorker.KEY_CLOCK_OFFSET_MS to it }
-        clockSyncedAt?.let { input += OfflinePackageDownloadWorker.KEY_CLOCK_SYNCED_AT to it }
-        return OneTimeWorkRequestBuilder<OfflinePackageDownloadWorker>()
-            .setInputData(workDataOf(*input.toTypedArray()))
-            .setConstraints(
-                Constraints.Builder()
-                    .setRequiredNetworkType(NetworkType.CONNECTED)
-                    .build()
-            )
-            .setBackoffCriteria(BackoffPolicy.LINEAR, RETRY_BACKOFF_SECONDS, TimeUnit.SECONDS)
-            .build()
-    }
+        )
+        .setConstraints(
+            Constraints.Builder()
+                .setRequiredNetworkType(NetworkType.CONNECTED)
+                .build()
+        )
+        .setBackoffCriteria(BackoffPolicy.LINEAR, RETRY_BACKOFF_SECONDS, TimeUnit.SECONDS)
+        .build()
 
     private companion object {
         const val RETRY_BACKOFF_SECONDS = 10L

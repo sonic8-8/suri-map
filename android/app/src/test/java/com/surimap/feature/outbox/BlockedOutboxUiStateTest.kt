@@ -49,7 +49,6 @@ class BlockedOutboxUiStateTest {
                 "police_phone_not_assigned",
                 "retry_exhausted",
                 "payload_validation_failure",
-                "clock_resync_required",
                 "retryable_network",
                 "police_phone_access_required"
             ),
@@ -78,7 +77,6 @@ class BlockedOutboxUiStateTest {
                 BlockedOutboxRetryNotice.WaitingForConnection to
                     "서버 응답을 확인하지 못했습니다. 연결되면 다시 보냅니다.",
                 BlockedOutboxRetryNotice.IncidentClosed to "종료된 사건이라 다시 보낼 수 없습니다.",
-                BlockedOutboxRetryNotice.ClockResyncRequired to "통신이 연결된 뒤 다시 시도해 주세요.",
                 BlockedOutboxRetryNotice.LoginRequired to "다시 로그인한 뒤 시도해 주세요.",
                 BlockedOutboxRetryNotice.ServerRejected to "서버가 요청을 거절했습니다. IT 부서에 알려 주세요.",
                 BlockedOutboxRetryNotice.AlreadyHandled to "이미 전송을 기다리거나 처리된 기록입니다."

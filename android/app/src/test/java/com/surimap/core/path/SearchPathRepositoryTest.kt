@@ -46,9 +46,7 @@ class SearchPathRepositoryTest {
                 policePhoneId = POLICE_PHONE_ID,
                 idempotencyKey = "idem-path-start-001",
                 sequence = 10,
-                clientTs = CLIENT_TS,
-                clockOffsetMs = 120,
-                clockSyncedAt = CLOCK_SYNCED_AT
+                clientTs = CLIENT_TS
             )
         )
 
@@ -63,12 +61,10 @@ class SearchPathRepositoryTest {
         assertEquals("/api/search-paths", operation.endpoint)
         assertEquals("idem-path-start-001", operation.idempotencyKey)
         assertEquals(CLIENT_TS, operation.clientTs)
-        assertEquals(120L, operation.clockOffsetMs)
-        assertEquals(CLOCK_SYNCED_AT, operation.clockSyncedAt)
         assertEquals("search_path", operation.entityType)
         assertEquals(PATH_ID, operation.entityId)
         assertEquals(
-            """{"searchPathId":"$PATH_ID","incidentId":"$INCIDENT_ID","opId":"$OP_ID","clientTs":"2026-05-11T06:00:00Z","clockOffsetMs":120}""",
+            """{"searchPathId":"$PATH_ID","incidentId":"$INCIDENT_ID","opId":"$OP_ID","clientTs":"2026-05-11T06:00:00Z"}""",
             operation.payload
         )
         assertTrue(operation.bodyHash.startsWith("sha256:"))
@@ -182,9 +178,7 @@ class SearchPathRepositoryTest {
                         locationProvider = "network",
                         elapsedRealtimeNanos = 17_000_000_000L
                     )
-                ),
-                clockOffsetMs = 120,
-                clockSyncedAt = CLOCK_SYNCED_AT
+                )
             )
         )
 
@@ -193,7 +187,7 @@ class SearchPathRepositoryTest {
         assertEquals("/api/search-paths/batch", operation.endpoint)
         assertEquals(PATH_ID, operation.entityId)
         assertEquals(
-            """{"incidentId":"$INCIDENT_ID","opId":"$OP_ID","pathId":"$PATH_ID","points":[{"pointId":"pt-001","lon":126.969123,"lat":37.579123,"speedMps":1.4,"horizontalAccuracyM":5,"clientTs":"2026-05-11T06:00:00Z","locationProvider":"gps","elapsedRealtimeNanos":12000000000},{"pointId":"pt-002","lon":126.969223,"lat":37.579223,"speedMps":1.5,"horizontalAccuracyM":6,"clientTs":"2026-05-11T06:00:05Z","locationProvider":"network","elapsedRealtimeNanos":17000000000}],"clockOffsetMs":120}""",
+            """{"incidentId":"$INCIDENT_ID","opId":"$OP_ID","pathId":"$PATH_ID","points":[{"pointId":"pt-001","lon":126.969123,"lat":37.579123,"speedMps":1.4,"horizontalAccuracyM":5,"clientTs":"2026-05-11T06:00:00Z","locationProvider":"gps","elapsedRealtimeNanos":12000000000},{"pointId":"pt-002","lon":126.969223,"lat":37.579223,"speedMps":1.5,"horizontalAccuracyM":6,"clientTs":"2026-05-11T06:00:05Z","locationProvider":"network","elapsedRealtimeNanos":17000000000}]}""",
             operation.payload
         )
     }
@@ -323,6 +317,5 @@ class SearchPathRepositoryTest {
         const val ACCOUNT_ID = "account-path-001"
         val POLICE_PHONE_ID = policePhoneIdFixture("precinct-001")
         val CLIENT_TS: Instant = Instant.parse("2026-05-11T06:00:00Z")
-        val CLOCK_SYNCED_AT: Instant = Instant.parse("2026-05-11T05:59:30Z")
     }
 }

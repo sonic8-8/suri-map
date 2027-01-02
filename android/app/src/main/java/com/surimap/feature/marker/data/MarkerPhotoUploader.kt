@@ -96,9 +96,7 @@ class MarkerPhotoUploader(
     private val syncClient: SyncClient,
     private val apiClient: SuriMapApiClient,
     private val accessTokenFor: suspend (authorAccountId: String) -> AuthorAccessToken,
-    private val objectStorage: ObjectStorageUploader = HttpObjectStorageUploader(),
-    private val clockOffsetMs: () -> Long? = { 0L },
-    private val clockSyncedAt: () -> Instant? = { Instant.now() }
+    private val objectStorage: ObjectStorageUploader = HttpObjectStorageUploader()
 ) {
     // 마지막 시도에서도 올리지 못하면 실패로 저장한다. 원본은 남으므로 사용자가 화면에서 다시 시도할 수 있다.
     suspend fun upload(uploadId: String, lastAttempt: Boolean = false): MarkerPhotoUploadOutcome {
@@ -184,8 +182,6 @@ class MarkerPhotoUploader(
         MarkerLocalRecorder(
             syncClient = syncClient,
             now = { Instant.ofEpochMilli(upload.createdAtMillis) },
-            clockOffsetMs = clockOffsetMs,
-            clockSyncedAt = clockSyncedAt,
             idFactory = { operationId }
         ).attachPhoto(
             context =

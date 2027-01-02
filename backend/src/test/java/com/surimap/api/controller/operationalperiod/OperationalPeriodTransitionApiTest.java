@@ -720,8 +720,7 @@ class OperationalPeriodTransitionApiTest extends PostGisIntegrationTestSupport {
           "type": "CLUE",
           "location": { "type": "Point", "coordinates": [126.913400, 35.163100] },
           "memo": "수색 차수가 바뀐 줄 모르고 남긴 마커",
-          "clientTs": "2026-12-02T09:55:00+09:00",
-          "clockOffsetMs": 0
+          "clientTs": "2026-12-02T09:55:00+09:00"
         }
         """
                         .formatted(INCIDENT_ID, opId));
@@ -766,8 +765,7 @@ class OperationalPeriodTransitionApiTest extends PostGisIntegrationTestSupport {
           "searchPathId": "%s",
           "incidentId": "%s",
           "opId": "%s",
-          "clientTs": "2026-12-02T00:50:00Z",
-          "clockOffsetMs": 0
+          "clientTs": "2026-12-02T00:50:00Z"
         }
         """
                         .formatted(searchPathId, INCIDENT_ID, opId));

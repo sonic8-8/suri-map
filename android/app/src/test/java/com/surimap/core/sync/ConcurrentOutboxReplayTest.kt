@@ -180,10 +180,8 @@ class ConcurrentOutboxReplayTest {
     @Test
     fun replayDoesNotAskForRetryWhenWaitingCannotSendRecord() = runBlocking {
         // given
-        enqueue("clock", 1L)
-        enqueue("login", 2L)
-        enqueue("closed", 3L)
-        saveFailed("clock") { it.copy(clockSyncedAt = 0L, nextAttemptAt = nowMillis + 10_000L) }
+        enqueue("login", 1L)
+        enqueue("closed", 2L)
         saveFailed("login") { it.copy(lastError = "http_401") }
         saveFailed("closed") { it.copy(incidentClosedAt = it.clientRequestedAt + 1_000L) }
 
@@ -200,7 +198,6 @@ class ConcurrentOutboxReplayTest {
         val changes: List<(OutboxEntity) -> OutboxEntity> =
             listOf(
                 { it },
-                { it.copy(clockSyncedAt = 0L) },
                 { it.copy(incidentClosedAt = it.clientRequestedAt - 1_000L) }
             )
         changes.forEachIndexed { index, change ->
@@ -304,8 +301,6 @@ class ConcurrentOutboxReplayTest {
                 bodyHash = "sha256:$key",
                 idempotencyKey = key,
                 clientTs = requestedAt,
-                clockOffsetMs = 0L,
-                clockSyncedAt = requestedAt,
                 entityType = "search_path"
             )
         )

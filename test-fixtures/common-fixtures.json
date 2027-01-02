@@ -942,17 +942,7 @@
         "FAILED": "FAILED_RETRYABLE|FAILED_FINAL",
         "PURGED": "PURGED"
       },
-      "clockRules": {
-        "maxAllowedSkewMs": 30000,
-        "staleClockSyncAfterMs": 300000,
-        "enqueueRule": "clockOffsetMs와 clockSyncedAt이 없거나 5분보다 오래됐으면 /api/sync/clock 성공 전 SENDING 전이를 금지한다.",
-        "serverRule": "domain write의 clientTs + clockOffsetMs가 server receive time 기준 30초를 초과해 벗어나면 409 clock_skew_exceeded를 반환하고 row는 FAILED_RETRYABLE로 남긴다."
-      },
       "failureDisplayPolicy": {
-        "CLOCK_RESYNC_REQUIRED": [
-          "clock_skew_exceeded",
-          "clock_skew_exceeded_after_resync"
-        ],
         "NON_RETRYABLE_CONFLICT": [
           "idempotency_mismatch",
           "invalid_payload",
@@ -1040,13 +1030,6 @@
         "expectedPurgeHookStatus": "WAITING_FOR_SYNC"
       },
       "failureCategoryRows": [
-        {
-          "operationAlias": "op-fail-clock-001",
-          "operationId": "66666666-0000-4000-8000-000000001701",
-          "lastError": "clock_skew_exceeded",
-          "userSafeFailureCategory": "CLOCK_RESYNC_REQUIRED",
-          "retryable": true
-        },
         {
           "operationAlias": "op-fail-idem-001",
           "operationId": "66666666-0000-4000-8000-000000001702",
@@ -2940,17 +2923,7 @@
     {
       "id": "op-fail-PolicePhone-001",
       "paths": [
-        "terminalStateRules.failureCategoryRows[2].operationAlias"
-      ],
-      "kind": "outbox_or_sync_fixture_id",
-      "groups": [
-        "terminalStateRules"
-      ]
-    },
-    {
-      "id": "op-fail-clock-001",
-      "paths": [
-        "terminalStateRules.failureCategoryRows[0].operationAlias"
+        "terminalStateRules.failureCategoryRows[1].operationAlias"
       ],
       "kind": "outbox_or_sync_fixture_id",
       "groups": [
@@ -2960,7 +2933,7 @@
     {
       "id": "op-fail-closed-001",
       "paths": [
-        "terminalStateRules.failureCategoryRows[3].operationAlias"
+        "terminalStateRules.failureCategoryRows[2].operationAlias"
       ],
       "kind": "outbox_or_sync_fixture_id",
       "groups": [
@@ -2970,7 +2943,7 @@
     {
       "id": "op-fail-idem-001",
       "paths": [
-        "terminalStateRules.failureCategoryRows[1].operationAlias"
+        "terminalStateRules.failureCategoryRows[0].operationAlias"
       ],
       "kind": "outbox_or_sync_fixture_id",
       "groups": [
@@ -2980,7 +2953,7 @@
     {
       "id": "op-fail-network-001",
       "paths": [
-        "terminalStateRules.failureCategoryRows[4].operationAlias"
+        "terminalStateRules.failureCategoryRows[3].operationAlias"
       ],
       "kind": "outbox_or_sync_fixture_id",
       "groups": [

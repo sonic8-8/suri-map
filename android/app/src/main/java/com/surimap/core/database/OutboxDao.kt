@@ -47,8 +47,6 @@ interface OutboxDao {
             (
               incident_closed_at IS NULL
               AND (next_attempt_at IS NULL OR next_attempt_at <= :now)
-              AND clock_synced_at > 0
-              AND client_requested_at - clock_synced_at <= :maxClockSyncAgeMs
             )
             OR (
               incident_closed_at IS NOT NULL
@@ -60,12 +58,7 @@ interface OutboxDao {
         ORDER BY sequence ASC
         """
     )
-    suspend fun findReplayCandidates(
-        incidentId: String,
-        policePhoneId: String,
-        now: Long,
-        maxClockSyncAgeMs: Long
-    ): List<OutboxEntity>
+    suspend fun findReplayCandidates(incidentId: String, policePhoneId: String, now: Long): List<OutboxEntity>
 
     @Query(
         """
@@ -79,21 +72,12 @@ interface OutboxDao {
           AND local_mirror_status = 'FAILED'
           AND last_error IN ('police_phone_required', 'http_401')
           AND (
-            (
-              incident_closed_at IS NULL
-              AND clock_synced_at > 0
-              AND client_requested_at - clock_synced_at <= :maxClockSyncAgeMs
-            )
+            incident_closed_at IS NULL
             OR client_requested_at <= incident_closed_at
           )
         """
     )
-    suspend fun requeueAccessRepairRequiredRows(
-        incidentId: String,
-        policePhoneId: String,
-        now: Long,
-        maxClockSyncAgeMs: Long
-    ): Int
+    suspend fun requeueAccessRepairRequiredRows(incidentId: String, policePhoneId: String, now: Long): Int
 
     @Query(
         """
@@ -131,24 +115,12 @@ interface OutboxDao {
               AND local_mirror_status = 'FAILED'
               AND last_error NOT IN ('police_phone_required', 'http_401')
               AND next_attempt_at > :now
-              AND (
-                (
-                  incident_closed_at IS NULL
-                  AND clock_synced_at > 0
-                  AND client_requested_at - clock_synced_at <= :maxClockSyncAgeMs
-                )
-                OR client_requested_at <= incident_closed_at
-              )
+              AND (incident_closed_at IS NULL OR client_requested_at <= incident_closed_at)
             )
           )
         """
     )
-    suspend fun countRowsWaitingForNextAttempt(
-        incidentId: String,
-        policePhoneId: String,
-        now: Long,
-        maxClockSyncAgeMs: Long
-    ): Int
+    suspend fun countRowsWaitingForNextAttempt(incidentId: String, policePhoneId: String, now: Long): Int
 
     @Query(
         """
@@ -178,9 +150,7 @@ interface OutboxDao {
             local_mirror_status = :localMirrorStatus,
             next_attempt_at = :nextAttemptAt,
             server_ack_ts = :serverAckTs,
-            last_error = :lastError,
-            clock_offset_ms = COALESCE(:clockOffsetMs, clock_offset_ms),
-            clock_synced_at = COALESCE(:clockSyncedAt, clock_synced_at)
+            last_error = :lastError
         WHERE outbox_id = :outboxId
           AND idempotency_status IN (:replaceableStatuses)
         """
@@ -192,9 +162,7 @@ interface OutboxDao {
         nextAttemptAt: Long?,
         serverAckTs: Long?,
         lastError: String?,
-        replaceableStatuses: List<String>,
-        clockOffsetMs: Long? = null,
-        clockSyncedAt: Long? = null
+        replaceableStatuses: List<String>
     ): Int
 
     @Query(

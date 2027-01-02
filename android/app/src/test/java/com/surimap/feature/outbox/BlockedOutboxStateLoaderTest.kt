@@ -112,8 +112,6 @@ class BlockedOutboxStateLoaderTest {
         localMirrorStatus = mirrorStatus.name,
         attemptCount = 1,
         clientRequestedAt = requestedAt,
-        clockOffsetMs = 0L,
-        clockSyncedAt = requestedAt,
         lastError = lastError
     )
 

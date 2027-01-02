@@ -1,15 +1,11 @@
 package com.surimap.core.network
 
-data class SyncClockNetworkRequest(val incidentId: String, val policePhoneId: String, val clientTs: String)
-
 data class OutboxRequeueNetworkRequest(
     val operationId: String,
     val incidentId: String,
     val reason: String,
     val clientTs: String,
     val recordedAt: String,
-    val clockOffsetMs: Long?,
-    val clockSyncedAt: String?,
     val attemptCount: Int? = null,
     val policePhoneId: String
 )
@@ -18,19 +14,6 @@ class SyncApiClient(
     private val apiClient: SuriMapApiClient = SuriMapApiClient(),
     private val accessTokenProvider: AccessTokenProvider = NoAccessTokenProvider
 ) {
-    suspend fun syncClock(request: SyncClockNetworkRequest): SuriMapApiResponse = apiClient.execute(
-        SuriMapApiRequest(
-            method = "POST",
-            path = "/api/sync/clock",
-            body = jsonObject(
-                "incidentId" to jsonString(request.incidentId),
-                "clientTs" to jsonString(request.clientTs)
-            ),
-            accessToken = accessTokenProvider.accessToken(),
-            policePhoneId = request.policePhoneId
-        )
-    )
-
     suspend fun requeue(request: OutboxRequeueNetworkRequest): SuriMapApiResponse {
         val fields = mutableListOf(
             "operationId" to jsonString(request.operationId),
@@ -39,8 +22,6 @@ class SyncApiClient(
             "clientTs" to jsonString(request.clientTs),
             "recordedAt" to jsonString(request.recordedAt)
         )
-        request.clockOffsetMs?.let { fields += "clockOffsetMs" to it.toString() }
-        request.clockSyncedAt?.let { fields += "clockSyncedAt" to jsonString(it) }
         request.attemptCount?.let { fields += "attemptCount" to it.toString() }
 
         return apiClient.execute(

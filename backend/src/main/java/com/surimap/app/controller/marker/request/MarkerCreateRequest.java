@@ -25,7 +25,6 @@ public class MarkerCreateRequest {
     private String supportRequestType;
     private String memo;
     private Instant clientTs;
-    private Long clockOffsetMs;
 
     @JsonSetter(nulls = Nulls.AS_EMPTY, contentNulls = Nulls.FAIL)
     private List<MarkerCreatePhotoRequest> photos = List.of();
@@ -40,7 +39,6 @@ public class MarkerCreateRequest {
             String supportRequestType,
             String memo,
             Instant clientTs,
-            Long clockOffsetMs,
             List<MarkerCreatePhotoRequest> photos) {
         this.id = id;
         this.incidentId = incidentId;
@@ -50,7 +48,6 @@ public class MarkerCreateRequest {
         this.supportRequestType = supportRequestType;
         this.memo = memo;
         this.clientTs = clientTs;
-        this.clockOffsetMs = clockOffsetMs;
         this.photos = photos == null ? List.of() : List.copyOf(photos);
     }
 
@@ -65,7 +62,6 @@ public class MarkerCreateRequest {
                 .supportRequestType(supportRequestType)
                 .memo(memo)
                 .clientTs(clientTs)
-                .clockOffsetMs(clockOffsetMs)
                 .photos(photos.stream().map(MarkerCreatePhotoRequest::toServiceRequest).toList())
                 .authentication(authentication)
                 .idempotencyKey(idempotencyKey)

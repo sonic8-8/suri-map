@@ -598,9 +598,7 @@ class ClosedIncidentReplayDeletionTest {
                 sequence = 1_000,
                 points = pointTimes.mapIndexed { index, clientTs ->
                     PathPoint(pointId = "point-$index", lon = 126.9134, lat = 35.1631, clientTs = clientTs)
-                },
-                clockOffsetMs = 0L,
-                clockSyncedAt = Instant.now()
+                }
             )
         ).outboxId
 

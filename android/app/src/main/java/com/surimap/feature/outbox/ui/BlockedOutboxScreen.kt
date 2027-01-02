@@ -54,11 +54,6 @@ enum class BlockedOutboxReason(val errorCode: String, val title: String, val act
         title = "저장 데이터 검증 실패",
         actionGuide = "수정 가능한 화면이 아니므로 원본 기록 보존 상태로 IT 부서에 문의하세요."
     ),
-    ClockResyncRequired(
-        errorCode = "clock_resync_required",
-        title = "단말 시각 재동기화 필요",
-        actionGuide = "서버 시각 동기화 후 다시 전송할 수 있습니다."
-    ),
     RetryableNetwork(
         errorCode = "retryable_network",
         title = "네트워크 복구 후 재시도 가능",
@@ -83,10 +78,6 @@ enum class BlockedOutboxRetryNotice(val message: String, val variant: PoliBanner
     IncidentClosed(
         message = "종료된 사건이라 다시 보낼 수 없습니다.",
         variant = PoliBannerVariant.Bad
-    ),
-    ClockResyncRequired(
-        message = "통신이 연결된 뒤 다시 시도해 주세요.",
-        variant = PoliBannerVariant.Warn
     ),
     LoginRequired(
         message = "다시 로그인한 뒤 시도해 주세요.",

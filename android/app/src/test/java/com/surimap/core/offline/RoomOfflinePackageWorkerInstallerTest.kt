@@ -15,7 +15,6 @@ import com.surimap.feature.search.ui.SearchMapViewportBounds
 import com.surimap.testing.fakeAccessToken
 import java.io.File
 import java.io.IOException
-import java.time.Instant
 import kotlin.reflect.KClass
 import kotlinx.coroutines.runBlocking
 import okhttp3.Call
@@ -77,9 +76,7 @@ class RoomOfflinePackageWorkerInstallerTest {
         installer.install(
             OfflinePackageWorkerInstallRequest(
                 incidentId = INCIDENT_ID,
-                policePhoneId = POLICE_PHONE_ID,
-                clockOffsetMs = 125L,
-                clockSyncedAt = CLOCK_SYNCED_AT.toString()
+                policePhoneId = POLICE_PHONE_ID
             )
         )
 
@@ -447,7 +444,6 @@ class RoomOfflinePackageWorkerInstallerTest {
         const val MANIFEST_ID = "77777777-0000-4000-8000-000000000701"
         const val ACCOUNT_ID = "account-a"
         const val ACTIVE_OP_ID = "op-active"
-        val CLOCK_SYNCED_AT: Instant = Instant.parse("2026-05-11T06:00:00.125Z")
         val STYLE_BYTES = """{"version":8,"sources":{},"layers":[]}""".encodeToByteArray()
     }
 }
