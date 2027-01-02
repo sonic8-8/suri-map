@@ -1064,7 +1064,6 @@ class SearchPathBoardServiceTest extends PostGisIntegrationTestSupport {
                 .opId(OP)
                 .pathId(PATH)
                 .accountId(ACCOUNT)
-                .clockOffsetMs(0L)
                 .idempotencyKey(idempotencyKey)
                 .points(
                         IntStream.range(from, from + 6)

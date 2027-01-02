@@ -23,18 +23,13 @@ public class OutboxRequeueRequest {
     @NotBlank private String reason;
     @NotNull private OffsetDateTime clientTs;
     private Instant recordedAt;
-    private Long clockOffsetMs;
-    private OffsetDateTime clockSyncedAt;
     private Integer attemptCount;
 
     public OutboxRequeueServiceRequest toServiceRequest() {
         return OutboxRequeueServiceRequest.builder()
                 .operationId(operationId)
                 .incidentId(incidentId)
-                .clientTs(clientTs)
                 .recordedAt(recordedAt)
-                .clockOffsetMs(clockOffsetMs)
-                .clockSyncedAt(clockSyncedAt)
                 .build();
     }
 }

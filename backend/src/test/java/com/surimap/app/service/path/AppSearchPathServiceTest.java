@@ -515,7 +515,6 @@ class AppSearchPathServiceTest extends PostGisIntegrationTestSupport {
                 .opId(OP_ID)
                 .accountId(ACCOUNT_ID)
                 .pathId(PATH_ID)
-                .clockOffsetMs(0L)
                 .idempotencyKey("concurrent-append-" + offset)
                 .points(
                         IntStream.range(offset, offset + 2)
@@ -556,7 +555,6 @@ class AppSearchPathServiceTest extends PostGisIntegrationTestSupport {
                 .opId(OP_ID)
                 .accountId(ACCOUNT_ID)
                 .startedAt(STARTED_AT)
-                .clockOffsetMs(0)
                 .idempotencyKey(idempotencyKey)
                 .build();
     }
@@ -568,7 +566,6 @@ class AppSearchPathServiceTest extends PostGisIntegrationTestSupport {
                 .accountId(ACCOUNT_ID)
                 .action(action)
                 .clientTs(clientTs)
-                .clockOffsetMs(0)
                 .idempotencyKey(idempotencyKey)
                 .build();
     }

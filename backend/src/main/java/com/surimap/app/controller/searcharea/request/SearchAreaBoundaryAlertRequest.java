@@ -14,8 +14,7 @@ public record SearchAreaBoundaryAlertRequest(
         String alertType,
         GeoJsonPointRequest location,
         Instant clientTs,
-        UUID pathId,
-        Integer clockOffsetMs) {
+        UUID pathId) {
 
     public SearchAreaBoundaryAlertServiceRequest toServiceRequest(
             UUID policePhoneId, UUID accountId, String idempotencyKey) {
@@ -31,7 +30,6 @@ public record SearchAreaBoundaryAlertRequest(
                 location.lat(),
                 clientTs,
                 pathId,
-                clockOffsetMs,
                 policePhoneId,
                 accountId,
                 idempotencyKey);

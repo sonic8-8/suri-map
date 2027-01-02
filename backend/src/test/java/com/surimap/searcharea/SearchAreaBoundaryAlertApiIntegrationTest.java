@@ -266,7 +266,7 @@ class SearchAreaBoundaryAlertApiIntegrationTest extends PostGisIntegrationTestSu
                         .getResponse()
                         .getContentAsString();
 
-        assertThat(extract(second, "id")).isEqualTo(extract(first, "id"));
+        assertThat(second).isEqualTo(first);
         assertThat(
                         jdbcTemplate.queryForObject(
                                 "SELECT COUNT(*) FROM search_area_boundary_alert", Integer.class))
@@ -330,8 +330,7 @@ class SearchAreaBoundaryAlertApiIntegrationTest extends PostGisIntegrationTestSu
             "type": "Point",
             "coordinates": [126.920000, 35.168000]
           },
-          "clientTs": "2026-05-19T11:05:00+09:00",
-          "clockOffsetMs": 0
+          "clientTs": "2026-05-19T11:05:00+09:00"
         }
         """
                 .formatted(INCIDENT_ID, OP_ID, SEARCH_AREA_ID);

@@ -62,7 +62,6 @@ public class AppMarkerService {
                 request.getIdempotencyKey(),
                 authentication.accountId(),
                 request,
-                () -> MarkerCreateLegacyRequestBody.format(request),
                 201,
                 MarkerCreateServiceResponse.class,
                 () -> createNewMarker(request),

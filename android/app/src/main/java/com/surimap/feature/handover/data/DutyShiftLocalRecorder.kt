@@ -31,8 +31,6 @@ sealed interface DutyShiftWriteResult {
 class DutyShiftLocalRecorder(
     syncClient: SyncClient,
     private val now: () -> Instant = { Instant.now() },
-    private val clockOffsetMs: () -> Long? = { 0L },
-    private val clockSyncedAt: () -> Instant? = { now() },
     private val sequenceSource: () -> Long = OutboxSequence::next,
     private val idFactory: (String) -> String = { _ -> UUID.randomUUID().toString() }
 ) {
@@ -52,8 +50,6 @@ class DutyShiftLocalRecorder(
                     idempotencyKey = "idem-$operationId",
                     sequence = sequenceSource(),
                     clientTs = clientTs,
-                    clockOffsetMs = clockOffsetMs(),
-                    clockSyncedAt = clockSyncedAt(),
                     accountId = valid.accountId
                 )
             )
@@ -76,8 +72,6 @@ class DutyShiftLocalRecorder(
                     sequence = sequenceSource(),
                     clientTs = clientTs,
                     memo = memo?.trim()?.takeIf(String::isNotBlank),
-                    clockOffsetMs = clockOffsetMs(),
-                    clockSyncedAt = clockSyncedAt(),
                     accountId = valid.accountId
                 )
             )

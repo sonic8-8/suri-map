@@ -194,8 +194,6 @@ class SearchMapStateLoaderRoomTest {
                 bodyHash = "sha256:path-end-001",
                 idempotencyKey = "idem-path-end-001",
                 clientTs = Instant.ofEpochMilli(UPDATED_AT_MS),
-                clockOffsetMs = 0L,
-                clockSyncedAt = Instant.ofEpochMilli(UPDATED_AT_MS),
                 opId = OP_ID,
                 entityId = PATH_ID,
                 entityType = "search_path",

@@ -42,7 +42,6 @@ class HandoverMemoOutboxWriteOperationFixtureTest {
         assertThat(op.bodyHash()).isNotBlank();
         assertThat(op.idempotencyKey()).isEqualTo(IDEMPOTENCY_KEY);
         assertThat(op.clientTs()).isNotNull();
-        assertThat(op.clockSyncedAt()).isNotNull();
     }
 
     @Test

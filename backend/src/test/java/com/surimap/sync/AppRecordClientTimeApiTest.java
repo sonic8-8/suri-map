@@ -349,7 +349,6 @@ class AppRecordClientTimeApiTest extends PostGisIntegrationTestSupport {
                   "id": "%s", "incidentId": "%s", "opId": "%s", "type": "CLUE",
                   "location": { "type": "Point", "coordinates": [126.913400, 35.163100] },
                   "memo": "사진을 붙인 마커", "clientTs": "2026-12-20T09:08:00+09:00",
-                  "clockOffsetMs": 0,
                   "photos": [
                     {
                       "photoId": "%s", "contentType": "image/jpeg", "sizeBytes": 1024,

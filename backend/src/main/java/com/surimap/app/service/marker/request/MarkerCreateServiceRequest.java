@@ -23,7 +23,6 @@ import lombok.NoArgsConstructor;
     "supportRequestType",
     "memo",
     "clientTs",
-    "clockOffsetMs",
     "photos"
 })
 public class MarkerCreateServiceRequest {
@@ -36,7 +35,6 @@ public class MarkerCreateServiceRequest {
     private String supportRequestType;
     private String memo;
     private Instant clientTs;
-    private Long clockOffsetMs;
     private List<MarkerCreatePhotoServiceRequest> photos = List.of();
 
     // 인증 정보와 요청 키는 HTTP 본문이 아니므로 요청 내용 비교에서 제외한다.
@@ -53,7 +51,6 @@ public class MarkerCreateServiceRequest {
             String supportRequestType,
             String memo,
             Instant clientTs,
-            Long clockOffsetMs,
             List<MarkerCreatePhotoServiceRequest> photos,
             FieldWriteContext authentication,
             String idempotencyKey) {
@@ -65,7 +62,6 @@ public class MarkerCreateServiceRequest {
         this.supportRequestType = supportRequestType;
         this.memo = memo;
         this.clientTs = clientTs;
-        this.clockOffsetMs = clockOffsetMs;
         this.photos = photos == null ? List.of() : List.copyOf(photos);
         this.authentication = authentication;
         this.idempotencyKey = idempotencyKey;

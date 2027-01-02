@@ -341,12 +341,6 @@ class AppWritePolicePhoneHeaderApiTest extends PostGisIntegrationTestSupport {
     }
 
     @Test
-    @DisplayName("DB에 기록이 없는 업무폰 ID로도 시각 동기화를 할 수 있다")
-    void sync_clock_with_unknown_police_phone_succeeds() throws Exception {
-        perform(syncClock(), UNKNOWN_POLICE_PHONE_ID.toString()).andExpect(status().isOk());
-    }
-
-    @Test
     @DisplayName("DB에 기록이 없는 업무폰 ID로도 미전송 기록 재전송을 요청할 수 있다")
     void requeue_outbox_with_unknown_police_phone_succeeds() throws Exception {
         perform(outboxRequeue(), UNKNOWN_POLICE_PHONE_ID.toString())
@@ -393,7 +387,6 @@ class AppWritePolicePhoneHeaderApiTest extends PostGisIntegrationTestSupport {
                 Arguments.of("수색 구역 경계 알림", boundaryAlertCreate()),
                 Arguments.of("FCM 토큰", fcmTokenRegister()),
                 Arguments.of("FCM 토큰 연결 해제", fcmTokenRevoke()),
-                Arguments.of("시각 동기화", syncClock()),
                 Arguments.of("미전송 기록 재전송", outboxRequeue()));
     }
 
@@ -551,8 +544,7 @@ class AppWritePolicePhoneHeaderApiTest extends PostGisIntegrationTestSupport {
           "type": "CLUE",
           "location": { "type": "Point", "coordinates": [126.913400, 35.163100] },
           "memo": "업무폰 기록이 없는 마커",
-          "clientTs": "2026-11-19T09:05:00+09:00",
-          "clockOffsetMs": 0
+          "clientTs": "2026-11-19T09:05:00+09:00"
         }
         """
                         .formatted(INCIDENT_ID, OP_ID));
@@ -613,8 +605,7 @@ class AppWritePolicePhoneHeaderApiTest extends PostGisIntegrationTestSupport {
           "searchPathId": "%s",
           "incidentId": "%s",
           "opId": "%s",
-          "clientTs": "2026-11-19T00:10:00Z",
-          "clockOffsetMs": 0
+          "clientTs": "2026-11-19T00:10:00Z"
         }
         """
                         .formatted(UUID.randomUUID(), INCIDENT_ID, OP_ID));
@@ -714,8 +705,7 @@ class AppWritePolicePhoneHeaderApiTest extends PostGisIntegrationTestSupport {
           "searchAreaId": "%s",
           "alertType": "OUTSIDE_ASSIGNED_AREA",
           "location": { "type": "Point", "coordinates": [126.920000, 35.168000] },
-          "clientTs": "2026-11-19T09:30:00+09:00",
-          "clockOffsetMs": 0
+          "clientTs": "2026-11-19T09:30:00+09:00"
         }
         """
                         .formatted(INCIDENT_ID, OP_ID, TEAM_AREA_ID));
@@ -733,15 +723,6 @@ class AppWritePolicePhoneHeaderApiTest extends PostGisIntegrationTestSupport {
         return delete("/api/fcm/tokens");
     }
 
-    private static MockHttpServletRequestBuilder syncClock() {
-        return json(
-                post("/api/sync/clock"),
-                """
-        { "incidentId": "%s", "clientTs": "%s" }
-        """
-                        .formatted(INCIDENT_ID, OffsetDateTime.now(ZoneOffset.UTC)));
-    }
-
     private static MockHttpServletRequestBuilder outboxRequeue() {
         String now = OffsetDateTime.now(ZoneOffset.UTC).toString();
         return json(
@@ -752,12 +733,10 @@ class AppWritePolicePhoneHeaderApiTest extends PostGisIntegrationTestSupport {
           "incidentId": "%s",
           "reason": "MANUAL_RETRY",
           "clientTs": "%s",
-          "clockOffsetMs": 0,
-          "clockSyncedAt": "%s",
           "attemptCount": 1
         }
         """
-                        .formatted(INCIDENT_ID, now, now));
+                        .formatted(INCIDENT_ID, now));
     }
 
     private static MockHttpServletRequestBuilder json(

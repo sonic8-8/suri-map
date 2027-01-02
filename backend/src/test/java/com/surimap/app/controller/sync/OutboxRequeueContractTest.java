@@ -85,8 +85,7 @@ class OutboxRequeueContractTest extends PostGisIntegrationTestSupport {
         "incidentId, inc-precinct-closed-001",
         "reason, ''",
         "clientTs, ''",
-        "clientTs, 오늘",
-        "clockSyncedAt, 오늘"
+        "clientTs, 오늘"
     })
     @WithMockAccount(policePhoneId = OutboxRetryDiagnosticsFixtures.ASSIGNED_AUTH_POLICE_PHONE_ID)
     @DisplayName("필수 값이 비었거나 사건 ID, 시각 형식이 틀린 재요청은 400으로 거절된다")
@@ -138,34 +137,6 @@ class OutboxRequeueContractTest extends PostGisIntegrationTestSupport {
                 .andExpect(jsonPath("$.diagnosticState", is("RETRYABLE")))
                 .andExpect(jsonPath("$.userSafeFailureCategory", is("RETRYABLE_NETWORK")))
                 .andExpect(jsonPath("$.lastError").doesNotExist());
-    }
-
-    @Test
-    @WithMockAccount(policePhoneId = OutboxRetryDiagnosticsFixtures.ASSIGNED_AUTH_POLICE_PHONE_ID)
-    void staleClockRequeueReturnsRetryableClockDiagnosticWithoutRawInternalError()
-            throws Exception {
-        mockMvc.perform(
-                        post(OutboxRetryDiagnosticsFixtures.API_PATH)
-                                .header(
-                                        OutboxRetryDiagnosticsFixtures.POLICE_PHONE_HEADER,
-                                        OutboxRetryDiagnosticsFixtures
-                                                .ASSIGNED_AUTH_POLICE_PHONE_ID)
-                                .contentType(MediaType.APPLICATION_JSON)
-                                .content(OutboxRetryDiagnosticsFixtures.STALE_CLOCK_REQUEUE.json()))
-                .andExpect(status().isAccepted())
-                .andExpect(
-                        jsonPath(
-                                "$.operationId",
-                                is(
-                                        OutboxRetryDiagnosticsFixtures.STALE_CLOCK_REQUEUE
-                                                .operationId())))
-                .andExpect(jsonPath("$.accepted", is(false)))
-                .andExpect(jsonPath("$.outboxStatus", is("FAILED_RETRYABLE")))
-                .andExpect(jsonPath("$.retryable", is(true)))
-                .andExpect(jsonPath("$.diagnosticState", is("RETRYABLE")))
-                .andExpect(jsonPath("$.userSafeFailureCategory", is("CLOCK_RESYNC_REQUIRED")))
-                .andExpect(jsonPath("$.lastError").doesNotExist())
-                .andExpect(content().string(not(containsString("clock_skew_exceeded"))));
     }
 
     @Test

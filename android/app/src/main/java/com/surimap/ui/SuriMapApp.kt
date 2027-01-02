@@ -144,7 +144,6 @@ import com.surimap.core.searcharea.SearchAreaReadRepository
 import com.surimap.core.sync.AccountHeartbeatHolder
 import com.surimap.core.sync.AccountHeartbeatScheduler
 import com.surimap.core.sync.AccountHeartbeatTarget
-import com.surimap.core.sync.ClockSyncState
 import com.surimap.core.sync.LocalSyncPurgeHookAdapter
 import com.surimap.core.sync.LocalWarningMonitor
 import com.surimap.core.sync.LocalWarningSignals
@@ -448,7 +447,6 @@ fun SuriMapApp() {
     }
     // 사용자가 사건 선택 화면에서 로그아웃하면 접속 확인 화면으로 이동한다. 그 뒤 이 요청으로 Keycloak 로그아웃 화면이 열린다.
     var pendingKeycloakLogout by remember { mutableStateOf<KeycloakLogoutRequest?>(null) }
-    val clockSyncState = application.clockSyncState
     var incidentClosed by remember { mutableStateOf<IncidentClosedOverlayState?>(null) }
     var blockedQueue by remember { mutableStateOf<BlockedQueueToastState?>(null) }
     // 앞사람이 "확인"을 누르지 않은 미전송 알림을 다른 사람에게 보이지 않도록 계정이 바뀌면 비운다.
@@ -720,7 +718,7 @@ fun SuriMapApp() {
         }
     }
 
-    val searchDuty = rememberSearchDutyCoordinator(incidentSessionState.policePhoneContext, clockSyncState)
+    val searchDuty = rememberSearchDutyCoordinator(incidentSessionState.policePhoneContext)
     LaunchedEffect(searchDuty, incidentSessionState.incidentContext) {
         val incidentContext =
             incidentSessionState.incidentContext
@@ -745,7 +743,6 @@ fun SuriMapApp() {
     OfflinePackageVersionEffect(
         enabled = incidentSessionState.entered,
         incidentSessionState = incidentSessionState,
-        clockSyncState = clockSyncState,
         onOperationalPeriodChanged = moveToOperationalPeriod
     )
 
@@ -902,7 +899,6 @@ fun SuriMapApp() {
                 IncidentEntryGuard(
                     incidentSessionState = incidentSessionState,
                     navController = navController,
-                    clockSyncState = clockSyncState,
                     moveToOperationalPeriod = moveToOperationalPeriod,
                     onReadyVersionFound = searchMapViewHandle::prepare,
                     content = content
@@ -965,7 +961,6 @@ fun SuriMapApp() {
                             incidentSessionState = incidentSessionState,
                             navController = navController,
                             incidentClosed = incidentClosed,
-                            clockSyncState = clockSyncState,
                             assignmentRefreshNonce = assignmentRefreshNonce,
                             onClearClosedOverlay = { incidentClosed = null },
                             onLogout = {
@@ -985,8 +980,7 @@ fun SuriMapApp() {
                     composable(PolicePhoneRoute.OfflinePackage.route) {
                         OfflinePackageRoute(
                             incidentSessionState = incidentSessionState,
-                            navController = navController,
-                            clockSyncState = clockSyncState
+                            navController = navController
                         )
                     }
                     composable(
@@ -1037,7 +1031,6 @@ fun SuriMapApp() {
                                     navController = navController,
                                     focusMarkerId =
                                     backStackEntry.arguments?.getString(SearchMapDeepLink.FOCUS_MARKER_ID_ARG),
-                                    clockSyncState = clockSyncState,
                                     mapViewHandle = searchMapViewHandle,
                                     recordingSession = recordingSession,
                                     onRecordingSessionChanged = { recordingSession = it },
@@ -1076,7 +1069,6 @@ fun SuriMapApp() {
                             HandoverSummaryRoute(
                                 incidentSessionState = incidentSessionState,
                                 navController = navController,
-                                clockSyncState = clockSyncState,
                                 searchDuty = searchDuty,
                                 onDutyEnded = onDutyEnded,
                                 mode = DutyHandoverScreenMode.HandoverFinalize
@@ -1088,7 +1080,6 @@ fun SuriMapApp() {
                             HandoverSummaryRoute(
                                 incidentSessionState = incidentSessionState,
                                 navController = navController,
-                                clockSyncState = clockSyncState,
                                 searchDuty = searchDuty,
                                 onDutyEnded = onDutyEnded,
                                 mode = DutyHandoverScreenMode.WorkStatus
@@ -1100,7 +1091,6 @@ fun SuriMapApp() {
                             HandoverMemoRoute(
                                 incidentSessionState = incidentSessionState,
                                 navController = navController,
-                                clockSyncState = clockSyncState,
                                 onMemoSaved = { pendingSync ->
                                     handoverMemoSaved = HandoverMemoSavedToastState(pendingSync = pendingSync)
                                 }
@@ -1112,8 +1102,7 @@ fun SuriMapApp() {
                             MarkerDetailRoute(
                                 incidentSessionState = incidentSessionState,
                                 navController = navController,
-                                markerId = null,
-                                clockSyncState = clockSyncState
+                                markerId = null
                             )
                         }
                     }
@@ -1130,8 +1119,7 @@ fun SuriMapApp() {
                             MarkerDetailRoute(
                                 incidentSessionState = incidentSessionState,
                                 navController = navController,
-                                markerId = backStackEntry.arguments?.getString(MarkerDetailDeepLink.MARKER_ID_ARG),
-                                clockSyncState = clockSyncState
+                                markerId = backStackEntry.arguments?.getString(MarkerDetailDeepLink.MARKER_ID_ARG)
                             )
                         }
                     }
@@ -1140,7 +1128,6 @@ fun SuriMapApp() {
                             BlockedOutboxRoute(
                                 incidentSessionState = incidentSessionState,
                                 navController = navController,
-                                clockSyncState = clockSyncState,
                                 onSessionExpired = { expireSession(BlockedOutboxRetryNotice.LoginRequired.message) }
                             )
                         }
@@ -1210,7 +1197,6 @@ private val IncidentEntryStateSaver =
 private fun IncidentEntryGuard(
     incidentSessionState: IncidentSessionState,
     navController: NavHostController,
-    clockSyncState: ClockSyncState,
     moveToOperationalPeriod: suspend (String, String?) -> Unit,
     onReadyVersionFound: () -> Unit,
     content: @Composable () -> Unit
@@ -1224,7 +1210,7 @@ private fun IncidentEntryGuard(
     val lifecycleOwner = LocalLifecycleOwner.current
     val lifecycle = lifecycleOwner.lifecycle
     val coordinator by rememberUpdatedState(
-        rememberIncidentEntryCoordinator(policePhoneContext, clockSyncState, onReadyVersionFound)
+        rememberIncidentEntryCoordinator(policePhoneContext, onReadyVersionFound)
     )
 
     // 확인하는 동안 수색 차수가 바뀌면 이전 수색 차수로 들어가지 않도록 처음부터 다시 확인한다.
@@ -1272,13 +1258,12 @@ private fun IncidentEntryGuard(
 @Composable
 private fun rememberIncidentEntryCoordinator(
     policePhoneContext: PolicePhoneContext?,
-    clockSyncState: ClockSyncState,
     onReadyVersionFound: () -> Unit
 ): IncidentEntryCoordinator {
     val context = LocalContext.current.applicationContext
     // 앱을 다시 켜면 저장된 access token이 만료됐을 수 있으므로 갱신한 토큰으로 확인한다.
     val accessTokenProvider = remember(context) { EntryCheckAccessTokenProvider(context) }
-    val searchDuty = rememberSearchDutyCoordinator(policePhoneContext, clockSyncState)
+    val searchDuty = rememberSearchDutyCoordinator(policePhoneContext)
     return remember(context, policePhoneContext, searchDuty, onReadyVersionFound) {
         val database = SuriMapDatabaseProvider.database(context)
         val policePhoneId = policePhoneContext?.policePhoneId.orEmpty()
@@ -1308,14 +1293,11 @@ private fun rememberIncidentEntryCoordinator(
 }
 
 @Composable
-private fun rememberSearchDutyCoordinator(
-    policePhoneContext: PolicePhoneContext?,
-    clockSyncState: ClockSyncState
-): SearchDutyCoordinator {
+private fun rememberSearchDutyCoordinator(policePhoneContext: PolicePhoneContext?): SearchDutyCoordinator {
     val application = LocalContext.current.applicationContext as SuriMapApplication
     val accessTokenProvider = remember(application) { EntryCheckAccessTokenProvider(application) }
     val contextResolver = rememberIncidentSessionContextResolver(policePhoneContext, accessTokenProvider)
-    return remember(application, policePhoneContext, clockSyncState, contextResolver) {
+    return remember(application, policePhoneContext, contextResolver) {
         val database = SuriMapDatabaseProvider.database(application)
         SearchDutyCoordinator(
             activeDuties = ActiveDutyStore(application),
@@ -1328,9 +1310,7 @@ private fun rememberSearchDutyCoordinator(
                     delegate = RoomSyncClient(database),
                     scheduleReplay = OutboxReplayScheduler(WorkManager.getInstance(application))::schedule,
                     apiBaseUrl = policePhoneContext?.apiBaseUrl ?: BuildConfig.SURI_MAP_API_BASE_URL
-                ),
-                clockOffsetMs = clockSyncState::clockOffsetMs,
-                clockSyncedAt = clockSyncState::clockSyncedAt
+                )
             ),
             searchPathRecorder = application.searchPathRecorder,
             stopLocationRecording = application::stopSearchPathLocationRecording,
@@ -1375,7 +1355,6 @@ private fun rememberIncidentSessionContextResolver(
 private fun OfflinePackageVersionEffect(
     enabled: Boolean,
     incidentSessionState: IncidentSessionState,
-    clockSyncState: ClockSyncState,
     onOperationalPeriodChanged: suspend (incidentId: String, opId: String) -> Unit
 ) {
     val context = LocalContext.current.applicationContext
@@ -1417,7 +1396,7 @@ private fun OfflinePackageVersionEffect(
                 },
                 scheduleDownload = {
                     scheduler.schedule(
-                        offlinePackageDownloadRequest(incidentId, policePhoneContext, clockSyncState)
+                        offlinePackageDownloadRequest(incidentId, policePhoneContext)
                     )
                 }
             )
@@ -1435,18 +1414,12 @@ private fun OfflinePackageVersionEffect(
 
 private fun offlinePackageDownloadRequest(
     incidentId: String,
-    policePhoneContext: PolicePhoneContext,
-    clockSyncState: ClockSyncState
-): OfflinePackageDownloadWorkRequest {
-    val clockSnapshot = clockSyncState.snapshot()
-    return OfflinePackageDownloadWorkRequest(
-        incidentId = incidentId,
-        policePhoneId = policePhoneContext.policePhoneId,
-        apiBaseUrl = policePhoneContext.apiBaseUrl,
-        clockOffsetMs = clockSnapshot.clockOffsetMs,
-        clockSyncedAt = clockSnapshot.clockSyncedAt?.toString()
-    )
-}
+    policePhoneContext: PolicePhoneContext
+): OfflinePackageDownloadWorkRequest = OfflinePackageDownloadWorkRequest(
+    incidentId = incidentId,
+    policePhoneId = policePhoneContext.policePhoneId,
+    apiBaseUrl = policePhoneContext.apiBaseUrl
+)
 
 // 사건에 들어가지 못해 준비 화면에 있어도, 수색 지도에서와 같은 조건으로 미전송 기록의 전송을 예약한다.
 // 화면의 미전송 건수에는 로그인한 계정이 작성한 기록만 들어가므로, 재전송 예약에는 작성 계정과 관계없이 센 건수를 쓴다.
@@ -2011,7 +1984,6 @@ private fun AccountHeartbeatEffect(scheduler: AccountHeartbeatScheduler, policeP
 private fun BlockedOutboxRoute(
     incidentSessionState: IncidentSessionState,
     navController: NavHostController,
-    clockSyncState: ClockSyncState,
     onSessionExpired: () -> Unit
 ) {
     val incidentContext = incidentSessionState.incidentContext
@@ -2038,8 +2010,6 @@ private fun BlockedOutboxRoute(
             outboxDao = outboxDao,
             outboxRequeue = outboxRequeue,
             photoUploads = photoUploadStore,
-            syncClock = { incidentId -> clockSyncState.syncClockForIncident(incidentId, policePhoneContext) },
-            clockSnapshot = clockSyncState::snapshot,
             requestRequeue = requeueClient::requeue,
             scheduleReplay = { incidentId, policePhoneId ->
                 outboxReplayScheduler.schedule(
@@ -2129,7 +2099,6 @@ private fun BlockedOutboxRoute(
 private fun HandoverSummaryRoute(
     incidentSessionState: IncidentSessionState,
     navController: NavHostController,
-    clockSyncState: ClockSyncState,
     searchDuty: SearchDutyCoordinator,
     onDutyEnded: (String) -> Unit,
     mode: DutyHandoverScreenMode = DutyHandoverScreenMode.HandoverFinalize
@@ -2215,14 +2184,6 @@ private fun HandoverSummaryRoute(
             selectedOriginalRecordKey = null
         }
     }
-    LaunchedEffect(
-        sessionContext.incidentId,
-        sessionContext.policePhoneId,
-        policePhoneContext?.apiBaseUrl,
-        policePhoneContext?.accessToken
-    ) {
-        clockSyncState.syncClockForIncident(sessionContext.incidentId, policePhoneContext)
-    }
 
     DutyHandoverScreen(
         mode = mode,
@@ -2274,7 +2235,6 @@ private fun HandoverSummaryRoute(
                     return@launch
                 }
                 endingDutyShift = true
-                clockSyncState.syncClockForIncident(sessionContext.incidentId, policePhoneContext)
                 // 저장하는 동안 사용자가 화면을 떠나도 기록과 화면 상태가 어긋나지 않게 끝까지 처리한다.
                 val result =
                     withContext(NonCancellable) {
@@ -2300,7 +2260,6 @@ private fun HandoverSummaryRoute(
 private fun HandoverMemoRoute(
     incidentSessionState: IncidentSessionState,
     navController: NavHostController,
-    clockSyncState: ClockSyncState,
     onMemoSaved: (Boolean) -> Unit
 ) {
     val incidentContext = incidentSessionState.incidentContext
@@ -2319,11 +2278,9 @@ private fun HandoverMemoRoute(
                 apiBaseUrl = policePhoneContext?.apiBaseUrl ?: BuildConfig.SURI_MAP_API_BASE_URL
             )
         }
-    val recorder = remember(syncClient, clockSyncState) {
+    val recorder = remember(syncClient) {
         HandoverMemoLocalRecorder(
-            syncClient = syncClient,
-            clockOffsetMs = clockSyncState::clockOffsetMs,
-            clockSyncedAt = clockSyncState::clockSyncedAt
+            syncClient = syncClient
         )
     }
     val coroutineScope = rememberCoroutineScope()
@@ -2344,15 +2301,6 @@ private fun HandoverMemoRoute(
     }
     BackHandler { requestBack() }
 
-    LaunchedEffect(
-        sessionContext.incidentId,
-        policePhoneContext?.policePhoneId,
-        policePhoneContext?.apiBaseUrl,
-        policePhoneContext?.accessToken
-    ) {
-        clockSyncState.syncClockForIncident(sessionContext.incidentId, policePhoneContext)
-    }
-
     HandoverMemoScreen(
         state = memoState.copy(onDuty = incidentContext?.onDuty == true),
         onBack = ::requestBack,
@@ -2365,7 +2313,6 @@ private fun HandoverMemoRoute(
         onSave = {
             coroutineScope.launch {
                 memoState = memoState.copy(saving = true)
-                clockSyncState.syncClockForIncident(sessionContext.incidentId, policePhoneContext)
                 when (
                     recorder.createMemo(
                         context = sessionContext.toHandoverWriteContext(),
@@ -2405,7 +2352,6 @@ private fun SearchMapRoute(
     incidentSessionState: IncidentSessionState,
     navController: NavHostController,
     focusMarkerId: String? = null,
-    clockSyncState: ClockSyncState,
     mapViewHandle: MapLibreMapViewHandle? = null,
     recordingSession: SearchRecordingSessionState,
     onRecordingSessionChanged: (SearchRecordingSessionState) -> Unit,
@@ -2457,19 +2403,15 @@ private fun SearchMapRoute(
         remember(context, apiBaseUrl, policePhoneContext?.accessToken) {
             createAuthorAwareOutboxReplay(context, apiBaseUrl)
         }
-    val boundaryAlertRecorder = remember(syncClient, clockSyncState) {
+    val boundaryAlertRecorder = remember(syncClient) {
         SearchAreaBoundaryAlertLocalRecorder(
-            syncClient = syncClient,
-            clockOffsetMs = clockSyncState::clockOffsetMs,
-            clockSyncedAt = clockSyncState::clockSyncedAt
+            syncClient = syncClient
         )
     }
-    val markerRecorder = remember(syncClient, database, clockSyncState) {
+    val markerRecorder = remember(syncClient, database) {
         MarkerLocalRecorder(
             syncClient = syncClient,
-            localMarkerDao = database.localMarkerDao(),
-            clockOffsetMs = clockSyncState::clockOffsetMs,
-            clockSyncedAt = clockSyncState::clockSyncedAt
+            localMarkerDao = database.localMarkerDao()
         )
     }
     val photoUploadStore = remember(context) { MarkerPhotoUploadStore(context) }
@@ -2728,7 +2670,6 @@ private fun SearchMapRoute(
     }
 
     suspend fun startSearch() {
-        clockSyncState.syncClockForIncident(sessionContext.incidentId, policePhoneContext)
         withContext(NonCancellable) {
             when (val result = searchDuty.startSearch(incidentContext.toDutyShiftWriteContext(policePhoneContext))) {
                 is SearchStartResult.Started -> {
@@ -2781,7 +2722,6 @@ private fun SearchMapRoute(
                 return@launch
             }
             photoUploadScheduler.schedule(upload.uploadId, apiBaseUrl)
-            clockSyncState.syncClockForIncident(sessionContext.incidentId, policePhoneContext)
         }
     }
 
@@ -2823,7 +2763,6 @@ private fun SearchMapRoute(
         policePhoneContext?.apiBaseUrl,
         policePhoneContext?.accessToken
     ) {
-        clockSyncState.syncClockForIncident(sessionContext.incidentId, policePhoneContext)
         latestGpsLocationFix = locationUpdates.lastKnownFix()
         latestLocationFix = debugCurrentLocationFix ?: latestGpsLocationFix
     }
@@ -3081,7 +3020,6 @@ private fun SearchMapRoute(
                             val pauseResult =
                                 runCatching {
                                     searchPathLocationRecorder.stop()
-                                    clockSyncState.syncClockForIncident(sessionContext.incidentId, policePhoneContext)
                                     searchPathRecorder.pause(
                                         context = writeContext,
                                         searchPathId = activeSearchPathId
@@ -3102,7 +3040,6 @@ private fun SearchMapRoute(
                             }
                         }
                         SearchLifecycleStatus.Paused -> {
-                            clockSyncState.syncClockForIncident(sessionContext.incidentId, policePhoneContext)
                             val resumeResult =
                                 searchPathRecorder.resume(
                                     context = sessionContext.toSearchPathWriteContext(),
@@ -3129,7 +3066,6 @@ private fun SearchMapRoute(
                     val endResult =
                         runCatching {
                             searchPathLocationRecorder.stop()
-                            clockSyncState.syncClockForIncident(sessionContext.incidentId, policePhoneContext)
                             searchPathRecorder.end(
                                 context = writeContext,
                                 searchPathId = pathId
@@ -3213,7 +3149,6 @@ private fun SearchMapRoute(
                 navController = navController,
                 markerId = markerId,
                 initialLoadingState = markerDetailInitialState,
-                clockSyncState = clockSyncState,
                 onDismiss = { markerDetailModalId = null }
             )
         }
@@ -3340,7 +3275,6 @@ private fun MarkerDetailModal(
     navController: NavHostController,
     markerId: String,
     initialLoadingState: MarkerDetailUiState? = null,
-    clockSyncState: ClockSyncState,
     onDismiss: () -> Unit
 ) {
     Dialog(
@@ -3360,7 +3294,6 @@ private fun MarkerDetailModal(
                 navController = navController,
                 markerId = markerId,
                 initialLoadingState = initialLoadingState,
-                clockSyncState = clockSyncState,
                 onClose = onDismiss,
                 modifier = Modifier.fillMaxSize()
             )
@@ -3374,7 +3307,6 @@ private fun MarkerDetailRoute(
     navController: NavHostController,
     markerId: String?,
     initialLoadingState: MarkerDetailUiState? = null,
-    clockSyncState: ClockSyncState,
     onClose: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
@@ -3396,11 +3328,9 @@ private fun MarkerDetailRoute(
                 apiBaseUrl = apiBaseUrl
             )
         }
-    val markerRecorder = remember(syncClient, clockSyncState) {
+    val markerRecorder = remember(syncClient) {
         MarkerLocalRecorder(
-            syncClient = syncClient,
-            clockOffsetMs = clockSyncState::clockOffsetMs,
-            clockSyncedAt = clockSyncState::clockSyncedAt
+            syncClient = syncClient
         )
     }
     val photoUploadStore = remember(context) { MarkerPhotoUploadStore(context) }
@@ -3462,11 +3392,7 @@ private fun MarkerDetailRoute(
                 context.showMarkerPhotoSaveFailure()
                 return@launch
             }
-            try {
-                clockSyncState.syncClockForIncident(sessionContext.incidentId, policePhoneContext)
-            } finally {
-                photoUploadScheduler.schedule(upload.uploadId, apiBaseUrl)
-            }
+            photoUploadScheduler.schedule(upload.uploadId, apiBaseUrl)
         }
     }
     val photoPicker =
@@ -3482,14 +3408,6 @@ private fun MarkerDetailRoute(
             }
         }
 
-    LaunchedEffect(
-        sessionContext.incidentId,
-        sessionContext.policePhoneId,
-        policePhoneContext?.apiBaseUrl,
-        policePhoneContext?.accessToken
-    ) {
-        clockSyncState.syncClockForIncident(sessionContext.incidentId, policePhoneContext)
-    }
     LaunchedEffect(loader, sessionContext, loadingState) {
         markerDetailState = loadingState
         val localState = loader.cached(sessionContext) ?: loadingState
@@ -3735,11 +3653,7 @@ private fun IncidentHomeRoute(incidentSessionState: IncidentSessionState, navCon
 }
 
 @Composable
-private fun OfflinePackageRoute(
-    incidentSessionState: IncidentSessionState,
-    navController: NavHostController,
-    clockSyncState: ClockSyncState
-) {
+private fun OfflinePackageRoute(incidentSessionState: IncidentSessionState, navController: NavHostController) {
     val incidentContext = incidentSessionState.incidentContext
     val policePhoneContext = incidentSessionState.policePhoneContext
     val context = LocalContext.current.applicationContext
@@ -3764,14 +3678,6 @@ private fun OfflinePackageRoute(
         }
     }.collectAsState(initial = null)
     val accessTokenProvider = remember(context) { EntryCheckAccessTokenProvider(context) }
-    LaunchedEffect(
-        incidentContext?.incidentId,
-        policePhoneContext?.policePhoneId,
-        policePhoneContext?.apiBaseUrl,
-        policePhoneContext?.accessToken
-    ) {
-        clockSyncState.syncClockForIncident(incidentContext?.incidentId, policePhoneContext)
-    }
     val loader =
         remember(
             incidentContext?.incidentId,
@@ -3824,8 +3730,7 @@ private fun OfflinePackageRoute(
                         offlinePackageDownloadScheduler.schedule(
                             offlinePackageDownloadRequest(
                                 incidentContext.incidentId,
-                                policePhoneContext,
-                                clockSyncState
+                                policePhoneContext
                             )
                         )
                     }
@@ -3859,7 +3764,7 @@ private fun OfflinePackageRoute(
         onRetryFailedItems = {
             if (incidentContext != null && policePhoneContext != null) {
                 offlinePackageDownloadScheduler.restart(
-                    offlinePackageDownloadRequest(incidentContext.incidentId, policePhoneContext, clockSyncState)
+                    offlinePackageDownloadRequest(incidentContext.incidentId, policePhoneContext)
                 )
             }
             retryNonce += 1
@@ -4065,7 +3970,6 @@ private fun IncidentListRoute(
     incidentSessionState: IncidentSessionState,
     navController: NavHostController,
     incidentClosed: IncidentClosedOverlayState?,
-    clockSyncState: ClockSyncState,
     assignmentRefreshNonce: Int,
     onClearClosedOverlay: () -> Unit,
     onLogout: () -> Unit
@@ -4219,21 +4123,6 @@ private fun PolicePhoneContext.withOidcSession(oidcSession: OidcLoginSession): P
     accountId = oidcSession.accessToken.accountIdClaim(),
     idToken = oidcSession.idToken
 )
-
-private suspend fun ClockSyncState.syncClockForIncident(
-    incidentId: String?,
-    policePhoneContext: PolicePhoneContext?
-): Boolean {
-    val apiBaseUrl = policePhoneContext?.apiBaseUrl?.takeIf(String::isNotBlank) ?: return false
-    return sync(
-        client = SyncApiClient(
-            apiClient = SuriMapApiClient(baseUrl = apiBaseUrl),
-            accessTokenProvider = policePhoneContext.accessTokenProvider()
-        ),
-        incidentId = incidentId,
-        policePhoneId = policePhoneContext.policePhoneId
-    )
-}
 
 private suspend fun RoomOutboxReplay.flushPendingIfReady(
     incidentId: String?,

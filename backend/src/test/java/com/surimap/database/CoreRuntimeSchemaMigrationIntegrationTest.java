@@ -68,6 +68,7 @@ class CoreRuntimeSchemaMigrationIntegrationTest {
             assertColumnType(connection, "idempotency_record", "result_entity_version", "int8");
             assertColumnType(connection, "idempotency_record", "result_entity_sequence", "int8");
             assertColumnType(connection, "idempotency_record", "replay_recovered", "bool");
+            assertColumnDoesNotExist(connection, "idempotency_record", "clock_offset_ms");
 
             assertGeometryColumn(connection, "search_path", "geometry", "LINESTRING", 4326);
             assertGeometryColumn(connection, "search_path_segment", "geometry", "LINESTRING", 4326);

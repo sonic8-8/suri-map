@@ -33,8 +33,6 @@ data class CreateMarkerCommand(
     val supportRequestType: String? = null,
     val memo: String? = null,
     val clientTs: Instant,
-    val clockOffsetMs: Long? = null,
-    val clockSyncedAt: Instant? = null,
     val photos: List<CreateMarkerPhotoCommand> = emptyList(),
     val accountId: String? = null
 )
@@ -63,8 +61,6 @@ data class UpdateMarkerCommand(
     val memo: String? = null,
     val type: String? = null,
     val clientTs: Instant,
-    val clockOffsetMs: Long? = null,
-    val clockSyncedAt: Instant? = null,
     val accountId: String? = null
 )
 
@@ -79,8 +75,6 @@ data class DeleteMarkerCommand(
     val version: Long,
     val reason: String? = null,
     val clientTs: Instant,
-    val clockOffsetMs: Long? = null,
-    val clockSyncedAt: Instant? = null,
     val accountId: String? = null
 )
 
@@ -96,8 +90,6 @@ data class PhotoUploadUrlCommand(
     val sizeBytes: Long,
     val checksumSha256: String? = null,
     val clientTs: Instant,
-    val clockOffsetMs: Long? = null,
-    val clockSyncedAt: Instant? = null,
     val parentOperationId: String? = null,
     val accountId: String? = null
 )
@@ -117,8 +109,6 @@ data class PhotoAttachCommand(
     val height: Int? = null,
     val checksumSha256: String? = null,
     val clientTs: Instant,
-    val clockOffsetMs: Long? = null,
-    val clockSyncedAt: Instant? = null,
     val parentOperationId: String? = null,
     val accountId: String? = null
 )
@@ -145,7 +135,6 @@ class MarkerRepository(
             "supportRequestType" to command.supportRequestType?.let(::jsonString),
             "memo" to command.memo?.let(::jsonString),
             "clientTs" to jsonInstant(command.clientTs),
-            "clockOffsetMs" to command.clockOffsetMs?.let(::jsonNumber),
             "photos" to command.photos.takeIf { it.isNotEmpty() }?.let(::createMarkerPhotos)
         )
         return enqueue(
@@ -261,8 +250,6 @@ class MarkerRepository(
         bodyHash = canonicalBodyHash(payload),
         idempotencyKey = idempotencyKey,
         clientTs = clientTs,
-        clockOffsetMs = clockOffsetMs,
-        clockSyncedAt = clockSyncedAt,
         opId = opId,
         entityId = entityId,
         entityType = entityType,
@@ -285,8 +272,6 @@ class MarkerRepository(
         bodyHash = canonicalBodyHash(payload),
         idempotencyKey = idempotencyKey,
         clientTs = clientTs,
-        clockOffsetMs = clockOffsetMs,
-        clockSyncedAt = clockSyncedAt,
         opId = opId,
         entityId = markerId,
         entityType = "marker",
@@ -309,8 +294,6 @@ class MarkerRepository(
         bodyHash = canonicalBodyHash(payload),
         idempotencyKey = idempotencyKey,
         clientTs = clientTs,
-        clockOffsetMs = clockOffsetMs,
-        clockSyncedAt = clockSyncedAt,
         opId = opId,
         entityId = markerId,
         entityType = "marker",
@@ -334,8 +317,6 @@ class MarkerRepository(
         bodyHash = canonicalBodyHash(payload),
         idempotencyKey = idempotencyKey,
         clientTs = clientTs,
-        clockOffsetMs = clockOffsetMs,
-        clockSyncedAt = clockSyncedAt,
         opId = opId,
         entityId = entityId,
         entityType = "marker_photo",
@@ -356,8 +337,6 @@ class MarkerRepository(
             bodyHash = canonicalBodyHash(payload),
             idempotencyKey = idempotencyKey,
             clientTs = clientTs,
-            clockOffsetMs = clockOffsetMs,
-            clockSyncedAt = clockSyncedAt,
             opId = opId,
             entityId = photoId,
             entityType = "marker_photo",

@@ -15,7 +15,6 @@ public class SearchPathStartServiceRequest {
     private UUID opId;
     private UUID accountId;
     private Instant startedAt;
-    private Integer clockOffsetMs;
     private String idempotencyKey;
 
     @Builder(toBuilder = true)
@@ -25,14 +24,12 @@ public class SearchPathStartServiceRequest {
             UUID opId,
             UUID accountId,
             Instant startedAt,
-            Integer clockOffsetMs,
             String idempotencyKey) {
         this.searchPathId = searchPathId;
         this.incidentId = incidentId;
         this.opId = opId;
         this.accountId = accountId;
         this.startedAt = startedAt;
-        this.clockOffsetMs = clockOffsetMs;
         this.idempotencyKey = idempotencyKey;
     }
 }

@@ -322,7 +322,7 @@ class AppSearchPathWriteConflictApiTest extends PostGisIntegrationTestSupport {
                 "path-start",
                 """
                 {"searchPathId":"%s","incidentId":"%s","opId":"%s",
-                 "clientTs":"2026-04-28T00:01:00Z","clockOffsetMs":0}
+                 "clientTs":"2026-04-28T00:01:00Z"}
                 """
                         .formatted(PATH_ID, INCIDENT_ID, OP_ID));
     }
@@ -332,7 +332,7 @@ class AppSearchPathWriteConflictApiTest extends PostGisIntegrationTestSupport {
                 post("/api/search-paths/batch"),
                 "path-batch",
                 """
-                {"pathId":"%s","incidentId":"%s","opId":"%s","clockOffsetMs":0,
+                {"pathId":"%s","incidentId":"%s","opId":"%s",
                  "points":[
                   {"pointId":"p1","lon":126.913400,"lat":35.163100,"speedMps":1.0,
                    "horizontalAccuracyM":5,"clientTs":"2026-04-28T00:01:00Z","locationProvider":"gps"},

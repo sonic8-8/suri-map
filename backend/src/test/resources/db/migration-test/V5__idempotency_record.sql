@@ -20,7 +20,6 @@ CREATE TABLE idempotency_record (
     result_entity_sequence BIGINT,
     replay_recovered BOOLEAN NOT NULL DEFAULT FALSE,
     client_requested_at TIMESTAMP WITH TIME ZONE,
-    clock_offset_ms BIGINT,
     replay_expires_at TIMESTAMP WITH TIME ZONE,
     created_at TIMESTAMP WITH TIME ZONE NOT NULL,
     updated_at TIMESTAMP WITH TIME ZONE NOT NULL,

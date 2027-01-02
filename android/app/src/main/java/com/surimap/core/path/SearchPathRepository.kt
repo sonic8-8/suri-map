@@ -30,9 +30,7 @@ data class StartSearchPathCommand(
     val policePhoneId: String,
     val idempotencyKey: String,
     val sequence: Long,
-    val clientTs: Instant,
-    val clockOffsetMs: Long? = null,
-    val clockSyncedAt: Instant? = null
+    val clientTs: Instant
 )
 
 data class EndSearchPathCommand(
@@ -44,9 +42,7 @@ data class EndSearchPathCommand(
     val policePhoneId: String,
     val idempotencyKey: String,
     val sequence: Long,
-    val clientTs: Instant,
-    val clockOffsetMs: Long? = null,
-    val clockSyncedAt: Instant? = null
+    val clientTs: Instant
 )
 
 enum class SearchPathLifecycleAction {
@@ -65,9 +61,7 @@ data class PatchSearchPathCommand(
     val action: SearchPathLifecycleAction,
     val idempotencyKey: String,
     val sequence: Long,
-    val clientTs: Instant,
-    val clockOffsetMs: Long? = null,
-    val clockSyncedAt: Instant? = null
+    val clientTs: Instant
 )
 
 data class AppendPathBatchCommand(
@@ -79,9 +73,7 @@ data class AppendPathBatchCommand(
     val policePhoneId: String,
     val idempotencyKey: String,
     val sequence: Long,
-    val points: List<PathPoint>,
-    val clockOffsetMs: Long? = null,
-    val clockSyncedAt: Instant? = null
+    val points: List<PathPoint>
 )
 
 data class PathPoint(
@@ -117,8 +109,7 @@ class SearchPathRepository(
             "searchPathId" to jsonString(command.searchPathId),
             "incidentId" to jsonString(command.incidentId),
             "opId" to jsonString(command.opId),
-            "clientTs" to jsonInstant(command.clientTs),
-            "clockOffsetMs" to command.clockOffsetMs?.let(::jsonNumber)
+            "clientTs" to jsonInstant(command.clientTs)
         )
         return enqueue(
             command.toOperation(
@@ -143,17 +134,14 @@ class SearchPathRepository(
             action = SearchPathLifecycleAction.END,
             idempotencyKey = command.idempotencyKey,
             sequence = command.sequence,
-            clientTs = command.clientTs,
-            clockOffsetMs = command.clockOffsetMs,
-            clockSyncedAt = command.clockSyncedAt
+            clientTs = command.clientTs
         )
     )
 
     suspend fun patchSearchPath(command: PatchSearchPathCommand): EnqueueResult {
         val payload = jsonObject(
             "action" to jsonString(command.action.name),
-            "clientTs" to jsonInstant(command.clientTs),
-            "clockOffsetMs" to command.clockOffsetMs?.let(::jsonNumber)
+            "clientTs" to jsonInstant(command.clientTs)
         )
         return enqueue(
             command.toOperation(
@@ -169,8 +157,7 @@ class SearchPathRepository(
             "incidentId" to jsonString(command.incidentId),
             "opId" to jsonString(command.opId),
             "pathId" to jsonString(command.searchPathId),
-            "points" to jsonArray(command.points.map(::pathPointJson)),
-            "clockOffsetMs" to command.clockOffsetMs?.let(::jsonNumber)
+            "points" to jsonArray(command.points.map(::pathPointJson))
         )
         return enqueue(
             command.toOperation(
@@ -213,8 +200,6 @@ class SearchPathRepository(
         bodyHash = canonicalBodyHash(payload),
         idempotencyKey = idempotencyKey,
         clientTs = clientTs,
-        clockOffsetMs = clockOffsetMs,
-        clockSyncedAt = clockSyncedAt,
         opId = opId,
         entityId = entityId,
         entityType = entityType,
@@ -235,9 +220,7 @@ class SearchPathRepository(
         action = SearchPathLifecycleAction.END,
         idempotencyKey = idempotencyKey,
         sequence = sequence,
-        clientTs = clientTs,
-        clockOffsetMs = clockOffsetMs,
-        clockSyncedAt = clockSyncedAt
+        clientTs = clientTs
     ).toOperation(method, endpoint, payload)
 
     private fun PatchSearchPathCommand.toOperation(
@@ -256,8 +239,6 @@ class SearchPathRepository(
         bodyHash = canonicalBodyHash(payload),
         idempotencyKey = idempotencyKey,
         clientTs = clientTs,
-        clockOffsetMs = clockOffsetMs,
-        clockSyncedAt = clockSyncedAt,
         opId = opId,
         entityId = searchPathId,
         entityType = "search_path",
@@ -280,8 +261,6 @@ class SearchPathRepository(
         bodyHash = canonicalBodyHash(payload),
         idempotencyKey = idempotencyKey,
         clientTs = points.firstOrNull()?.clientTs ?: Instant.EPOCH,
-        clockOffsetMs = clockOffsetMs,
-        clockSyncedAt = clockSyncedAt,
         opId = opId,
         entityId = searchPathId,
         entityType = "search_path",

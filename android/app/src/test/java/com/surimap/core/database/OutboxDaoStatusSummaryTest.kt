@@ -93,9 +93,7 @@ class OutboxDaoStatusSummaryTest {
         idempotencyStatus = status,
         localMirrorStatus = if (status == "ACKED") "ACKED" else "PENDING_SEND",
         attemptCount = 0,
-        clientRequestedAt = requestedAt,
-        clockOffsetMs = 0,
-        clockSyncedAt = requestedAt
+        clientRequestedAt = requestedAt
     )
 
     private companion object {

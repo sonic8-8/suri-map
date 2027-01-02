@@ -25,8 +25,6 @@ data class StartDutyShiftCommand(
     val idempotencyKey: String,
     val sequence: Long,
     val clientTs: Instant,
-    val clockOffsetMs: Long? = null,
-    val clockSyncedAt: Instant? = null,
     val accountId: String? = null
 )
 
@@ -40,8 +38,6 @@ data class EndDutyShiftCommand(
     val sequence: Long,
     val clientTs: Instant,
     val memo: String? = null,
-    val clockOffsetMs: Long? = null,
-    val clockSyncedAt: Instant? = null,
     val accountId: String? = null
 )
 
@@ -76,8 +72,6 @@ class DutyShiftRepository(
                 bodyHash = canonicalBodyHash(payload),
                 idempotencyKey = command.idempotencyKey,
                 clientTs = command.clientTs,
-                clockOffsetMs = command.clockOffsetMs,
-                clockSyncedAt = command.clockSyncedAt,
                 opId = command.opId,
                 entityType = "duty_shift",
                 accountId = command.accountId
@@ -106,8 +100,6 @@ class DutyShiftRepository(
                 bodyHash = canonicalBodyHash(payload),
                 idempotencyKey = command.idempotencyKey,
                 clientTs = command.clientTs,
-                clockOffsetMs = command.clockOffsetMs,
-                clockSyncedAt = command.clockSyncedAt,
                 opId = command.opId,
                 entityId = command.dutyShiftId,
                 entityType = "duty_shift",

@@ -25,16 +25,11 @@ interface OutboxReplay {
 enum class OutboxRequeueResult {
     REQUEUED,
     INCIDENT_CLOSED,
-    CLOCK_RESYNC_REQUIRED,
     NOT_RETRYABLE
 }
 
 interface OutboxRequeue {
-    suspend fun requeue(
-        operationId: String,
-        reason: String,
-        calibration: ClockSyncSnapshot? = null
-    ): OutboxRequeueResult
+    suspend fun requeue(operationId: String, reason: String): OutboxRequeueResult
 }
 
 interface LocalSyncPurgeHook {

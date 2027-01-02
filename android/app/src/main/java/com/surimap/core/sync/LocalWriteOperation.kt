@@ -41,8 +41,6 @@ data class LocalWriteOperation(
     val bodyHash: String,
     val idempotencyKey: String,
     val clientTs: Instant,
-    val clockOffsetMs: Long? = null,
-    val clockSyncedAt: Instant? = null,
     val opId: String? = null,
     val entityId: String? = null,
     val entityType: String? = null,

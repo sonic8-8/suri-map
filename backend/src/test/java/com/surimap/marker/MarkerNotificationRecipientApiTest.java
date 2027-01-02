@@ -276,8 +276,7 @@ class MarkerNotificationRecipientApiTest extends PostGisIntegrationTestSupport {
           "type": "%s",
           "supportRequestType": %s,
           "location": { "type": "Point", "coordinates": [126.913400, 35.163100] },
-          "clientTs": "%s",
-          "clockOffsetMs": 0
+          "clientTs": "%s"
         }
         """
                         .formatted(

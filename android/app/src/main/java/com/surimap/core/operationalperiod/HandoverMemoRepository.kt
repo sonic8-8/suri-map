@@ -28,8 +28,6 @@ data class CreateHandoverMemoCommand(
     val memoTargetId: String? = null,
     val content: String,
     val clientTs: Instant,
-    val clockOffsetMs: Long? = null,
-    val clockSyncedAt: Instant? = null,
     val accountId: String? = null
 )
 
@@ -67,8 +65,6 @@ class HandoverMemoRepository(
                 bodyHash = canonicalBodyHash(payload),
                 idempotencyKey = command.idempotencyKey,
                 clientTs = command.clientTs,
-                clockOffsetMs = command.clockOffsetMs,
-                clockSyncedAt = command.clockSyncedAt,
                 opId = command.opId,
                 entityType = "handover_memo",
                 accountId = command.accountId

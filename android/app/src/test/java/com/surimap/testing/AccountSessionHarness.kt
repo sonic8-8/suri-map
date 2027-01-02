@@ -122,8 +122,6 @@ class AccountSessionHarness(
                 bodyHash = "sha256:$idempotencyKey",
                 idempotencyKey = idempotencyKey,
                 clientTs = clientTs,
-                clockOffsetMs = 0L,
-                clockSyncedAt = clientTs,
                 accountId = authorAccountId
             )
         )

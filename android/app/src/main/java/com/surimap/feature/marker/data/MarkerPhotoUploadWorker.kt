@@ -11,10 +11,8 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
-import com.surimap.SuriMapApplication
 import com.surimap.core.database.SuriMapDatabaseProvider
 import com.surimap.core.network.SuriMapApiClient
-import com.surimap.core.sync.ClockSyncState
 import com.surimap.core.sync.OutboxReplayScheduler
 import com.surimap.core.sync.RoomSyncClient
 import com.surimap.core.sync.SchedulingSyncClient
@@ -61,7 +59,6 @@ class MarkerPhotoUploadWorker(appContext: Context, workerParameters: WorkerParam
 
     private fun createUploader(apiBaseUrl: String): MarkerPhotoUploader {
         val database = SuriMapDatabaseProvider.database(applicationContext)
-        val clockSyncState = (applicationContext as? SuriMapApplication)?.clockSyncState ?: ClockSyncState()
         val outboxReplayScheduler = OutboxReplayScheduler(WorkManager.getInstance(applicationContext))
         return MarkerPhotoUploader(
             dao = database.markerPhotoUploadDao(),
@@ -73,9 +70,7 @@ class MarkerPhotoUploadWorker(appContext: Context, workerParameters: WorkerParam
                 apiBaseUrl = apiBaseUrl
             ),
             apiClient = SuriMapApiClient(baseUrl = apiBaseUrl),
-            accessTokenFor = createOutboxAccessTokens(applicationContext)::accessTokenFor,
-            clockOffsetMs = clockSyncState::clockOffsetMs,
-            clockSyncedAt = clockSyncState::clockSyncedAt
+            accessTokenFor = createOutboxAccessTokens(applicationContext)::accessTokenFor
         )
     }
 

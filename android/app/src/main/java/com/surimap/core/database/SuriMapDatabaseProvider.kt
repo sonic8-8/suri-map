@@ -26,7 +26,8 @@ object SuriMapDatabaseProvider {
                 MIGRATION_8_9,
                 MIGRATION_9_10,
                 MIGRATION_10_11,
-                MIGRATION_11_12
+                MIGRATION_11_12,
+                MIGRATION_12_13
             )
             .build().also { database ->
                 instance = database
@@ -347,6 +348,81 @@ object SuriMapDatabaseProvider {
                     """
                     CREATE INDEX IF NOT EXISTS `idx_marker_photo_upload_marker`
                     ON `marker_photo_upload` (`marker_id`)
+                    """.trimIndent()
+                )
+            }
+        }
+
+    internal val MIGRATION_12_13 =
+        object : Migration(12, 13) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `android_outbox_row` RENAME TO `android_outbox_row_old`")
+                db.execSQL(
+                    """
+                    CREATE TABLE `android_outbox_row` (
+                        `outbox_id` TEXT NOT NULL,
+                        `client_operation_id` TEXT NOT NULL,
+                        `incident_id` TEXT,
+                        `op_id` TEXT,
+                        `police_phone_id` TEXT NOT NULL,
+                        `dependency_group` TEXT NOT NULL,
+                        `parent_client_operation_id` TEXT,
+                        `sequence` INTEGER NOT NULL,
+                        `request_method` TEXT NOT NULL,
+                        `request_path` TEXT NOT NULL,
+                        `payload_json` TEXT NOT NULL,
+                        `request_body_hash` TEXT NOT NULL,
+                        `idempotency_key` TEXT NOT NULL,
+                        `idempotency_status` TEXT NOT NULL,
+                        `local_mirror_status` TEXT NOT NULL,
+                        `attempt_count` INTEGER NOT NULL,
+                        `first_attempt_at` INTEGER,
+                        `next_attempt_at` INTEGER,
+                        `client_requested_at` INTEGER NOT NULL,
+                        `server_ack_ts` INTEGER,
+                        `incident_closed_at` INTEGER,
+                        `last_error` TEXT,
+                        `author_account_id` TEXT,
+                        PRIMARY KEY(`outbox_id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    INSERT INTO `android_outbox_row`
+                    SELECT
+                        `outbox_id`, `client_operation_id`, `incident_id`, `op_id`,
+                        `police_phone_id`, `dependency_group`, `parent_client_operation_id`, `sequence`,
+                        `request_method`, `request_path`, `payload_json`, `request_body_hash`,
+                        `idempotency_key`, `idempotency_status`, `local_mirror_status`, `attempt_count`,
+                        `first_attempt_at`, `next_attempt_at`, `client_requested_at`, `server_ack_ts`,
+                        `incident_closed_at`, `last_error`, `author_account_id`
+                    FROM `android_outbox_row_old`
+                    """.trimIndent()
+                )
+                db.execSQL("DROP TABLE `android_outbox_row_old`")
+                db.execSQL(
+                    """
+                    CREATE INDEX IF NOT EXISTS `idx_android_outbox_status_next_attempt`
+                    ON `android_outbox_row` (`idempotency_status`, `next_attempt_at`)
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE INDEX IF NOT EXISTS `idx_android_outbox_replay_order`
+                    ON `android_outbox_row` (`incident_id`, `police_phone_id`, `dependency_group`, `sequence`)
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE INDEX IF NOT EXISTS `idx_android_outbox_incident_police_phone`
+                    ON `android_outbox_row` (`incident_id`, `police_phone_id`)
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE UNIQUE INDEX IF NOT EXISTS `ux_android_outbox_idempotency_key`
+                    ON `android_outbox_row` (`idempotency_key`)
                     """.trimIndent()
                 )
             }

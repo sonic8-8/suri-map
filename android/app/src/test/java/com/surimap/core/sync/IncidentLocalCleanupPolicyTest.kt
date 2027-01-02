@@ -589,8 +589,6 @@ class IncidentLocalCleanupPolicyTest {
         bodyHash = bodyHash,
         idempotencyKey = idempotencyKey,
         clientTs = clientTs,
-        clockOffsetMs = 0L,
-        clockSyncedAt = clientTs.minusSeconds(5),
         entityType = "search_path",
         entityId = operationId
     )

@@ -7,7 +7,6 @@ import com.surimap.core.sync.SyncClient
 import com.surimap.core.sync.canonicalBodyHash
 import com.surimap.core.sync.jsonArray
 import com.surimap.core.sync.jsonInstant
-import com.surimap.core.sync.jsonNumber
 import com.surimap.core.sync.jsonObject
 import com.surimap.core.sync.jsonString
 import java.math.BigDecimal
@@ -27,8 +26,6 @@ data class CreateSearchAreaBoundaryAlertCommand(
     val idempotencyKey: String,
     val sequence: Long,
     val clientTs: Instant,
-    val clockOffsetMs: Long? = null,
-    val clockSyncedAt: Instant? = null,
     val accountId: String? = null
 )
 
@@ -49,8 +46,7 @@ class SearchAreaBoundaryAlertRepository(private val syncClient: SyncClient) {
                 )
             ),
             "clientTs" to jsonInstant(command.clientTs),
-            "pathId" to command.searchPathId?.takeIf(String::isNotBlank)?.let(::jsonString),
-            "clockOffsetMs" to command.clockOffsetMs?.let(::jsonNumber)
+            "pathId" to command.searchPathId?.takeIf(String::isNotBlank)?.let(::jsonString)
         )
         val operation =
             LocalWriteOperation(
@@ -65,8 +61,6 @@ class SearchAreaBoundaryAlertRepository(private val syncClient: SyncClient) {
                 bodyHash = canonicalBodyHash(payload),
                 idempotencyKey = command.idempotencyKey,
                 clientTs = command.clientTs,
-                clockOffsetMs = command.clockOffsetMs,
-                clockSyncedAt = command.clockSyncedAt,
                 opId = command.opId,
                 entityType = "search_area_boundary_alert",
                 accountId = command.accountId

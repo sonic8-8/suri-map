@@ -15,20 +15,14 @@ public class SearchPathStartRequest {
     private UUID incidentId;
     private UUID opId;
     private Instant clientTs;
-    private Integer clockOffsetMs;
 
     @Builder
     private SearchPathStartRequest(
-            UUID searchPathId,
-            UUID incidentId,
-            UUID opId,
-            Instant clientTs,
-            Integer clockOffsetMs) {
+            UUID searchPathId, UUID incidentId, UUID opId, Instant clientTs) {
         this.searchPathId = searchPathId;
         this.incidentId = incidentId;
         this.opId = opId;
         this.clientTs = clientTs;
-        this.clockOffsetMs = clockOffsetMs;
     }
 
     public SearchPathStartServiceRequest toServiceRequest(UUID accountId, String idempotencyKey) {
@@ -38,7 +32,6 @@ public class SearchPathStartRequest {
                 .opId(opId)
                 .accountId(accountId)
                 .startedAt(clientTs)
-                .clockOffsetMs(clockOffsetMs)
                 .idempotencyKey(idempotencyKey)
                 .build();
     }

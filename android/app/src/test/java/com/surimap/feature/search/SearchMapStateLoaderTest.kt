@@ -1498,10 +1498,6 @@ class SearchMapStateLoaderTest {
         assertTrue(source.contains("latestGpsLocationFix"))
         assertTrue(source.contains("lastKnownFix"))
         assertTrue(source.contains("withCurrentLocationViewport"))
-        assertTrue(source.contains("ClockSyncState"))
-        assertTrue(source.contains("syncClockForIncident"))
-        assertTrue(source.contains("clockOffsetMs = clockSyncState::clockOffsetMs"))
-        assertTrue(source.contains("clockSyncedAt = clockSyncState::clockSyncedAt"))
         assertTrue(source.contains("RoomSyncClient(database)"))
         assertTrue(source.contains("outboxSummaryForWarnings?.normalUnsentCount"))
         // 재전송 예약에는 작성 계정으로 거르지 않은 건수를 쓴다.

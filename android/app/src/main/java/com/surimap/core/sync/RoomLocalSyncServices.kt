@@ -18,7 +18,6 @@ import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
 
 private const val POST_CLOSE_REQUEUE_REJECTED = "post_close_requeue_rejected"
-private const val CLOCK_SKEW_EXCEEDED_AFTER_RESYNC = "clock_skew_exceeded_after_resync"
 private const val LOCAL_INCIDENT_CLOSED_PATH = "/_local/incident-closed"
 private const val OUTBOX_RETRY_BASE_DELAY_MS = 10_000L
 private const val OUTBOX_RETRY_MAX_DELAY_MS = 300_000L
@@ -67,12 +66,6 @@ class RoomSyncClient(private val database: SuriMapDatabase) : SyncClient {
         val isPostCloseWrite = knownIncidentClosedAt != null &&
             writeOperation.clientTs.toEpochMilli() > knownIncidentClosedAt
 
-        val initialHarnessStatus = if (writeOperation.clockOffsetMs == null || writeOperation.clockSyncedAt == null) {
-            HarnessSyncStatus.PENDING_LOCAL
-        } else {
-            HarnessSyncStatus.PENDING_SEND
-        }
-
         val outboxId = UUID.randomUUID().toString()
         val now = System.currentTimeMillis()
         val entity = OutboxEntity(
@@ -97,14 +90,12 @@ class RoomSyncClient(private val database: SuriMapDatabase) : SyncClient {
             localMirrorStatus = if (isPostCloseWrite) {
                 HarnessSyncStatus.FAILED.name
             } else {
-                initialHarnessStatus.name
+                HarnessSyncStatus.PENDING_SEND.name
             },
             attemptCount = 0,
             firstAttemptAt = null,
             nextAttemptAt = if (isPostCloseWrite) null else now,
             clientRequestedAt = writeOperation.clientTs.toEpochMilli(),
-            clockOffsetMs = writeOperation.clockOffsetMs ?: 0L,
-            clockSyncedAt = (writeOperation.clockSyncedAt ?: Instant.EPOCH).toEpochMilli(),
             serverAckTs = null,
             incidentClosedAt = knownIncidentClosedAt,
             lastError = if (isPostCloseWrite) POST_CLOSE_REQUEUE_REJECTED else null,
@@ -132,7 +123,7 @@ class RoomSyncClient(private val database: SuriMapDatabase) : SyncClient {
             outboxId = outboxId,
             operationId = writeOperation.operationId,
             status = if (isPostCloseWrite) OutboxStatus.FAILED_FINAL else OutboxStatus.PENDING,
-            harnessStatus = if (isPostCloseWrite) HarnessSyncStatus.FAILED else initialHarnessStatus
+            harnessStatus = if (isPostCloseWrite) HarnessSyncStatus.FAILED else HarnessSyncStatus.PENDING_SEND
         )
     }
 
@@ -269,7 +260,6 @@ class RoomOutboxReplay(
         nowMillis = nowMillis
     )
 
-    private val staleClockSyncAfterMs = 300_000L
     private val unsentStatuses =
         listOf(OutboxStatus.PENDING.name, OutboxStatus.SENDING.name, OutboxStatus.FAILED_RETRYABLE.name)
 
@@ -286,9 +276,9 @@ class RoomOutboxReplay(
             staleBefore = now - OUTBOX_STALE_SENDING_AFTER_MS
         )
         if (accessRepairAvailable()) {
-            outboxDao.requeueAccessRepairRequiredRows(incidentId, policePhoneId, now, staleClockSyncAfterMs)
+            outboxDao.requeueAccessRepairRequiredRows(incidentId, policePhoneId, now)
         }
-        val candidates = outboxDao.findReplayCandidates(incidentId, policePhoneId, now, staleClockSyncAfterMs)
+        val candidates = outboxDao.findReplayCandidates(incidentId, policePhoneId, now)
         var attemptedCount = 0
         var ackedCount = 0
         var retryableFailureCount = 0
@@ -407,7 +397,7 @@ class RoomOutboxReplay(
             finalFailureCount = finalFailureCount,
             waitingForAccessTokenCount = waitingForAccessTokenCount,
             waitingForNextAttemptCount =
-            outboxDao.countRowsWaitingForNextAttempt(incidentId, policePhoneId, now, staleClockSyncAfterMs)
+            outboxDao.countRowsWaitingForNextAttempt(incidentId, policePhoneId, now)
         )
     }
 
@@ -524,13 +514,7 @@ class RoomOutboxReplay(
 }
 
 class RoomOutboxRequeue(private val outboxDao: OutboxDao) : OutboxRequeue {
-    private val staleClockSyncAfterMs = 300_000L
-
-    override suspend fun requeue(
-        operationId: String,
-        reason: String,
-        calibration: ClockSyncSnapshot?
-    ): OutboxRequeueResult {
+    override suspend fun requeue(operationId: String, reason: String): OutboxRequeueResult {
         val saved = outboxDao.findByOperationId(operationId) ?: return OutboxRequeueResult.NOT_RETRYABLE
         if (saved.idempotencyStatus != OutboxStatus.FAILED_RETRYABLE.name) {
             return OutboxRequeueResult.NOT_RETRYABLE
@@ -546,30 +530,12 @@ class RoomOutboxRequeue(private val outboxDao: OutboxDao) : OutboxRequeue {
             return saveIfStillRetryable(rejected, OutboxRequeueResult.INCIDENT_CLOSED)
         }
 
-        val now = System.currentTimeMillis()
-        val row =
-            saved.copy(
-                clockOffsetMs = calibration?.clockOffsetMs ?: saved.clockOffsetMs,
-                clockSyncedAt = calibration?.clockSyncedAt?.toEpochMilli() ?: saved.clockSyncedAt
-            )
-
-        if (isClockStale(row)) {
-            val waitingForClock =
-                row.copy(
-                    idempotencyStatus = OutboxStatus.FAILED_RETRYABLE.name,
-                    localMirrorStatus = HarnessSyncStatus.FAILED.name,
-                    nextAttemptAt = now + 10_000L,
-                    lastError = CLOCK_SKEW_EXCEEDED_AFTER_RESYNC
-                )
-            return saveIfStillRetryable(waitingForClock, OutboxRequeueResult.CLOCK_RESYNC_REQUIRED)
-        }
-
         val requeued =
-            row.copy(
+            saved.copy(
                 idempotencyStatus = OutboxStatus.PENDING.name,
                 localMirrorStatus = HarnessSyncStatus.PENDING_SEND.name,
-                nextAttemptAt = now,
-                lastError = row.lastError?.takeUnless { it == CLOCK_SKEW_EXCEEDED_AFTER_RESYNC } ?: reason
+                nextAttemptAt = System.currentTimeMillis(),
+                lastError = saved.lastError ?: reason
             )
         return saveIfStillRetryable(requeued, OutboxRequeueResult.REQUEUED)
     }
@@ -583,9 +549,7 @@ class RoomOutboxRequeue(private val outboxDao: OutboxDao) : OutboxRequeue {
                 nextAttemptAt = row.nextAttemptAt,
                 serverAckTs = row.serverAckTs,
                 lastError = row.lastError,
-                replaceableStatuses = listOf(OutboxStatus.FAILED_RETRYABLE.name),
-                clockOffsetMs = row.clockOffsetMs,
-                clockSyncedAt = row.clockSyncedAt
+                replaceableStatuses = listOf(OutboxStatus.FAILED_RETRYABLE.name)
             )
         return if (saved > 0) result else OutboxRequeueResult.NOT_RETRYABLE
     }
@@ -593,11 +557,6 @@ class RoomOutboxRequeue(private val outboxDao: OutboxDao) : OutboxRequeue {
     suspend fun diagnosticsForOperation(operationId: String): OutboxDiagnosticsView? {
         val row = outboxDao.findByOperationId(operationId) ?: return null
         return OutboxDiagnosticsClassifier.classify(row)
-    }
-
-    private fun isClockStale(row: OutboxEntity): Boolean {
-        val referenceTs = if (row.clientRequestedAt > 0L) row.clientRequestedAt else System.currentTimeMillis()
-        return row.clockSyncedAt <= 0L || (referenceTs - row.clockSyncedAt) > staleClockSyncAfterMs
     }
 
     private fun isPostCloseRow(row: OutboxEntity): Boolean =
@@ -710,8 +669,6 @@ class LocalSyncPurgeHookAdapter(
                 firstAttemptAt = null,
                 nextAttemptAt = null,
                 clientRequestedAt = closedAtMillis,
-                clockOffsetMs = 0L,
-                clockSyncedAt = closedAtMillis,
                 serverAckTs = closedAtMillis,
                 incidentClosedAt = closedAtMillis,
                 lastError = null

@@ -76,8 +76,6 @@ class MarkerLocalRecorder(
     syncClient: SyncClient,
     private val localMarkerDao: LocalMarkerDao? = null,
     private val now: () -> Instant = { Instant.now() },
-    private val clockOffsetMs: () -> Long? = { 0L },
-    private val clockSyncedAt: () -> Instant? = { now() },
     private val sequenceSource: () -> Long = OutboxSequence::next,
     private val idFactory: (String) -> String = { _ -> UUID.randomUUID().toString() }
 ) {
@@ -111,8 +109,6 @@ class MarkerLocalRecorder(
                     supportRequestType = supportRequestType,
                     memo = input.memo?.takeIf(String::isNotBlank),
                     clientTs = clientTs,
-                    clockOffsetMs = clockOffsetMs(),
-                    clockSyncedAt = clockSyncedAt(),
                     photos = photos,
                     accountId = valid.accountId
                 )
@@ -178,8 +174,6 @@ class MarkerLocalRecorder(
                     memo = input.memo?.takeIf(String::isNotBlank),
                     type = input.type?.takeIf(String::isNotBlank),
                     clientTs = clientTs,
-                    clockOffsetMs = clockOffsetMs(),
-                    clockSyncedAt = clockSyncedAt(),
                     accountId = valid.accountId
                 )
             )
@@ -212,8 +206,6 @@ class MarkerLocalRecorder(
                     version = version,
                     reason = reason?.takeIf(String::isNotBlank),
                     clientTs = clientTs,
-                    clockOffsetMs = clockOffsetMs(),
-                    clockSyncedAt = clockSyncedAt(),
                     accountId = valid.accountId
                 )
             )
@@ -246,8 +238,6 @@ class MarkerLocalRecorder(
                     sizeBytes = input.sizeBytes,
                     checksumSha256 = input.checksumSha256?.takeIf(String::isNotBlank),
                     clientTs = clientTs,
-                    clockOffsetMs = clockOffsetMs(),
-                    clockSyncedAt = clockSyncedAt(),
                     accountId = valid.accountId
                 )
             )
@@ -287,8 +277,6 @@ class MarkerLocalRecorder(
                     height = input.height,
                     checksumSha256 = input.checksumSha256?.takeIf(String::isNotBlank),
                     clientTs = clientTs,
-                    clockOffsetMs = clockOffsetMs(),
-                    clockSyncedAt = clockSyncedAt(),
                     parentOperationId = input.parentOperationId?.takeIf(String::isNotBlank),
                     accountId = valid.accountId
                 )

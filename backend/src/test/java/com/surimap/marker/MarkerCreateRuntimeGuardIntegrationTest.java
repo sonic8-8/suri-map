@@ -228,8 +228,7 @@ class MarkerCreateRuntimeGuardIntegrationTest extends PostGisIntegrationTestSupp
                             "coordinates": [126.913400, 35.163100]
                           },
                           "memo": "%s",
-                          "clientTs": "2026-04-28T09:05:00+09:00",
-                          "clockOffsetMs": 0
+                          "clientTs": "2026-04-28T09:05:00+09:00"
                         }
                         """
                                                         .formatted(
@@ -294,8 +293,7 @@ class MarkerCreateRuntimeGuardIntegrationTest extends PostGisIntegrationTestSupp
                         "coordinates": [126.913450, 35.163150]
                       },
                       "memo": "%s",
-                      "clientTs": "2026-04-28T09:06:00+09:00",
-                      "clockOffsetMs": 0
+                      "clientTs": "2026-04-28T09:06:00+09:00"
                     }
                     """
                                                 .formatted(

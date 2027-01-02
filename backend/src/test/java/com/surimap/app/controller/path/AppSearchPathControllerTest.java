@@ -75,8 +75,7 @@ class AppSearchPathControllerTest {
                       "incidentId": "10000000-0000-0000-0000-000000000001",
                       "opId": "70000000-0000-0000-0000-000000000001",
                       "searchPathId": "81000000-0000-0000-0000-000000000001",
-                      "clientTs": "2026-04-28T09:00:00+09:00",
-                      "clockOffsetMs": 0
+                      "clientTs": "2026-04-28T09:00:00+09:00"
                     }
                     """))
                 .andExpect(status().isCreated())
@@ -111,8 +110,7 @@ class AppSearchPathControllerTest {
                       "incidentId": "10000000-0000-0000-0000-000000000001",
                       "opId": "70000000-0000-0000-0000-000000000001",
                       "searchPathId": "81000000-0000-0000-0000-000000000001",
-                      "clientTs": "2026-04-28T09:00:00+09:00",
-                      "clockOffsetMs": 0
+                      "clientTs": "2026-04-28T09:00:00+09:00"
                     }
                     """))
                 .andExpect(status().isForbidden())
@@ -136,8 +134,7 @@ class AppSearchPathControllerTest {
                                         """
                     {
                       "action": "END",
-                      "clientTs": "2026-04-28T09:10:00+09:00",
-                      "clockOffsetMs": 0
+                      "clientTs": "2026-04-28T09:10:00+09:00"
                     }
                     """))
                 .andExpect(status().isOk())
@@ -170,8 +167,7 @@ class AppSearchPathControllerTest {
                                         """
                     {
                       "action": "PAUSE",
-                      "clientTs": "2026-04-28T09:05:00+09:00",
-                      "clockOffsetMs": 0
+                      "clientTs": "2026-04-28T09:05:00+09:00"
                     }
                     """))
                 .andExpect(status().isOk())
@@ -195,8 +191,7 @@ class AppSearchPathControllerTest {
                                         """
                     {
                       "action": "RESUME",
-                      "clientTs": "2026-04-28T09:06:00+09:00",
-                      "clockOffsetMs": 0
+                      "clientTs": "2026-04-28T09:06:00+09:00"
                     }
                     """))
                 .andExpect(status().isOk())

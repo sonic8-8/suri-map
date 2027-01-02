@@ -290,7 +290,6 @@ class AppMarkerServiceTest extends PostGisIntegrationTestSupport {
                                                 new BigDecimal("35.1631007"))))
                         .memo("precision-over-6dp")
                         .clientTs(CLIENT_TS)
-                        .clockOffsetMs(0L)
                         .authentication(authentication)
                         .idempotencyKey(IDEMPOTENCY_KEY)
                         .build();
@@ -684,7 +683,6 @@ class AppMarkerServiceTest extends PostGisIntegrationTestSupport {
                         .location(createMarkerLocation())
                         .memo(MARKER_MEMO)
                         .clientTs(CLIENT_TS)
-                        .clockOffsetMs(0L)
                         .authentication(authentication)
                         .idempotencyKey(IDEMPOTENCY_KEY)
                         .build();
@@ -733,7 +731,6 @@ class AppMarkerServiceTest extends PostGisIntegrationTestSupport {
                                                 new BigDecimal("35.163100"))))
                         .memo("outside overall search area")
                         .clientTs(CLIENT_TS)
-                        .clockOffsetMs(0L)
                         .authentication(authentication)
                         .idempotencyKey(IDEMPOTENCY_KEY)
                         .build();
@@ -1088,7 +1085,7 @@ class AppMarkerServiceTest extends PostGisIntegrationTestSupport {
                                         String.class,
                                         IDEMPOTENCY_KEY)
                                 .trim())
-                .isEqualTo("4b70226afcae3e9595f4a460af5bb4835a1fa284309945c1acf3bc2b74599ce6");
+                .isEqualTo("e537d74fe81dcde74dd54c037baec1e4ed10e37f8225dc2fd1ba10d91dfc46ad");
 
         // when: 같은 키와 본문을 가진 새 요청 객체로 다시 생성한다.
         MarkerCreateServiceResponse repeatedResponse =
@@ -1097,60 +1094,6 @@ class AppMarkerServiceTest extends PostGisIntegrationTestSupport {
         // then: 기존 마커, 알림, 이벤트와 응답을 재사용한다.
         assertStoredResponseWithoutDuplicates(
                 firstResponse, repeatedResponse, "SUPPORT_REQUEST_CREATED");
-    }
-
-    @Test
-    @DisplayName("변경 전 방식으로 기록된 지원 요청을 다시 보내면, 기존 응답을 반환하고 중복 생성하지 않는다")
-    void createSupportRequestMarker_legacyRequestHash_returnsStoredResponseWithoutDuplicates()
-            throws Exception {
-        // given: 변경 전 서버가 같은 요청을 처리하고 저장한 해시가 남아 있다.
-        MarkerCreateServiceResponse firstResponse =
-                appMarkerService.create(createRequest("SUPPORT_REQUEST", "DRONE"));
-        jdbcTemplate.update(
-                "UPDATE idempotency_record SET request_body_hash = ? WHERE idempotency_key = ? AND"
-                        + " request_path = '/api/markers' AND request_method = 'POST'",
-                "05ce05736900922dd9ab918703177999876d4489f6ccc9c682531b54246864a2",
-                IDEMPOTENCY_KEY);
-
-        // when: 변경 후 서버에 같은 키와 본문으로 재전송한다.
-        MarkerCreateServiceResponse repeatedResponse =
-                appMarkerService.create(createRequest("SUPPORT_REQUEST", "DRONE"));
-
-        // then: 기존 응답을 돌려주고 저장된 마커, 알림, 이벤트를 유지한다.
-        assertStoredResponseWithoutDuplicates(
-                firstResponse, repeatedResponse, "SUPPORT_REQUEST_CREATED");
-    }
-
-    @Test
-    @DisplayName("변경 전 요청 키에 다른 본문을 보내면, 요청을 거부하고 기존 마커·알림·이벤트를 유지한다")
-    void createSupportRequestMarker_legacyKeyWithDifferentBody_rejectsWithoutDuplicates() {
-        // given: 과거 해시로 저장된 요청과 같은 키를 사용하되 메모는 다르다.
-        MarkerCreateServiceResponse firstResponse =
-                appMarkerService.create(createRequest("SUPPORT_REQUEST", "DRONE"));
-        jdbcTemplate.update(
-                "UPDATE idempotency_record SET request_body_hash = ? WHERE idempotency_key = ? AND"
-                        + " request_path = '/api/markers' AND request_method = 'POST'",
-                "05ce05736900922dd9ab918703177999876d4489f6ccc9c682531b54246864a2",
-                IDEMPOTENCY_KEY);
-        MarkerCreateServiceRequest changedRequest =
-                createRequest("SUPPORT_REQUEST", "DRONE").toBuilder().memo("changed memo").build();
-
-        // when: 같은 키로 다른 본문을 전송한다.
-        assertThatThrownBy(() -> appMarkerService.create(changedRequest))
-                .isInstanceOf(IdempotencyMismatchException.class);
-
-        // then: 기존 마커를 덮어쓰거나 이벤트와 알림을 추가하지 않는다.
-        assertThat(readMarkerIds()).containsExactly(firstResponse.getId());
-        assertThat(markerMapper.findById(firstResponse.getId()).orElseThrow().getMemo())
-                .isEqualTo(MARKER_MEMO);
-        assertThat(readEventTypes())
-                .containsExactlyInAnyOrder("MARKER_CREATED", "SUPPORT_REQUEST_CREATED");
-        assertThat(
-                        jdbcTemplate.queryForObject(
-                                "SELECT count(*) FROM marker_notification WHERE marker_id = ?",
-                                Integer.class,
-                                firstResponse.getId()))
-                .isEqualTo(1);
     }
 
     @Test
@@ -1169,20 +1112,14 @@ class AppMarkerServiceTest extends PostGisIntegrationTestSupport {
         assertStoredResponseWithoutDuplicates(firstResponse, repeatedResponse, "PERSON_FOUND");
     }
 
-    @ParameterizedTest(name = "{0} 해시 기록")
-    @ValueSource(strings = {"JSON", "LEGACY"})
+    @Test
     @DisplayName("사진을 포함한 처리 완료 요청을 재전송하면, 사진을 다시 첨부하지 않고 기존 응답을 반환한다")
-    void createMarker_sameRequestWithPhoto_returnsStoredAttachmentResponse(
-            String storedHashFormat) {
-        // given: 사진 첨부까지 완료된 요청을 현재 또는 과거 방식의 해시로 기록한다.
+    void createMarker_sameRequestWithPhoto_returnsStoredAttachmentResponse() {
+        // given
         MarkerCreateServiceRequest request = prepareMarkerRequestWithUploadedPhoto();
         MarkerCreateServiceResponse firstResponse = appMarkerService.create(request);
         assertThat(readRequestBodyHash())
-                .isEqualTo("ab6dacb1e5226f2068add5326859e21e5dfa9e456bcf1f65cf65a32ebc3ed0a1");
-        if ("LEGACY".equals(storedHashFormat)) {
-            replaceStoredRequestHash(
-                    "d11455f257e00d3b325694535c9593ff511458fe5f506c911d287fe76ba4f55d");
-        }
+                .isEqualTo("010c44d327920882c2e99be7eab7264ac238250431be181d943425d7c7dfa461");
 
         // when: 이미 첨부된 사진을 포함한 같은 요청을 재전송한다.
         MarkerCreateServiceResponse repeatedResponse =
@@ -1243,7 +1180,6 @@ class AppMarkerServiceTest extends PostGisIntegrationTestSupport {
                 .location(createMarkerLocation())
                 .memo("photo evidence")
                 .clientTs(CLIENT_TS)
-                .clockOffsetMs(0L)
                 .photos(List.of(photo))
                 .authentication(authentication)
                 .idempotencyKey(IDEMPOTENCY_KEY)
@@ -1298,7 +1234,6 @@ class AppMarkerServiceTest extends PostGisIntegrationTestSupport {
                 .supportRequestType(supportRequestType)
                 .memo(MARKER_MEMO)
                 .clientTs(CLIENT_TS)
-                .clockOffsetMs(0L)
                 .authentication(authentication)
                 .idempotencyKey(IDEMPOTENCY_KEY)
                 .build();

@@ -116,8 +116,6 @@ class MarkerLocalRecorderTest {
             syncClient.operations.map { it.dependencyGroup }
         )
         assertTrue(syncClient.operations.all { it.idempotencyKey == "idem-${it.operationId}" })
-        assertTrue(syncClient.operations.all { it.clockOffsetMs == 0L })
-        assertTrue(syncClient.operations.all { it.clockSyncedAt == CLIENT_TS })
         assertEquals(OP_MARKER_CREATE_ID, create.operationId)
         assertEquals(OP_MARKER_UPDATE_ID, update.operationId)
         assertEquals(OP_MARKER_DELETE_ID, delete.operationId)

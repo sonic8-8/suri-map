@@ -44,8 +44,6 @@ internal fun EnqueueResult.toSearchPathWriteResult(entityId: String): SearchPath
 class SearchPathLocalRecorder(
     syncClient: SyncClient,
     private val now: () -> Instant = { Instant.now() },
-    private val clockOffsetMs: () -> Long? = { 0L },
-    private val clockSyncedAt: () -> Instant? = { now() },
     private val sequenceSource: () -> Long = OutboxSequence::next,
     private val idFactory: (String) -> String = { _ -> UUID.randomUUID().toString() }
 ) {
@@ -69,9 +67,7 @@ class SearchPathLocalRecorder(
                     policePhoneId = valid.policePhoneId,
                     idempotencyKey = "idem-$operationId",
                     sequence = sequenceSource(),
-                    clientTs = clientTs,
-                    clockOffsetMs = clockOffsetMs(),
-                    clockSyncedAt = clockSyncedAt()
+                    clientTs = clientTs
                 )
             )
         return result.toSearchPathWriteResult(entityId = searchPathId)
@@ -99,9 +95,7 @@ class SearchPathLocalRecorder(
                     policePhoneId = valid.policePhoneId,
                     idempotencyKey = "idem-$operationId",
                     sequence = sequenceSource(),
-                    points = points,
-                    clockOffsetMs = clockOffsetMs(),
-                    clockSyncedAt = clockSyncedAt()
+                    points = points
                 )
             )
         return result.toSearchPathWriteResult(entityId = pathId)
@@ -163,9 +157,7 @@ class SearchPathLocalRecorder(
                     action = action,
                     idempotencyKey = "idem-$operationId",
                     sequence = sequenceSource(),
-                    clientTs = clientTs,
-                    clockOffsetMs = clockOffsetMs(),
-                    clockSyncedAt = clockSyncedAt()
+                    clientTs = clientTs
                 )
             )
         return result.toSearchPathWriteResult(entityId = pathId)

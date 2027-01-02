@@ -40,7 +40,7 @@ Spring REST Docs 전환 전까지 요청·응답 설명을 임시 보존한다. 
 - access token에는 개인 계정 식별자인 `accountId`와 권한 projection 보조값인 `accountType`, `organizationType`이 있어야 한다. APP channel의 폴리폰 식별자는 token claim이 아니라 MDM/managed config에서 읽은 `X-PolicePhone-Id` header로 전달한다.
 - 표시용 claim은 `accountCode`, `personName`, `displayName`, `organizationCode`, `organizationName`, `rankCode`, `rankName`을 사용한다. `organizationName`은 `광주경찰청 여성청소년과 실종팀`처럼 시연 계정이 실제로 속한 운용 leaf 조직 경로를 담고, `displayName`은 `소속 + 계급 + 이름` 조합의 UI label이다. `displayName`은 권한 판정에는 쓰지 않는다. 권한 판정은 `accountId`, `accountType`, `organizationType`, 사건 배정, backend-derived Suri-Map role 기준으로 수행한다. `accountType`은 개인 계정의 파생 분류일 뿐 팀/순찰차 공유 계정 식별자가 아니다. `MISSING_TEAM_COMMANDER`, `FIELD_COMMANDER`, `MEMBER` 같은 role은 Keycloak/기관 SSO role claim이 아니라 Suri-Map backend가 개인 계정, 소속, 사건 배정으로 파생하는 API 접근 제어용 authority다.
 - 계급, 직책, 소속의 source of truth는 Keycloak/기관 SSO claim이다. Suri-Map 운영 DB의 `account` 값은 사건 배정 FK와 조회 성능을 위한 local projection이며, 기관 계급/직책/전역 권한을 결정하지 않는다. 업무폰은 MDM 같은 인프라 계층에서 관리한다. 2026-11-26 #61에서 운영 DB의 `police_phone` 테이블을 지웠으므로, 서버에는 업무폰마다 두는 기록이 없다.
-- APP 전용 write에서는 채널(`@RequireChannel(APP)`)과 사건 배정을 확인해야 한다. 2026-12-02 #67부터 마커, 사진, 수색 경로, 근무, 인수인계 메모 쓰기에서는 `X-PolicePhone-Id`를 확인하지 않는다. 앱에서는 이 쓰기를 `X-PolicePhone-Id` 없이 보낸다. 이전 앱에서 `X-PolicePhone-Id`를 붙여 보낸 쓰기는 값의 형식이 틀려도 거절되지 않는다. FCM 토큰 등록과 해제, 통신 상태, 수색 구역 경계 알림, 시각 동기화, Outbox 재요청에서는 `X-PolicePhone-Id`가 계속 필요하다.
+- APP 전용 write에서는 채널(`@RequireChannel(APP)`)과 사건 배정을 확인해야 한다. 2026-12-02 #67부터 마커, 사진, 수색 경로, 근무, 인수인계 메모 쓰기에서는 `X-PolicePhone-Id`를 확인하지 않는다. 앱에서는 이 쓰기를 `X-PolicePhone-Id` 없이 보낸다. 이전 앱에서 `X-PolicePhone-Id`를 붙여 보낸 쓰기는 값의 형식이 틀려도 거절되지 않는다. FCM 토큰 등록과 해제, 통신 상태, 수색 구역 경계 알림, Outbox 재요청에서는 `X-PolicePhone-Id`가 계속 필요하다.
 - WEB 지휘 write는 `@RequireChannel(WEB)`, role guard, 사건 접근 guard를 통과해야 한다.
 - 서버 내부 호출자와 S1-3 purge/audit/query port는 public API가 아니다.
 
@@ -49,7 +49,7 @@ Spring REST Docs 전환 전까지 요청·응답 설명을 임시 보존한다. 
 - Domain write, outbox replay 대상 write, 사건 lifecycle write는 `Idempotency-Key` header를 사용한다.
 - 같은 key와 같은 body는 cached response를 재사용한다.
 - 같은 key와 다른 body는 `idempotency_mismatch`를 반환하고 새 row나 event를 만들지 않는다.
-- `GET`, OIDC login/logout redirect, heartbeat, token 등록, clock sync는 `Idempotency-Key`를 요구하지 않는다.
+- `GET`, OIDC login/logout redirect, heartbeat, token 등록은 `Idempotency-Key`를 요구하지 않는다.
 
 ### 2.3 Error response
 
@@ -285,7 +285,7 @@ Field validation 상세 노출 여부는 아직 확정하지 않는다. 아래 �
 - Headers: `Authorization`, `Idempotency-Key`
 - Guard: `@RequireChannel(APP)`, `incident-read`, `write-common`. 사건의 현재 수색 차수와 이전 수색 차수의 요청을 모두 받는다. 이전 수색 차수의 기록은 끝난 수색 경로로 저장한다(2026-12-02 #71)
 - Idempotency-Key: yes
-- Request: `incidentId`, `opId`, `clientTs`, optional `searchPathId`, `clockOffsetMs`
+- Request: `incidentId`, `opId`, `clientTs`, optional `searchPathId`
 - Response: `201 {id, incidentId, opId, accountId, version, status}`
 - Errors: `channel_not_allowed`, `police_phone_not_assigned`, `incident_access_denied`, `team_not_assigned`, `incident_closed`, `idempotency_mismatch`, `write_conflict`, `op_required`, `op_mismatch`
 - Note: 전체 수색구역과 담당 구역은 초동 경로 시작의 선행조건이 아니다. 수색 중 GPS 좌표가 전체 수색구역 또는 담당 TEAM 구역 밖으로 표시되어도 좌표 자체가 유효한 EPSG:4326 Point이면 경로 기록을 막지 않는다. GPS 경로 품질 검증은 좌표 누락, 수집 순서 확인 실패, 정확도 저하, 비정상 속도/점프처럼 샘플 자체의 신뢰도만 다루며, 구역 안팎 여부를 품질 실패로 보지 않는다. 담당 구역 밖 표시는 별도 `search-area-boundary-alerts` 운영 참고 이벤트로 다룬다.
@@ -296,7 +296,7 @@ Field validation 상세 노출 여부는 아직 확정하지 않는다. 아래 �
 - Headers: `Authorization`, `Idempotency-Key`
 - Guard: `@RequireChannel(APP)`, `incident-read`, `write-common`. 사건의 현재 수색 차수와 이전 수색 차수의 요청을 모두 받는다. 이전 수색 차수의 기록은 끝난 수색 경로로 저장한다(2026-12-02 #71)
 - Idempotency-Key: yes
-- Request: `action` (`PAUSE`, `RESUME`, `END`), `clientTs`, optional `clockOffsetMs`
+- Request: `action` (`PAUSE`, `RESUME`, `END`), `clientTs`
 - Response: `200 {id, version, status}`
 - Errors: `channel_not_allowed`, `police_phone_not_assigned`, `incident_access_denied`, `team_not_assigned`, `incident_closed`, `idempotency_mismatch`, `write_conflict`, `op_required`, `op_mismatch`
 - Note: `PAUSE`는 `RECORDING -> PAUSED`, `RESUME`은 `PAUSED -> RECORDING`, `END`는 `RECORDING|PAUSED -> ENDED` 전이만 허용한다. 다만 이전 수색 차수의 끝난 수색 경로에 온 `PAUSE`, `RESUME`, `END`는 상태를 바꾸지 않고 성공으로 응답하며 이력만 남긴다(2026-12-02 #71). 2027-01-01 #138부터 종료된 사건의 끝난 수색 경로에 `clientTs`가 사건 종료 시각 이전이거나 같은 `PAUSE`, `RESUME`, `END`가 오면 같은 방식으로 처리된다. 모든 전이는 `search_path_lifecycle_event`에 `STARTED`/`PAUSED`/`RESUMED`/`ENDED` 감사 이력으로 남긴다.
@@ -307,13 +307,13 @@ Field validation 상세 노출 여부는 아직 확정하지 않는다. 아래 �
 - Headers: `Authorization`, `Idempotency-Key`
 - Guard: `@RequireChannel(APP)`, `incident-read`, `write-common`. 사건의 현재 수색 차수와 이전 수색 차수의 요청을 모두 받는다. 이전 수색 차수의 기록은 끝난 수색 경로로 저장한다(2026-12-02 #71)
 - Idempotency-Key: yes
-- Request: `incidentId`, `opId`, `pathId`, `points[]`, optional `clockOffsetMs`
+- Request: `incidentId`, `opId`, `pathId`, `points[]`
 - `points[]`: `pointId`, `lon`, `lat`, `clientTs`, optional `speedMps`, `horizontalAccuracyM`, `locationProvider`, `elapsedRealtimeNanos`
 - Request limit: `points` min 2, max 120
 - Response: `200 {id, dutyShiftId, opId, accountId, acceptedPointCount, excludedPointCount, excludedPoints[{pointId, reason, clientTs}], segments, version, status}`
 - Response scope: `excludedPoints`와 `segments`는 이번 요청에서 제외되거나 생성된 항목만 포함한다. 누적된 전체 경로 도형, 구간과 제외 좌표는 `GET /api/search-paths`로 조회한다. 2027-01-01 #138부터 종료된 사건에서 `clientTs`가 사건 종료 시각보다 뒤인 점은 저장되지 않고 `acceptedPointCount`, `excludedPointCount`, `excludedPoints`에도 포함되지 않는다.
 - `excludedPoints.reason`: `low_accuracy`, `clock_skew`, `invalid_speed`, `distance_jump`, `out_of_order`
-- Errors: `invalid_geometry`, `clock_skew_exceeded`, `channel_not_allowed`, `police_phone_not_assigned`, `incident_access_denied`, `team_not_assigned`, `incident_closed`, `idempotency_mismatch`, `write_conflict`, `op_required`, `op_mismatch`
+- Errors: `invalid_geometry`, `channel_not_allowed`, `police_phone_not_assigned`, `incident_access_denied`, `team_not_assigned`, `incident_closed`, `idempotency_mismatch`, `write_conflict`, `op_required`, `op_mismatch`
 - Note: S6 Outbox `request_path`와 harness가 이 path를 기준으로 replay한다. 전체 수색구역과 담당 구역은 GPS batch 저장의 선행조건이 아니며, 구역 밖 좌표도 유효한 EPSG:4326 좌표이면 저장한다. `clientTs`는 원본 시각으로 보존하며 이 값이 뒤로 갔다는 이유만으로 batch 전체를 거부하지 않는다. `elapsedRealtimeNanos`가 있으면 이 값으로 수집 순서를 확인하고, 앞선 좌표보다 작거나 같은 좌표만 `out_of_order`로 제외한다. `invalid_geometry`는 좌표 누락/null, lon/lat 범위 오류, precision 초과, point 수나 pointId 중복처럼 좌표·batch 구조 자체가 잘못된 경우에 한정한다. `excludedPoints.reason`은 GPS 샘플의 신뢰도 문제만 표현하며, 구역 밖 좌표라는 이유로 `excludedPoints`에 넣지 않는다.
 
 #### POST `/api/search-area-boundary-alerts`
@@ -322,7 +322,7 @@ Field validation 상세 노출 여부는 아직 확정하지 않는다. 아래 �
 - Headers: `Authorization`, `Idempotency-Key`, `X-PolicePhone-Id`
 - Guard: `app-police-phone`, `incident-read`, `write-common`
 - Idempotency-Key: yes
-- Request: `incidentId`, `opId`, `searchAreaId`, `alertType` (`OUTSIDE_ASSIGNED_AREA`, `REENTERED_ASSIGNED_AREA`), `location {type:"Point", coordinates:[lon,lat]}`, `clientTs`, optional `pathId`, `clockOffsetMs`
+- Request: `incidentId`, `opId`, `searchAreaId`, `alertType` (`OUTSIDE_ASSIGNED_AREA`, `REENTERED_ASSIGNED_AREA`), `location {type:"Point", coordinates:[lon,lat]}`, `clientTs`, optional `pathId`
 - Response: `201 {id, incidentId, opId, searchAreaId, policePhoneId, alertType, version, status}`
 - Errors: `invalid_geometry`, `channel_not_allowed`, `police_phone_required`, `police_phone_not_assigned`, `incident_access_denied`, `team_not_assigned`, `incident_closed`, `idempotency_mismatch`, `write_conflict`, `op_required`, `op_mismatch`
 - FCM: successful `OUTSIDE_ASSIGNED_AREA` write emits advisory data payload `type=SEARCH_AREA_BOUNDARY_EXITED`, `incidentId`, `opId`, `searchAreaId`, `policePhoneId`, `status`, `version`, `eventId`. Payload must not include missing-person PII. 2027-01-01 #138부터 이 FCM은 열린 사건에서만 발송된다. 종료된 사건에서는 배정 구역 경계 알림만 저장된다.
@@ -401,7 +401,7 @@ Field validation 상세 노출 여부는 아직 확정하지 않는다. 아래 �
 - Headers: `Authorization`, `Idempotency-Key`
 - Guard: `@RequireChannel(APP)`, incident access by `accountId`, current OP, idempotent write
 - Idempotency-Key: yes
-- Request: optional `id`, `incidentId`, `opId`, `type`, `location`, `clientTs`, optional `supportRequestType`, `memo`, `clockOffsetMs`, `photos:[{photoId, sizeBytes, contentType, optional width, height, checksumSha256, clientTs}]`
+- Request: optional `id`, `incidentId`, `opId`, `type`, `location`, `clientTs`, optional `supportRequestType`, `memo`, `photos:[{photoId, sizeBytes, contentType, optional width, height, checksumSha256, clientTs}]`
 - Response: `201 {id, incidentId, opId, status, version, photos:[{photoId, status, version, markerId, markerVersion}]}`
 - Errors: `invalid_geometry`, `invalid_photo_content_type`, `channel_not_allowed`, `police_phone_not_assigned`, `incident_access_denied`, `team_not_assigned`, `incident_closed`, `idempotency_mismatch`, `write_conflict`, `op_required`, `op_mismatch`
 - Photo validation: `photos[].contentType`은 `image/jpeg`, `image/png`, `image/webp`만 허용한다. 누락·null·빈 문자열·공백·미지원 형식은 `400 invalid_photo_content_type`으로 거부한다. 허용된 형식이더라도 기존 업로드 정보와 다르면 `409 write_conflict`를 유지한다.
@@ -463,25 +463,14 @@ Field validation 상세 노출 여부는 아직 확정하지 않는다. 아래 �
 
 ### 4.7 Sync / Offline
 
-#### POST `/api/sync/clock`
-
-- Consumer: APP
-- Headers: `Authorization`, `X-PolicePhone-Id`
-- Guard: `@RequireChannel(APP)`, `X-PolicePhone-Id` UUID
-- Idempotency-Key: no
-- Request: `incidentId`, `clientTs`
-- Response: `200 {clientTs, serverTs, clockOffsetMs, clockSyncedAt, maxAllowedSkewMs}`
-- Errors: `channel_not_allowed`, `police_phone_required`, `clock_skew_exceeded`
-- 400: `incidentId`나 `clientTs`가 비었거나 `clientTs` 형식이 틀리면 400으로 거절된다. 전용 오류 코드는 없다.
-
 #### POST `/api/sync/outbox/requeue`
 
 - Consumer: APP
 - Headers: `Authorization`, `X-PolicePhone-Id`
 - Guard: `@RequireChannel(APP)`, `X-PolicePhone-Id` UUID
 - Idempotency-Key: no. S6 local operation uses `operationId` instead.
-- Request: `operationId`, `incidentId`, `reason`, `clientTs`, optional `clockOffsetMs`, `clockSyncedAt`, `attemptCount`, `recordedAt`(기록 시각, 2027-01-02 #139)
-- Response: `202 {operationId, accepted, serverTs, outboxStatus, retryable, diagnosticState, userSafeFailureCategory}`. 시각 보정 값이 없으면 `202`에 `accepted=false`가 반환된다.
+- Request: `operationId`, `incidentId`, `reason`, `clientTs`, optional `attemptCount`, `recordedAt`(기록 시각, 2027-01-02 #139)
+- Response: `202 {operationId, accepted, serverTs, outboxStatus, retryable, diagnosticState, userSafeFailureCategory}`
 - Errors: `channel_not_allowed`, `police_phone_required`, `incident_closed`
 - 400: `operationId`, `incidentId`, `reason`, `clientTs`가 비었거나 사건 ID나 시각 형식이 틀리면 400으로 거절된다. 전용 오류 코드는 없다.
 - 409 `incident_closed`: 실제 사건 상태로 판정된다. 2027-01-02 #139부터 종료된 사건에서 `recordedAt`이 사건 종료 시각보다 뒤이거나 없을 때만 나온다. 409 응답 본문에는 `outboxStatus: FAILED_FINAL`이 함께 들어 있다. `recordedAt`이 사건 종료 시각 이전이거나 같으면 진행 중인 사건과 같은 `202`로 응답된다.
